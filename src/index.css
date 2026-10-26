@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: #2563eb;
+  --secondary: #0f172a;
+  --border: #e5e7eb;
+  --radius: 10px;
+}
+
+/* Natural typography text selection across entire application */
+body {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/* Ensure data tables, values, text, badges, IDs, folios, and numbers are selectable and copyable */
+table, tbody, thead, tr, td, th,
+p, span, h1, h2, h3, h4, h5, h6,
+input, textarea, label,
+code, pre, .font-mono,
+[data-selectable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Preserve professional button and key badge interactions */
+button,
+[role="button"],
+.key-badge,
+.kbd-shortcut {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Custom scrollbars for high-density ERP views */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Keyboard active highlight transitions */
+.key-badge {
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.8);
+}
+
+.kbd-shortcut {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Universal crisp corporate focus for spatial keyboard navigation */
+:focus-visible,
+button:focus-visible,
+[tabindex="0"]:focus-visible,
+[data-nav="true"]:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 1px #ffffff, 0 0 0 3px #3b82f6 !important;
+  transition: box-shadow 0.1s ease-in-out;
+  position: relative;
+  z-index: 20;
+}
+

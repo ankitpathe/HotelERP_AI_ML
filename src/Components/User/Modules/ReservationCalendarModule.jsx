@@ -32,11 +32,14 @@ import {
   Trash2,
   CalendarDays,
   Sparkles,
-  Building2
+  Building2,
+  Moon,
+  RefreshCw,
+  ArrowRightLeft,
+  ShieldCheck
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
-
 
 // ============================================================================
 // CONSTANTS & CATALOG DATA
@@ -63,7 +66,8 @@ const STATUS_CONFIG = {
     pillText: 'text-emerald-800',
     pillBorder: 'border-emerald-300',
     label: 'Confirmed',
-    icon: CheckCircle2
+    icon: CheckCircle2,
+    description: 'Guaranteed reservation with advance paid or confirmed OTA voucher.'
   },
   'Checked-in': {
     bg: 'bg-blue-600',
@@ -74,7 +78,8 @@ const STATUS_CONFIG = {
     pillText: 'text-blue-800',
     pillBorder: 'border-blue-300',
     label: 'Checked-in',
-    icon: User
+    icon: User,
+    description: 'Guest currently residing in room; active folio open.'
   },
   'Checked-out': {
     bg: 'bg-rose-500',
@@ -85,7 +90,8 @@ const STATUS_CONFIG = {
     pillText: 'text-rose-800',
     pillBorder: 'border-rose-300',
     label: 'Checked-out',
-    icon: Clock
+    icon: Clock,
+    description: 'Guest departed; folio settled, room queued for housekeeping.'
   },
   Reserved: {
     bg: 'bg-amber-500',
@@ -96,7 +102,8 @@ const STATUS_CONFIG = {
     pillText: 'text-amber-800',
     pillBorder: 'border-amber-300',
     label: 'Reserved',
-    icon: CalendarDays
+    icon: CalendarDays,
+    description: 'Inquiry hold or pending advance deposit verification.'
   },
   Blocked: {
     bg: 'bg-purple-600',
@@ -107,7 +114,8 @@ const STATUS_CONFIG = {
     pillText: 'text-purple-800',
     pillBorder: 'border-purple-300',
     label: 'Blocked',
-    icon: Ban
+    icon: Ban,
+    description: 'Management hold, VIP allocation, or corporate room reservation.'
   },
   Maintenance: {
     bg: 'bg-teal-600',
@@ -118,7 +126,8 @@ const STATUS_CONFIG = {
     pillText: 'text-teal-800',
     pillBorder: 'border-teal-300',
     label: 'Maintenance',
-    icon: Wrench
+    icon: Wrench,
+    description: 'Out-of-order for HVAC servicing, plumbing overhaul, or repair work.'
   },
   Tentative: {
     bg: 'bg-slate-500',
@@ -129,665 +138,770 @@ const STATUS_CONFIG = {
     pillText: 'text-slate-800',
     pillBorder: 'border-slate-300',
     label: 'Tentative',
-    icon: AlertCircle
+    icon: AlertCircle,
+    description: 'Temporary hold pending payment gateway or cancellation window.'
   }
 };
 
-const INITIAL_FLOORS = [
+// Complete Hotel Rooms Catalog (18 rooms across 3 floors)
+const HOTEL_ROOMS_CATALOG = [
+  // Ground Floor (Floor 1: Rooms 101 - 106)
+  { roomNo: '101', floorId: 'ground', floorName: 'Ground Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+  { roomNo: '102', floorId: 'ground', floorName: 'Ground Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+  { roomNo: '103', floorId: 'ground', floorName: 'Ground Floor', type: 'Executive', cap: 2, defaultRate: 4500 },
+  { roomNo: '104', floorId: 'ground', floorName: 'Ground Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+  { roomNo: '105', floorId: 'ground', floorName: 'Ground Floor', type: 'Suite', cap: 4, defaultRate: 6500 },
+  { roomNo: '106', floorId: 'ground', floorName: 'Ground Floor', type: 'Standard', cap: 2, defaultRate: 2400 },
+
+  // First Floor (Floor 2: Rooms 201 - 206)
+  { roomNo: '201', floorId: 'first', floorName: 'First Floor', type: 'Executive', cap: 2, defaultRate: 4500 },
+  { roomNo: '202', floorId: 'first', floorName: 'First Floor', type: 'Suite', cap: 4, defaultRate: 6500 },
+  { roomNo: '203', floorId: 'first', floorName: 'First Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+  { roomNo: '204', floorId: 'first', floorName: 'First Floor', type: 'Family Room', cap: 4, defaultRate: 5500 },
+  { roomNo: '205', floorId: 'first', floorName: 'First Floor', type: 'Standard', cap: 2, defaultRate: 2400 },
+  { roomNo: '206', floorId: 'first', floorName: 'First Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+
+  // Second Floor (Floor 3: Rooms 301 - 306)
+  { roomNo: '301', floorId: 'second', floorName: 'Second Floor', type: 'Suite', cap: 4, defaultRate: 6500 },
+  { roomNo: '302', floorId: 'second', floorName: 'Second Floor', type: 'Executive', cap: 2, defaultRate: 4500 },
+  { roomNo: '303', floorId: 'second', floorName: 'Second Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+  { roomNo: '304', floorId: 'second', floorName: 'Second Floor', type: 'Deluxe', cap: 2, defaultRate: 3500 },
+  { roomNo: '305', floorId: 'second', floorName: 'Second Floor', type: 'Standard', cap: 2, defaultRate: 2400 },
+  { roomNo: '306', floorId: 'second', floorName: 'Second Floor', type: 'Family Room', cap: 4, defaultRate: 5500 }
+];
+
+// Initial Master Reservations conforming to standardized schema & backwards-compatible keys
+const INITIAL_RESERVATIONS_DATA = [
+  // Room 101
   {
-    id: 'ground',
-    name: 'Ground Floor',
-    roomsCount: 6,
-    rooms: [
-      {
-        roomNo: '101',
-        type: 'Deluxe',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-1051',
-            bookingNo: 'BK-1051',
-            guestName: 'Amit Verma',
-            roomNo: '101',
-            roomType: 'Deluxe',
-            status: 'Confirmed',
-            source: 'MakeMyTrip',
-            startDay: 0,
-            span: 3,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '20 Sep 2026 (Sat)',
-            nights: 2,
-            adults: 2,
-            children: 0,
-            totalAmount: 7500,
-            advancePaid: 2500,
-            balance: 5000,
-            phone: '+91 98234 11002',
-            email: 'amit.verma@example.com'
-          },
-          {
-            id: 'BK-1052',
-            bookingNo: 'BK-1052',
-            guestName: 'Rahul Sinha',
-            roomNo: '101',
-            roomType: 'Deluxe',
-            status: 'Reserved',
-            source: 'Direct Phone',
-            startDay: 4,
-            span: 3,
-            checkIn: '22 Sep 2026 (Mon)',
-            checkOut: '24 Sep 2026 (Wed)',
-            nights: 2,
-            adults: 2,
-            children: 1,
-            totalAmount: 7500,
-            advancePaid: 2000,
-            balance: 5500,
-            phone: '+91 97112 44321',
-            email: 'rahul.sinha@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '102',
-        type: 'Deluxe',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-1049',
-            bookingNo: 'BK-1049',
-            guestName: 'Neha Singh',
-            roomNo: '102',
-            roomType: 'Deluxe',
-            status: 'Checked-in',
-            source: 'Booking.com',
-            startDay: 0,
-            span: 2,
-            checkIn: '17 Sep 2026 (Wed)',
-            checkOut: '19 Sep 2026 (Fri)',
-            nights: 2,
-            adults: 1,
-            children: 0,
-            totalAmount: 5000,
-            advancePaid: 5000,
-            balance: 0,
-            phone: '+91 94120 78654',
-            email: 'neha.singh@example.com'
-          },
-          {
-            id: 'BK-1050',
-            bookingNo: 'BK-1050',
-            guestName: 'Checked Out',
-            roomNo: '102',
-            roomType: 'Deluxe',
-            status: 'Checked-out',
-            source: 'Walk-in',
-            startDay: 2,
-            span: 1,
-            checkIn: '19 Sep 2026 (Fri)',
-            checkOut: '20 Sep 2026 (Sat)',
-            nights: 1,
-            adults: 1,
-            children: 0,
-            totalAmount: 2500,
-            advancePaid: 2500,
-            balance: 0,
-            phone: '+91 98991 22345',
-            email: 'checkout.102@example.com'
-          },
-          {
-            id: 'BK-1055',
-            bookingNo: 'BK-1055',
-            guestName: 'Karan Malhotra',
-            roomNo: '102',
-            roomType: 'Deluxe',
-            status: 'Confirmed',
-            source: 'Corporate Direct',
-            startDay: 5,
-            span: 3,
-            checkIn: '23 Sep 2026 (Tue)',
-            checkOut: '25 Sep 2026 (Thu)',
-            nights: 2,
-            adults: 2,
-            children: 0,
-            totalAmount: 7500,
-            advancePaid: 3000,
-            balance: 4500,
-            phone: '+91 99100 88219',
-            email: 'karan.m@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '103',
-        type: 'Executive',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-1053',
-            bookingNo: 'BK-1053',
-            guestName: 'Simran Kaur',
-            roomNo: '103',
-            roomType: 'Executive',
-            status: 'Confirmed',
-            source: 'Walk-in',
-            startDay: 0,
-            span: 5,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '22 Sep 2026 (Mon)',
-            nights: 4,
-            adults: 2,
-            children: 0,
-            totalAmount: 14000,
-            advancePaid: 5000,
-            balance: 9000,
-            phone: '+91 98765 43210',
-            email: 'simran.k@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '104',
-        type: 'Suite',
-        cap: 4,
-        bookings: [
-          {
-            id: 'BK-BLK1',
-            bookingNo: 'BLK-01',
-            guestName: 'Blocked (Maintenance)',
-            roomNo: '104',
-            roomType: 'Suite',
-            status: 'Blocked',
-            source: 'Internal Hold',
-            startDay: 0,
-            span: 2,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '19 Sep 2026 (Fri)',
-            nights: 1,
-            adults: 0,
-            children: 0,
-            totalAmount: 0,
-            advancePaid: 0,
-            balance: 0,
-            phone: 'Engineering Dept',
-            email: 'hvac.service@hotel.com'
-          },
-          {
-            id: 'BK-1056',
-            bookingNo: 'BK-1056',
-            guestName: 'Pooja Sharma',
-            roomNo: '104',
-            roomType: 'Suite',
-            status: 'Confirmed',
-            source: 'Agoda',
-            startDay: 3,
-            span: 4,
-            checkIn: '21 Sep 2026 (Sun)',
-            checkOut: '24 Sep 2026 (Wed)',
-            nights: 3,
-            adults: 3,
-            children: 1,
-            totalAmount: 20000,
-            advancePaid: 10000,
-            balance: 10000,
-            phone: '+91 97654 33211',
-            email: 'pooja.sharma@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '105',
-        type: 'Deluxe',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-1057',
-            bookingNo: 'BK-1057',
-            guestName: 'Vikas Gupta',
-            roomNo: '105',
-            roomType: 'Deluxe',
-            status: 'Checked-in',
-            source: 'Direct Web',
-            startDay: 1,
-            span: 4,
-            checkIn: '19 Sep 2026 (Fri)',
-            checkOut: '22 Sep 2026 (Mon)',
-            nights: 3,
-            adults: 2,
-            children: 0,
-            totalAmount: 10000,
-            advancePaid: 5000,
-            balance: 5000,
-            phone: '+91 96541 22908',
-            email: 'vikas.g@example.com'
-          },
-          {
-            id: 'BK-1058',
-            bookingNo: 'BK-1058',
-            guestName: 'Arjun Kapoor',
-            roomNo: '105',
-            roomType: 'Deluxe',
-            status: 'Reserved',
-            source: 'OTA Expedia',
-            startDay: 5,
-            span: 3,
-            checkIn: '23 Sep 2026 (Tue)',
-            checkOut: '25 Sep 2026 (Thu)',
-            nights: 2,
-            adults: 2,
-            children: 0,
-            totalAmount: 7500,
-            advancePaid: 2500,
-            balance: 5000,
-            phone: '+91 98112 33490',
-            email: 'arjun.k@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '106',
-        type: 'Standard',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-1059',
-            bookingNo: 'BK-1059',
-            guestName: 'Ramesh Yadav',
-            roomNo: '106',
-            roomType: 'Standard',
-            status: 'Tentative',
-            source: 'Phone Inquiry',
-            startDay: 0,
-            span: 4,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '21 Sep 2026 (Sun)',
-            nights: 3,
-            adults: 2,
-            children: 0,
-            totalAmount: 7200,
-            advancePaid: 0,
-            balance: 7200,
-            phone: '+91 94551 12340',
-            email: 'ramesh.yadav@example.com'
-          },
-          {
-            id: 'BK-1060',
-            bookingNo: 'BK-1060',
-            guestName: 'Deepak Patel',
-            roomNo: '106',
-            roomType: 'Standard',
-            status: 'Checked-in',
-            source: 'Walk-in',
-            startDay: 4,
-            span: 4,
-            checkIn: '22 Sep 2026 (Mon)',
-            checkOut: '25 Sep 2026 (Thu)',
-            nights: 3,
-            adults: 1,
-            children: 0,
-            totalAmount: 7200,
-            advancePaid: 7200,
-            balance: 0,
-            phone: '+91 99001 44552',
-            email: 'deepak.patel@example.com'
-          }
-        ]
-      }
-    ]
+    id: 'BK-1051',
+    bookingNo: 'BK-1051',
+    guestName: 'Amit Verma',
+    phone: '+91 98234 11002',
+    email: 'amit.verma@example.com',
+    roomNo: '101',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-20',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '20 Sep 2026 (Sat)',
+    nights: 2,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3750,
+    totalTariff: 7500,
+    totalAmount: 7500,
+    advancePaid: 2500,
+    balanceDue: 5000,
+    balance: 5000,
+    status: 'Confirmed',
+    bookingSource: 'MakeMyTrip',
+    source: 'MakeMyTrip',
+    startDay: 0,
+    span: 3
   },
   {
-    id: 'first',
-    name: 'First Floor',
-    roomsCount: 6,
-    rooms: [
-      {
-        roomNo: '201',
-        type: 'Executive',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-2051',
-            bookingNo: 'BK-2051',
-            guestName: 'Sunil Mehta',
-            roomNo: '201',
-            roomType: 'Executive',
-            status: 'Confirmed',
-            source: 'Direct Phone',
-            startDay: 0,
-            span: 4,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '21 Sep 2026 (Sun)',
-            nights: 3,
-            adults: 2,
-            children: 0,
-            totalAmount: 14000,
-            advancePaid: 7000,
-            balance: 7000,
-            phone: '+91 98200 44556',
-            email: 'sunil.mehta@example.com'
-          },
-          {
-            id: 'BK-2052',
-            bookingNo: 'BK-2052',
-            guestName: 'Aditi Rao',
-            roomNo: '201',
-            roomType: 'Executive',
-            status: 'Checked-out',
-            source: 'MakeMyTrip',
-            startDay: 4,
-            span: 4,
-            checkIn: '22 Sep 2026 (Mon)',
-            checkOut: '25 Sep 2026 (Thu)',
-            nights: 3,
-            adults: 2,
-            children: 0,
-            totalAmount: 14000,
-            advancePaid: 14000,
-            balance: 0,
-            phone: '+91 97123 99881',
-            email: 'aditi.rao@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '202',
-        type: 'Suite',
-        cap: 4,
-        bookings: [
-          {
-            id: 'BK-2053',
-            bookingNo: 'BK-2053',
-            guestName: 'Sanjay Singhania',
-            roomNo: '202',
-            roomType: 'Suite',
-            status: 'Confirmed',
-            source: 'Corporate VIP',
-            startDay: 1,
-            span: 5,
-            checkIn: '19 Sep 2026 (Fri)',
-            checkOut: '23 Sep 2026 (Tue)',
-            nights: 4,
-            adults: 4,
-            children: 0,
-            totalAmount: 25000,
-            advancePaid: 10000,
-            balance: 15000,
-            phone: '+91 99440 12890',
-            email: 'sanjay.s@singhania.com'
-          }
-        ]
-      },
-      {
-        roomNo: '203',
-        type: 'Deluxe',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-2054',
-            bookingNo: 'BK-2054',
-            guestName: 'Manish Tiwari',
-            roomNo: '203',
-            roomType: 'Deluxe',
-            status: 'Reserved',
-            source: 'Walk-in',
-            startDay: 0,
-            span: 3,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '20 Sep 2026 (Sat)',
-            nights: 2,
-            adults: 2,
-            children: 0,
-            totalAmount: 7500,
-            advancePaid: 2500,
-            balance: 5000,
-            phone: '+91 95432 11987',
-            email: 'manish.t@example.com'
-          },
-          {
-            id: 'BK-BLK2',
-            bookingNo: 'BLK-02',
-            guestName: 'Blocked (VIP Hold)',
-            roomNo: '203',
-            roomType: 'Deluxe',
-            status: 'Blocked',
-            source: 'General Manager Hold',
-            startDay: 3,
-            span: 3,
-            checkIn: '21 Sep 2026 (Sun)',
-            checkOut: '23 Sep 2026 (Tue)',
-            nights: 2,
-            adults: 0,
-            children: 0,
-            totalAmount: 0,
-            advancePaid: 0,
-            balance: 0,
-            phone: 'GM Desk',
-            email: 'gm@hotel.com'
-          }
-        ]
-      },
-      {
-        roomNo: '204',
-        type: 'Family Room',
-        cap: 4,
-        bookings: [
-          {
-            id: 'BK-2055',
-            bookingNo: 'BK-2055',
-            guestName: 'Dr. Ananya Roy',
-            roomNo: '204',
-            roomType: 'Family Room',
-            status: 'Confirmed',
-            source: 'Direct Web',
-            startDay: 0,
-            span: 6,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '23 Sep 2026 (Tue)',
-            nights: 5,
-            adults: 3,
-            children: 1,
-            totalAmount: 24000,
-            advancePaid: 12000,
-            balance: 12000,
-            phone: '+91 98300 55678',
-            email: 'ananya.roy@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '205',
-        type: 'Standard',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-2056',
-            bookingNo: 'BK-2056',
-            guestName: 'Gaurav Chopra',
-            roomNo: '205',
-            roomType: 'Standard',
-            status: 'Checked-in',
-            source: 'Booking.com',
-            startDay: 2,
-            span: 5,
-            checkIn: '20 Sep 2026 (Sat)',
-            checkOut: '24 Sep 2026 (Wed)',
-            nights: 4,
-            adults: 2,
-            children: 0,
-            totalAmount: 9000,
-            advancePaid: 5000,
-            balance: 4000,
-            phone: '+91 99201 33412',
-            email: 'gaurav.c@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '206',
-        type: 'Deluxe',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-2057',
-            bookingNo: 'BK-2057',
-            guestName: 'Rohan Bakshi',
-            roomNo: '206',
-            roomType: 'Deluxe',
-            status: 'Confirmed',
-            source: 'MakeMyTrip',
-            startDay: 0,
-            span: 5,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '22 Sep 2026 (Mon)',
-            nights: 4,
-            adults: 2,
-            children: 0,
-            totalAmount: 12500,
-            advancePaid: 6000,
-            balance: 6500,
-            phone: '+91 97890 12345',
-            email: 'rohan.b@example.com'
-          }
-        ]
-      }
-    ]
+    id: 'BK-1052',
+    bookingNo: 'BK-1052',
+    guestName: 'Rahul Sinha',
+    phone: '+91 97112 44321',
+    email: 'rahul.sinha@example.com',
+    roomNo: '101',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-22',
+    checkOutDate: '2026-09-24',
+    checkIn: '22 Sep 2026 (Mon)',
+    checkOut: '24 Sep 2026 (Wed)',
+    nights: 2,
+    pax: { adults: 2, children: 1 },
+    adults: 2,
+    children: 1,
+    tariffPerNight: 3750,
+    totalTariff: 7500,
+    totalAmount: 7500,
+    advancePaid: 2000,
+    balanceDue: 5500,
+    balance: 5500,
+    status: 'Reserved',
+    bookingSource: 'Direct Phone',
+    source: 'Direct Phone',
+    startDay: 4,
+    span: 3
+  },
+
+  // Room 102
+  {
+    id: 'BK-1049',
+    bookingNo: 'BK-1049',
+    guestName: 'Neha Singh',
+    phone: '+91 94120 78654',
+    email: 'neha.singh@example.com',
+    roomNo: '102',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-17',
+    checkOutDate: '2026-09-19',
+    checkIn: '17 Sep 2026 (Wed)',
+    checkOut: '19 Sep 2026 (Fri)',
+    nights: 2,
+    pax: { adults: 1, children: 0 },
+    adults: 1,
+    children: 0,
+    tariffPerNight: 2500,
+    totalTariff: 5000,
+    totalAmount: 5000,
+    advancePaid: 5000,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Checked-in',
+    bookingSource: 'Booking.com',
+    source: 'Booking.com',
+    startDay: 0,
+    span: 2
   },
   {
-    id: 'second',
-    name: 'Second Floor',
-    roomsCount: 6,
-    rooms: [
-      {
-        roomNo: '301',
-        type: 'Suite',
-        cap: 4,
-        bookings: [
-          {
-            id: 'BK-3051',
-            bookingNo: 'BK-3051',
-            guestName: 'Kunal Shah',
-            roomNo: '301',
-            roomType: 'Suite',
-            status: 'Confirmed',
-            source: 'Direct VIP',
-            startDay: 0,
-            span: 4,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '21 Sep 2026 (Sun)',
-            nights: 3,
-            adults: 2,
-            children: 0,
-            totalAmount: 20000,
-            advancePaid: 10000,
-            balance: 10000,
-            phone: '+91 98221 66789',
-            email: 'kunal.shah@example.com'
-          },
-          {
-            id: 'BK-3052',
-            bookingNo: 'BK-3052',
-            guestName: 'Vivek Oberoi',
-            roomNo: '301',
-            roomType: 'Suite',
-            status: 'Reserved',
-            source: 'Corporate',
-            startDay: 4,
-            span: 4,
-            checkIn: '22 Sep 2026 (Mon)',
-            checkOut: '25 Sep 2026 (Thu)',
-            nights: 3,
-            adults: 2,
-            children: 1,
-            totalAmount: 20000,
-            advancePaid: 5000,
-            balance: 15000,
-            phone: '+91 98450 77123',
-            email: 'vivek.o@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '302',
-        type: 'Executive',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-3053',
-            bookingNo: 'BK-3053',
-            guestName: 'Tarun Bajaj',
-            roomNo: '302',
-            roomType: 'Executive',
-            status: 'Checked-in',
-            source: 'Direct Phone',
-            startDay: 1,
-            span: 4,
-            checkIn: '19 Sep 2026 (Fri)',
-            checkOut: '22 Sep 2026 (Mon)',
-            nights: 3,
-            adults: 2,
-            children: 0,
-            totalAmount: 14000,
-            advancePaid: 7000,
-            balance: 7000,
-            phone: '+91 97110 33890',
-            email: 'tarun.bajaj@example.com'
-          }
-        ]
-      },
-      {
-        roomNo: '303',
-        type: 'Deluxe',
-        cap: 2,
-        bookings: [
-          {
-            id: 'BK-3054',
-            bookingNo: 'BK-3054',
-            guestName: 'Pradeep Kumar',
-            roomNo: '303',
-            roomType: 'Deluxe',
-            status: 'Confirmed',
-            source: 'Booking.com',
-            startDay: 0,
-            span: 3,
-            checkIn: '18 Sep 2026 (Thu)',
-            checkOut: '20 Sep 2026 (Sat)',
-            nights: 2,
-            adults: 2,
-            children: 0,
-            totalAmount: 7500,
-            advancePaid: 3000,
-            balance: 4500,
-            phone: '+91 94112 55432',
-            email: 'pradeep.k@example.com'
-          },
-          {
-            id: 'BK-3055',
-            bookingNo: 'BK-3055',
-            guestName: 'Meera Nair',
-            roomNo: '303',
-            roomType: 'Deluxe',
-            status: 'Confirmed',
-            source: 'Direct Web',
-            startDay: 3,
-            span: 5,
-            checkIn: '21 Sep 2026 (Sun)',
-            checkOut: '25 Sep 2026 (Thu)',
-            nights: 4,
-            adults: 2,
-            children: 0,
-            totalAmount: 12500,
-            advancePaid: 5000,
-            balance: 7500,
-            phone: '+91 98401 22334',
-            email: 'meera.nair@example.com'
-          }
-        ]
-      }
-    ]
+    id: 'BK-1050',
+    bookingNo: 'BK-1050',
+    guestName: 'Checked Out',
+    phone: '+91 98991 22345',
+    email: 'checkout.102@example.com',
+    roomNo: '102',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-19',
+    checkOutDate: '2026-09-20',
+    checkIn: '19 Sep 2026 (Fri)',
+    checkOut: '20 Sep 2026 (Sat)',
+    nights: 1,
+    pax: { adults: 1, children: 0 },
+    adults: 1,
+    children: 0,
+    tariffPerNight: 2500,
+    totalTariff: 2500,
+    totalAmount: 2500,
+    advancePaid: 2500,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Checked-out',
+    bookingSource: 'Walk-in',
+    source: 'Walk-in',
+    startDay: 2,
+    span: 1
+  },
+  {
+    id: 'BK-1055',
+    bookingNo: 'BK-1055',
+    guestName: 'Karan Malhotra',
+    phone: '+91 98100 99882',
+    email: 'karan.m@example.com',
+    roomNo: '102',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-23',
+    checkOutDate: '2026-09-25',
+    checkIn: '23 Sep 2026 (Tue)',
+    checkOut: '25 Sep 2026 (Thu)',
+    nights: 2,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3750,
+    totalTariff: 7500,
+    totalAmount: 7500,
+    advancePaid: 7500,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Confirmed',
+    bookingSource: 'Corporate Direct',
+    source: 'Corporate Direct',
+    startDay: 5,
+    span: 3
+  },
+
+  // Room 103 (Default Focus)
+  {
+    id: 'BK-1053',
+    bookingNo: 'BK-1053',
+    guestName: 'Simran Kaur',
+    phone: '+91 98765 43210',
+    email: 'simran.kaur@example.com',
+    roomNo: '103',
+    roomType: 'Executive',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-22',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '22 Sep 2026 (Mon)',
+    nights: 4,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3500,
+    totalTariff: 14000,
+    totalAmount: 14000,
+    advancePaid: 14000,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Confirmed',
+    bookingSource: 'Walk-in',
+    source: 'Walk-in',
+    startDay: 0,
+    span: 4
+  },
+
+  // Room 104
+  {
+    id: 'BK-1054',
+    bookingNo: 'BK-1054',
+    guestName: 'Rajesh Gupta',
+    phone: '+91 93122 33441',
+    email: 'rajesh.g@example.com',
+    roomNo: '104',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-19',
+    checkOutDate: '2026-09-22',
+    checkIn: '19 Sep 2026 (Fri)',
+    checkOut: '22 Sep 2026 (Mon)',
+    nights: 3,
+    pax: { adults: 2, children: 1 },
+    adults: 2,
+    children: 1,
+    tariffPerNight: 2800,
+    totalTariff: 8400,
+    totalAmount: 8400,
+    advancePaid: 4000,
+    balanceDue: 4400,
+    balance: 4400,
+    status: 'Reserved',
+    bookingSource: 'Goibibo',
+    source: 'Goibibo',
+    startDay: 1,
+    span: 3
+  },
+
+  // Room 105
+  {
+    id: 'BK-1056',
+    bookingNo: 'BK-1056',
+    guestName: 'Vikram Roy',
+    phone: '+91 98111 22334',
+    email: 'vikram.roy@example.com',
+    roomNo: '105',
+    roomType: 'Suite',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-20',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '20 Sep 2026 (Sat)',
+    nights: 2,
+    pax: { adults: 3, children: 0 },
+    adults: 3,
+    children: 0,
+    tariffPerNight: 6000,
+    totalTariff: 12000,
+    totalAmount: 12000,
+    advancePaid: 6000,
+    balanceDue: 6000,
+    balance: 6000,
+    status: 'Checked-in',
+    bookingSource: 'Direct Phone',
+    source: 'Direct Phone',
+    startDay: 0,
+    span: 2
+  },
+  {
+    id: 'BK-1057',
+    bookingNo: 'BK-1057',
+    guestName: 'Ananya Sen',
+    phone: '+91 98300 44556',
+    email: 'ananya.sen@example.com',
+    roomNo: '105',
+    roomType: 'Suite',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-21',
+    checkOutDate: '2026-09-25',
+    checkIn: '21 Sep 2026 (Sun)',
+    checkOut: '25 Sep 2026 (Thu)',
+    nights: 4,
+    pax: { adults: 2, children: 1 },
+    adults: 2,
+    children: 1,
+    tariffPerNight: 6000,
+    totalTariff: 24000,
+    totalAmount: 24000,
+    advancePaid: 12000,
+    balanceDue: 12000,
+    balance: 12000,
+    status: 'Confirmed',
+    bookingSource: 'MakeMyTrip',
+    source: 'MakeMyTrip',
+    startDay: 3,
+    span: 4
+  },
+
+  // Room 106
+  {
+    id: 'BK-1058',
+    bookingNo: 'BK-1058',
+    guestName: 'Blocked Maintenance',
+    phone: 'Housekeeping Desk',
+    email: 'housekeeping@hotel.com',
+    roomNo: '106',
+    roomType: 'Standard',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-21',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '21 Sep 2026 (Sun)',
+    nights: 3,
+    pax: { adults: 0, children: 0 },
+    adults: 0,
+    children: 0,
+    tariffPerNight: 0,
+    totalTariff: 0,
+    totalAmount: 0,
+    advancePaid: 0,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Maintenance',
+    bookingSource: 'In-house Block',
+    source: 'In-house Block',
+    startDay: 0,
+    span: 4
+  },
+  {
+    id: 'BK-1060',
+    bookingNo: 'BK-1060',
+    guestName: 'Deepak Patel',
+    phone: '+91 99001 44552',
+    email: 'deepak.patel@example.com',
+    roomNo: '106',
+    roomType: 'Standard',
+    floor: 'Ground Floor',
+    checkInDate: '2026-09-22',
+    checkOutDate: '2026-09-25',
+    checkIn: '22 Sep 2026 (Mon)',
+    checkOut: '25 Sep 2026 (Thu)',
+    nights: 3,
+    pax: { adults: 1, children: 0 },
+    adults: 1,
+    children: 0,
+    tariffPerNight: 2400,
+    totalTariff: 7200,
+    totalAmount: 7200,
+    advancePaid: 7200,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Checked-in',
+    bookingSource: 'Walk-in',
+    source: 'Walk-in',
+    startDay: 4,
+    span: 4
+  },
+
+  // First Floor: 201
+  {
+    id: 'BK-2051',
+    bookingNo: 'BK-2051',
+    guestName: 'Sunil Mehta',
+    phone: '+91 98200 44556',
+    email: 'sunil.mehta@example.com',
+    roomNo: '201',
+    roomType: 'Executive',
+    floor: 'First Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-21',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '21 Sep 2026 (Sun)',
+    nights: 3,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 4667,
+    totalTariff: 14000,
+    totalAmount: 14000,
+    advancePaid: 7000,
+    balanceDue: 7000,
+    balance: 7000,
+    status: 'Confirmed',
+    bookingSource: 'Direct Phone',
+    source: 'Direct Phone',
+    startDay: 0,
+    span: 4
+  },
+  {
+    id: 'BK-2052',
+    bookingNo: 'BK-2052',
+    guestName: 'Aditi Rao',
+    phone: '+91 97123 99881',
+    email: 'aditi.rao@example.com',
+    roomNo: '201',
+    roomType: 'Executive',
+    floor: 'First Floor',
+    checkInDate: '2026-09-22',
+    checkOutDate: '2026-09-25',
+    checkIn: '22 Sep 2026 (Mon)',
+    checkOut: '25 Sep 2026 (Thu)',
+    nights: 3,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 4667,
+    totalTariff: 14000,
+    totalAmount: 14000,
+    advancePaid: 14000,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Checked-out',
+    bookingSource: 'MakeMyTrip',
+    source: 'MakeMyTrip',
+    startDay: 4,
+    span: 4
+  },
+
+  // Room 202
+  {
+    id: 'BK-2053',
+    bookingNo: 'BK-2053',
+    guestName: 'Sanjay Singhania',
+    phone: '+91 99440 12890',
+    email: 'sanjay.s@singhania.com',
+    roomNo: '202',
+    roomType: 'Suite',
+    floor: 'First Floor',
+    checkInDate: '2026-09-19',
+    checkOutDate: '2026-09-23',
+    checkIn: '19 Sep 2026 (Fri)',
+    checkOut: '23 Sep 2026 (Tue)',
+    nights: 4,
+    pax: { adults: 4, children: 0 },
+    adults: 4,
+    children: 0,
+    tariffPerNight: 6250,
+    totalTariff: 25000,
+    totalAmount: 25000,
+    advancePaid: 10000,
+    balanceDue: 15000,
+    balance: 15000,
+    status: 'Confirmed',
+    bookingSource: 'Corporate VIP',
+    source: 'Corporate VIP',
+    startDay: 1,
+    span: 5
+  },
+
+  // Room 203
+  {
+    id: 'BK-2054',
+    bookingNo: 'BK-2054',
+    guestName: 'Manish Tiwari',
+    phone: '+91 95432 11987',
+    email: 'manish.t@example.com',
+    roomNo: '203',
+    roomType: 'Deluxe',
+    floor: 'First Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-20',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '20 Sep 2026 (Sat)',
+    nights: 2,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3750,
+    totalTariff: 7500,
+    totalAmount: 7500,
+    advancePaid: 2500,
+    balanceDue: 5000,
+    balance: 5000,
+    status: 'Reserved',
+    bookingSource: 'Walk-in',
+    source: 'Walk-in',
+    startDay: 0,
+    span: 3
+  },
+  {
+    id: 'BK-BLK2',
+    bookingNo: 'BLK-02',
+    guestName: 'Blocked (VIP Hold)',
+    phone: 'GM Desk',
+    email: 'gm@hotel.com',
+    roomNo: '203',
+    roomType: 'Deluxe',
+    floor: 'First Floor',
+    checkInDate: '2026-09-21',
+    checkOutDate: '2026-09-23',
+    checkIn: '21 Sep 2026 (Sun)',
+    checkOut: '23 Sep 2026 (Tue)',
+    nights: 2,
+    pax: { adults: 0, children: 0 },
+    adults: 0,
+    children: 0,
+    tariffPerNight: 0,
+    totalTariff: 0,
+    totalAmount: 0,
+    advancePaid: 0,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Blocked',
+    bookingSource: 'General Manager Hold',
+    source: 'General Manager Hold',
+    startDay: 3,
+    span: 3
+  },
+
+  // Room 204
+  {
+    id: 'BK-2055',
+    bookingNo: 'BK-2055',
+    guestName: 'Dr. Ananya Roy',
+    phone: '+91 98300 55678',
+    email: 'ananya.roy@example.com',
+    roomNo: '204',
+    roomType: 'Family Room',
+    floor: 'First Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-23',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '23 Sep 2026 (Tue)',
+    nights: 5,
+    pax: { adults: 3, children: 1 },
+    adults: 3,
+    children: 1,
+    tariffPerNight: 4800,
+    totalTariff: 24000,
+    totalAmount: 24000,
+    advancePaid: 12000,
+    balanceDue: 12000,
+    balance: 12000,
+    status: 'Confirmed',
+    bookingSource: 'Direct Web',
+    source: 'Direct Web',
+    startDay: 0,
+    span: 6
+  },
+
+  // Room 205
+  {
+    id: 'BK-2056',
+    bookingNo: 'BK-2056',
+    guestName: 'Gaurav Chopra',
+    phone: '+91 99201 33412',
+    email: 'gaurav.c@example.com',
+    roomNo: '205',
+    roomType: 'Standard',
+    floor: 'First Floor',
+    checkInDate: '2026-09-20',
+    checkOutDate: '2026-09-24',
+    checkIn: '20 Sep 2026 (Sat)',
+    checkOut: '24 Sep 2026 (Wed)',
+    nights: 4,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 2250,
+    totalTariff: 9000,
+    totalAmount: 9000,
+    advancePaid: 5000,
+    balanceDue: 4000,
+    balance: 4000,
+    status: 'Checked-in',
+    bookingSource: 'Booking.com',
+    source: 'Booking.com',
+    startDay: 2,
+    span: 5
+  },
+
+  // Room 206
+  {
+    id: 'BK-2057',
+    bookingNo: 'BK-2057',
+    guestName: 'Rohan Bakshi',
+    phone: '+91 97890 12345',
+    email: 'rohan.b@example.com',
+    roomNo: '206',
+    roomType: 'Deluxe',
+    floor: 'First Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-22',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '22 Sep 2026 (Mon)',
+    nights: 4,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3125,
+    totalTariff: 12500,
+    totalAmount: 12500,
+    advancePaid: 6000,
+    balanceDue: 6500,
+    balance: 6500,
+    status: 'Confirmed',
+    bookingSource: 'MakeMyTrip',
+    source: 'MakeMyTrip',
+    startDay: 0,
+    span: 5
+  },
+
+  // Second Floor: 301
+  {
+    id: 'BK-3051',
+    bookingNo: 'BK-3051',
+    guestName: 'Kunal Shah',
+    phone: '+91 98221 66789',
+    email: 'kunal.shah@example.com',
+    roomNo: '301',
+    roomType: 'Suite',
+    floor: 'Second Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-21',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '21 Sep 2026 (Sun)',
+    nights: 3,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 6667,
+    totalTariff: 20000,
+    totalAmount: 20000,
+    advancePaid: 10000,
+    balanceDue: 10000,
+    balance: 10000,
+    status: 'Confirmed',
+    bookingSource: 'Direct VIP',
+    source: 'Direct VIP',
+    startDay: 0,
+    span: 4
+  },
+  {
+    id: 'BK-3052',
+    bookingNo: 'BK-3052',
+    guestName: 'Vivek Oberoi',
+    phone: '+91 98450 77123',
+    email: 'vivek.o@example.com',
+    roomNo: '301',
+    roomType: 'Suite',
+    floor: 'Second Floor',
+    checkInDate: '2026-09-22',
+    checkOutDate: '2026-09-25',
+    checkIn: '22 Sep 2026 (Mon)',
+    checkOut: '25 Sep 2026 (Thu)',
+    nights: 3,
+    pax: { adults: 2, children: 1 },
+    adults: 2,
+    children: 1,
+    tariffPerNight: 6667,
+    totalTariff: 20000,
+    totalAmount: 20000,
+    advancePaid: 5000,
+    balanceDue: 15000,
+    balance: 15000,
+    status: 'Reserved',
+    bookingSource: 'Corporate',
+    source: 'Corporate',
+    startDay: 4,
+    span: 4
+  },
+
+  // Room 302
+  {
+    id: 'BK-3053',
+    bookingNo: 'BK-3053',
+    guestName: 'Tarun Bajaj',
+    phone: '+91 97110 33890',
+    email: 'tarun.bajaj@example.com',
+    roomNo: '302',
+    roomType: 'Executive',
+    floor: 'Second Floor',
+    checkInDate: '2026-09-19',
+    checkOutDate: '2026-09-22',
+    checkIn: '19 Sep 2026 (Fri)',
+    checkOut: '22 Sep 2026 (Mon)',
+    nights: 3,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 4667,
+    totalTariff: 14000,
+    totalAmount: 14000,
+    advancePaid: 7000,
+    balanceDue: 7000,
+    balance: 7000,
+    status: 'Checked-in',
+    bookingSource: 'Direct Phone',
+    source: 'Direct Phone',
+    startDay: 1,
+    span: 4
+  },
+
+  // Room 303
+  {
+    id: 'BK-3054',
+    bookingNo: 'BK-3054',
+    guestName: 'Pradeep Kumar',
+    phone: '+91 94112 55432',
+    email: 'pradeep.k@example.com',
+    roomNo: '303',
+    roomType: 'Deluxe',
+    floor: 'Second Floor',
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-20',
+    checkIn: '18 Sep 2026 (Thu)',
+    checkOut: '20 Sep 2026 (Sat)',
+    nights: 2,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3750,
+    totalTariff: 7500,
+    totalAmount: 7500,
+    advancePaid: 3000,
+    balanceDue: 4500,
+    balance: 4500,
+    status: 'Confirmed',
+    bookingSource: 'Booking.com',
+    source: 'Booking.com',
+    startDay: 0,
+    span: 3
+  },
+  {
+    id: 'BK-3055',
+    bookingNo: 'BK-3055',
+    guestName: 'Meera Nair',
+    phone: '+91 98401 22334',
+    email: 'meera.nair@example.com',
+    roomNo: '303',
+    roomType: 'Deluxe',
+    floor: 'Second Floor',
+    checkInDate: '2026-09-21',
+    checkOutDate: '2026-09-25',
+    checkIn: '21 Sep 2026 (Sun)',
+    checkOut: '25 Sep 2026 (Thu)',
+    nights: 4,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3125,
+    totalTariff: 12500,
+    totalAmount: 12500,
+    advancePaid: 5000,
+    balanceDue: 7500,
+    balance: 7500,
+    status: 'Confirmed',
+    bookingSource: 'Direct Web',
+    source: 'Direct Web',
+    startDay: 3,
+    span: 5
   }
 ];
 
-// Sequential Keyboard Navigation Levels (Top-to-Bottom)
+const LOCAL_STORAGE_KEY = 'moliaan_reservations_data';
+
+// Navigation Levels State (Ordered Vertical Linear Map)
 const LEVEL_0_ACTIONS = 0;
 const LEVEL_1_FILTERS = 1;
 const LEVEL_2_GRID = 2;
@@ -821,16 +935,41 @@ export default function ReservationCalendarModule() {
   const navigate = useNavigate();
   const { setActiveModal, notify } = useHotelContext();
 
-  // Navigation Levels State (Ordered Vertical Linear Map)
+  // Navigation Levels State
   const [currentLevel, setCurrentLevel] = useState(LEVEL_2_GRID);
   const [topActionIdx, setTopActionIdx] = useState(0);
   const [filterIdx, setFilterIdx] = useState(0);
   const [roomRowIdx, setRoomRowIdx] = useState(2); // Default: Room 103 (index 2)
-  const [roomBookingIdx, setRoomBookingIdx] = useState(0); // Booking block inside row
+  const [roomBookingIdx, setRoomBookingIdx] = useState(0);
   const [sidebarActionIdx, setSidebarActionIdx] = useState(0);
 
+  // Core Persistent Reservations State
+  const [reservationsData, setReservationsData] = useState(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to parse moliaan_reservations_data from localStorage:', err);
+    }
+    return INITIAL_RESERVATIONS_DATA;
+  });
+
+  // Persist reservations to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(reservationsData));
+    } catch (err) {
+      console.error('Failed to persist reservations to localStorage:', err);
+    }
+  }, [reservationsData]);
+
   // Selected Booking State
-  const [selectedBookingId, setSelectedBookingId] = useState('BK-1053'); // Default: Simran Kaur in Room 103
+  const [selectedBookingId, setSelectedBookingId] = useState('BK-1053');
   const [activeRowNo, setActiveRowNo] = useState('103');
 
   // Filter States
@@ -841,26 +980,162 @@ export default function ReservationCalendarModule() {
   const [statusFilter, setStatusFilter] = useState('All Status');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Dropdown & Modal States
+  // Dropdowns & Modals State
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [showWalkInModal, setShowWalkInModal] = useState(false);
+  const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showBlockRoomModal, setShowBlockRoomModal] = useState(false);
+  const [showRoomSwapModal, setShowRoomSwapModal] = useState(false);
+  const [showLegendModal, setShowLegendModal] = useState(false);
+  const [showNightAuditModal, setShowNightAuditModal] = useState(false);
   const [actionNotice, setActionNotice] = useState(null);
+
+  // Forms State
+  const [walkInForm, setWalkInForm] = useState({
+    guestName: '',
+    phone: '',
+    roomNo: '104',
+    nights: 2,
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3500,
+    advancePaid: 7000,
+    paymentMode: 'UPI / QR'
+  });
+
+  const [groupForm, setGroupForm] = useState({
+    groupName: 'Apex Tech Delegation',
+    leaderName: 'Priya Sharma',
+    phone: '+91 98112 99880',
+    roomCount: 2,
+    floor: 'Second Floor',
+    roomType: 'Deluxe',
+    nights: 3,
+    advancePaid: 15000
+  });
+
+  const [blockForm, setBlockForm] = useState({
+    roomNo: '101',
+    reason: 'HVAC / AC Coil Servicing',
+    status: 'Maintenance',
+    nights: 2,
+    notes: 'Scheduled preventative maintenance & cooling overhaul.'
+  });
+
+  const [swapForm, setSwapForm] = useState({
+    targetRoomNo: '104',
+    reason: 'Guest Upgrade (Executive/Suite)',
+    notes: 'Shifted as per guest preference.'
+  });
 
   // Collapsed floors tracker
   const [collapsedFloors, setCollapsedFloors] = useState({});
 
-  // Refs for focusing & scrolling elements
+  // Refs
   const searchInputRef = useRef(null);
   const containerRef = useRef(null);
+  const moreActionsRef = useRef(null);
+
+  const isAnyModalOpen =
+    detailsModalOpen ||
+    showWalkInModal ||
+    showGroupModal ||
+    showBlockRoomModal ||
+    showRoomSwapModal ||
+    showLegendModal ||
+    showNightAuditModal;
 
   // Spatial Navigation Hook for DOM-driven Arrow Key navigation
-  useSpatialNavigation(containerRef, !detailsModalOpen);
+  useSpatialNavigation(containerRef, !isAnyModalOpen);
 
+  // Close more-actions dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (moreActionsRef.current && !moreActionsRef.current.contains(e.target)) {
+        setShowMoreActions(false);
+      }
+    };
+    if (showMoreActions) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showMoreActions]);
 
-  // Flatten visible rooms based on filters and accordions
+  // Flash action notification banner
+  const triggerNotice = useCallback(
+    (msg) => {
+      setActionNotice(msg);
+      if (notify) notify(msg);
+      setTimeout(() => {
+        setActionNotice(null);
+      }, 3400);
+    },
+    [notify]
+  );
+
+  // Calculate dynamic startDay & span relative to '2026-09-18'
+  const computeBookingTimeline = useCallback((b) => {
+    if (typeof b.startDay === 'number' && typeof b.span === 'number') {
+      return { startDay: b.startDay, span: b.span };
+    }
+    const baseDate = new Date('2026-09-18T00:00:00');
+    const inDate = b.checkInDate ? new Date(`${b.checkInDate}T00:00:00`) : baseDate;
+    const outDate = b.checkOutDate
+      ? new Date(`${b.checkOutDate}T00:00:00`)
+      : new Date(inDate.getTime() + (b.nights || 1) * 86400000);
+
+    const diffDaysIn = Math.floor((inDate - baseDate) / 86400000);
+    const diffDaysSpan = Math.max(1, Math.round((outDate - inDate) / 86400000));
+    return {
+      startDay: Math.max(0, Math.min(7, diffDaysIn)),
+      span: Math.max(1, Math.min(8, diffDaysSpan + 1))
+    };
+  }, []);
+
+  // Dynamic floors grouping from HOTEL_ROOMS_CATALOG + live reservationsData
+  const floorsWithRooms = useMemo(() => {
+    const floorGroups = {
+      ground: { id: 'ground', name: 'Ground Floor', rooms: [] },
+      first: { id: 'first', name: 'First Floor', rooms: [] },
+      second: { id: 'second', name: 'Second Floor', rooms: [] }
+    };
+
+    HOTEL_ROOMS_CATALOG.forEach((room) => {
+      const roomBookings = reservationsData
+        .filter((b) => String(b.roomNo) === String(room.roomNo))
+        .map((b) => {
+          const { startDay, span } = computeBookingTimeline(b);
+          return {
+            ...b,
+            bookingNo: b.bookingNo || b.id,
+            source: b.bookingSource || b.source || 'Direct',
+            totalAmount: b.totalTariff ?? b.totalAmount ?? 0,
+            balance: b.balanceDue ?? b.balance ?? 0,
+            adults: b.pax?.adults ?? b.adults ?? 1,
+            children: b.pax?.children ?? b.children ?? 0,
+            startDay,
+            span
+          };
+        });
+
+      if (floorGroups[room.floorId]) {
+        floorGroups[room.floorId].rooms.push({
+          ...room,
+          bookings: roomBookings
+        });
+      }
+    });
+
+    return Object.values(floorGroups);
+  }, [reservationsData, computeBookingTimeline]);
+
+  // Flatten visible rooms based on filters and collapsed floors
   const visibleRooms = useMemo(() => {
     const list = [];
-    INITIAL_FLOORS.forEach((floor) => {
+    floorsWithRooms.forEach((floor) => {
       if (floorFilter !== 'All Floors' && floor.name !== floorFilter) {
         return;
       }
@@ -879,8 +1154,9 @@ export default function ReservationCalendarModule() {
           const matchBooking = room.bookings.some(
             (b) =>
               b.guestName.toLowerCase().includes(q) ||
-              b.bookingNo.toLowerCase().includes(q) ||
-              b.phone?.toLowerCase().includes(q)
+              b.id.toLowerCase().includes(q) ||
+              (b.bookingNo && b.bookingNo.toLowerCase().includes(q)) ||
+              (b.phone && b.phone.toLowerCase().includes(q))
           );
           if (!matchRoom && !matchBooking) return;
         }
@@ -894,36 +1170,34 @@ export default function ReservationCalendarModule() {
       });
     });
     return list;
-  }, [floorFilter, typeFilter, statusFilter, searchQuery, collapsedFloors]);
+  }, [floorsWithRooms, floorFilter, typeFilter, statusFilter, searchQuery, collapsedFloors]);
 
-  // All bookings map for quick lookup
+  // All bookings lookup map
   const allBookingsMap = useMemo(() => {
     const map = new Map();
-    INITIAL_FLOORS.forEach((floor) => {
-      floor.rooms.forEach((room) => {
-        room.bookings.forEach((b) => {
-          map.set(b.id, b);
-        });
+    reservationsData.forEach((b) => {
+      const { startDay, span } = computeBookingTimeline(b);
+      map.set(b.id, {
+        ...b,
+        bookingNo: b.bookingNo || b.id,
+        source: b.bookingSource || b.source || 'Direct',
+        totalAmount: b.totalTariff ?? b.totalAmount ?? 0,
+        balance: b.balanceDue ?? b.balance ?? 0,
+        adults: b.pax?.adults ?? b.adults ?? 1,
+        children: b.pax?.children ?? b.children ?? 0,
+        startDay,
+        span
       });
     });
     return map;
-  }, []);
+  }, [reservationsData, computeBookingTimeline]);
 
   // Currently selected booking object
   const selectedBooking = useMemo(() => {
     return allBookingsMap.get(selectedBookingId) || null;
   }, [allBookingsMap, selectedBookingId]);
 
-  // Flash action notification banner
-  const triggerNotice = useCallback((msg) => {
-    setActionNotice(msg);
-    if (notify) notify(msg);
-    setTimeout(() => {
-      setActionNotice(null);
-    }, 3200);
-  }, [notify]);
-
-  // Actions
+  // Top Action Handlers
   const handleNewBooking = useCallback(() => {
     navigate('/new-reservation');
   }, [navigate]);
@@ -933,20 +1207,16 @@ export default function ReservationCalendarModule() {
   }, [navigate]);
 
   const handleWalkIn = useCallback(() => {
-    if (setActiveModal) {
-      setActiveModal('CHECK_IN');
-    } else {
-      triggerNotice('Opening Walk-in Check-in Form (F4)...');
-    }
-  }, [setActiveModal, triggerNotice]);
+    setShowWalkInModal(true);
+  }, []);
 
   const handleGroupBooking = useCallback(() => {
-    triggerNotice('Group Booking Matrix Initialized (F6)');
-  }, [triggerNotice]);
+    setShowGroupModal(true);
+  }, []);
 
   const handleFocusSearch = useCallback(() => {
     setCurrentLevel(LEVEL_1_FILTERS);
-    setFilterIdx(5); // Search input
+    setFilterIdx(5);
     setTimeout(() => {
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
@@ -955,12 +1225,15 @@ export default function ReservationCalendarModule() {
 
   const handleModifyBooking = useCallback(() => {
     if (!selectedBooking) return;
-    triggerNotice(`Modifying Reservation: ${selectedBooking.bookingNo} (${selectedBooking.guestName})`);
-  }, [selectedBooking, triggerNotice]);
+    setShowRoomSwapModal(true);
+  }, [selectedBooking]);
 
   const handleCancelBooking = useCallback(() => {
     if (!selectedBooking) return;
-    triggerNotice(`Cancellation Requested for: ${selectedBooking.bookingNo} (${selectedBooking.guestName})`);
+    setReservationsData((prev) =>
+      prev.map((b) => (b.id === selectedBooking.id ? { ...b, status: 'Checked-out' } : b))
+    );
+    triggerNotice(`Reservation ${selectedBooking.bookingNo} cancelled/checked-out.`);
   }, [selectedBooking, triggerNotice]);
 
   const handleViewDetails = useCallback(() => {
@@ -975,6 +1248,247 @@ export default function ReservationCalendarModule() {
       [floorId]: !prev[floorId]
     }));
   }, []);
+
+  // Export Calendar as CSV
+  const handleExportCSV = useCallback(() => {
+    const headers = [
+      'Booking ID',
+      'Guest Name',
+      'Phone',
+      'Room No',
+      'Room Type',
+      'Floor',
+      'Status',
+      'Source',
+      'Check In',
+      'Check Out',
+      'Nights',
+      'Tariff Total (INR)',
+      'Advance Paid (INR)',
+      'Balance Due (INR)'
+    ];
+    const rows = reservationsData.map((b) => [
+      b.id,
+      `"${b.guestName}"`,
+      `"${b.phone || ''}"`,
+      b.roomNo,
+      b.roomType,
+      `"${b.floor || ''}"`,
+      b.status,
+      `"${b.bookingSource || b.source || ''}"`,
+      `"${b.checkInDate || b.checkIn || ''}"`,
+      `"${b.checkOutDate || b.checkOut || ''}"`,
+      b.nights || 1,
+      b.totalTariff ?? b.totalAmount ?? 0,
+      b.advancePaid || 0,
+      b.balanceDue ?? b.balance ?? 0
+    ]);
+    const csvContent =
+      'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `moliaan_tape_chart_reservations_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setShowMoreActions(false);
+    triggerNotice('📊 Tape Chart reservations exported successfully.');
+  }, [reservationsData, triggerNotice]);
+
+  // Print Tape Chart Matrix
+  const handlePrintMatrix = useCallback(() => {
+    setShowMoreActions(false);
+    triggerNotice('🖨️ Opening Print Matrix view...');
+    setTimeout(() => {
+      window.print();
+    }, 250);
+  }, [triggerNotice]);
+
+  // Execute Night Audit
+  const handleExecuteNightAudit = useCallback(() => {
+    setShowNightAuditModal(false);
+    setShowMoreActions(false);
+    setDateRange({ start: '19-09-2026 Fri', end: '26-09-2026 Sat' });
+    triggerNotice('🌙 Night Audit complete: System date rolled over to 19 Sep 2026.');
+  }, [triggerNotice]);
+
+  // Submit Walk-in Reservation
+  const handleConfirmWalkIn = useCallback(() => {
+    if (!walkInForm.guestName.trim()) {
+      triggerNotice('Please enter Guest Full Name');
+      return;
+    }
+    const targetRoom = HOTEL_ROOMS_CATALOG.find((r) => r.roomNo === walkInForm.roomNo);
+    const newId = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
+    const nights = Number(walkInForm.nights) || 1;
+    const tariff = Number(walkInForm.tariffPerNight) || targetRoom?.defaultRate || 3500;
+    const advance = Number(walkInForm.advancePaid) || tariff * nights;
+
+    const newBooking = {
+      id: newId,
+      bookingNo: newId,
+      guestName: walkInForm.guestName.trim(),
+      phone: walkInForm.phone.trim() || '+91 98765 00000',
+      email: `${walkInForm.guestName.toLowerCase().replace(/\s+/g, '.')}@example.com`,
+      roomNo: walkInForm.roomNo,
+      roomType: targetRoom?.type || 'Deluxe',
+      floor: targetRoom?.floorName || 'Ground Floor',
+      checkInDate: '2026-09-18',
+      checkOutDate: '2026-09-20',
+      checkIn: '18 Sep 2026 (Thu)',
+      checkOut: '20 Sep 2026 (Sat)',
+      nights,
+      pax: { adults: Number(walkInForm.adults) || 2, children: Number(walkInForm.children) || 0 },
+      adults: Number(walkInForm.adults) || 2,
+      children: Number(walkInForm.children) || 0,
+      tariffPerNight: tariff,
+      totalTariff: tariff * nights,
+      totalAmount: tariff * nights,
+      advancePaid: advance,
+      balanceDue: Math.max(0, tariff * nights - advance),
+      balance: Math.max(0, tariff * nights - advance),
+      status: 'Checked-in',
+      bookingSource: 'Walk-in',
+      source: 'Walk-in',
+      startDay: 0,
+      span: nights + 1
+    };
+
+    setReservationsData((prev) => [newBooking, ...prev]);
+    setSelectedBookingId(newId);
+    setActiveRowNo(walkInForm.roomNo);
+    setShowWalkInModal(false);
+    triggerNotice(`Walk-in guest ${newBooking.guestName} checked in to Room ${newBooking.roomNo}!`);
+  }, [walkInForm, triggerNotice]);
+
+  // Submit Block Room for Maintenance
+  const handleConfirmBlockRoom = useCallback(() => {
+    const targetRoom = HOTEL_ROOMS_CATALOG.find((r) => r.roomNo === blockForm.roomNo);
+    const blockId = `BLK-${blockForm.roomNo}-${Date.now().toString().slice(-4)}`;
+    const nights = Number(blockForm.nights) || 2;
+
+    const newBlock = {
+      id: blockId,
+      bookingNo: `BLK-${blockForm.roomNo}`,
+      guestName: `Block: ${blockForm.reason}`,
+      phone: 'Engineering Dept',
+      email: 'maintenance@hotel.com',
+      roomNo: blockForm.roomNo,
+      roomType: targetRoom?.type || 'Deluxe',
+      floor: targetRoom?.floorName || 'Ground Floor',
+      checkInDate: '2026-09-18',
+      checkOutDate: '2026-09-21',
+      checkIn: '18 Sep 2026 (Thu)',
+      checkOut: '21 Sep 2026 (Sun)',
+      nights,
+      pax: { adults: 0, children: 0 },
+      adults: 0,
+      children: 0,
+      tariffPerNight: 0,
+      totalTariff: 0,
+      totalAmount: 0,
+      advancePaid: 0,
+      balanceDue: 0,
+      balance: 0,
+      status: blockForm.status,
+      bookingSource: 'Engineering Block',
+      source: 'Engineering Block',
+      startDay: 0,
+      span: nights + 1
+    };
+
+    setReservationsData((prev) => [newBlock, ...prev]);
+    setSelectedBookingId(blockId);
+    setActiveRowNo(blockForm.roomNo);
+    setShowBlockRoomModal(false);
+    setShowMoreActions(false);
+    triggerNotice(`Room ${blockForm.roomNo} placed under ${blockForm.status}.`);
+  }, [blockForm, triggerNotice]);
+
+  // Submit Room Swap / Shift
+  const handleConfirmRoomSwap = useCallback(() => {
+    if (!selectedBooking) return;
+    const destRoom = HOTEL_ROOMS_CATALOG.find((r) => r.roomNo === swapForm.targetRoomNo);
+
+    setReservationsData((prev) =>
+      prev.map((b) => {
+        if (b.id === selectedBooking.id) {
+          return {
+            ...b,
+            roomNo: swapForm.targetRoomNo,
+            roomType: destRoom?.type || b.roomType,
+            floor: destRoom?.floorName || b.floor
+          };
+        }
+        return b;
+      })
+    );
+
+    setActiveRowNo(swapForm.targetRoomNo);
+    setShowRoomSwapModal(false);
+    setShowMoreActions(false);
+    triggerNotice(
+      `Guest ${selectedBooking.guestName} transferred from Room ${selectedBooking.roomNo} to Room ${swapForm.targetRoomNo}.`
+    );
+  }, [selectedBooking, swapForm, triggerNotice]);
+
+  // Submit Group Booking Allocation
+  const handleConfirmGroupBooking = useCallback(() => {
+    if (!groupForm.groupName.trim()) {
+      triggerNotice('Please provide Group Name');
+      return;
+    }
+    const count = Number(groupForm.roomCount) || 2;
+    // Find unbooked rooms on target floor
+    const candidateRooms = HOTEL_ROOMS_CATALOG.filter(
+      (r) =>
+        (groupForm.floor === 'All Floors' || r.floorName === groupForm.floor) &&
+        (groupForm.roomType === 'All Types' || r.type === groupForm.roomType)
+    ).slice(0, count);
+
+    if (candidateRooms.length === 0) {
+      triggerNotice('No matching rooms available for group allocation');
+      return;
+    }
+
+    const newBookings = candidateRooms.map((room, idx) => {
+      const gid = `GRP-${Date.now().toString().slice(-4)}-${idx + 1}`;
+      return {
+        id: gid,
+        bookingNo: gid,
+        guestName: `${groupForm.groupName} (${groupForm.leaderName} #${idx + 1})`,
+        phone: groupForm.phone,
+        email: 'group@tour.com',
+        roomNo: room.roomNo,
+        roomType: room.type,
+        floor: room.floorName,
+        checkInDate: '2026-09-18',
+        checkOutDate: '2026-09-21',
+        checkIn: '18 Sep 2026 (Thu)',
+        checkOut: '21 Sep 2026 (Sun)',
+        nights: Number(groupForm.nights) || 3,
+        pax: { adults: 2, children: 0 },
+        adults: 2,
+        children: 0,
+        tariffPerNight: room.defaultRate,
+        totalTariff: room.defaultRate * 3,
+        totalAmount: room.defaultRate * 3,
+        advancePaid: Math.floor(Number(groupForm.advancePaid) / count),
+        balanceDue: room.defaultRate * 3 - Math.floor(Number(groupForm.advancePaid) / count),
+        balance: room.defaultRate * 3 - Math.floor(Number(groupForm.advancePaid) / count),
+        status: 'Confirmed',
+        bookingSource: 'Group / Tour',
+        source: 'Group / Tour',
+        startDay: 0,
+        span: 4
+      };
+    });
+
+    setReservationsData((prev) => [...newBookings, ...prev]);
+    setShowGroupModal(false);
+    triggerNotice(`Group ${groupForm.groupName} allocated across ${candidateRooms.length} rooms.`);
+  }, [groupForm, triggerNotice]);
 
   // Sync active booking when room row changes
   useEffect(() => {
@@ -993,7 +1507,7 @@ export default function ReservationCalendarModule() {
     }
   }, [roomRowIdx, roomBookingIdx, visibleRooms]);
 
-  // DOM FOCUS SYNC & AUTO SCROLL (Smooth centering & active element focus)
+  // DOM Focus Sync & Viewport Scroll Centering
   useEffect(() => {
     let targetSelector = null;
 
@@ -1019,22 +1533,20 @@ export default function ReservationCalendarModule() {
     if (targetSelector) {
       const el = document.querySelector(targetSelector);
       if (el) {
-        // 1. Direct DOM Focus Sync
         if (typeof el.focus === 'function' && document.activeElement !== el) {
           el.focus({ preventScroll: true });
         }
-        // 2. Smooth Centering Viewport Scroll
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       }
     }
   }, [currentLevel, topActionIdx, filterIdx, roomRowIdx, roomBookingIdx, sidebarActionIdx, visibleRooms]);
 
   // ============================================================================
-  // FOOLPROOF KEYBOARD FOCUS ENGINE (Level 0 -> Level 1 -> Level 2 -> Level 3)
+  // DETERMINISTIC 2D SPATIAL ENGINE & HOTKEY DISPATCHER
   // ============================================================================
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // 1. Function Keys (Global, works everywhere)
+      // 1. Global Function Keys
       if (e.key === 'F2') {
         e.preventDefault();
         handleNewBooking();
@@ -1051,7 +1563,7 @@ export default function ReservationCalendarModule() {
         return;
       }
       if (e.key === 'F5') {
-        e.preventDefault(); // Stop native browser page refresh
+        e.preventDefault();
         handleFocusSearch();
         return;
       }
@@ -1060,9 +1572,19 @@ export default function ReservationCalendarModule() {
         handleGroupBooking();
         return;
       }
+      if (e.altKey && (e.key === 'b' || e.key === 'B')) {
+        e.preventDefault();
+        setShowBlockRoomModal(true);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        handlePrintMatrix();
+        return;
+      }
       if (e.key === 'F7') {
         e.preventDefault();
-        handleModifyBooking();
+        setShowRoomSwapModal(true);
         return;
       }
       if (e.key === 'F8') {
@@ -1070,11 +1592,46 @@ export default function ReservationCalendarModule() {
         handleCancelBooking();
         return;
       }
+      if (e.key === 'F12') {
+        e.preventDefault();
+        setShowNightAuditModal(true);
+        return;
+      }
 
-      // Close modal on Escape
+      // Close open modals / dropdowns on Escape
       if (e.key === 'Escape') {
         if (detailsModalOpen) {
           setDetailsModalOpen(false);
+          e.preventDefault();
+          return;
+        }
+        if (showWalkInModal) {
+          setShowWalkInModal(false);
+          e.preventDefault();
+          return;
+        }
+        if (showGroupModal) {
+          setShowGroupModal(false);
+          e.preventDefault();
+          return;
+        }
+        if (showBlockRoomModal) {
+          setShowBlockRoomModal(false);
+          e.preventDefault();
+          return;
+        }
+        if (showRoomSwapModal) {
+          setShowRoomSwapModal(false);
+          e.preventDefault();
+          return;
+        }
+        if (showLegendModal) {
+          setShowLegendModal(false);
+          e.preventDefault();
+          return;
+        }
+        if (showNightAuditModal) {
+          setShowNightAuditModal(false);
           e.preventDefault();
           return;
         }
@@ -1091,19 +1648,85 @@ export default function ReservationCalendarModule() {
         }
       }
 
-      // 2. TAB / Shift+TAB: Cycle cleanly between Levels (0 -> 1 -> 2 -> 3)
+      // If a modal is open, let standard dialog interaction proceed
+      if (isAnyModalOpen) return;
+
+      const isInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+
+      // 2. Tab Navigation between Linear Levels
       if (e.key === 'Tab') {
-        if (e.shiftKey) {
-          setCurrentLevel((prev) => (prev - 1 + 4) % 4);
-        } else {
-          setCurrentLevel((prev) => (prev + 1) % 4);
+        if (!isInput) {
+          e.preventDefault();
+          if (e.shiftKey) {
+            setCurrentLevel((prev) => (prev - 1 + 4) % 4);
+          } else {
+            setCurrentLevel((prev) => (prev + 1) % 4);
+          }
+          return;
+        }
+      }
+
+      // 3. Arrow Keys 2D Spatial Steering
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        if (isInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          return; // Allow text editing inside search
+        }
+
+        e.preventDefault();
+
+        if (e.key === 'ArrowUp') {
+          if (currentLevel === LEVEL_3_SIDEBAR) {
+            setSidebarActionIdx((prev) => Math.max(0, prev - 1));
+          } else if (currentLevel === LEVEL_2_GRID) {
+            if (roomRowIdx > 0) {
+              setRoomRowIdx((prev) => prev - 1);
+            } else {
+              setCurrentLevel(LEVEL_1_FILTERS);
+            }
+          } else if (currentLevel === LEVEL_1_FILTERS) {
+            setCurrentLevel(LEVEL_0_ACTIONS);
+          }
+        } else if (e.key === 'ArrowDown') {
+          if (currentLevel === LEVEL_0_ACTIONS) {
+            setCurrentLevel(LEVEL_1_FILTERS);
+          } else if (currentLevel === LEVEL_1_FILTERS) {
+            setCurrentLevel(LEVEL_2_GRID);
+          } else if (currentLevel === LEVEL_2_GRID) {
+            if (roomRowIdx < visibleRooms.length - 1) {
+              setRoomRowIdx((prev) => prev + 1);
+            }
+          } else if (currentLevel === LEVEL_3_SIDEBAR) {
+            setSidebarActionIdx((prev) => Math.min(SIDEBAR_ACTION_KEYS.length - 1, prev + 1));
+          }
+        } else if (e.key === 'ArrowLeft') {
+          if (currentLevel === LEVEL_0_ACTIONS) {
+            setTopActionIdx((prev) => (prev - 1 + TOP_ACTION_KEYS.length) % TOP_ACTION_KEYS.length);
+          } else if (currentLevel === LEVEL_1_FILTERS) {
+            setFilterIdx((prev) => (prev - 1 + FILTER_KEYS.length) % FILTER_KEYS.length);
+          } else if (currentLevel === LEVEL_2_GRID) {
+            setRoomBookingIdx((prev) => Math.max(0, prev - 1));
+          } else if (currentLevel === LEVEL_3_SIDEBAR) {
+            setCurrentLevel(LEVEL_2_GRID);
+          }
+        } else if (e.key === 'ArrowRight') {
+          if (currentLevel === LEVEL_0_ACTIONS) {
+            setTopActionIdx((prev) => (prev + 1) % TOP_ACTION_KEYS.length);
+          } else if (currentLevel === LEVEL_1_FILTERS) {
+            setFilterIdx((prev) => (prev + 1) % FILTER_KEYS.length);
+          } else if (currentLevel === LEVEL_2_GRID) {
+            const activeRoom = visibleRooms[roomRowIdx];
+            if (activeRoom && activeRoom.bookings.length > 0 && roomBookingIdx < activeRoom.bookings.length - 1) {
+              setRoomBookingIdx((prev) => prev + 1);
+            } else {
+              setCurrentLevel(LEVEL_3_SIDEBAR);
+            }
+          }
         }
         return;
       }
 
-      // 3. ENTER KEY: Trigger focused action or inspect selected booking block
+      // 4. Enter Key Execution
       if (e.key === 'Enter') {
-        const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
         if (!isInput) {
           e.preventDefault();
           if (currentLevel === LEVEL_0_ACTIONS) {
@@ -1124,7 +1747,7 @@ export default function ReservationCalendarModule() {
           } else if (currentLevel === LEVEL_3_SIDEBAR) {
             const actionKey = SIDEBAR_ACTION_KEYS[sidebarActionIdx];
             if (actionKey === 'view-details') handleViewDetails();
-            else if (actionKey === 'modify') handleModifyBooking();
+            else if (actionKey === 'modify') setShowRoomSwapModal(true);
             else if (actionKey === 'cancel') handleCancelBooking();
           }
         }
@@ -1141,7 +1764,14 @@ export default function ReservationCalendarModule() {
     roomBookingIdx,
     sidebarActionIdx,
     visibleRooms,
+    isAnyModalOpen,
     detailsModalOpen,
+    showWalkInModal,
+    showGroupModal,
+    showBlockRoomModal,
+    showRoomSwapModal,
+    showLegendModal,
+    showNightAuditModal,
     showMoreActions,
     handleNewBooking,
     handleCorporateBooking,
@@ -1151,6 +1781,7 @@ export default function ReservationCalendarModule() {
     handleModifyBooking,
     handleCancelBooking,
     handleViewDetails,
+    handlePrintMatrix,
     triggerNotice
   ]);
 
@@ -1168,22 +1799,24 @@ export default function ReservationCalendarModule() {
   };
 
   return (
-    <div ref={containerRef} className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f1f5f9] p-3 gap-2.5 font-sans text-slate-800">
+    <div
+      ref={containerRef}
+      className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f8fafc] p-3 gap-2 font-sans text-slate-800 select-none"
+    >
       {/* Toast Notification Banner */}
       {actionNotice && (
-        <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>{actionNotice}</span>
         </div>
       )}
 
       {/* =========================================================================
-       * 1. TOP HEADER & LEVEL 0 ACTION BUTTONS (overflow-visible to prevent clipping)
+       * 1. TOP HEADER & LEVEL 0 ACTIONS
        * ========================================================================= */}
       <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-visible shrink-0">
         <div>
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1 font-medium">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-0.5 font-medium">
             <span className="hover:text-slate-700 cursor-pointer">Home</span>
             <ChevronRight className="w-3 h-3 text-slate-400" />
             <span className="hover:text-slate-700 cursor-pointer">Front Desk</span>
@@ -1193,17 +1826,17 @@ export default function ReservationCalendarModule() {
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             Reservation Calendar
             <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-              Tape Chart
+              Tape Chart Matrix
             </span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            View and manage all reservations at a glance
+          <p className="text-xs text-slate-500">
+            Real-time interactive room allocation, multi-day guest tape chart & front-desk workstation
           </p>
         </div>
 
-        {/* Level 0: Top Action Buttons */}
+        {/* Level 0: Top Action Strip */}
         <div className="flex items-center gap-2 relative overflow-visible select-none">
-          {/* 1. Primary Individual Booking (F2) */}
+          {/* 1. New Booking (F2) */}
           <button
             type="button"
             data-nav-id="top-action-new-booking"
@@ -1217,21 +1850,21 @@ export default function ReservationCalendarModule() {
               setCurrentLevel(LEVEL_0_ACTIONS);
               setTopActionIdx(0);
             }}
-            className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer ring-2 ring-blue-600/20 ${getFocusRing(
+            className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer ring-2 ring-blue-600/20 ${getFocusRing(
               LEVEL_0_ACTIONS,
               'new-booking'
             )}`}
             title="Create New Reservation Wizard (F2)"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Booking</span>
+            <span>+ New Booking</span>
             <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
               F2
             </kbd>
             {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
           </button>
 
-          {/* 2. Corporate B2B Booking (Alt+C) - Now directly beside New Booking */}
+          {/* 2. Corporate Booking (Alt+C) */}
           <button
             type="button"
             data-nav-id="top-action-corporate-booking"
@@ -1259,7 +1892,7 @@ export default function ReservationCalendarModule() {
             {isItemFocused(LEVEL_0_ACTIONS, 'corporate-booking') && <FocusBadge />}
           </button>
 
-          {/* 3. Walk-in Booking (F4) */}
+          {/* 3. Walk-in (F4) */}
           <button
             type="button"
             data-nav-id="top-action-walkin"
@@ -1273,7 +1906,7 @@ export default function ReservationCalendarModule() {
               setCurrentLevel(LEVEL_0_ACTIONS);
               setTopActionIdx(2);
             }}
-            className={`bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${getFocusRing(
+            className={`bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-xs ${getFocusRing(
               LEVEL_0_ACTIONS,
               'walkin'
             )}`}
@@ -1301,11 +1934,11 @@ export default function ReservationCalendarModule() {
               setCurrentLevel(LEVEL_0_ACTIONS);
               setTopActionIdx(3);
             }}
-            className={`bg-amber-600 hover:bg-amber-700 text-white font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${getFocusRing(
+            className={`bg-amber-600 hover:bg-amber-700 text-white font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-xs ${getFocusRing(
               LEVEL_0_ACTIONS,
               'group-booking'
             )}`}
-            title="Group / Tour Operator Booking (F6)"
+            title="Group & Delegation Allocation (F6)"
           >
             <Users className="w-3.5 h-3.5" />
             <span>Group Booking</span>
@@ -1315,8 +1948,8 @@ export default function ReservationCalendarModule() {
             {isItemFocused(LEVEL_0_ACTIONS, 'group-booking') && <FocusBadge />}
           </button>
 
-          {/* 5. More Actions Dropdown */}
-          <div className="relative">
+          {/* 5. More Actions ⌵ Interactive Dropdown */}
+          <div ref={moreActionsRef} className="relative overflow-visible">
             <button
               type="button"
               data-nav-id="top-action-more-actions"
@@ -1330,49 +1963,123 @@ export default function ReservationCalendarModule() {
                 setCurrentLevel(LEVEL_0_ACTIONS);
                 setTopActionIdx(4);
               }}
-              className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${getFocusRing(
+              className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${getFocusRing(
                 LEVEL_0_ACTIONS,
                 'more-actions'
               )}`}
             >
               <span>More Actions</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-500 transition-transform ${showMoreActions ? 'rotate-180' : ''}`}
+              />
               {isItemFocused(LEVEL_0_ACTIONS, 'more-actions') && <FocusBadge label="OPEN ▾" />}
             </button>
 
             {showMoreActions && (
-              <div className="absolute right-0 mt-1 w-48 bg-white border border-slate-200 rounded-lg shadow-lg z-50 py-1 text-xs">
-                <button
-                  onClick={() => {
-                    triggerNotice('Printing Tape Chart View...');
-                    setShowMoreActions(false);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                >
-                  <Printer className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Print Tape Chart</span>
-                </button>
-                <button
-                  onClick={() => {
-                    triggerNotice('Exporting to Excel (CSV)...');
-                    setShowMoreActions(false);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Export Spreadsheet</span>
-                </button>
-                <div className="border-t border-slate-100 my-1" />
-                <button
-                  onClick={() => {
-                    triggerNotice('Running Room Turnover Matrix...');
-                    setShowMoreActions(false);
-                  }}
-                  className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                >
-                  <Layers className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Turnover Matrix</span>
-                </button>
+              <div className="absolute right-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in slide-in-from-top-1 duration-150 divide-y divide-slate-100">
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Room & Maintenance Actions
+                </div>
+                <div className="py-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      setShowBlockRoomModal(true);
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Ban className="w-3.5 h-3.5 text-purple-600" />
+                      <span>Block Room for Maintenance</span>
+                    </div>
+                    <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
+                      Alt+B
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      setShowRoomSwapModal(true);
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Room Swap / Transfer</span>
+                    </div>
+                    <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
+                      F7
+                    </kbd>
+                  </button>
+                </div>
+
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Reports & Audits
+                </div>
+                <div className="py-1">
+                  <button
+                    type="button"
+                    onClick={handlePrintMatrix}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Print Tape Chart Matrix</span>
+                    </div>
+                    <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
+                      Ctrl+P
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportCSV}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Download className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Export Calendar (CSV)</span>
+                    </div>
+                    <span className="text-[10px] text-slate-400">Excel / Sheets</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      setShowLegendModal(true);
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Layers className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Tape Chart Legend & Guide</span>
+                    </div>
+                    <span className="text-[10px] text-slate-400">7 States</span>
+                  </button>
+                </div>
+
+                <div className="py-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMoreActions(false);
+                      setShowNightAuditModal(true);
+                    }}
+                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center justify-between text-amber-900 font-semibold cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Moon className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Run Night Audit</span>
+                    </div>
+                    <kbd className="bg-amber-100 border border-amber-300 text-[10px] px-1 py-0.2 rounded font-mono text-amber-800">
+                      F12
+                    </kbd>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1380,13 +2087,15 @@ export default function ReservationCalendarModule() {
       </div>
 
       {/* =========================================================================
-       * 2. LEVEL 1: FILTERS & STATUS LEGEND BAR (overflow-visible)
+       * 2. LEVEL 1: FILTERS & LEGEND BAR
        * ========================================================================= */}
-      <div data-form-container="true" className="bg-white border border-slate-200/90 rounded-xl p-2.5 shadow-2xs space-y-2 overflow-visible shrink-0">
-        {/* Row 1: Filters & Search */}
+      <div
+        data-form-container="true"
+        className="bg-white border border-slate-200/90 rounded-xl p-2.5 shadow-2xs space-y-2 overflow-visible shrink-0"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 overflow-visible">
           <div className="flex flex-wrap items-center gap-2.5 overflow-visible">
-            {/* Date Range Dual Input */}
+            {/* Date Range Chip */}
             <div
               data-nav-id="filter-date-range"
               tabIndex={0}
@@ -1410,7 +2119,7 @@ export default function ReservationCalendarModule() {
               {isItemFocused(LEVEL_1_FILTERS, 'date-range') && <FocusBadge label="DATE" />}
             </div>
 
-            {/* View By */}
+            {/* View By MoliaanSelect */}
             <div className="relative overflow-visible">
               <MoliaanSelect
                 value={viewBy}
@@ -1420,18 +2129,18 @@ export default function ReservationCalendarModule() {
                   setFilterIdx(1);
                 }}
                 options={[
-                  { value: 'Room Wise', label: 'View By: Room Wise' },
-                  { value: 'Category Wise', label: 'View By: Category Wise' },
-                  { value: 'Floor Wise', label: 'View By: Floor Wise' },
+                  { value: 'Room Wise', label: 'View: Room Wise' },
+                  { value: 'Category Wise', label: 'View: Category Wise' },
+                  { value: 'Floor Wise', label: 'View: Floor Wise' }
                 ]}
                 size="sm"
-                className="w-44"
+                className="w-40"
                 buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'view-by')}
               />
               {isItemFocused(LEVEL_1_FILTERS, 'view-by') && <FocusBadge label="SELECT" />}
             </div>
 
-            {/* Floor Filter */}
+            {/* Floor Filter MoliaanSelect */}
             <div className="relative overflow-visible">
               <MoliaanSelect
                 value={floorFilter}
@@ -1442,18 +2151,18 @@ export default function ReservationCalendarModule() {
                 }}
                 options={[
                   { value: 'All Floors', label: 'Floor: All Floors' },
-                  { value: 'Ground Floor', label: 'Floor: Ground Floor' },
-                  { value: 'First Floor', label: 'Floor: First Floor' },
-                  { value: 'Second Floor', label: 'Floor: Second Floor' },
+                  { value: 'Ground Floor', label: 'Floor: Ground' },
+                  { value: 'First Floor', label: 'Floor: First' },
+                  { value: 'Second Floor', label: 'Floor: Second' }
                 ]}
                 size="sm"
-                className="w-40"
+                className="w-36"
                 buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'floor')}
               />
               {isItemFocused(LEVEL_1_FILTERS, 'floor') && <FocusBadge label="FLOOR" />}
             </div>
 
-            {/* Room Type Filter */}
+            {/* Room Type Filter MoliaanSelect */}
             <div className="relative overflow-visible">
               <MoliaanSelect
                 value={typeFilter}
@@ -1463,21 +2172,21 @@ export default function ReservationCalendarModule() {
                   setFilterIdx(3);
                 }}
                 options={[
-                  { value: 'All Types', label: 'Room Type: All Types' },
+                  { value: 'All Types', label: 'Type: All Types' },
                   { value: 'Deluxe', label: 'Deluxe' },
                   { value: 'Executive', label: 'Executive' },
                   { value: 'Suite', label: 'Suite' },
                   { value: 'Standard', label: 'Standard' },
-                  { value: 'Family Room', label: 'Family Room' },
+                  { value: 'Family Room', label: 'Family Room' }
                 ]}
                 size="sm"
-                className="w-44"
+                className="w-38"
                 buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'type')}
               />
               {isItemFocused(LEVEL_1_FILTERS, 'type') && <FocusBadge label="TYPE" />}
             </div>
 
-            {/* Status Filter */}
+            {/* Status Filter MoliaanSelect */}
             <div className="relative overflow-visible">
               <MoliaanSelect
                 value={statusFilter}
@@ -1494,10 +2203,10 @@ export default function ReservationCalendarModule() {
                   'Reserved',
                   'Blocked',
                   'Maintenance',
-                  'Tentative',
+                  'Tentative'
                 ]}
                 size="sm"
-                className="w-40"
+                className="w-36"
                 buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'status')}
               />
               {isItemFocused(LEVEL_1_FILTERS, 'status') && <FocusBadge label="STATUS" />}
@@ -1505,14 +2214,14 @@ export default function ReservationCalendarModule() {
           </div>
 
           {/* Search Input with F5 badge */}
-          <div className="relative w-full sm:w-72 overflow-visible">
+          <div className="relative w-full sm:w-64 overflow-visible">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
             <input
               ref={searchInputRef}
               data-nav-id="filter-search"
               tabIndex={0}
               type="text"
-              placeholder="Search guest / booking no. (F5)"
+              placeholder="Search guest / booking # (F5)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => {
@@ -1531,13 +2240,10 @@ export default function ReservationCalendarModule() {
           </div>
         </div>
 
-        {/* Row 2: Legend & Navigation Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100 text-xs">
-          {/* Status Color Pills */}
+        {/* Row 2: Legend Pills & Step Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mr-1">
-              Legend:
-            </span>
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mr-1">Legend:</span>
             {Object.entries(STATUS_CONFIG).map(([key, config]) => (
               <div
                 key={key}
@@ -1547,6 +2253,7 @@ export default function ReservationCalendarModule() {
                 } ${config.pillText} border ${config.pillBorder} ${
                   statusFilter === key ? 'ring-2 ring-blue-600 ring-offset-1' : ''
                 }`}
+                title={config.description}
               >
                 <span className={`w-2 h-2 rounded-full ${config.bg}`} />
                 <span>{config.label}</span>
@@ -1554,27 +2261,29 @@ export default function ReservationCalendarModule() {
             ))}
           </div>
 
-          {/* Date Step Controls (Today, <, >) */}
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => {
                 setDateRange({ start: '18-09-2026 Thu', end: '25-09-2026 Fri' });
                 triggerNotice('Reset calendar view to Today (18 Sep 2026)');
               }}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-md font-semibold border border-slate-200 transition-colors"
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-md font-semibold border border-slate-200 transition-colors cursor-pointer"
             >
               Today
             </button>
             <button
+              type="button"
               onClick={() => triggerNotice('Stepped backward 7 days')}
-              className="p-1 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 transition-colors"
+              className="p-1 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 transition-colors cursor-pointer"
               title="Previous Week"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={() => triggerNotice('Stepped forward 7 days')}
-              className="p-1 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 transition-colors"
+              className="p-1 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 transition-colors cursor-pointer"
               title="Next Week"
             >
               <ChevronRight className="w-4 h-4" />
@@ -1584,14 +2293,14 @@ export default function ReservationCalendarModule() {
       </div>
 
       {/* =========================================================================
-       * 3. LEVEL 2: TIMELINE GANTT GRID & LEVEL 3: SIDEBAR (overflow-visible)
+       * 3. LEVEL 2: TIMELINE GANTT GRID & LEVEL 3: SIDEBAR
        * ========================================================================= */}
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch overflow-hidden">
         {/* Left Column (xl:col-span-9): Timeline Gantt Grid (Level 2) */}
         <div className="xl:col-span-9 h-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
           <div className="flex-1 overflow-x-auto overflow-y-auto min-w-[760px] py-1 px-0.5">
             {/* Grid Header Row */}
-            <div className="grid grid-cols-12 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 select-none">
+            <div className="grid grid-cols-12 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
               <div className="col-span-4 grid grid-cols-8 border-r border-slate-200">
                 <div className="col-span-4 px-3 py-2.5 font-bold text-slate-700">Room</div>
                 <div className="col-span-3 px-2 py-2.5 font-bold text-slate-700">Type</div>
@@ -1609,8 +2318,14 @@ export default function ReservationCalendarModule() {
                         : 'text-slate-700 font-medium hover:bg-slate-100/70'
                     }`}
                   >
-                    <div className="text-[11px] leading-tight font-extrabold">{d.day} {d.month}</div>
-                    <div className={`text-[10px] uppercase tracking-wider ${d.isToday ? 'text-blue-100' : 'text-slate-500'}`}>
+                    <div className="text-[11px] leading-tight font-extrabold">
+                      {d.day} {d.month}
+                    </div>
+                    <div
+                      className={`text-[10px] uppercase tracking-wider ${
+                        d.isToday ? 'text-blue-100' : 'text-slate-500'
+                      }`}
+                    >
                       {d.weekday}
                     </div>
                   </div>
@@ -1618,11 +2333,11 @@ export default function ReservationCalendarModule() {
               </div>
             </div>
 
-            {/* Floor Sections & Room Rows */}
+            {/* Room Rows & Timeline Canvas */}
             <div className="divide-y divide-slate-200">
               {visibleRooms.length === 0 ? (
                 <div className="p-8 text-center text-slate-500 text-xs">
-                  No rooms or reservations match the selected filters.
+                  No rooms or reservations match the active filters.
                 </div>
               ) : (
                 visibleRooms.map((room, roomIdx) => {
@@ -1645,7 +2360,7 @@ export default function ReservationCalendarModule() {
                       }}
                       className={`grid grid-cols-12 min-h-[46px] transition-colors relative ${
                         isCurrentRow
-                          ? 'border-l-4 border-l-blue-600 bg-blue-50/80 shadow-xs z-20'
+                          ? 'border-l-4 border-l-blue-600 bg-blue-50/80 shadow-xs z-10'
                           : isRowSelected
                           ? 'bg-blue-50/50 border-l-4 border-l-blue-400'
                           : 'hover:bg-slate-50/50'
@@ -1683,26 +2398,22 @@ export default function ReservationCalendarModule() {
 
                       {/* Timeline Canvas (8 cols = 8 dates) */}
                       <div className="col-span-8 relative grid grid-cols-8 divide-x divide-slate-100 items-center p-1 overflow-visible">
-                        {/* Background date cells */}
                         {DATES.map((d) => (
                           <div
                             key={d.id}
-                            className={`h-full min-h-[38px] ${
-                              d.isToday ? 'bg-blue-50/20' : ''
-                            }`}
+                            className={`h-full min-h-[38px] ${d.isToday ? 'bg-blue-50/20' : ''}`}
                           />
                         ))}
 
                         {/* Booking Bars */}
                         <div className="absolute inset-x-1 inset-y-1 grid grid-cols-8 gap-1 items-center pointer-events-none overflow-visible">
                           {room.bookings.map((b, bIdx) => {
-                            const isThisBookingActive =
-                              isCurrentRow && roomBookingIdx === bIdx;
+                            const isThisBookingActive = isCurrentRow && roomBookingIdx === bIdx;
                             const isSelectedInSidebar = selectedBookingId === b.id;
                             const config = STATUS_CONFIG[b.status] || STATUS_CONFIG.Confirmed;
 
-                            const colStart = b.startDay + 1;
-                            const colSpan = Math.min(b.span, 8 - b.startDay);
+                            const colStart = Math.max(1, Math.min(8, (b.startDay ?? 0) + 1));
+                            const colSpan = Math.max(1, Math.min(8 - (b.startDay ?? 0), b.span ?? 2));
 
                             return (
                               <div
@@ -1751,7 +2462,7 @@ export default function ReservationCalendarModule() {
                                   </span>
                                 </div>
                                 <span className="text-[10px] font-mono bg-black/20 px-1 rounded opacity-90 hidden md:inline">
-                                  {b.bookingNo}
+                                  {b.bookingNo || b.id}
                                 </span>
                                 {isThisBookingActive && <FocusBadge label="ENTER ↵" />}
                               </div>
@@ -1775,14 +2486,16 @@ export default function ReservationCalendarModule() {
               <span className="text-xs font-bold text-slate-800">September 2026</span>
               <div className="flex items-center gap-1">
                 <button
+                  type="button"
                   onClick={() => triggerNotice('Previous month')}
-                  className="p-1 hover:bg-slate-100 rounded text-slate-600"
+                  className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => triggerNotice('Next month')}
-                  className="p-1 hover:bg-slate-100 rounded text-slate-600"
+                  className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -1828,14 +2541,13 @@ export default function ReservationCalendarModule() {
 
           {/* Selected Reservation Details Card */}
           <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-2xs space-y-3 overflow-y-auto flex-1 min-h-0">
-            {/* Card Header & Status Badges */}
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div>
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
                   Selected Reservation
                 </span>
                 <span className="text-xs font-black text-slate-900 font-mono">
-                  {selectedBooking ? selectedBooking.bookingNo : 'None Selected'}
+                  {selectedBooking ? selectedBooking.bookingNo || selectedBooking.id : 'None Selected'}
                 </span>
               </div>
 
@@ -1878,21 +2590,25 @@ export default function ReservationCalendarModule() {
                 </div>
 
                 {/* Stay & Room Details */}
-                <div className="space-y-2 text-xs divide-y divide-slate-100">
+                <div className="space-y-1.5 text-xs divide-y divide-slate-100">
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">Room Category</span>
                     <span className="font-semibold text-slate-800">{selectedBooking.roomType}</span>
                   </div>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">Check-in Date</span>
-                    <span className="font-semibold text-slate-800">{selectedBooking.checkIn}</span>
+                    <span className="font-semibold text-slate-800">
+                      {selectedBooking.checkIn || selectedBooking.checkInDate}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-slate-500">Check-out Date</span>
-                    <span className="font-semibold text-slate-800">{selectedBooking.checkOut}</span>
+                    <span className="font-semibold text-slate-800">
+                      {selectedBooking.checkOut || selectedBooking.checkOutDate}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500">Duration & Occupancy</span>
+                    <span className="text-slate-500">Duration & Pax</span>
                     <span className="font-semibold text-slate-800">
                       {selectedBooking.nights} Nights · {selectedBooking.adults}A, {selectedBooking.children}C
                     </span>
@@ -1900,31 +2616,31 @@ export default function ReservationCalendarModule() {
                 </div>
 
                 {/* Financial Summary */}
-                <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-3 space-y-1.5 text-xs">
+                <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-2.5 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between text-slate-600">
                     <span>Total Amount</span>
                     <span className="font-bold text-slate-900">
-                      ₹ {selectedBooking.totalAmount.toLocaleString('en-IN')}
+                      ₹ {Number(selectedBooking.totalAmount).toLocaleString('en-IN')}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-slate-600">
                     <span>Advance Paid</span>
                     <span className="font-semibold text-emerald-700">
-                      - ₹ {selectedBooking.advancePaid.toLocaleString('en-IN')}
+                      - ₹ {Number(selectedBooking.advancePaid).toLocaleString('en-IN')}
                     </span>
                   </div>
-                  <div className="border-t border-slate-200 pt-1.5 flex items-center justify-between">
+                  <div className="border-t border-slate-200 pt-1 flex items-center justify-between">
                     <span className="font-bold text-slate-900">Balance Due</span>
                     <span className="text-sm font-black text-slate-950">
-                      ₹ {selectedBooking.balance.toLocaleString('en-IN')}
+                      ₹ {Number(selectedBooking.balance).toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
 
-                {/* Level 3: Action Buttons (overflow-visible) */}
+                {/* Level 3: Action Buttons */}
                 <div className="space-y-2 pt-1 overflow-visible">
-                  {/* View Details Enter */}
                   <button
+                    type="button"
                     data-nav-id="sidebar-action-view-details"
                     tabIndex={0}
                     onClick={handleViewDetails}
@@ -1936,24 +2652,24 @@ export default function ReservationCalendarModule() {
                       setCurrentLevel(LEVEL_3_SIDEBAR);
                       setSidebarActionIdx(0);
                     }}
-                    className={`bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg w-full flex items-center justify-center text-xs shadow-sm gap-2 ${getFocusRing(
+                    className={`bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg w-full flex items-center justify-center text-xs shadow-xs gap-2 cursor-pointer ${getFocusRing(
                       LEVEL_3_SIDEBAR,
                       'view-details'
                     )}`}
                   >
-                    <span>View Details</span>
+                    <span>View Folio Details</span>
                     <kbd className="text-[10px] bg-blue-700 px-1.5 py-0.5 rounded text-blue-100 font-mono">
                       Enter
                     </kbd>
                     {isItemFocused(LEVEL_3_SIDEBAR, 'view-details') && <FocusBadge />}
                   </button>
 
-                  {/* Modify (F7) & Cancel (F8) */}
                   <div className="grid grid-cols-2 gap-2 overflow-visible">
                     <button
+                      type="button"
                       data-nav-id="sidebar-action-modify"
                       tabIndex={0}
-                      onClick={handleModifyBooking}
+                      onClick={() => setShowRoomSwapModal(true)}
                       onFocus={() => {
                         setCurrentLevel(LEVEL_3_SIDEBAR);
                         setSidebarActionIdx(1);
@@ -1962,18 +2678,19 @@ export default function ReservationCalendarModule() {
                         setCurrentLevel(LEVEL_3_SIDEBAR);
                         setSidebarActionIdx(1);
                       }}
-                      className={`bg-white border border-blue-400 text-blue-700 hover:bg-blue-50 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs ${getFocusRing(
+                      className={`bg-white border border-blue-400 text-blue-700 hover:bg-blue-50 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${getFocusRing(
                         LEVEL_3_SIDEBAR,
                         'modify'
                       )}`}
                     >
-                      <Edit className="w-3 h-3" />
-                      <span>Modify</span>
+                      <ArrowRightLeft className="w-3 h-3" />
+                      <span>Shift Room</span>
                       <kbd className="text-[9px] bg-blue-100 px-1 rounded text-blue-800 font-mono">F7</kbd>
                       {isItemFocused(LEVEL_3_SIDEBAR, 'modify') && <FocusBadge label="F7" />}
                     </button>
 
                     <button
+                      type="button"
                       data-nav-id="sidebar-action-cancel"
                       tabIndex={0}
                       onClick={handleCancelBooking}
@@ -1985,7 +2702,7 @@ export default function ReservationCalendarModule() {
                         setCurrentLevel(LEVEL_3_SIDEBAR);
                         setSidebarActionIdx(2);
                       }}
-                      className={`bg-white border border-rose-400 text-rose-700 hover:bg-rose-50 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs ${getFocusRing(
+                      className={`bg-white border border-rose-400 text-rose-700 hover:bg-rose-50 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${getFocusRing(
                         LEVEL_3_SIDEBAR,
                         'cancel'
                       )}`}
@@ -2000,7 +2717,7 @@ export default function ReservationCalendarModule() {
               </>
             ) : (
               <div className="p-4 text-center text-xs text-slate-500">
-                Click any reservation bar to inspect details.
+                Click or navigate to any booking bar to inspect details.
               </div>
             )}
           </div>
@@ -2008,7 +2725,7 @@ export default function ReservationCalendarModule() {
       </div>
 
       {/* =========================================================================
-       * 4. FOOTER SHORTCUT HINT RIBBON (Linear Navigation Guide)
+       * 4. FOOTER LINEAR SHORTCUT RIBBON
        * ========================================================================= */}
       <div className="bg-slate-900 text-slate-200 rounded-xl px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border border-slate-800 shadow-md shrink-0">
         <div className="flex items-center gap-2">
@@ -2017,7 +2734,7 @@ export default function ReservationCalendarModule() {
             Linear Focus Engine:
           </span>
           <span className="text-slate-300">
-            Current: <strong className="text-blue-400 font-mono uppercase">{LEVEL_NAMES[currentLevel]}</strong>
+            Active Layer: <strong className="text-blue-400 font-mono uppercase">{LEVEL_NAMES[currentLevel]}</strong>
           </span>
         </div>
 
@@ -2026,25 +2743,25 @@ export default function ReservationCalendarModule() {
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
               ↑ ↓
             </kbd>{' '}
-            Top-to-Bottom Levels
+            Levels/Rows
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
               ← →
             </kbd>{' '}
-            Horizontal Controls/Bookings
+            Bookings/Pills
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
               Tab
             </kbd>{' '}
-            Cycle Levels
+            Cycle Layers
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
               Enter
             </kbd>{' '}
-            Folio Details
+            Folio
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
@@ -2072,21 +2789,27 @@ export default function ReservationCalendarModule() {
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F5
+              Alt+B
             </kbd>{' '}
-            Search
+            Block
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
               F7
             </kbd>{' '}
-            Modify
+            Swap
           </span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F8
+              Ctrl+P
             </kbd>{' '}
-            Cancel
+            Print
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
+              F12
+            </kbd>{' '}
+            Night Audit
           </span>
         </div>
       </div>
@@ -2097,13 +2820,12 @@ export default function ReservationCalendarModule() {
       {detailsModalOpen && selectedBooking && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden">
-            {/* Modal Header */}
             <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <FileText className="w-5 h-5 text-blue-400" />
                 <div>
                   <h3 className="text-base font-bold tracking-tight">
-                    Reservation Folio: {selectedBooking.bookingNo}
+                    Reservation Folio: {selectedBooking.bookingNo || selectedBooking.id}
                   </h3>
                   <p className="text-xs text-slate-400">
                     Room {selectedBooking.roomNo} ({selectedBooking.roomType}) · {selectedBooking.guestName}
@@ -2111,21 +2833,19 @@ export default function ReservationCalendarModule() {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setDetailsModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="p-5 space-y-4 text-xs text-slate-700">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Status</span>
-                  <span className="font-bold text-slate-900 text-xs">
-                    {selectedBooking.status}
-                  </span>
+                  <span className="font-bold text-slate-900 text-xs">{selectedBooking.status}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Source</span>
@@ -2133,25 +2853,36 @@ export default function ReservationCalendarModule() {
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-in</span>
-                  <span className="font-bold text-slate-900 text-xs">{selectedBooking.checkIn}</span>
+                  <span className="font-bold text-slate-900 text-xs">
+                    {selectedBooking.checkIn || selectedBooking.checkInDate}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-out</span>
-                  <span className="font-bold text-slate-900 text-xs">{selectedBooking.checkOut}</span>
+                  <span className="font-bold text-slate-900 text-xs">
+                    {selectedBooking.checkOut || selectedBooking.checkOutDate}
+                  </span>
                 </div>
               </div>
 
-              {/* Guest & Billing Columns */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
                   <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide border-b border-slate-100 pb-1.5">
                     Guest Information
                   </h4>
                   <div className="space-y-1">
-                    <p><strong>Primary Guest:</strong> {selectedBooking.guestName}</p>
-                    <p><strong>Phone:</strong> {selectedBooking.phone}</p>
-                    <p><strong>Email:</strong> {selectedBooking.email}</p>
-                    <p><strong>Occupants:</strong> {selectedBooking.adults} Adults, {selectedBooking.children} Children</p>
+                    <p>
+                      <strong>Primary Guest:</strong> {selectedBooking.guestName}
+                    </p>
+                    <p>
+                      <strong>Phone:</strong> {selectedBooking.phone}
+                    </p>
+                    <p>
+                      <strong>Email:</strong> {selectedBooking.email}
+                    </p>
+                    <p>
+                      <strong>Occupancy:</strong> {selectedBooking.adults} Adults, {selectedBooking.children} Children
+                    </p>
                   </div>
                 </div>
 
@@ -2162,42 +2893,681 @@ export default function ReservationCalendarModule() {
                   <div className="space-y-1">
                     <p className="flex justify-between">
                       <span>Room Tariff Total:</span>
-                      <strong>₹ {selectedBooking.totalAmount.toLocaleString('en-IN')}</strong>
+                      <strong>₹ {Number(selectedBooking.totalAmount).toLocaleString('en-IN')}</strong>
                     </p>
                     <p className="flex justify-between text-emerald-700">
                       <span>Advance Received:</span>
-                      <strong>- ₹ {selectedBooking.advancePaid.toLocaleString('en-IN')}</strong>
+                      <strong>- ₹ {Number(selectedBooking.advancePaid).toLocaleString('en-IN')}</strong>
                     </p>
                     <div className="border-t border-slate-200 pt-1 flex justify-between text-sm font-black text-slate-900">
                       <span>Outstanding Balance:</span>
-                      <span>₹ {selectedBooking.balance.toLocaleString('en-IN')}</span>
+                      <span>₹ {Number(selectedBooking.balance).toLocaleString('en-IN')}</span>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Modal Footer */}
             <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
               <span className="text-xs text-slate-500">
                 Press <kbd className="bg-slate-200 px-1 rounded text-slate-700 font-mono">Esc</kbd> to close
               </span>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     triggerNotice(`Printing Folio ${selectedBooking.bookingNo}...`);
                     setDetailsModalOpen(false);
                   }}
-                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5"
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Folio</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setDetailsModalOpen(false)}
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-xs shadow-sm"
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-xs shadow-xs cursor-pointer"
                 >
                   Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 6. WALK-IN QUICK ENTRY MODAL (F4)
+       * ========================================================================= */}
+      {showWalkInModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div className="bg-emerald-700 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5 text-emerald-200" />
+                <div>
+                  <h3 className="text-base font-bold">Quick Walk-In Entry (F4)</h3>
+                  <p className="text-xs text-emerald-100">Check-in on-the-spot guest and assign room</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWalkInModal(false)}
+                className="p-1 rounded-lg hover:bg-emerald-800 text-emerald-200 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Guest Full Name *</label>
+                  <input
+                    type="text"
+                    value={walkInForm.guestName}
+                    onChange={(e) => setWalkInForm({ ...walkInForm, guestName: e.target.value })}
+                    placeholder="e.g. Rajat Sharma"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Mobile Phone *</label>
+                  <input
+                    type="text"
+                    value={walkInForm.phone}
+                    onChange={(e) => setWalkInForm({ ...walkInForm, phone: e.target.value })}
+                    placeholder="+91 98765 43210"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Assign Room</label>
+                  <MoliaanSelect
+                    value={walkInForm.roomNo}
+                    onChange={(val) => setWalkInForm({ ...walkInForm, roomNo: val })}
+                    options={HOTEL_ROOMS_CATALOG.map((r) => ({
+                      value: r.roomNo,
+                      label: `${r.roomNo} - ${r.type} (₹${r.defaultRate})`
+                    }))}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Duration (Nights)</label>
+                  <MoliaanSelect
+                    value={String(walkInForm.nights)}
+                    onChange={(val) => setWalkInForm({ ...walkInForm, nights: Number(val) })}
+                    options={[
+                      { value: '1', label: '1 Night' },
+                      { value: '2', label: '2 Nights' },
+                      { value: '3', label: '3 Nights' },
+                      { value: '4', label: '4 Nights' },
+                      { value: '5', label: '5 Nights' }
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tariff per Night (₹)</label>
+                  <input
+                    type="number"
+                    value={walkInForm.tariffPerNight}
+                    onChange={(e) =>
+                      setWalkInForm({ ...walkInForm, tariffPerNight: Number(e.target.value) })
+                    }
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Advance Deposit (₹)</label>
+                  <input
+                    type="number"
+                    value={walkInForm.advancePaid}
+                    onChange={(e) =>
+                      setWalkInForm({ ...walkInForm, advancePaid: Number(e.target.value) })
+                    }
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Payment Mode</label>
+                <MoliaanSelect
+                  value={walkInForm.paymentMode}
+                  onChange={(val) => setWalkInForm({ ...walkInForm, paymentMode: val })}
+                  options={['UPI / QR', 'Cash', 'Credit Card', 'Debit Card', 'Bank Transfer']}
+                  className="w-full"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+              <span className="text-xs text-slate-500">Press Esc to cancel</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowWalkInModal(false)}
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmWalkIn}
+                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  Confirm & Check-in
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 7. GROUP BOOKING ALLOCATION MODAL (F6)
+       * ========================================================================= */}
+      {showGroupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div className="bg-amber-600 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5 text-amber-200" />
+                <div>
+                  <h3 className="text-base font-bold">Group Booking Allocation (F6)</h3>
+                  <p className="text-xs text-amber-100">Block multiple rooms for delegations & tour parties</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGroupModal(false)}
+                className="p-1 rounded-lg hover:bg-amber-700 text-amber-200 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Group / Event Name *</label>
+                  <input
+                    type="text"
+                    value={groupForm.groupName}
+                    onChange={(e) => setGroupForm({ ...groupForm, groupName: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-amber-600"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tour Leader / Organizer</label>
+                  <input
+                    type="text"
+                    value={groupForm.leaderName}
+                    onChange={(e) => setGroupForm({ ...groupForm, leaderName: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-amber-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Target Floor</label>
+                  <MoliaanSelect
+                    value={groupForm.floor}
+                    onChange={(val) => setGroupForm({ ...groupForm, floor: val })}
+                    options={['All Floors', 'Ground Floor', 'First Floor', 'Second Floor']}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Room Category</label>
+                  <MoliaanSelect
+                    value={groupForm.roomType}
+                    onChange={(val) => setGroupForm({ ...groupForm, roomType: val })}
+                    options={['All Types', 'Deluxe', 'Executive', 'Suite', 'Standard', 'Family Room']}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Rooms Count</label>
+                  <MoliaanSelect
+                    value={String(groupForm.roomCount)}
+                    onChange={(val) => setGroupForm({ ...groupForm, roomCount: Number(val) })}
+                    options={[
+                      { value: '2', label: '2 Rooms' },
+                      { value: '3', label: '3 Rooms' },
+                      { value: '4', label: '4 Rooms' },
+                      { value: '5', label: '5 Rooms' }
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Leader Mobile Phone</label>
+                  <input
+                    type="text"
+                    value={groupForm.phone}
+                    onChange={(e) => setGroupForm({ ...groupForm, phone: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-amber-600"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Advance Deposit (₹)</label>
+                  <input
+                    type="number"
+                    value={groupForm.advancePaid}
+                    onChange={(e) => setGroupForm({ ...groupForm, advancePaid: Number(e.target.value) })}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-amber-600"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+              <span className="text-xs text-slate-500">Press Esc to cancel</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGroupModal(false)}
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmGroupBooking}
+                  className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  Allocate Group Block
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 8. BLOCK ROOM FOR MAINTENANCE MODAL (Alt+B)
+       * ========================================================================= */}
+      {showBlockRoomModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div className="bg-purple-700 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Ban className="w-5 h-5 text-purple-200" />
+                <div>
+                  <h3 className="text-base font-bold">Block Room for Maintenance (Alt+B)</h3>
+                  <p className="text-xs text-purple-200">
+                    Set room status to Maintenance (Teal) or Blocked (Purple)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBlockRoomModal(false)}
+                className="p-1 rounded-lg hover:bg-purple-800 text-purple-200 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Target Room</label>
+                  <MoliaanSelect
+                    value={blockForm.roomNo}
+                    onChange={(val) => setBlockForm({ ...blockForm, roomNo: val })}
+                    options={HOTEL_ROOMS_CATALOG.map((r) => ({
+                      value: r.roomNo,
+                      label: `${r.roomNo} - ${r.type} (${r.floorName})`
+                    }))}
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Block Status Type</label>
+                  <MoliaanSelect
+                    value={blockForm.status}
+                    onChange={(val) => setBlockForm({ ...blockForm, status: val })}
+                    options={[
+                      { value: 'Maintenance', label: 'Maintenance (Teal - Engineering)' },
+                      { value: 'Blocked', label: 'Blocked (Purple - Management)' }
+                    ]}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Maintenance Reason / Purpose</label>
+                <MoliaanSelect
+                  value={blockForm.reason}
+                  onChange={(val) => setBlockForm({ ...blockForm, reason: val })}
+                  options={[
+                    'HVAC / AC Coil Servicing',
+                    'Plumbing Overhaul & Leak Repair',
+                    'Deep Sanitization & Turndown',
+                    'Electrical & Light Fixture Repair',
+                    'Carpentry & Painting Work',
+                    'VIP General Manager Hold'
+                  ]}
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Duration (Nights)</label>
+                <MoliaanSelect
+                  value={String(blockForm.nights)}
+                  onChange={(val) => setBlockForm({ ...blockForm, nights: Number(val) })}
+                  options={[
+                    { value: '1', label: '1 Night' },
+                    { value: '2', label: '2 Nights' },
+                    { value: '3', label: '3 Nights' },
+                    { value: '4', label: '4 Nights' },
+                    { value: '7', label: '7 Nights' }
+                  ]}
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Work Order Notes</label>
+                <textarea
+                  value={blockForm.notes}
+                  onChange={(e) => setBlockForm({ ...blockForm, notes: e.target.value })}
+                  rows={2}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 text-xs focus:bg-white focus:border-purple-600"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+              <span className="text-xs text-slate-500">Press Esc to cancel</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBlockRoomModal(false)}
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmBlockRoom}
+                  className="px-4 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  Confirm Room Block
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 9. ROOM SWAP / SHIFT WIZARD (F7)
+       * ========================================================================= */}
+      {showRoomSwapModal && selectedBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden">
+            <div className="bg-blue-600 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ArrowRightLeft className="w-5 h-5 text-blue-200" />
+                <div>
+                  <h3 className="text-base font-bold">Room Swap & Guest Transfer (F7)</h3>
+                  <p className="text-xs text-blue-100">
+                    Reassign {selectedBooking.guestName} to another room
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRoomSwapModal(false)}
+                className="p-1 rounded-lg hover:bg-blue-700 text-blue-200 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Current Room</span>
+                  <span className="font-bold text-slate-900 text-sm">
+                    Room {selectedBooking.roomNo} ({selectedBooking.roomType})
+                  </span>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400" />
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Booking ID</span>
+                  <span className="font-bold text-blue-700 font-mono">
+                    {selectedBooking.bookingNo || selectedBooking.id}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Destination Room *</label>
+                <MoliaanSelect
+                  value={swapForm.targetRoomNo}
+                  onChange={(val) => setSwapForm({ ...swapForm, targetRoomNo: val })}
+                  options={HOTEL_ROOMS_CATALOG.filter((r) => r.roomNo !== selectedBooking.roomNo).map(
+                    (r) => ({
+                      value: r.roomNo,
+                      label: `Room ${r.roomNo} - ${r.type} (₹${r.defaultRate}) [${r.floorName}]`
+                    })
+                  )}
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Reason for Room Shift</label>
+                <MoliaanSelect
+                  value={swapForm.reason}
+                  onChange={(val) => setSwapForm({ ...swapForm, reason: val })}
+                  options={[
+                    'Guest Upgrade (Executive/Suite)',
+                    'AC / Maintenance Issue in Current Room',
+                    'Noise Complaint / Quiet Room Request',
+                    'Extended Stay Reassignment',
+                    'Guest Preference / Adjoining Room'
+                  ]}
+                  className="w-full"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Transfer Notes & HK Alert</label>
+                <textarea
+                  value={swapForm.notes}
+                  onChange={(e) => setSwapForm({ ...swapForm, notes: e.target.value })}
+                  rows={2}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2 text-slate-800 text-xs focus:bg-white focus:border-blue-600"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+              <span className="text-xs text-slate-500">Press Esc to cancel</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRoomSwapModal(false)}
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmRoomSwap}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  Execute Room Shift
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 10. TAPE CHART STATUS COLOR MAP & LEGEND MODAL
+       * ========================================================================= */}
+      {showLegendModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden">
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Layers className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h3 className="text-base font-bold">Tape Chart Color Map & Status Standards</h3>
+                  <p className="text-xs text-slate-400">Enterprise Moliaan ERP Reservation Status Matrix</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLegendModal(false)}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {Object.entries(STATUS_CONFIG).map(([key, item]) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={key}
+                      className="border border-slate-200 rounded-xl p-3 flex flex-col justify-between gap-2 hover:bg-slate-50/50"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`w-7 h-7 rounded-lg ${item.bg} text-white flex items-center justify-center shadow-2xs`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <span className="font-bold text-slate-900 text-xs">{key}</span>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${item.pillBg} ${item.pillText}`}
+                        >
+                          Badge
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">{item.description}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(key);
+                          setShowLegendModal(false);
+                          triggerNotice(`Filtered tape chart to show: ${key}`);
+                        }}
+                        className="text-[10px] font-bold text-blue-600 hover:text-blue-800 text-left pt-1 border-t border-slate-100 flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Filter matrix by this state</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+              <span className="text-xs text-slate-500">Press Esc to close</span>
+              <button
+                type="button"
+                onClick={() => setShowLegendModal(false)}
+                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-semibold text-xs shadow-xs cursor-pointer"
+              >
+                Close Guide
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 11. NIGHT AUDIT DATE ROLLOVER CONFIRMATION MODAL (F12)
+       * ========================================================================= */}
+      {showNightAuditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+            <div className="bg-amber-600 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Moon className="w-5 h-5 text-amber-200" />
+                <div>
+                  <h3 className="text-base font-bold">Run Night Audit & Date Rollover (F12)</h3>
+                  <p className="text-xs text-amber-100">Daily financial closure & calendar advance</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNightAuditModal(false)}
+                className="p-1 rounded-lg hover:bg-amber-700 text-amber-200 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">
+                Are you sure you want to execute Night Audit closure for{' '}
+                <span className="font-bold underline text-amber-800">18 Sep 2026</span>?
+              </p>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-[11px] text-amber-950">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Post room tariffs & daily taxes across 14 in-house folios</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Mark unconfirmed arrivals as No-Show / Tentative</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Advance tape chart primary day to 19 Sep 2026 (Fri)</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+              <span className="text-xs text-slate-500">Press Esc to cancel</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNightAuditModal(false)}
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExecuteNightAudit}
+                  className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer"
+                >
+                  Execute Night Audit
                 </button>
               </div>
             </div>

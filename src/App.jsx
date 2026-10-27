@@ -31,6 +31,34 @@ export const KeyboardListener = ({ children }) => {
 
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
+      // Tier 1: Global Alt Navigation (Takes highest precedence across the entire application)
+      if (e.altKey) {
+        switch (e.key) {
+          case '1': e.preventDefault(); navigate('/dashboard'); return;
+          case '2': e.preventDefault(); navigate('/front-desk'); return;
+          case '3': e.preventDefault(); navigate('/reservations'); return;
+          case '4': e.preventDefault(); navigate('/rooms'); return;
+          case '5': e.preventDefault(); navigate('/restaurant-pos'); return;
+          case '6': e.preventDefault(); navigate('/kitchen-kot'); return; // Instant switch to Kitchen
+          case '7': e.preventDefault(); navigate('/inventory'); return;
+          case '8': e.preventDefault(); navigate('/housekeeping'); return;
+          case '9': e.preventDefault(); navigate('/maintenance'); return;
+          case '0': e.preventDefault(); navigate('/payments'); return;
+          case 'p':
+          case 'P': e.preventDefault(); navigate('/purchase'); return;
+          case 'e':
+          case 'E': e.preventDefault(); navigate('/expenses'); return;
+          case 'r':
+          case 'R': e.preventDefault(); navigate('/reports'); return;
+          case 's':
+          case 'S': e.preventDefault(); navigate('/settings'); return;
+          case 'u':
+          case 'U': e.preventDefault(); navigate('/staff'); return;
+          default: break;
+        }
+      }
+
+      // Tier 2: Function Keys Handling
       const key = e.key;
       const isFunctionKey = /^F(1[0-2]|[1-9])$/.test(key);
       const isEscape = key === 'Escape';
@@ -40,8 +68,8 @@ export const KeyboardListener = ({ children }) => {
         e.preventDefault();
 
         // If on specialized modules, allow the active module's listener to handle its dedicated hotkeys
-        const customHotkeyRoutes = ['/reservations', '/reservation-calendar', '/front-desk', '/new-reservation', '/corporate-booking', '/rooms', '/availability-search', '/login', '/signup', '/restaurant-pos', '/kitchen-kot', '/kot-kitchen', '/inventory', '/inventory/stock-in', '/stock-in', '/purchase/add-supplier', '/add-supplier', '/housekeeping', '/maintenance', '/payments', '/expenses', '/reports', '/staff', '/staff-users', '/staff/roles', '/staff-users/roles', '/staff/roles/add', '/staff-users/roles/add', '/settings', '/settings/rooms', '/settings/room-rates'];
-        if (customHotkeyRoutes.includes(location.pathname)) {
+        const isDashboardHome = location.pathname === '/' || location.pathname === '/dashboard';
+        if (!isDashboardHome) {
           return;
         }
 

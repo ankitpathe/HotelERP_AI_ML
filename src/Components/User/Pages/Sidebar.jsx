@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { useAuthContext } from '../../../Context/AuthProvider';
-import ShortcutBadge from '../../../Utils/ShortcutBadge';
 import {
   USER_ROLES,
   checkPermission,
@@ -39,21 +38,21 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   const location = useLocation();
 
   const navItems = [
-    { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'F1', modal: null },
-    { id: 'front-desk', path: '/front-desk', label: 'Front Desk', icon: UserCheck, shortcut: 'F4', modal: null },
-    { id: 'reservations', path: '/reservations', label: 'Reservations Calendar', icon: CalendarCheck, shortcut: 'F2', modal: null },
-    { id: 'rooms', path: '/rooms', label: 'Room Rack', icon: Grid3X3, shortcut: 'F3', modal: null },
-    { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant POS', icon: UtensilsCrossed, shortcut: 'F7', modal: null },
-    { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen (KOT)', icon: UtensilsCrossed, shortcut: 'F8', modal: null },
-    { id: 'inventory', path: '/inventory', label: 'Stock & Inventory', icon: Package, shortcut: 'F5', modal: null },
-    { id: 'purchase', path: '/purchase', label: 'Purchase Orders', icon: ShoppingCart, shortcut: 'F9', modal: null },
-    { id: 'housekeeping', path: '/housekeeping', label: 'Housekeeping', icon: Sparkles, shortcut: 'F6', modal: null },
-    { id: 'maintenance', path: '/maintenance', label: 'Maintenance & Repairs', icon: Wrench, shortcut: 'F10', modal: null },
-    { id: 'payments', path: '/payments', label: 'Payments & Cash Register', icon: CreditCard, shortcut: 'F11', modal: null },
+    { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'Alt+1', modal: null },
+    { id: 'front-desk', path: '/front-desk', label: 'Front Desk', icon: UserCheck, shortcut: 'Alt+2', modal: null },
+    { id: 'reservations', path: '/reservations', label: 'Reservations Calendar', icon: CalendarCheck, shortcut: 'Alt+3', modal: null },
+    { id: 'rooms', path: '/rooms', label: 'Room Rack', icon: Grid3X3, shortcut: 'Alt+4', modal: null },
+    { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant POS', icon: UtensilsCrossed, shortcut: 'Alt+5', modal: null },
+    { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen (KOT)', icon: UtensilsCrossed, shortcut: 'Alt+6', modal: null },
+    { id: 'inventory', path: '/inventory', label: 'Stock & Inventory', icon: Package, shortcut: 'Alt+7', modal: null },
+    { id: 'purchase', path: '/purchase', label: 'Purchase Orders', icon: ShoppingCart, shortcut: 'Alt+P', modal: null },
+    { id: 'housekeeping', path: '/housekeeping', label: 'Housekeeping', icon: Sparkles, shortcut: 'Alt+8', modal: null },
+    { id: 'maintenance', path: '/maintenance', label: 'Maintenance & Repairs', icon: Wrench, shortcut: 'Alt+9', modal: null },
+    { id: 'payments', path: '/payments', label: 'Payments & Cash Register', icon: CreditCard, shortcut: 'Alt+0', modal: null },
     { id: 'expenses', path: '/expenses', label: 'Operating Expenses', icon: DollarSign, shortcut: 'Alt+E', modal: null },
     { id: 'reports', path: '/reports', label: 'Reports & Audits', icon: BarChart3, shortcut: 'Alt+R', modal: null },
-    { id: 'staff', path: '/staff', label: 'Staff & Roles', icon: UserCog, shortcut: 'Alt+S', modal: null },
-    { id: 'settings', path: '/settings', label: 'Hotel Settings', icon: Settings, shortcut: 'Alt+X', modal: null },
+    { id: 'staff', path: '/staff', label: 'Staff & Roles', icon: UserCog, shortcut: 'Alt+U', modal: null },
+    { id: 'settings', path: '/settings', label: 'Hotel Settings', icon: Settings, shortcut: 'Alt+S', modal: null },
   ];
 
   // RBAC Filter: Strictly only render navigation links permitted for the authenticated user's role
@@ -135,13 +134,15 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               </div>
 
               {!isCollapsed && item.shortcut && (
-                <ShortcutBadge
-                  variant={isActive ? 'primary' : 'outline'}
-                  size="xs"
-                  className={isActive ? '!bg-blue-600 !text-white !border-blue-700' : '!bg-slate-100 !text-slate-600 !border-slate-300'}
+                <kbd
+                  className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors select-none ${
+                    isActive
+                      ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
+                      : 'bg-slate-100 text-slate-500 border-slate-200/90 group-hover:bg-slate-200/70 group-hover:text-slate-800'
+                  }`}
                 >
                   {item.shortcut}
-                </ShortcutBadge>
+                </kbd>
               )}
             </button>
           );

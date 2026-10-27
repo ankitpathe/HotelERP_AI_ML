@@ -1756,20 +1756,20 @@ export default function ExpensesModule() {
         return;
       }
 
-      // Hotkey Alt + 1: Ledger View
-      if (e.altKey && e.key === '1') {
+      // Hotkey Ctrl + 1: Ledger View
+      if (e.ctrlKey && !e.altKey && e.key === '1') {
         e.preventDefault();
         setCurrentView('LEDGER');
         return;
       }
-      // Hotkey Alt + 2: Categories View
-      if (e.altKey && e.key === '2') {
+      // Hotkey Ctrl + 2: Categories View
+      if (e.ctrlKey && !e.altKey && e.key === '2') {
         e.preventDefault();
         setCurrentView('CATEGORIES');
         return;
       }
-      // Hotkey Alt + 3: Bulk Upload View
-      if (e.altKey && e.key === '3') {
+      // Hotkey Ctrl + 3: Bulk Upload View
+      if (e.ctrlKey && !e.altKey && e.key === '3') {
         e.preventDefault();
         setCurrentView('BULK_UPLOAD');
         return;

@@ -1130,8 +1130,8 @@ export const FrontDeskPage = () => {
         return;
       }
 
-      // Quick Tab Switch via Alt + 1/2/3/4
-      if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+      // Quick Tab Switch via Ctrl + 1/2/3/4
+      if (e.ctrlKey && !e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         const tabKeys = ['arrivals', 'inhouse', 'departures', 'unassigned'];
         const tabIdx = Number(e.key) - 1;

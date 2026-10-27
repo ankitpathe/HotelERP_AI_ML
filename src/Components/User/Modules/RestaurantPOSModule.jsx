@@ -2229,22 +2229,22 @@ export const RestaurantPOSModule = () => {
         }
         return;
       }
-      if (e.altKey && e.key === '1') {
+      if (e.ctrlKey && !e.altKey && e.key === '1') {
         e.preventDefault();
         handleSwitchOrderMode('dine-in');
         return;
       }
-      if (e.altKey && e.key === '2') {
+      if (e.ctrlKey && !e.altKey && e.key === '2') {
         e.preventDefault();
         handleSwitchOrderMode('room-service');
         return;
       }
-      if (e.altKey && e.key === '3') {
+      if (e.ctrlKey && !e.altKey && e.key === '3') {
         e.preventDefault();
         handleSwitchOrderMode('takeaway');
         return;
       }
-      if (e.altKey && e.key === '4') {
+      if (e.ctrlKey && !e.altKey && e.key === '4') {
         e.preventDefault();
         handleSwitchOrderMode('delivery');
         return;

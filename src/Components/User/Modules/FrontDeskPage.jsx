@@ -28,6 +28,7 @@ import {
   Sparkles,
   X,
   ChevronRight,
+  ChevronDown,
   User,
   ArrowRightLeft,
   DollarSign,
@@ -599,7 +600,15 @@ export const FrontDeskPage = () => {
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [quickFilter, setQuickFilter] = useState('All'); // 'All' | 'Corporate' | 'VIP' | 'Zero' | 'Due'
+  const [quickFilter, setQuickFilter] = useState('All'); // 'All' | 'Corporate' | 'VIP' | 'Due'
+  const [showMoreActions, setShowMoreActions] = useState(false);
+
+  const FILTER_TYPE_OPTIONS = useMemo(() => [
+    { value: 'All', label: 'All Bookings' },
+    { value: 'VIP', label: 'VIP Only' },
+    { value: 'Corporate', label: 'Corporate Only' },
+    { value: 'Due', label: 'Pending Balance Due' }
+  ], []);
 
   // Master Lists State
   const [arrivalsList, setArrivalsList] = useState(INITIAL_ARRIVALS);
@@ -652,9 +661,22 @@ export const FrontDeskPage = () => {
   const level2Refs = useRef([]);
   const tableRowRefs = useRef([]);
   const level4Refs = useRef([]);
+  const moreActionsRef = useRef(null);
   const modalPrimaryBtnRef = useRef(null);
   const modalContainerRef = useRef(null);
   const previousActiveElementRef = useRef(null);
+
+  // Close More Actions dropdown on outside click
+  useEffect(() => {
+    if (!showMoreActions) return;
+    const handleClickOutside = (e) => {
+      if (moreActionsRef.current && !moreActionsRef.current.contains(e.target)) {
+        setShowMoreActions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showMoreActions]);
 
   // Check if any modal is currently open
   const isAnyModalOpen =
@@ -900,6 +922,28 @@ export const FrontDeskPage = () => {
     setShowNightAuditModal(false);
   };
 
+  const handleExportArrivalsCSV = useCallback(() => {
+    const headers = 'Booking ID,Guest Name,Phone,Room,Room Type,Dates,Nights,Pax,Tariff,Advance,Balance';
+    const rows = arrivalsList.map(
+      (r) =>
+        `"${r.id}","${r.guestName}","${r.phone}","${r.roomAssigned}","${r.roomType}","${r.dates}",${r.nights},"${r.pax}",${r.tariffTotal},${r.advancePaid},${r.balanceDue}`
+    );
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `arrivals_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    notify("Exported today's arrivals to CSV", 'success');
+  }, [arrivalsList, notify]);
+
+  const handlePrintShiftSummary = useCallback(() => {
+    window.print();
+    notify('Printing Desk Handover / Shift Summary...', 'info');
+  }, [notify]);
+
   // Helper to scroll active element safely into view
   const autoScrollActiveElement = useCallback((level, index) => {
     let el = null;
@@ -1112,10 +1156,7 @@ export const FrontDeskPage = () => {
         if (!isInput) {
           e.preventDefault();
 
-          if (activeLevel === 0) {
-            setActiveLevel(1);
-            autoScrollActiveElement(1, level1Idx);
-          } else if (activeLevel === 1) {
+          if (activeLevel === 1) {
             setActiveLevel(2);
             autoScrollActiveElement(2, level2Idx);
           } else if (activeLevel === 2) {
@@ -1141,7 +1182,7 @@ export const FrontDeskPage = () => {
         }
       }
 
-      // 4. ArrowUp: Reverse Clean Vertical Transition Back Up to Hero Ribbon
+      // 4. ArrowUp: Reverse Clean Vertical Transition Back Up to Header
       if (e.key === 'ArrowUp') {
         if (!isInput) {
           e.preventDefault();
@@ -1166,11 +1207,7 @@ export const FrontDeskPage = () => {
             setActiveLevel(1);
             autoScrollActiveElement(1, level1Idx);
           } else if (activeLevel === 1) {
-            setActiveLevel(0);
-            autoScrollActiveElement(0, level0Idx);
-          } else if (activeLevel === 0) {
-            // Level 0 top boundary
-            autoScrollActiveElement(0, level0Idx);
+            autoScrollActiveElement(1, level1Idx);
           }
           return;
         }
@@ -1181,12 +1218,8 @@ export const FrontDeskPage = () => {
         e.preventDefault();
         const delta = e.key === 'ArrowRight' ? 1 : -1;
 
-        if (activeLevel === 0) {
-          const next = (level0Idx + delta + 5) % 5;
-          setLevel0Idx(next);
-          autoScrollActiveElement(0, next);
-        } else if (activeLevel === 1) {
-          const next = (level1Idx + delta + 4) % 4;
+        if (activeLevel === 1) {
+          const next = (level1Idx + delta + 3) % 3;
           setLevel1Idx(next);
           autoScrollActiveElement(1, next);
         } else if (activeLevel === 2) {
@@ -1211,21 +1244,10 @@ export const FrontDeskPage = () => {
       if (!isInput && e.key === 'Enter') {
         e.preventDefault();
 
-        if (activeLevel === 0) {
-          if (level0Idx === 0) setActiveTab('arrivals');
-          else if (level0Idx === 1) setActiveTab('departures');
-          else if (level0Idx === 2) setActiveTab('inhouse');
-          else if (level0Idx === 3) setActiveTab('unassigned');
-          else if (level0Idx === 4) notify("Today's Front Desk Collection: ₹84,500 (Cash ₹24,000 | UPI/Card ₹60,500)", 'info');
-        } else if (activeLevel === 1) {
+        if (activeLevel === 1) {
           if (level1Idx === 0) setShowWalkInModal(true);
           else if (level1Idx === 1) navigate('/new-reservation');
-          else if (level1Idx === 2) {
-            if (selectedGuestItem) {
-              setActiveModalItem(selectedGuestItem);
-              setShowRoomSwapModal(true);
-            }
-          } else if (level1Idx === 3) setShowNightAuditModal(true);
+          else if (level1Idx === 2) setShowMoreActions(prev => !prev);
         } else if (activeLevel === 2) {
           if (level2Idx < 4) {
             const tabs = ['arrivals', 'inhouse', 'departures', 'unassigned'];
@@ -1265,6 +1287,11 @@ export const FrontDeskPage = () => {
 
       // 7. Escape: Clear search or blur
       if (e.key === 'Escape') {
+        if (showMoreActions) {
+          e.preventDefault();
+          setShowMoreActions(false);
+          return;
+        }
         if (searchQuery) {
           e.preventDefault();
           setSearchQuery('');
@@ -1297,109 +1324,43 @@ export const FrontDeskPage = () => {
   ]);
 
   return (
-    <div ref={containerRef} className="space-y-4 pb-14 font-sans">
+    <div
+      ref={containerRef}
+      className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f8fafc] p-3 gap-2 font-sans select-none"
+    >
       {/* =========================================================================
-       * 1. TOP RECEPTION SHIFT SUMMARY RIBBON (LEVEL 0 - 5 HIGH-CONTRAST CARDS)
+       * 1. OPERATIONAL CONTROL HEADER & QUICK ACTIONS (LEVEL 1)
        * ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {[
-          {
-            title: 'Expected Arrivals',
-            metric: '18 Today',
-            sub: '12 Pending • 6 Arrived',
-            badgeBg: 'bg-emerald-600',
-            icon: ArrowDown,
-            tab: 'arrivals'
-          },
-          {
-            title: 'Expected Departures',
-            metric: '14 Today',
-            sub: '9 Pending • 5 Checked-out',
-            badgeBg: 'bg-amber-500',
-            icon: ArrowUp,
-            tab: 'departures'
-          },
-          {
-            title: 'In-House Occupancy',
-            metric: '42 / 60 (70%)',
-            sub: '78 Guests In-House',
-            badgeBg: 'bg-blue-600',
-            icon: BedDouble,
-            tab: 'inhouse'
-          },
-          {
-            title: 'Dirty / Maintenance',
-            metric: '6 Dirty',
-            sub: '2 Under Repair / OOO',
-            badgeBg: 'bg-rose-600',
-            icon: AlertCircle,
-            tab: 'unassigned'
-          },
-          {
-            title: "Day's Desk Collection",
-            metric: '₹ 84,500',
-            sub: 'Cash: ₹24k | UPI: ₹60.5k',
-            badgeBg: 'bg-slate-900',
-            icon: Wallet,
-            tab: null
-          }
-        ].map((card, i) => {
-          const isFocused = activeLevel === 0 && level0Idx === i;
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.title}
-              ref={(el) => (level0Refs.current[i] = el)}
-              onClick={() => {
-                setActiveLevel(0);
-                setLevel0Idx(i);
-                if (card.tab) setActiveTab(card.tab);
-              }}
-              className={`bg-white border rounded-2xl p-4 shadow-xs transition-all flex items-center justify-between cursor-pointer ${
-                isFocused
-                  ? `${FOCUS_TOKEN} bg-blue-50/40 shadow-sm`
-                  : 'border-slate-200/90 hover:border-slate-300 hover:shadow-xs'
-              }`}
-            >
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                  {card.title}
-                </span>
-                <div className="text-xl font-black text-slate-900 font-mono">{card.metric}</div>
-                <div className="text-[11px] font-medium text-slate-600">{card.sub}</div>
-              </div>
-              <div
-                className={`w-11 h-11 rounded-xl ${card.badgeBg} text-white flex items-center justify-center shadow-xs flex-shrink-0`}
-              >
-                <Icon className="w-5 h-5 stroke-[2.3]" />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* =========================================================================
-       * 2. OPERATIONAL CONTROL HEADER & QUICK ACTIONS (LEVEL 1)
-       * ========================================================================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between pb-3 border-b border-slate-200 gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-              Front Desk Operations
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Live Desk
-            </span>
+      <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+        {/* Left: Title & Shift Metrics */}
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs shrink-0">
+            <Building2 className="w-4 h-4 stroke-[2.3]" />
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Live check-in queue, express departures, in-house folios & desk controls
-          </p>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base font-bold text-slate-900 tracking-tight leading-none">
+                Front Desk Operations
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Desk
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1 font-medium">
+              <span>Shift Cash &amp; Digital:</span>
+              <span className="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
+                ₹ 84,500
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="text-slate-500">In-House: <strong className="text-slate-800 font-mono">42/60</strong> (70%)</span>
+            </div>
+          </div>
         </div>
 
-        {/* Operational Quick Action Buttons Bar (Level 1) */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* + Walk-In Guest (F4) */}
+        {/* Right: Operational Action Buttons (Level 1 items 0 to 2) */}
+        <div className="flex items-center gap-2">
+          {/* 1. Primary CTA: + Walk-In Guest (F4) */}
           <button
             type="button"
             ref={(el) => (level1Refs.current[0] = el)}
@@ -1408,7 +1369,7 @@ export const FrontDeskPage = () => {
               setLevel1Idx(0);
               setShowWalkInModal(true);
             }}
-            className={`font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+            className={`font-semibold text-xs px-3.5 py-2 rounded-xl shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeLevel === 1 && level1Idx === 0
                 ? `${FOCUS_TOKEN} bg-emerald-700 text-white ring-offset-2`
                 : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -1416,12 +1377,12 @@ export const FrontDeskPage = () => {
           >
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>+ Walk-In Guest</span>
-            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30">
+            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30 text-[10px]">
               F4
             </ShortcutBadge>
           </button>
 
-          {/* New Booking (F2) */}
+          {/* 2. Secondary CTA: + New Booking (F2) */}
           <button
             type="button"
             ref={(el) => (level1Refs.current[1] = el)}
@@ -1430,192 +1391,221 @@ export const FrontDeskPage = () => {
               setLevel1Idx(1);
               navigate('/new-reservation');
             }}
-            className={`font-semibold text-xs px-3.5 py-2 rounded-lg shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+            className={`font-semibold text-xs px-3.5 py-2 rounded-xl shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               activeLevel === 1 && level1Idx === 1
                 ? `${FOCUS_TOKEN} bg-blue-700 text-white ring-offset-2`
                 : 'bg-blue-600 hover:bg-blue-700 text-white'
             }`}
           >
             <Calendar className="w-3.5 h-3.5 stroke-[2.2]" />
-            <span>New Booking</span>
-            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30">
+            <span>+ New Booking</span>
+            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30 text-[10px]">
               F2
             </ShortcutBadge>
           </button>
 
-          {/* Room Swap / Shift (F7) */}
-          <button
-            type="button"
-            ref={(el) => (level1Refs.current[2] = el)}
-            onClick={() => {
-              setActiveLevel(1);
-              setLevel1Idx(2);
-              if (selectedGuestItem) {
-                setActiveModalItem(selectedGuestItem);
-                setShowRoomSwapModal(true);
-              } else {
-                notify('Select an in-house room to swap', 'warning');
-              }
-            }}
-            className={`font-semibold text-xs px-3.5 py-2 rounded-lg shadow-2xs inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-              activeLevel === 1 && level1Idx === 2
-                ? `${FOCUS_TOKEN} bg-slate-100 text-blue-700`
-                : 'bg-white hover:bg-slate-50 border border-slate-300 text-slate-700'
-            }`}
-          >
-            <ArrowRightLeft className="w-3.5 h-3.5 text-slate-500" />
-            <span>Room Swap / Shift</span>
-            <ShortcutBadge variant="default" size="xs">
-              F7
-            </ShortcutBadge>
-          </button>
+          {/* 3. Consolidated Dropdown: More Desk Actions ⌵ (Level 1 item 2) */}
+          <div className="relative" ref={moreActionsRef}>
+            <button
+              type="button"
+              ref={(el) => (level1Refs.current[2] = el)}
+              onClick={() => {
+                setActiveLevel(1);
+                setLevel1Idx(2);
+                setShowMoreActions((prev) => !prev);
+              }}
+              className={`font-semibold text-xs px-3 py-2 rounded-xl border border-slate-200 shadow-2xs inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                activeLevel === 1 && level1Idx === 2
+                  ? `${FOCUS_TOKEN} bg-slate-100 text-slate-900 border-blue-500`
+                  : showMoreActions
+                  ? 'bg-slate-100 text-slate-900 border-slate-300'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              <span>More Desk Actions</span>
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
+            </button>
 
-          {/* Night Audit (F12) */}
-          <button
-            type="button"
-            ref={(el) => (level1Refs.current[3] = el)}
-            onClick={() => {
-              setActiveLevel(1);
-              setLevel1Idx(3);
-              setShowNightAuditModal(true);
-            }}
-            className={`font-semibold text-xs px-3 py-2 rounded-lg shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-              activeLevel === 1 && level1Idx === 3
-                ? `${FOCUS_TOKEN} bg-slate-950 text-white ring-offset-2`
-                : 'bg-slate-900 hover:bg-slate-800 text-white'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>Night Audit</span>
-            <ShortcutBadge variant="dark" size="xs">
-              F12
-            </ShortcutBadge>
-          </button>
+            {/* Dropdown Menu */}
+            {showMoreActions && (
+              <div className="absolute right-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-30 animate-in fade-in slide-in-from-top-1 duration-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActions(false);
+                    if (selectedGuestItem) {
+                      setActiveModalItem(selectedGuestItem);
+                      setShowRoomSwapModal(true);
+                    } else {
+                      notify('Select an in-house room to swap', 'warning');
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center justify-between cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <ArrowRightLeft className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Room Swap / Shift</span>
+                  </div>
+                  <ShortcutBadge size="xs" variant="default">F7</ShortcutBadge>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActions(false);
+                    setShowNightAuditModal(true);
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center justify-between cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Run Night Audit</span>
+                  </div>
+                  <ShortcutBadge size="xs" variant="default">F12</ShortcutBadge>
+                </button>
+
+                <div className="my-1 border-t border-slate-100" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActions(false);
+                    handlePrintShiftSummary();
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Print Shift Handover Summary</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActions(false);
+                    handleExportArrivalsCSV();
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Export Today's Arrivals (CSV)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActions(false);
+                    setShowKeycardModal(true);
+                    notify('Opening Keycard Encoding Station', 'info');
+                  }}
+                  className="w-full px-3 py-2 text-xs text-left font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2 cursor-pointer"
+                >
+                  <Key className="w-3.5 h-3.5 text-blue-500" />
+                  <span>Bulk Keycard Encoding</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* =========================================================================
-       * 3. QUEUE TABS & FAST SEARCH (LEVEL 2)
+       * 2. QUEUE TABS & FAST SEARCH (LEVEL 2)
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs space-y-3.5">
-        {/* Top Row: Tabs Switcher (Level 2 items 0 to 3) */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3 flex-wrap gap-2">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {[
-              { id: 'arrivals', label: 'Expected Arrivals', count: arrivalsList.length, icon: LogIn, alt: 'Alt+1' },
-              { id: 'inhouse', label: 'In-House Stays', count: inHouseList.length, icon: BedDouble, alt: 'Alt+2' },
-              { id: 'departures', label: 'Expected Departures', count: departuresList.length, icon: LogOut, alt: 'Alt+3' },
-              { id: 'unassigned', label: 'Unassigned Rooms', count: unassignedList.length, icon: AlertCircle, alt: 'Alt+4' }
-            ].map((tab, idx) => {
-              const isActive = activeTab === tab.id;
-              const isFocused = activeLevel === 2 && level2Idx === idx;
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  ref={(el) => (level2Refs.current[idx] = el)}
-                  onClick={() => {
-                    setActiveLevel(2);
-                    setLevel2Idx(idx);
-                    setActiveTab(tab.id);
-                  }}
-                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-                    isFocused
-                      ? `${FOCUS_TOKEN} ring-offset-1`
-                      : ''
-                  } ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+      <div className="bg-white border border-slate-200/90 rounded-xl px-3 py-1.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
+        {/* Left: 4 Segmented Capsule Tabs (Alt+1 to Alt+4) */}
+        <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'arrivals', label: 'Expected Arrivals', count: arrivalsList.length, icon: LogIn, alt: 'Alt+1' },
+            { id: 'inhouse', label: 'In-House Stays', count: inHouseList.length, icon: BedDouble, alt: 'Alt+2' },
+            { id: 'departures', label: 'Expected Departures', count: departuresList.length, icon: LogOut, alt: 'Alt+3' },
+            { id: 'unassigned', label: 'Unassigned Rooms', count: unassignedList.length, icon: AlertCircle, alt: 'Alt+4' }
+          ].map((tab, idx) => {
+            const isActive = activeTab === tab.id;
+            const isFocused = activeLevel === 2 && level2Idx === idx;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                ref={(el) => (level2Refs.current[idx] = el)}
+                onClick={() => {
+                  setActiveLevel(2);
+                  setLevel2Idx(idx);
+                  setActiveTab(tab.id);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                  isFocused ? `${FOCUS_TOKEN} ring-offset-1` : ''
+                } ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-2xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
+                    isActive ? 'bg-blue-800 text-white' : 'bg-slate-200 text-slate-700'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                  <span
-                    className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
-                      isActive ? 'bg-blue-800 text-white' : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                  <span className="text-[9px] opacity-70 font-mono ml-0.5">{tab.alt}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Hotkey Hint on Right */}
-          <div className="hidden xl:flex items-center gap-2 text-[11px] text-slate-400 font-mono whitespace-nowrap">
-            <span>Levels:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold">↑↓</kbd>
-            <span>Siblings:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold">←→</kbd>
-            <span>Select:</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold">↵ Enter</kbd>
-          </div>
+                  {tab.count}
+                </span>
+                <span className="text-[9px] opacity-70 font-mono ml-0.5">{tab.alt}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Bottom Row: Fast Search Bar (Level 2 Item 4) & Quick Filter Pills */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-0.5">
-          {/* Search Bar with F5 Keycap */}
+        {/* Right: Fast Search + Filter Type MoliaanSelect */}
+        <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end">
+          {/* Search Input (Level 2 Item 4) */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search by Guest Name, Room #, Mobile or Booking ID (F5)..."
+              placeholder="Search Guest, Room, Mobile (F5)..."
               value={searchQuery}
               onFocus={() => {
                 setActiveLevel(2);
                 setLevel2Idx(4);
               }}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pl-9 pr-14 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all ${
+              className={`w-full pl-8 pr-12 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all ${
                 activeLevel === 2 && level2Idx === 4 ? FOCUS_TOKEN : 'focus:bg-white focus:ring-2 focus:ring-blue-500'
               }`}
             />
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
               <ShortcutBadge size="xs" variant="default">
                 F5
               </ShortcutBadge>
             </div>
           </div>
 
-          {/* Quick Filters */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1 whitespace-nowrap">
-              <Filter className="w-3 h-3" /> Filters:
-            </span>
-            {['All', 'Corporate', 'VIP', 'Zero', 'Due'].map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setQuickFilter(f)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                  quickFilter === f
-                    ? 'bg-slate-900 text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                }`}
-              >
-                {f === 'All' ? 'All' : f === 'Corporate' ? 'Corporate Only' : f === 'VIP' ? 'VIP Only' : f === 'Zero' ? 'Zero Balance' : 'Balance Due'}
-              </button>
-            ))}
+          {/* Filter Type Custom MoliaanSelect */}
+          <div className="w-44 shrink-0">
+            <MoliaanSelect
+              value={quickFilter}
+              onChange={(val) => setQuickFilter(val)}
+              options={FILTER_TYPE_OPTIONS}
+              size="sm"
+            />
           </div>
         </div>
       </div>
 
       {/* =========================================================================
-       * 4. MAIN OPERATIONAL TABLE (LEVEL 3 - 100% FIXED-LAYOUT, NO HORIZONTAL SCROLL)
+       * 3. MAIN OPERATIONAL TABLE (LEVEL 3)
        * ========================================================================= */}
-      <div className="w-full bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-xs">
-        {/* -------------------------------------------------------------------
-         * TAB A: EXPECTED ARRIVALS QUEUE
-         * ------------------------------------------------------------------- */}
-        {activeTab === 'arrivals' && (
-          <table className="w-full table-fixed border-collapse text-left text-xs">
-            <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+        <div className="overflow-y-auto flex-1 min-h-0">
+          {/* -------------------------------------------------------------------
+           * TAB A: EXPECTED ARRIVALS QUEUE
+           * ------------------------------------------------------------------- */}
+          {activeTab === 'arrivals' && (
+            <table className="w-full table-fixed border-collapse text-left text-xs">
+              <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
+                <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="w-[3%] py-2.5 px-2 text-center whitespace-nowrap">Sel</th>
                 <th className="w-[8%] py-2.5 px-2 whitespace-nowrap">Booking #</th>
                 <th className="w-[16%] py-2.5 px-2 whitespace-nowrap">Guest Name</th>
@@ -1680,8 +1670,8 @@ export const FrontDeskPage = () => {
                             </span>
                           )}
                           {row.corporate && (
-                            <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                              <Building2 className="w-2.5 h-2.5" /> CORP
+                            <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              <Building2 className="w-2.5 h-2.5" /> B2B Ledger
                             </span>
                           )}
                         </div>
@@ -1751,61 +1741,38 @@ export const FrontDeskPage = () => {
                         )}
                       </td>
 
-                      {/* Action Button: Strictly Fits Container, Never Clipped */}
+                      {/* Standardized Action Button: Solid Emerald Check-In (Enter) OR Amber Assign Room & In */}
                       <td className="py-2.5 px-2 text-center">
-                        {row.actionType === 'INSTANT_CHECKIN' && (
+                        {row.roomAssigned !== 'Unassigned' ? (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleInstantCheckIn(row);
+                              if (row.actionType === 'CHECKIN_COLLECT') {
+                                handleOpenCollectModal(row);
+                              } else {
+                                handleInstantCheckIn(row);
+                              }
                             }}
-                            className="w-full max-w-[155px] whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                            className="w-full max-w-[145px] whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                           >
                             <LogIn className="w-3.5 h-3.5 shrink-0" />
-                            <span>Instant Check-In</span>
+                            <span>Check-In</span>
+                            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30 text-[9px] py-0 px-1">
+                              Enter
+                            </ShortcutBadge>
                           </button>
-                        )}
-
-                        {row.actionType === 'CHECKIN_COLLECT' && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenCollectModal(row);
-                            }}
-                            className="w-full max-w-[155px] whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                          >
-                            <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                            <span>Check-In & Collect</span>
-                          </button>
-                        )}
-
-                        {row.actionType === 'ASSIGN_CHECKIN' && (
+                        ) : (
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               handleOpenAssignModal(row);
                             }}
-                            className="w-full max-w-[155px] whitespace-nowrap bg-amber-600 hover:bg-amber-700 text-white font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1 transition-all cursor-pointer"
+                            className="w-full max-w-[155px] whitespace-nowrap bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1 transition-all cursor-pointer"
                           >
-                            <Key className="w-3.5 h-3.5 shrink-0" />
-                            <span>Assign & Check-In</span>
-                          </button>
-                        )}
-
-                        {row.actionType === 'EXPRESS_CHECKIN' && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleInstantCheckIn(row);
-                            }}
-                            className="w-full max-w-[155px] whitespace-nowrap bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                          >
-                            <Building2 className="w-3.5 h-3.5 shrink-0" />
-                            <span>Express Check-In</span>
+                            <Key className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                            <span>Assign Room &amp; In</span>
                           </button>
                         )}
                       </td>
@@ -1822,8 +1789,8 @@ export const FrontDeskPage = () => {
          * ------------------------------------------------------------------- */}
         {activeTab === 'inhouse' && (
           <table className="w-full table-fixed border-collapse text-left text-xs">
-            <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="w-[8%] py-2.5 px-2 whitespace-nowrap">Room #</th>
                 <th className="w-[18%] py-2.5 px-2 whitespace-nowrap">Guest Profile</th>
                 <th className="w-[12%] py-2.5 px-2 whitespace-nowrap">Check-in Date</th>
@@ -1968,8 +1935,8 @@ export const FrontDeskPage = () => {
          * ------------------------------------------------------------------- */}
         {activeTab === 'departures' && (
           <table className="w-full table-fixed border-collapse text-left text-xs">
-            <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="w-[8%] py-2.5 px-2 whitespace-nowrap">Room #</th>
                 <th className="w-[18%] py-2.5 px-2 whitespace-nowrap">Guest Name</th>
                 <th className="w-[11%] py-2.5 px-2 text-right whitespace-nowrap">Total Stay Bill</th>
@@ -2079,8 +2046,8 @@ export const FrontDeskPage = () => {
          * ------------------------------------------------------------------- */}
         {activeTab === 'unassigned' && (
           <table className="w-full table-fixed border-collapse text-left text-xs">
-            <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="w-[9%] py-2.5 px-2 whitespace-nowrap">Booking #</th>
                 <th className="w-[19%] py-2.5 px-2 whitespace-nowrap">Guest Name</th>
                 <th className="w-[13%] py-2.5 px-2 whitespace-nowrap">Room Type Booked</th>
@@ -2143,70 +2110,77 @@ export const FrontDeskPage = () => {
             </tbody>
           </table>
         )}
+        </div>
       </div>
 
       {/* =========================================================================
-       * 5. BOTTOM FULL-WIDTH EXECUTIVE "GUEST & FOLIO OVERVIEW" LEDGER CARD
+       * 4. BOTTOM FULL-WIDTH EXECUTIVE "GUEST & FOLIO OVERVIEW" (LEVEL 4 - PINNED h-56)
        * ========================================================================= */}
-      <div className="w-full bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div className="h-56 flex-shrink-0 w-full bg-white border border-slate-200/90 rounded-xl p-3 shadow-2xs flex flex-col justify-between overflow-hidden">
+        {/* Pinned Sub-Header */}
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100 flex-shrink-0">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-              <Receipt className="w-4 h-4" />
+            <div className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+              <Receipt className="w-3.5 h-3.5" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                Guest & Folio Overview (Live Desk Ledger)
+              <h3 className="text-[11px] font-bold text-slate-900 uppercase tracking-wider leading-none">
+                Live Folio Overview &amp; Fast Desk Actions
               </h3>
-              <span className="text-[10px] text-slate-400 font-mono">
-                Synchronized with Selected Table Row • Arrow keys navigate vertically
+              <span className="text-[9px] text-slate-400 font-mono">
+                Synchronized with Selected Row • ↑↓ navigate rows
               </span>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
             FOLIO #FOL-2026-9042 • READY
           </span>
         </div>
 
         {selectedGuestItem ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 items-center">
-            {/* Left Section (~30% / 4 Cols): Guest Profile Snapshot */}
-            <div className="lg:col-span-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-black text-base flex items-center justify-center shadow-xs flex-shrink-0">
+          <div className="grid grid-cols-12 gap-3 pt-2 items-center flex-1 min-h-0">
+            {/* Left Section (4 Cols / ~30%): Guest Profile Snapshot */}
+            <div className="col-span-4 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 h-full flex flex-col justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-xs flex-shrink-0">
                   {selectedGuestItem.guestName.charAt(0)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold text-slate-900 text-sm truncate flex items-center gap-1.5">
+                  <div className="font-bold text-slate-900 text-xs truncate flex items-center gap-1.5">
                     <span className="truncate">{selectedGuestItem.guestName}</span>
                     {selectedGuestItem.vip && (
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 flex-shrink-0">
+                      <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-amber-100 text-amber-800 flex-shrink-0">
                         VIP
                       </span>
                     )}
+                    {selectedGuestItem.corporate && (
+                      <span className="px-1 py-0.2 rounded text-[8px] font-bold bg-indigo-50 text-indigo-700 flex-shrink-0">
+                        CORP
+                      </span>
+                    )}
                   </div>
-                  <div className="text-xs text-slate-500 font-mono mt-0.5 flex items-center gap-1">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5 flex items-center gap-1">
+                    <Phone className="w-3 h-3 text-slate-400 flex-shrink-0" />
                     <span className="truncate">{selectedGuestItem.phone}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/60">
-                <span className="text-slate-500 flex items-center gap-1 truncate max-w-[170px]">
-                  <Mail className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+              <div className="flex items-center justify-between text-[11px] pt-1.5 border-t border-slate-200/60">
+                <span className="text-slate-500 flex items-center gap-1 truncate max-w-[140px]">
+                  <Mail className="w-3 h-3 text-slate-400 flex-shrink-0" />
                   <span className="truncate">{selectedGuestItem.email || 'guest@email.com'}</span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex-shrink-0">
+                <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 flex-shrink-0">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" />
                   {selectedGuestItem.idProof || 'Aadhaar Verified'}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-white border border-slate-200/90 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <BedDouble className="w-4 h-4 text-blue-600" />
-                  <span className="font-bold text-slate-900">
+              <div className="p-1.5 rounded-md bg-white border border-slate-200/90 flex items-center justify-between text-[11px]">
+                <div className="flex items-center gap-1.5">
+                  <BedDouble className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span className="font-bold text-slate-900 text-xs">
                     {selectedGuestItem.roomNumber
                       ? `Room ${selectedGuestItem.roomNumber}`
                       : selectedGuestItem.roomAssigned === 'Unassigned'
@@ -2214,65 +2188,61 @@ export const FrontDeskPage = () => {
                       : `Room ${selectedGuestItem.roomAssigned}`}
                   </span>
                   <span className="text-slate-400">•</span>
-                  <span className="text-slate-600">{selectedGuestItem.roomType}</span>
+                  <span className="text-slate-600 text-[10px] truncate max-w-[90px]">{selectedGuestItem.roomType}</span>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   {selectedGuestItem.housekeepingStatus || 'Clean & Inspected'}
                 </span>
               </div>
             </div>
 
-            {/* Middle Section (~45% / 5 Cols): Live Folio Financial Grid */}
-            <div className="lg:col-span-5 p-4 rounded-xl border border-slate-200/90 space-y-3">
-              <div className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
+            {/* Middle Section (5 Cols / ~45%): Live Folio Financial Grid */}
+            <div className="col-span-5 p-2.5 rounded-lg border border-slate-200/90 h-full flex flex-col justify-between">
+              <div className="text-[10px] font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
                 <span>Live Folio Breakdown</span>
-                <span className="text-emerald-700 font-mono text-[11px]">GST 12% INCLUDED</span>
+                <span className="text-emerald-700 font-mono text-[10px]">GST 12% INCLUDED</span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1">
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                  <span className="text-[10px] uppercase text-slate-400 font-semibold block">Room Tariff</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">₹ 5,000</span>
+              <div className="grid grid-cols-4 gap-2 text-xs pt-1">
+                <div className="p-1.5 rounded-md bg-slate-50 border border-slate-100">
+                  <span className="text-[9px] uppercase text-slate-400 font-semibold block leading-tight">Room Tariff</span>
+                  <span className="font-mono font-bold text-slate-900 text-xs">₹ 5,000</span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                  <span className="text-[10px] uppercase text-slate-400 font-semibold block">F&amp;B / POS</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">
+                <div className="p-1.5 rounded-md bg-slate-50 border border-slate-100">
+                  <span className="text-[9px] uppercase text-slate-400 font-semibold block leading-tight">F&amp;B / POS</span>
+                  <span className="font-mono font-bold text-slate-900 text-xs">
                     ₹ {(1240 + (roomFolioCharges || []).filter(c => c.roomNumber === (selectedGuestItem?.roomNumber || selectedGuestItem?.roomAssigned || '102')).reduce((sum, c) => sum + (c.amount || 0), 0)).toLocaleString('en-IN')}
                   </span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                  <span className="text-[10px] uppercase text-slate-400 font-semibold block">Laundry/Extras</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">₹ 350</span>
+                <div className="p-1.5 rounded-md bg-slate-50 border border-slate-100">
+                  <span className="text-[9px] uppercase text-slate-400 font-semibold block leading-tight">Laundry</span>
+                  <span className="font-mono font-bold text-slate-900 text-xs">₹ 350</span>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                  <span className="text-[10px] uppercase text-slate-400 font-semibold block">GST (12%)</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">₹ 790</span>
+                <div className="p-1.5 rounded-md bg-slate-50 border border-slate-100">
+                  <span className="text-[9px] uppercase text-slate-400 font-semibold block leading-tight">GST 12%</span>
+                  <span className="font-mono font-bold text-slate-900 text-xs">₹ 790</span>
                 </div>
               </div>
 
               {/* Total Outstanding Bar */}
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+              <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold uppercase text-slate-700 block">
+                  <span className="text-[10px] font-bold uppercase text-slate-700 block leading-tight">
                     Total Outstanding Balance
                   </span>
-                  <span className="text-[11px] text-slate-500">
-                    Payment Guarantee: {selectedGuestItem.corporate ? 'Corporate Billing' : 'UPI Pre-Auth / Card Hold'}
+                  <span className="text-[10px] text-slate-500">
+                    Guarantee: {selectedGuestItem.corporate ? 'Corporate Billing' : 'UPI Pre-Auth / Card Hold'}
                   </span>
                 </div>
-                <div className="text-2xl font-black text-blue-700 font-mono">
+                <div className="text-xl font-black text-blue-700 font-mono">
                   ₹ {(7380 + (roomFolioCharges || []).filter(c => c.roomNumber === (selectedGuestItem?.roomNumber || selectedGuestItem?.roomAssigned || '102')).reduce((sum, c) => sum + (c.amount || 0), 0)).toLocaleString('en-IN')}
                 </div>
               </div>
             </div>
 
-            {/* Right Section (~25% / 3 Cols): Desk Fast Actions Stack (Level 4) */}
-            <div className="lg:col-span-3 space-y-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                Desk Fast Actions (Level 4):
-              </span>
-
+            {/* Right Section (3 Cols / ~25%): Desk Fast Actions Stack (Level 4) */}
+            <div className="col-span-3 h-full flex flex-col justify-between">
               {/* Quick Keycard Issue (Level 4 item 0) */}
               <button
                 type="button"
@@ -2282,18 +2252,18 @@ export const FrontDeskPage = () => {
                   setLevel4Idx(0);
                   setShowKeycardModal(true);
                 }}
-                className={`w-full font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-between shadow-xs transition-all cursor-pointer whitespace-nowrap ${
+                className={`w-full font-bold py-2 px-2.5 rounded-lg text-xs flex items-center justify-between shadow-2xs transition-all cursor-pointer whitespace-nowrap ${
                   activeLevel === 4 && level4Idx === 0
                     ? `${FOCUS_TOKEN} bg-blue-700 text-white ring-offset-2`
                     : 'bg-blue-600 hover:bg-blue-700 text-white'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <Key className="w-3.5 h-3.5" />
-                  <span>Quick Keycard Issue</span>
+                  <span>Keycard Issue</span>
                 </div>
-                <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30">
-                  Ctrl + K
+                <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30 text-[9px]">
+                  Ctrl+K
                 </ShortcutBadge>
               </button>
 
@@ -2306,15 +2276,15 @@ export const FrontDeskPage = () => {
                   setLevel4Idx(1);
                   setShowPostChargeModal(true);
                 }}
-                className={`w-full font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+                className={`w-full font-bold py-2 px-2.5 rounded-lg text-xs flex items-center justify-between transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
                   activeLevel === 4 && level4Idx === 1
                     ? `${FOCUS_TOKEN} bg-slate-100 text-blue-700 border-blue-500`
                     : 'bg-white hover:bg-slate-50 border border-slate-200 text-slate-700'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <UtensilsCrossed className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Post Room Charge / POS</span>
+                  <span>Post Room Charge</span>
                 </div>
                 <ShortcutBadge variant="default" size="xs">
                   F9
@@ -2331,18 +2301,18 @@ export const FrontDeskPage = () => {
                   window.print();
                   notify('Sending Folio to printer...', 'info');
                 }}
-                className={`w-full font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+                className={`w-full font-bold py-2 px-2.5 rounded-lg text-xs flex items-center justify-between transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
                   activeLevel === 4 && level4Idx === 2
                     ? `${FOCUS_TOKEN} bg-slate-100 text-blue-700 border-blue-500`
                     : 'bg-white hover:bg-slate-50 border border-slate-200 text-slate-700'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <Printer className="w-3.5 h-3.5 text-slate-500" />
                   <span>Print Folio / Bill</span>
                 </div>
                 <ShortcutBadge variant="default" size="xs">
-                  Ctrl + P
+                  Ctrl+P
                 </ShortcutBadge>
               </button>
             </div>

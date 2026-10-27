@@ -23,7 +23,6 @@ import {
   RoomAvailabilityModule,
   NewReservationModule,
   CorporateBookingModule,
-  GuestDirectoryModule,
   RestaurantPosModule,
   KitchenKOTModule,
   KotKitchenModule,
@@ -308,23 +307,9 @@ export const UserRoute = [
     />
     <Route path="availability" element={<Navigate to="/availability-search" replace />} />
 
-    {/* TIER 2: Guest Directory CRM */}
-    <Route
-      path="guests"
-      element={
-        <ProtectedRoute
-          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/front-desk"
-        >
-          <RouteWrapper
-            Component={GuestDirectoryModule}
-            fallbackBack="/dashboard"
-            title="Guest Directory CRM"
-            subtitle="Registered guest profiles, VIP accounts and folio history"
-          />
-        </ProtectedRoute>
-      }
-    />
+    {/* Fallback Redirects for Guest Directory CRM */}
+    <Route path="guests" element={<Navigate to="/reservations" replace />} />
+    <Route path="guest-directory" element={<Navigate to="/reservations" replace />} />
 
     {/* TIER 1: Restaurant POS (Staff, Manager, Owner, Super Admin) */}
     <Route

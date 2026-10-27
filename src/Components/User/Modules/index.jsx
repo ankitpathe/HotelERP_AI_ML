@@ -63,7 +63,6 @@ import {
   Clock,
   CheckCircle2,
   Grid3X3,
-  Users,
   UtensilsCrossed,
   ShoppingCart,
   Wrench,
@@ -116,70 +115,6 @@ export { default as RoomAvailabilityModule } from './RoomAvailabilityModule';
 export { default as ReservationCalendarModule } from './ReservationCalendarModule';
 export { default as NewReservationModule } from './NewReservationModule';
 export { default as CorporateBookingModule } from './CorporateBookingModule';
-
-// 5. Guest Directory Module
-export const GuestDirectoryModule = () => {
-  const guests = [
-    { id: 'GST-101', name: 'Vikramaditya Roy', city: 'Bhopal, MP', room: '104', visits: 4, vip: true, status: 'In-House' },
-    { id: 'GST-102', name: 'Dr. Sunita Deshmukh', city: 'Nagpur, MH', room: '208', visits: 1, vip: false, status: 'Due In' },
-    { id: 'GST-103', name: 'Amitabh Sen & Family', city: 'Kolkata, WB', room: '305', visits: 2, vip: true, status: 'In-House' },
-    { id: 'GST-104', name: 'Kavita Chawla', city: 'Delhi, NCR', room: '112', visits: 3, vip: false, status: 'In-House' },
-    { id: 'GST-105', name: 'Rohan Mehra', city: 'Pune, MH', room: '202', visits: 7, vip: false, status: 'In-House' },
-    { id: 'GST-106', name: 'Rajesh Agrawal', city: 'Indore, MP', room: '204', visits: 5, vip: false, status: 'Checked Out' },
-  ];
-
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-      <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-        <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-          <Users className="w-4 h-4 text-blue-600" />
-          Master Guest Directory ({guests.length} Active Records)
-        </h3>
-        <span className="text-xs text-slate-500 font-mono">ABC Grand Hotel Guest CRM</span>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[10px] tracking-wider border-b border-slate-200">
-            <tr>
-              <th className="py-3 px-4">Guest Profile</th>
-              <th className="py-3 px-3">City / Origin</th>
-              <th className="py-3 px-3">Assigned Room</th>
-              <th className="py-3 px-3">Lifetime Stays</th>
-              <th className="py-3 px-3">Current Status</th>
-              <th className="py-3 px-4 text-right">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {guests.map((g) => (
-              <tr key={g.id} className="hover:bg-slate-50/80 transition-colors">
-                <td className="py-3 px-4 font-semibold text-slate-900 flex items-center gap-2">
-                  {g.vip && <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">VIP</span>}
-                  <div>
-                    <div>{g.name}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">{g.id}</div>
-                  </div>
-                </td>
-                <td className="py-3 px-3 text-slate-600">{g.city}</td>
-                <td className="py-3 px-3 font-mono font-bold text-blue-700">Room {g.room}</td>
-                <td className="py-3 px-3 font-medium text-slate-700">{g.visits} Bookings</td>
-                <td className="py-3 px-3">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                    g.status === 'In-House' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
-                  }`}>
-                    {g.status}
-                  </span>
-                </td>
-                <td className="py-3 px-4 text-right">
-                  <button className="text-blue-600 hover:underline font-semibold text-[11px]">View Folio</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-};
 
 // 6. Restaurant POS Module
 export { RestaurantPOSModule };

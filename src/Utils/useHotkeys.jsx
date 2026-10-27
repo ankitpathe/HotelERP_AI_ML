@@ -24,11 +24,15 @@ export const useHotkeys = () => {
           case '9': e.preventDefault(); navigate('/maintenance'); return;
           case '0': e.preventDefault(); navigate('/payments'); return;
           case 'p':
-          case 'P': e.preventDefault(); navigate('/purchase'); return;
+          case 'P': 
+            if (location.pathname === '/kitchen-kot') return;
+            e.preventDefault(); navigate('/purchase'); return;
           case 'e':
           case 'E': e.preventDefault(); navigate('/expenses'); return;
           case 'r':
-          case 'R': e.preventDefault(); navigate('/reports'); return;
+          case 'R': 
+            if (location.pathname === '/kitchen-kot') return;
+            e.preventDefault(); navigate('/reports'); return;
           case 's':
           case 'S': e.preventDefault(); navigate('/settings'); return;
           case 'u':

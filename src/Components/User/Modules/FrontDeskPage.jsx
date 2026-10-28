@@ -34,7 +34,10 @@ import {
   DollarSign,
   Receipt,
   CreditCard,
-  FileText
+  FileText,
+  UserPlus,
+  CalendarPlus,
+  LayoutGrid
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
@@ -833,6 +836,12 @@ export const FrontDeskPage = () => {
     [checkInGuest, notify]
   );
 
+  const handleWalkInClick = useCallback(() => {
+    setActiveLevel(1);
+    setLevel1Idx(0);
+    setShowWalkInModal(true);
+  }, []);
+
   const handleOpenCollectModal = (item) => {
     setActiveModalItem(item);
     setShowCollectPaymentModal(true);
@@ -1219,7 +1228,7 @@ export const FrontDeskPage = () => {
         const delta = e.key === 'ArrowRight' ? 1 : -1;
 
         if (activeLevel === 1) {
-          const next = (level1Idx + delta + 3) % 3;
+          const next = (level1Idx + delta + 4) % 4;
           setLevel1Idx(next);
           autoScrollActiveElement(1, next);
         } else if (activeLevel === 2) {
@@ -1247,7 +1256,8 @@ export const FrontDeskPage = () => {
         if (activeLevel === 1) {
           if (level1Idx === 0) setShowWalkInModal(true);
           else if (level1Idx === 1) navigate('/new-reservation');
-          else if (level1Idx === 2) setShowMoreActions(prev => !prev);
+          else if (level1Idx === 2) navigate('/rooms');
+          else if (level1Idx === 3) setShowMoreActions(prev => !prev);
         } else if (activeLevel === 2) {
           if (level2Idx < 4) {
             const tabs = ['arrivals', 'inhouse', 'departures', 'unassigned'];
@@ -1358,31 +1368,25 @@ export const FrontDeskPage = () => {
           </div>
         </div>
 
-        {/* Right: Operational Action Buttons (Level 1 items 0 to 2) */}
-        <div className="flex items-center gap-2">
-          {/* 1. Primary CTA: + Walk-In Guest (F4) */}
+        {/* Right: Operational Action Buttons (Level 1 items 0 to 3) */}
+        <div className="flex items-center gap-2 select-none">
+          {/* 1. Walk-In Guest CTA (F4) */}
           <button
             type="button"
             ref={(el) => (level1Refs.current[0] = el)}
-            onClick={() => {
-              setActiveLevel(1);
-              setLevel1Idx(0);
-              setShowWalkInModal(true);
-            }}
-            className={`font-semibold text-xs px-3.5 py-2 rounded-xl shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeLevel === 1 && level1Idx === 0
-                ? `${FOCUS_TOKEN} bg-emerald-700 text-white ring-offset-2`
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+            onClick={handleWalkInClick}
+            className={`bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer whitespace-nowrap ${
+              activeLevel === 1 && level1Idx === 0 ? `${FOCUS_TOKEN} bg-emerald-700 ring-offset-2` : ''
             }`}
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+            <UserPlus className="w-3.5 h-3.5" />
             <span>+ Walk-In Guest</span>
-            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30 text-[10px]">
+            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
               F4
-            </ShortcutBadge>
+            </kbd>
           </button>
 
-          {/* 2. Secondary CTA: + New Booking (F2) */}
+          {/* 2. New Booking CTA (F2) */}
           <button
             type="button"
             ref={(el) => (level1Refs.current[1] = el)}
@@ -1391,39 +1395,60 @@ export const FrontDeskPage = () => {
               setLevel1Idx(1);
               navigate('/new-reservation');
             }}
-            className={`font-semibold text-xs px-3.5 py-2 rounded-xl shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeLevel === 1 && level1Idx === 1
-                ? `${FOCUS_TOKEN} bg-blue-700 text-white ring-offset-2`
-                : 'bg-blue-600 hover:bg-blue-700 text-white'
+            className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer whitespace-nowrap ${
+              activeLevel === 1 && level1Idx === 1 ? `${FOCUS_TOKEN} bg-blue-700 ring-offset-2` : ''
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 stroke-[2.2]" />
+            <CalendarPlus className="w-3.5 h-3.5" />
             <span>+ New Booking</span>
-            <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30 text-[10px]">
+            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
               F2
-            </ShortcutBadge>
+            </kbd>
           </button>
 
-          {/* 3. Consolidated Dropdown: More Desk Actions ⌵ (Level 1 item 2) */}
+          {/* 3. Dedicated Room Rack Button (Alt+4) */}
+          <button
+            type="button"
+            ref={(el) => (level1Refs.current[2] = el)}
+            onClick={() => {
+              setActiveLevel(1);
+              setLevel1Idx(2);
+              navigate('/rooms');
+            }}
+            className={`bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/90 font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
+              activeLevel === 1 && level1Idx === 2
+                ? `${FOCUS_TOKEN} bg-purple-100 border-purple-400 text-purple-900 ring-offset-2`
+                : ''
+            }`}
+            title="Open Visual Room Status Grid (Alt+4)"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-purple-600" />
+            <span>Room Rack</span>
+            <kbd className="bg-white border border-purple-200 text-[10px] font-bold text-purple-700 px-1.5 py-0.2 rounded shadow-2xs">
+              Alt+4
+            </kbd>
+          </button>
+
+          {/* 4. Consolidated More Actions Dropdown */}
           <div className="relative" ref={moreActionsRef}>
             <button
               type="button"
-              ref={(el) => (level1Refs.current[2] = el)}
+              ref={(el) => (level1Refs.current[3] = el)}
               onClick={() => {
                 setActiveLevel(1);
-                setLevel1Idx(2);
+                setLevel1Idx(3);
                 setShowMoreActions((prev) => !prev);
               }}
-              className={`font-semibold text-xs px-3 py-2 rounded-xl border border-slate-200 shadow-2xs inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                activeLevel === 1 && level1Idx === 2
+              className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap ${
+                activeLevel === 1 && level1Idx === 3
                   ? `${FOCUS_TOKEN} bg-slate-100 text-slate-900 border-blue-500`
                   : showMoreActions
                   ? 'bg-slate-100 text-slate-900 border-slate-300'
-                  : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900'
+                  : ''
               }`}
             >
               <span>More Desk Actions</span>
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
             </button>
 
             {/* Dropdown Menu */}
@@ -2855,23 +2880,68 @@ export const FrontDeskPage = () => {
 
             <div className="p-5 space-y-4 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="font-bold text-slate-900">{activeModalItem?.guestName}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Type Booked: <strong>{activeModalItem?.roomType}</strong> ({activeModalItem?.nights} Nights)
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-slate-900 text-sm">{activeModalItem?.guestName}</div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                    Needs Room Allocation
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-2">
+                  <span>Type Booked: <strong className="text-slate-800">{activeModalItem?.roomType}</strong></span>
+                  <span>•</span>
+                  <span>Duration: <strong className="text-slate-800">{activeModalItem?.nights} Nights</strong></span>
+                  <span>•</span>
+                  <span>Tariff: <strong className="text-slate-800 font-mono">₹ {activeModalItem?.tariffTotal?.toLocaleString('en-IN')}</strong></span>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">Allocate Room</label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-700 block">Allocate Available Room</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeAllModals();
+                      navigate('/rooms');
+                    }}
+                    className="text-[11px] font-semibold text-purple-600 hover:text-purple-800 flex items-center gap-1 cursor-pointer"
+                  >
+                    <LayoutGrid className="w-3 h-3" />
+                    <span>View Room Rack (Alt+4)</span>
+                  </button>
+                </div>
                 <MoliaanSelect
                   value={assignedRoomChoice}
                   onChange={(val) => setAssignedRoomChoice(val)}
                   options={readyAvailableRooms.map((roomId) => ({
                     value: roomId,
-                    label: `Room ${roomId} (Clean & Inspected)`,
+                    label: `Room ${roomId} • Clean & Inspected Ready`,
                   }))}
                   size="md"
                 />
+              </div>
+
+              {/* Quick Pick Clean Room Chips */}
+              <div className="space-y-1 pt-1">
+                <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
+                  Quick Pick Clean Room
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {readyAvailableRooms.slice(0, 6).map((roomId) => (
+                    <button
+                      key={roomId}
+                      type="button"
+                      onClick={() => setAssignedRoomChoice(roomId)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
+                        assignedRoomChoice === roomId
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      Room {roomId}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 

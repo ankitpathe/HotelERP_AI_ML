@@ -10,7 +10,6 @@ import {
 import {
   LayoutDashboard,
   CalendarCheck,
-  Grid3X3,
   UserCheck,
   Sparkles,
   UtensilsCrossed,
@@ -41,7 +40,6 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
     { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'Alt+1', modal: null },
     { id: 'front-desk', path: '/front-desk', label: 'Front Desk', icon: UserCheck, shortcut: 'Alt+2', modal: null },
     { id: 'reservations', path: '/reservations', label: 'Reservations Calendar', icon: CalendarCheck, shortcut: 'Alt+3', modal: null },
-    { id: 'rooms', path: '/rooms', label: 'Room Rack', icon: Grid3X3, shortcut: 'Alt+4', modal: null },
     { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant POS', icon: UtensilsCrossed, shortcut: 'Alt+5', modal: null },
     { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen (KOT)', icon: UtensilsCrossed, shortcut: 'Alt+6', modal: null },
     { id: 'inventory', path: '/inventory', label: 'Stock & Inventory', icon: Package, shortcut: 'Alt+7', modal: null },

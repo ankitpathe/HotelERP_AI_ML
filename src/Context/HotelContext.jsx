@@ -583,7 +583,6 @@ export const HotelProvider = ({ children }) => {
         { name: 'Club Sandwich (Veg Grilled)', portion: 'Full', qty: 1, isVeg: true, note: 'Brown bread, potato wedges', done: false }
       ]
     },
-    
     {
       id: 'KOT-1045',
       orderType: 'Dine-In',

@@ -28,6 +28,7 @@ import {
   MapPin,
   Shield,
   Building,
+  Printer,
 } from 'lucide-react';
 
 export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = null }) => {
@@ -196,16 +197,60 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
         )}
       </div>
 
-      {/* Bottom Hotel Info & App Version Footer */}
-      {!isCollapsed && (
-        <div className="px-4 py-2.5 bg-slate-100/90 border-t border-slate-200 flex-shrink-0">
-          <div className="flex items-center justify-between text-[10px] text-slate-600 font-medium">
-            <span className="truncate font-semibold">{hotelInfo?.name || 'ABC Grand Hotel'}</span>
-            <span className="font-mono text-slate-400 text-[9px]">v2.4.0</span>
-          </div>
-          <p className="text-[9px] text-slate-400 mt-0.5 font-medium tracking-tight">Enterprise Multi-Tenant PMS</p>
-        </div>
-      )}
+      {/* Executive Settings & Quick-Action Icon Bar */}
+      <div className={`${isCollapsed ? 'p-2' : 'px-3 py-2'} bg-slate-100/95 border-t border-slate-200 flex-shrink-0 flex items-center justify-between select-none`}>
+        {!isCollapsed ? (
+          <>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => navigate('/settings')}
+                title="System Settings"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-white transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/settings/room-rates')}
+                title="Room Rates & Tariff"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-white transition-colors cursor-pointer"
+              >
+                <DollarSign className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/reports')}
+                title="Reports & Analytics"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-purple-600 hover:bg-white transition-colors cursor-pointer"
+              >
+                <BarChart3 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                title="Print Workstation (Ctrl+P)"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white transition-colors cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-mono font-bold">v2.4</span>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate('/settings')}
+            title="System Settings"
+            className="w-full flex justify-center p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-white transition-colors cursor-pointer"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        )}
+      </div>
     </aside>
   );
 };

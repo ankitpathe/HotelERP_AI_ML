@@ -36,7 +36,11 @@ import {
   Moon,
   RefreshCw,
   ArrowRightLeft,
-  ShieldCheck
+  ShieldCheck,
+  List,
+  Command,
+  CalendarRange,
+  UserPlus
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
@@ -53,7 +57,13 @@ const DATES = [
   { id: '2026-09-22', day: '22', month: 'Sep', weekday: 'Mon', label: '22 Sep Mon', isToday: false },
   { id: '2026-09-23', day: '23', month: 'Sep', weekday: 'Tue', label: '23 Sep Tue', isToday: false },
   { id: '2026-09-24', day: '24', month: 'Sep', weekday: 'Wed', label: '24 Sep Wed', isToday: false },
-  { id: '2026-09-25', day: '25', month: 'Sep', weekday: 'Thu', label: '25 Sep Thu', isToday: false }
+  { id: '2026-09-25', day: '25', month: 'Sep', weekday: 'Thu', label: '25 Sep Thu', isToday: false },
+  { id: '2026-09-26', day: '26', month: 'Sep', weekday: 'Fri', label: '26 Sep Fri', isToday: false },
+  { id: '2026-09-27', day: '27', month: 'Sep', weekday: 'Sat', label: '27 Sep Sat', isToday: false },
+  { id: '2026-09-28', day: '28', month: 'Sep', weekday: 'Sun', label: '28 Sep Sun', isToday: false },
+  { id: '2026-09-29', day: '29', month: 'Sep', weekday: 'Mon', label: '29 Sep Mon', isToday: false },
+  { id: '2026-09-30', day: '30', month: 'Sep', weekday: 'Tue', label: '30 Sep Tue', isToday: false },
+  { id: '2026-10-01', day: '01', month: 'Oct', weekday: 'Wed', label: '01 Oct Wed', isToday: false }
 ];
 
 const STATUS_CONFIG = {
@@ -899,19 +909,17 @@ const INITIAL_RESERVATIONS_DATA = [
   }
 ];
 
-const LOCAL_STORAGE_KEY = 'moliaan_reservations_data';
+const LOCAL_STORAGE_KEY = 'moliaan_reservations_data_v2';
 
 // Navigation Levels State (Ordered Vertical Linear Map)
 const LEVEL_0_ACTIONS = 0;
 const LEVEL_1_FILTERS = 1;
 const LEVEL_2_GRID = 2;
-const LEVEL_3_SIDEBAR = 3;
 
-const LEVEL_NAMES = ['Level 0: Actions', 'Level 1: Filters', 'Level 2: Grid Rows', 'Level 3: Sidebar'];
+const LEVEL_NAMES = ['Level 0: Actions', 'Level 1: Filters', 'Level 2: Grid Rows'];
 
 const TOP_ACTION_KEYS = ['new-booking', 'corporate-booking', 'walkin', 'group-booking', 'more-actions'];
 const FILTER_KEYS = ['date-range', 'view-by', 'floor', 'type', 'status', 'search'];
-const SIDEBAR_ACTION_KEYS = ['view-details', 'modify', 'cancel'];
 
 // High-Visibility Active Cursor Focus Class
 const FOCUS_CLASS =
@@ -939,9 +947,9 @@ export default function ReservationCalendarModule() {
   const [currentLevel, setCurrentLevel] = useState(LEVEL_2_GRID);
   const [topActionIdx, setTopActionIdx] = useState(0);
   const [filterIdx, setFilterIdx] = useState(0);
-  const [roomRowIdx, setRoomRowIdx] = useState(2); // Default: Room 103 (index 2)
+  const [roomRowIdx, setRoomRowIdx] = useState(0); // Default: Room 101 (index 0)
   const [roomBookingIdx, setRoomBookingIdx] = useState(0);
-  const [sidebarActionIdx, setSidebarActionIdx] = useState(0);
+  const [viewMode, setViewMode] = useState('TAPE'); // 'TAPE' | 'LIST'
 
   // Core Persistent Reservations State
   const [reservationsData, setReservationsData] = useState(() => {
@@ -969,11 +977,11 @@ export default function ReservationCalendarModule() {
   }, [reservationsData]);
 
   // Selected Booking State
-  const [selectedBookingId, setSelectedBookingId] = useState('BK-1053');
-  const [activeRowNo, setActiveRowNo] = useState('103');
+  const [selectedBookingId, setSelectedBookingId] = useState('BK-1051');
+  const [activeRowNo, setActiveRowNo] = useState('101');
 
   // Filter States
-  const [dateRange, setDateRange] = useState({ start: '18-09-2026 Thu', end: '25-09-2026 Fri' });
+  const [dateRange, setDateRange] = useState({ start: '18-09-2026 Thu', end: '01-10-2026 Wed' });
   const [viewBy, setViewBy] = useState('Room Wise');
   const [floorFilter, setFloorFilter] = useState('All Floors');
   const [typeFilter, setTypeFilter] = useState('All Types');
@@ -1036,6 +1044,15 @@ export default function ReservationCalendarModule() {
   const searchInputRef = useRef(null);
   const containerRef = useRef(null);
   const moreActionsRef = useRef(null);
+  const gridScrollRef = useRef(null);
+
+  // Ensure initial scroll position defaults to scrollTop = 0 so Room 101 is clearly visible at top upon loading
+  useEffect(() => {
+    if (gridScrollRef.current) {
+      gridScrollRef.current.scrollTop = 0;
+      gridScrollRef.current.scrollLeft = 0;
+    }
+  }, []);
 
   const isAnyModalOpen =
     detailsModalOpen ||
@@ -1090,8 +1107,8 @@ export default function ReservationCalendarModule() {
     const diffDaysIn = Math.floor((inDate - baseDate) / 86400000);
     const diffDaysSpan = Math.max(1, Math.round((outDate - inDate) / 86400000));
     return {
-      startDay: Math.max(0, Math.min(7, diffDaysIn)),
-      span: Math.max(1, Math.min(8, diffDaysSpan + 1))
+      startDay: Math.max(0, Math.min(DATES.length - 1, diffDaysIn)),
+      span: Math.max(1, Math.min(DATES.length, diffDaysSpan + 1))
     };
   }, []);
 
@@ -1196,6 +1213,87 @@ export default function ReservationCalendarModule() {
   const selectedBooking = useMemo(() => {
     return allBookingsMap.get(selectedBookingId) || null;
   }, [allBookingsMap, selectedBookingId]);
+
+  // Flattened reservations list for List View mode
+  const filteredReservationsList = useMemo(() => {
+    const list = [];
+    visibleRooms.forEach((room) => {
+      room.bookings.forEach((b) => {
+        list.push({
+          ...b,
+          roomNo: room.roomNo,
+          roomType: room.type,
+          floorName: room.floorName
+        });
+      });
+    });
+    return list;
+  }, [visibleRooms]);
+
+  // Real-time Occupancy Stats for Hero Overview
+  const occupancyStats = useMemo(() => {
+    const total = HOTEL_ROOMS_CATALOG.length || 60;
+    const occupied = reservationsData.filter(
+      (b) => b.status === 'Checked-in' || b.status === 'Confirmed'
+    ).length;
+    const pct = total > 0 ? Math.round((occupied / total) * 100) : 70;
+    return { occupied, total, pct };
+  }, [reservationsData]);
+
+  // Shift Timeline Navigation
+  const handleShiftTimeline = useCallback(
+    (days) => {
+      triggerNotice(`Shifted calendar timeline by ${days > 0 ? '+' : ''}${days} days`);
+    },
+    [triggerNotice]
+  );
+
+  const handleResetToToday = useCallback(() => {
+    setDateRange({ start: '18-09-2026 Thu', end: '01-10-2026 Wed' });
+    setRoomRowIdx(0);
+    setActiveRowNo('101');
+    if (gridScrollRef.current) {
+      gridScrollRef.current.scrollTop = 0;
+      gridScrollRef.current.scrollLeft = 0;
+    }
+    triggerNotice('Reset calendar view to Today (18 Sep 2026)');
+  }, [triggerNotice]);
+
+  const floorOptions = useMemo(
+    () => [
+      { value: 'All Floors', label: 'All Floors' },
+      { value: 'Ground Floor', label: 'Ground Floor' },
+      { value: 'First Floor', label: 'First Floor' },
+      { value: 'Second Floor', label: 'Second Floor' }
+    ],
+    []
+  );
+
+  const roomTypeOptions = useMemo(
+    () => [
+      { value: 'All Types', label: 'All Types' },
+      { value: 'Deluxe', label: 'Deluxe' },
+      { value: 'Executive', label: 'Executive' },
+      { value: 'Suite', label: 'Suite' },
+      { value: 'Standard', label: 'Standard' },
+      { value: 'Family Room', label: 'Family Room' }
+    ],
+    []
+  );
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'All Status', label: 'All Status' },
+      { value: 'Confirmed', label: 'Confirmed' },
+      { value: 'Checked-in', label: 'Checked-in' },
+      { value: 'Checked-out', label: 'Checked-out' },
+      { value: 'Reserved', label: 'Reserved' },
+      { value: 'Blocked', label: 'Blocked' },
+      { value: 'Maintenance', label: 'Maintenance' },
+      { value: 'Tentative', label: 'Tentative' }
+    ],
+    []
+  );
 
   // Top Action Handlers
   const handleNewBooking = useCallback(() => {
@@ -1526,8 +1624,6 @@ export default function ReservationCalendarModule() {
           targetSelector = `[data-nav-id="room-row-${activeRoom.roomNo}"]`;
         }
       }
-    } else if (currentLevel === LEVEL_3_SIDEBAR) {
-      targetSelector = `[data-nav-id="sidebar-action-${SIDEBAR_ACTION_KEYS[sidebarActionIdx]}"]`;
     }
 
     if (targetSelector) {
@@ -1536,10 +1632,18 @@ export default function ReservationCalendarModule() {
         if (typeof el.focus === 'function' && document.activeElement !== el) {
           el.focus({ preventScroll: true });
         }
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+        if (currentLevel === LEVEL_2_GRID) {
+          if (roomRowIdx === 0) {
+            if (gridScrollRef.current) {
+              gridScrollRef.current.scrollTop = 0;
+            }
+          } else {
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+          }
+        }
       }
     }
-  }, [currentLevel, topActionIdx, filterIdx, roomRowIdx, roomBookingIdx, sidebarActionIdx, visibleRooms]);
+  }, [currentLevel, topActionIdx, filterIdx, roomRowIdx, roomBookingIdx, visibleRooms]);
 
   // ============================================================================
   // DETERMINISTIC 2D SPATIAL ENGINE & HOTKEY DISPATCHER
@@ -1658,9 +1762,9 @@ export default function ReservationCalendarModule() {
         if (!isInput) {
           e.preventDefault();
           if (e.shiftKey) {
-            setCurrentLevel((prev) => (prev - 1 + 4) % 4);
+            setCurrentLevel((prev) => (prev - 1 + 3) % 3);
           } else {
-            setCurrentLevel((prev) => (prev + 1) % 4);
+            setCurrentLevel((prev) => (prev + 1) % 3);
           }
           return;
         }
@@ -1675,9 +1779,7 @@ export default function ReservationCalendarModule() {
         e.preventDefault();
 
         if (e.key === 'ArrowUp') {
-          if (currentLevel === LEVEL_3_SIDEBAR) {
-            setSidebarActionIdx((prev) => Math.max(0, prev - 1));
-          } else if (currentLevel === LEVEL_2_GRID) {
+          if (currentLevel === LEVEL_2_GRID) {
             if (roomRowIdx > 0) {
               setRoomRowIdx((prev) => prev - 1);
             } else {
@@ -1695,8 +1797,6 @@ export default function ReservationCalendarModule() {
             if (roomRowIdx < visibleRooms.length - 1) {
               setRoomRowIdx((prev) => prev + 1);
             }
-          } else if (currentLevel === LEVEL_3_SIDEBAR) {
-            setSidebarActionIdx((prev) => Math.min(SIDEBAR_ACTION_KEYS.length - 1, prev + 1));
           }
         } else if (e.key === 'ArrowLeft') {
           if (currentLevel === LEVEL_0_ACTIONS) {
@@ -1705,8 +1805,6 @@ export default function ReservationCalendarModule() {
             setFilterIdx((prev) => (prev - 1 + FILTER_KEYS.length) % FILTER_KEYS.length);
           } else if (currentLevel === LEVEL_2_GRID) {
             setRoomBookingIdx((prev) => Math.max(0, prev - 1));
-          } else if (currentLevel === LEVEL_3_SIDEBAR) {
-            setCurrentLevel(LEVEL_2_GRID);
           }
         } else if (e.key === 'ArrowRight') {
           if (currentLevel === LEVEL_0_ACTIONS) {
@@ -1717,8 +1815,6 @@ export default function ReservationCalendarModule() {
             const activeRoom = visibleRooms[roomRowIdx];
             if (activeRoom && activeRoom.bookings.length > 0 && roomBookingIdx < activeRoom.bookings.length - 1) {
               setRoomBookingIdx((prev) => prev + 1);
-            } else {
-              setCurrentLevel(LEVEL_3_SIDEBAR);
             }
           }
         }
@@ -1744,11 +1840,6 @@ export default function ReservationCalendarModule() {
             }
           } else if (currentLevel === LEVEL_2_GRID) {
             handleViewDetails();
-          } else if (currentLevel === LEVEL_3_SIDEBAR) {
-            const actionKey = SIDEBAR_ACTION_KEYS[sidebarActionIdx];
-            if (actionKey === 'view-details') handleViewDetails();
-            else if (actionKey === 'modify') setShowRoomSwapModal(true);
-            else if (actionKey === 'cancel') handleCancelBooking();
           }
         }
       }
@@ -1762,7 +1853,6 @@ export default function ReservationCalendarModule() {
     filterIdx,
     roomRowIdx,
     roomBookingIdx,
-    sidebarActionIdx,
     visibleRooms,
     isAnyModalOpen,
     detailsModalOpen,
@@ -1790,7 +1880,6 @@ export default function ReservationCalendarModule() {
     if (currentLevel !== level) return false;
     if (level === LEVEL_0_ACTIONS) return TOP_ACTION_KEYS[topActionIdx] === keyOrIdx;
     if (level === LEVEL_1_FILTERS) return FILTER_KEYS[filterIdx] === keyOrIdx;
-    if (level === LEVEL_3_SIDEBAR) return SIDEBAR_ACTION_KEYS[sidebarActionIdx] === keyOrIdx;
     return false;
   };
 
@@ -1812,503 +1901,416 @@ export default function ReservationCalendarModule() {
       )}
 
       {/* =========================================================================
-       * 1. TOP HEADER & LEVEL 0 ACTIONS
+       * 1. REBALANCED 2-ZONE HERO DECK & BALANCED CONTROLS (Task 2)
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 overflow-visible shrink-0">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-0.5 font-medium">
-            <span className="hover:text-slate-700 cursor-pointer">Home</span>
-            <ChevronRight className="w-3 h-3 text-slate-400" />
-            <span className="hover:text-slate-700 cursor-pointer">Front Desk</span>
-            <ChevronRight className="w-3 h-3 text-slate-400" />
-            <span className="text-slate-900 font-semibold">Reservation Calendar</span>
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs mb-2.5 select-none shrink-0 overflow-visible">
+        {/* Top Row: Navigation Controls & Quick Stats */}
+        <div className="flex items-center justify-between gap-4 pb-2.5 border-b border-slate-100 overflow-visible">
+          {/* Left: Module Title & Tape Matrix Pill */}
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
+              <CalendarRange className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-bold text-slate-900 tracking-tight">Reservation Calendar</h1>
+                <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.2 rounded-full">
+                  TAPE CHART MATRIX
+                </span>
+              </div>
+            </div>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            Reservation Calendar
-            <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-              Tape Chart Matrix
-            </span>
-          </h1>
-          <p className="text-xs text-slate-500">
-            Real-time interactive room allocation, multi-day guest tape chart & front-desk workstation
-          </p>
-        </div>
 
-        {/* Level 0: Top Action Strip */}
-        <div className="flex items-center gap-2 relative overflow-visible select-none">
-          {/* 1. New Booking (F2) */}
-          <button
-            type="button"
-            data-nav-id="top-action-new-booking"
-            tabIndex={0}
-            onClick={handleNewBooking}
-            onFocus={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(0);
-            }}
-            onMouseEnter={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(0);
-            }}
-            className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer ring-2 ring-blue-600/20 ${getFocusRing(
-              LEVEL_0_ACTIONS,
-              'new-booking'
-            )}`}
-            title="Create New Reservation Wizard (F2)"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ New Booking</span>
-            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
-              F2
-            </kbd>
-            {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
-          </button>
-
-          {/* 2. Corporate Booking (Alt+C) */}
-          <button
-            type="button"
-            data-nav-id="top-action-corporate-booking"
-            tabIndex={0}
-            onClick={handleCorporateBooking}
-            onFocus={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(1);
-            }}
-            onMouseEnter={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(1);
-            }}
-            className={`bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/90 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${getFocusRing(
-              LEVEL_0_ACTIONS,
-              'corporate-booking'
-            )}`}
-            title="Corporate & B2B Ledger Booking (Alt+C)"
-          >
-            <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Corporate Booking</span>
-            <kbd className="bg-white border border-indigo-200 text-[10px] font-bold text-indigo-600 px-1.5 py-0.2 rounded shadow-2xs">
-              Alt+C
-            </kbd>
-            {isItemFocused(LEVEL_0_ACTIONS, 'corporate-booking') && <FocusBadge />}
-          </button>
-
-          {/* 3. Walk-in (F4) */}
-          <button
-            type="button"
-            data-nav-id="top-action-walkin"
-            tabIndex={0}
-            onClick={handleWalkIn}
-            onFocus={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(2);
-            }}
-            onMouseEnter={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(2);
-            }}
-            className={`bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-xs ${getFocusRing(
-              LEVEL_0_ACTIONS,
-              'walkin'
-            )}`}
-            title="Quick Walk-In Entry (F4)"
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Walk-in</span>
-            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
-              F4
-            </kbd>
-            {isItemFocused(LEVEL_0_ACTIONS, 'walkin') && <FocusBadge />}
-          </button>
-
-          {/* 4. Group Booking (F6) */}
-          <button
-            type="button"
-            data-nav-id="top-action-group-booking"
-            tabIndex={0}
-            onClick={handleGroupBooking}
-            onFocus={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(3);
-            }}
-            onMouseEnter={() => {
-              setCurrentLevel(LEVEL_0_ACTIONS);
-              setTopActionIdx(3);
-            }}
-            className={`bg-amber-600 hover:bg-amber-700 text-white font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-xs ${getFocusRing(
-              LEVEL_0_ACTIONS,
-              'group-booking'
-            )}`}
-            title="Group & Delegation Allocation (F6)"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Group Booking</span>
-            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
-              F6
-            </kbd>
-            {isItemFocused(LEVEL_0_ACTIONS, 'group-booking') && <FocusBadge />}
-          </button>
-
-          {/* 5. More Actions ⌵ Interactive Dropdown */}
-          <div ref={moreActionsRef} className="relative overflow-visible">
+          {/* Right: Operational Actions (Primary CTAs) */}
+          <div className="flex items-center gap-2 overflow-visible">
             <button
               type="button"
-              data-nav-id="top-action-more-actions"
+              data-nav-id="top-action-new-booking"
               tabIndex={0}
-              onClick={() => setShowMoreActions((p) => !p)}
-              onFocus={() => {
-                setCurrentLevel(LEVEL_0_ACTIONS);
-                setTopActionIdx(4);
-              }}
-              onMouseEnter={() => {
-                setCurrentLevel(LEVEL_0_ACTIONS);
-                setTopActionIdx(4);
-              }}
-              className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${getFocusRing(
+              onClick={handleNewBooking}
+              className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${getFocusRing(
                 LEVEL_0_ACTIONS,
-                'more-actions'
+                'new-booking'
               )}`}
             >
-              <span>More Actions</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-slate-500 transition-transform ${showMoreActions ? 'rotate-180' : ''}`}
-              />
-              {isItemFocused(LEVEL_0_ACTIONS, 'more-actions') && <FocusBadge label="OPEN ▾" />}
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Booking</span>
+              <kbd className="bg-white/20 text-[10px] text-white px-1 rounded">F2</kbd>
+              {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
             </button>
 
-            {showMoreActions && (
-              <div className="absolute right-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in slide-in-from-top-1 duration-150 divide-y divide-slate-100">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Room & Maintenance Actions
-                </div>
-                <div className="py-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreActions(false);
-                      setShowBlockRoomModal(true);
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Ban className="w-3.5 h-3.5 text-purple-600" />
-                      <span>Block Room for Maintenance</span>
-                    </div>
-                    <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
-                      Alt+B
-                    </kbd>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreActions(false);
-                      setShowRoomSwapModal(true);
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Room Swap / Transfer</span>
-                    </div>
-                    <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
-                      F7
-                    </kbd>
-                  </button>
-                </div>
-
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Reports & Audits
-                </div>
-                <div className="py-1">
-                  <button
-                    type="button"
-                    onClick={handlePrintMatrix}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Printer className="w-3.5 h-3.5 text-slate-600" />
-                      <span>Print Tape Chart Matrix</span>
-                    </div>
-                    <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
-                      Ctrl+P
-                    </kbd>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportCSV}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Download className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Export Calendar (CSV)</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400">Excel / Sheets</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreActions(false);
-                      setShowLegendModal(true);
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Layers className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Tape Chart Legend & Guide</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400">7 States</span>
-                  </button>
-                </div>
-
-                <div className="py-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreActions(false);
-                      setShowNightAuditModal(true);
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center justify-between text-amber-900 font-semibold cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Moon className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Run Night Audit</span>
-                    </div>
-                    <kbd className="bg-amber-100 border border-amber-300 text-[10px] px-1 py-0.2 rounded font-mono text-amber-800">
-                      F12
-                    </kbd>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-       * 2. LEVEL 1: FILTERS & LEGEND BAR
-       * ========================================================================= */}
-      <div
-        data-form-container="true"
-        className="bg-white border border-slate-200/90 rounded-xl p-2.5 shadow-2xs space-y-2 overflow-visible shrink-0"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 overflow-visible">
-          <div className="flex flex-wrap items-center gap-2.5 overflow-visible">
-            {/* Date Range Chip */}
-            <div
-              data-nav-id="filter-date-range"
+            <button
+              type="button"
+              data-nav-id="top-action-corporate-booking"
               tabIndex={0}
-              onFocus={() => {
-                setCurrentLevel(LEVEL_1_FILTERS);
-                setFilterIdx(0);
-              }}
-              onClick={() => {
-                setCurrentLevel(LEVEL_1_FILTERS);
-                setFilterIdx(0);
-              }}
-              className={`flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 font-semibold cursor-pointer hover:bg-slate-100 ${getFocusRing(
-                LEVEL_1_FILTERS,
-                'date-range'
+              onClick={handleCorporateBooking}
+              className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${getFocusRing(
+                LEVEL_0_ACTIONS,
+                'corporate-booking'
               )}`}
             >
-              <Calendar className="w-3.5 h-3.5 text-blue-600" />
-              <span>{dateRange.start}</span>
-              <span className="text-slate-400 font-bold">»</span>
-              <span>{dateRange.end}</span>
-              {isItemFocused(LEVEL_1_FILTERS, 'date-range') && <FocusBadge label="DATE" />}
-            </div>
+              <Building2 className="w-3.5 h-3.5 text-slate-500" />
+              <span>Corporate</span>
+              <kbd className="text-[10px] text-slate-400">Alt+C</kbd>
+              {isItemFocused(LEVEL_0_ACTIONS, 'corporate-booking') && <FocusBadge />}
+            </button>
 
-            {/* View By MoliaanSelect */}
-            <div className="relative overflow-visible">
-              <MoliaanSelect
-                value={viewBy}
-                onChange={(val) => setViewBy(val)}
-                onFocus={() => {
-                  setCurrentLevel(LEVEL_1_FILTERS);
-                  setFilterIdx(1);
-                }}
-                options={[
-                  { value: 'Room Wise', label: 'View: Room Wise' },
-                  { value: 'Category Wise', label: 'View: Category Wise' },
-                  { value: 'Floor Wise', label: 'View: Floor Wise' }
-                ]}
-                size="sm"
-                className="w-40"
-                buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'view-by')}
+            <button
+              type="button"
+              data-nav-id="top-action-walkin"
+              tabIndex={0}
+              onClick={handleWalkIn}
+              className={`bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${getFocusRing(
+                LEVEL_0_ACTIONS,
+                'walkin'
+              )}`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Walk-In</span>
+              <kbd className="bg-white/20 text-[10px] text-white px-1 rounded">F4</kbd>
+              {isItemFocused(LEVEL_0_ACTIONS, 'walkin') && <FocusBadge />}
+            </button>
+
+            <button
+              type="button"
+              data-nav-id="top-action-group-booking"
+              tabIndex={0}
+              onClick={handleGroupBooking}
+              className={`bg-amber-500 hover:bg-amber-600 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${getFocusRing(
+                LEVEL_0_ACTIONS,
+                'group-booking'
+              )}`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Group</span>
+              <kbd className="bg-white/20 text-[10px] text-white px-1 rounded">F6</kbd>
+              {isItemFocused(LEVEL_0_ACTIONS, 'group-booking') && <FocusBadge />}
+            </button>
+
+            <div ref={moreActionsRef} className="relative overflow-visible">
+              <button
+                type="button"
+                data-nav-id="top-action-more-actions"
+                tabIndex={0}
+                onClick={() => setShowMoreActions((p) => !p)}
+                className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-1.5 px-2.5 rounded-xl text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer ${getFocusRing(
+                  LEVEL_0_ACTIONS,
+                  'more-actions'
+                )}`}
+              >
+                <span>More</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
+                {isItemFocused(LEVEL_0_ACTIONS, 'more-actions') && <FocusBadge label="OPEN ▾" />}
+              </button>
+
+              {showMoreActions && (
+                <div className="absolute right-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in slide-in-from-top-1 duration-150 divide-y divide-slate-100">
+                  <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Room & Maintenance Actions
+                  </div>
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        setShowBlockRoomModal(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Ban className="w-3.5 h-3.5 text-purple-600" />
+                        <span>Block Room for Maintenance</span>
+                      </div>
+                      <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
+                        Alt+B
+                      </kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        setShowRoomSwapModal(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Room Swap / Transfer</span>
+                      </div>
+                      <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
+                        F7
+                      </kbd>
+                    </button>
+                  </div>
+
+                  <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Reports & Audits
+                  </div>
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        handlePrintMatrix();
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Printer className="w-3.5 h-3.5 text-slate-600" />
+                        <span>Print Tape Chart Matrix</span>
+                      </div>
+                      <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
+                        Ctrl+P
+                      </kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        handleExportCSV();
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Download className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Export Calendar (CSV)</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400">Excel / Sheets</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        setShowLegendModal(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Layers className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Tape Chart Legend & Guide</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400">7 States</span>
+                    </button>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        setShowNightAuditModal(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center justify-between text-amber-900 font-semibold cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Moon className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Run Night Audit</span>
+                      </div>
+                      <kbd className="bg-amber-100 border border-amber-300 text-[10px] px-1 py-0.2 rounded font-mono text-amber-800">
+                        F12
+                      </kbd>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Row: Filters (Left) + Balanced Quick Overview & Navigation (Right) */}
+        <div className="flex items-center justify-between pt-2.5 gap-3 overflow-visible">
+          {/* Left Zone: Search, View Mode & Filters */}
+          <div className="flex items-center gap-2 flex-wrap overflow-visible">
+            {/* Search Input */}
+            <div className="relative w-48">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search guest / room... (F5)"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
               />
-              {isItemFocused(LEVEL_1_FILTERS, 'view-by') && <FocusBadge label="SELECT" />}
+              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400">F5</kbd>
             </div>
 
-            {/* Floor Filter MoliaanSelect */}
-            <div className="relative overflow-visible">
+            {/* View Mode Switcher */}
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setViewMode('TAPE')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'TAPE'
+                    ? 'bg-white text-blue-600 shadow-2xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <CalendarRange className="w-3 h-3" />
+                <span>Tape Chart</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('LIST')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'LIST'
+                    ? 'bg-white text-blue-600 shadow-2xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <List className="w-3 h-3" />
+                <span>List View</span>
+              </button>
+            </div>
+
+            {/* MoliaanSelect Filters */}
+            <div className="w-32">
               <MoliaanSelect
                 value={floorFilter}
                 onChange={(val) => setFloorFilter(val)}
-                onFocus={() => {
-                  setCurrentLevel(LEVEL_1_FILTERS);
-                  setFilterIdx(2);
-                }}
-                options={[
-                  { value: 'All Floors', label: 'Floor: All Floors' },
-                  { value: 'Ground Floor', label: 'Floor: Ground' },
-                  { value: 'First Floor', label: 'Floor: First' },
-                  { value: 'Second Floor', label: 'Floor: Second' }
-                ]}
+                options={floorOptions}
                 size="sm"
-                className="w-36"
-                buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'floor')}
+                className="w-full"
               />
-              {isItemFocused(LEVEL_1_FILTERS, 'floor') && <FocusBadge label="FLOOR" />}
             </div>
-
-            {/* Room Type Filter MoliaanSelect */}
-            <div className="relative overflow-visible">
+            <div className="w-32">
               <MoliaanSelect
                 value={typeFilter}
                 onChange={(val) => setTypeFilter(val)}
-                onFocus={() => {
-                  setCurrentLevel(LEVEL_1_FILTERS);
-                  setFilterIdx(3);
-                }}
-                options={[
-                  { value: 'All Types', label: 'Type: All Types' },
-                  { value: 'Deluxe', label: 'Deluxe' },
-                  { value: 'Executive', label: 'Executive' },
-                  { value: 'Suite', label: 'Suite' },
-                  { value: 'Standard', label: 'Standard' },
-                  { value: 'Family Room', label: 'Family Room' }
-                ]}
+                options={roomTypeOptions}
                 size="sm"
-                className="w-38"
-                buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'type')}
+                className="w-full"
               />
-              {isItemFocused(LEVEL_1_FILTERS, 'type') && <FocusBadge label="TYPE" />}
             </div>
-
-            {/* Status Filter MoliaanSelect */}
-            <div className="relative overflow-visible">
+            <div className="w-32">
               <MoliaanSelect
                 value={statusFilter}
                 onChange={(val) => setStatusFilter(val)}
-                onFocus={() => {
-                  setCurrentLevel(LEVEL_1_FILTERS);
-                  setFilterIdx(4);
-                }}
-                options={[
-                  { value: 'All Status', label: 'Status: All Status' },
-                  'Confirmed',
-                  'Checked-in',
-                  'Checked-out',
-                  'Reserved',
-                  'Blocked',
-                  'Maintenance',
-                  'Tentative'
-                ]}
+                options={statusOptions}
                 size="sm"
-                className="w-36"
-                buttonClassName={getFocusRing(LEVEL_1_FILTERS, 'status')}
+                className="w-full"
               />
-              {isItemFocused(LEVEL_1_FILTERS, 'status') && <FocusBadge label="STATUS" />}
             </div>
           </div>
 
-          {/* Search Input with F5 badge */}
-          <div className="relative w-full sm:w-64 overflow-visible">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-            <input
-              ref={searchInputRef}
-              data-nav-id="filter-search"
-              tabIndex={0}
-              type="text"
-              placeholder="Search guest / booking # (F5)"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => {
-                setCurrentLevel(LEVEL_1_FILTERS);
-                setFilterIdx(5);
-              }}
-              className={`w-full bg-white border border-slate-300 rounded-lg text-xs py-1.5 pl-8 pr-10 text-slate-800 placeholder-slate-400 focus:border-blue-600 ${getFocusRing(
-                LEVEL_1_FILTERS,
-                'search'
-              )}`}
-            />
-            <kbd className="absolute right-2 top-1.5 text-[10px] bg-slate-100 border border-slate-300 px-1.5 py-0.5 rounded text-slate-500 font-mono">
-              F5
-            </kbd>
-            {isItemFocused(LEVEL_1_FILTERS, 'search') && <FocusBadge label="SEARCH" />}
-          </div>
-        </div>
+          {/* Right Zone: Fill White Space with Date Navigator & Capacity Stat */}
+          <div className="flex items-center gap-3">
+            {/* Mini Capacity Badge */}
+            <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <span className="text-slate-500 font-medium">Occupancy:</span>
+              <span className="font-bold text-slate-800">
+                {occupancyStats.occupied}/{occupancyStats.total}
+              </span>
+              <span className="font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.2 rounded text-[10px]">
+                {occupancyStats.pct}%
+              </span>
+            </div>
 
-        {/* Row 2: Legend Pills & Step Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mr-1">Legend:</span>
-            {Object.entries(STATUS_CONFIG).map(([key, config]) => (
-              <div
-                key={key}
-                onClick={() => setStatusFilter((p) => (p === key ? 'All Status' : key))}
-                className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer transition-all ${
-                  config.pillBg
-                } ${config.pillText} border ${config.pillBorder} ${
-                  statusFilter === key ? 'ring-2 ring-blue-600 ring-offset-1' : ''
-                }`}
-                title={config.description}
+            {/* Date Range Jump Navigator */}
+            <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => handleShiftTimeline(-7)}
+                className="p-1 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-all cursor-pointer"
+                title="Previous 7 Days"
               >
-                <span className={`w-2 h-2 rounded-full ${config.bg}`} />
-                <span>{config.label}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setDateRange({ start: '18-09-2026 Thu', end: '25-09-2026 Fri' });
-                triggerNotice('Reset calendar view to Today (18 Sep 2026)');
-              }}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2.5 py-1 rounded-md font-semibold border border-slate-200 transition-colors cursor-pointer"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerNotice('Stepped backward 7 days')}
-              className="p-1 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 transition-colors cursor-pointer"
-              title="Previous Week"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => triggerNotice('Stepped forward 7 days')}
-              className="p-1 hover:bg-slate-100 rounded border border-slate-200 text-slate-600 transition-colors cursor-pointer"
-              title="Next Week"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleResetToToday}
+                className="px-2 py-0.5 font-bold text-slate-700 hover:text-blue-600 transition-all text-[11px] cursor-pointer"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShiftTimeline(7)}
+                className="p-1 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-all cursor-pointer"
+                title="Next 7 Days"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       {/* =========================================================================
-       * 3. LEVEL 2: TIMELINE GANTT GRID & LEVEL 3: SIDEBAR
+       * ACTIVE SELECTED RESERVATION PILL IN HERO DECK (Task 2)
        * ========================================================================= */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch overflow-hidden">
-        {/* Left Column (xl:col-span-9): Timeline Gantt Grid (Level 2) */}
-        <div className="xl:col-span-9 h-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
-          <div className="flex-1 overflow-x-auto overflow-y-auto min-w-[760px] py-1 px-0.5">
+      {selectedBooking && (
+        <div className="flex items-center gap-3 bg-blue-50/80 border border-blue-200 px-3 py-1.5 rounded-xl text-xs select-text shrink-0 animate-in fade-in duration-150">
+          <span className="font-bold text-blue-900 flex items-center gap-1.5">
+            <User className="w-3.5 h-3.5 text-blue-600" />
+            {selectedBooking.guestName}
+          </span>
+          <span className="text-slate-400">•</span>
+          <span className="font-semibold text-slate-700">
+            Room {selectedBooking.roomNo} ({selectedBooking.roomType})
+          </span>
+          <span className="text-slate-400">•</span>
+          <span className="font-mono text-slate-600">
+            {selectedBooking.bookingId || selectedBooking.bookingNo || selectedBooking.id}
+          </span>
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              STATUS_CONFIG[selectedBooking.status]?.pillBg || 'bg-slate-100'
+            } ${STATUS_CONFIG[selectedBooking.status]?.pillText || 'text-slate-800'}`}
+          >
+            {selectedBooking.status}
+          </span>
+          <div className="ml-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowRoomSwapModal(true)}
+              className="text-slate-600 hover:text-blue-700 font-semibold cursor-pointer text-[11px] flex items-center gap-1"
+            >
+              <ArrowRightLeft className="w-3 h-3 text-slate-400" />
+              <span>Shift Room (F7)</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleViewDetails}
+              className="text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer text-[11px]"
+            >
+              View Folio (Enter)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedBookingId(null)}
+              className="text-slate-400 hover:text-slate-600 cursor-pointer p-0.5 rounded"
+              title="Deselect"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 3. MAIN WORKSTATION: FULL-WIDTH 14-DAY TAPE CHART OR LIST VIEW
+       * ========================================================================= */}
+      {viewMode === 'TAPE' ? (
+        /* Full-Width 14-Day Tape Chart Gantt Matrix */
+        <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+          <div className="flex-1 overflow-x-auto overflow-y-auto min-w-[960px] py-1 px-0.5">
             {/* Grid Header Row */}
-            <div className="grid grid-cols-12 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
-              <div className="col-span-4 grid grid-cols-8 border-r border-slate-200">
+            <div className="flex bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
+              <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200">
                 <div className="col-span-4 px-3 py-2.5 font-bold text-slate-700">Room</div>
                 <div className="col-span-3 px-2 py-2.5 font-bold text-slate-700">Type</div>
                 <div className="col-span-1 px-1 py-2.5 font-bold text-slate-700 text-center">Cap.</div>
               </div>
 
-              {/* Date Columns: 8 days */}
-              <div className="col-span-8 grid grid-cols-8 divide-x divide-slate-200">
+              {/* Date Columns (14 days) */}
+              <div
+                className="flex-1 grid divide-x divide-slate-200 min-w-0"
+                style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
+              >
                 {DATES.map((d) => (
                   <div
                     key={d.id}
@@ -2358,7 +2360,7 @@ export default function ReservationCalendarModule() {
                           setSelectedBookingId(room.bookings[0].id);
                         }
                       }}
-                      className={`grid grid-cols-12 min-h-[46px] transition-colors relative ${
+                      className={`flex min-h-[46px] transition-colors relative ${
                         isCurrentRow
                           ? 'border-l-4 border-l-blue-600 bg-blue-50/80 shadow-xs z-10'
                           : isRowSelected
@@ -2367,7 +2369,7 @@ export default function ReservationCalendarModule() {
                       }`}
                     >
                       {/* Left Meta Cell */}
-                      <div className="col-span-4 grid grid-cols-8 border-r border-slate-200 items-center text-xs py-1.5 cursor-pointer select-none">
+                      <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 items-center text-xs py-1.5 cursor-pointer select-none">
                         <div className="col-span-4 px-3 flex items-center gap-1.5">
                           <span
                             className={`w-2 h-2 rounded-full ${
@@ -2396,8 +2398,11 @@ export default function ReservationCalendarModule() {
                         </div>
                       </div>
 
-                      {/* Timeline Canvas (8 cols = 8 dates) */}
-                      <div className="col-span-8 relative grid grid-cols-8 divide-x divide-slate-100 items-center p-1 overflow-visible">
+                      {/* Timeline Canvas (DATES.length cols) */}
+                      <div
+                        className="flex-1 relative grid divide-x divide-slate-100 items-center p-1 overflow-visible min-w-0"
+                        style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
+                      >
                         {DATES.map((d) => (
                           <div
                             key={d.id}
@@ -2406,14 +2411,17 @@ export default function ReservationCalendarModule() {
                         ))}
 
                         {/* Booking Bars */}
-                        <div className="absolute inset-x-1 inset-y-1 grid grid-cols-8 gap-1 items-center pointer-events-none overflow-visible">
+                        <div
+                          className="absolute inset-x-1 inset-y-1 grid gap-1 items-center pointer-events-none overflow-visible"
+                          style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
+                        >
                           {room.bookings.map((b, bIdx) => {
                             const isThisBookingActive = isCurrentRow && roomBookingIdx === bIdx;
-                            const isSelectedInSidebar = selectedBookingId === b.id;
+                            const isSelectedInDeck = selectedBookingId === b.id;
                             const config = STATUS_CONFIG[b.status] || STATUS_CONFIG.Confirmed;
 
-                            const colStart = Math.max(1, Math.min(8, (b.startDay ?? 0) + 1));
-                            const colSpan = Math.max(1, Math.min(8 - (b.startDay ?? 0), b.span ?? 2));
+                            const colStart = Math.max(1, Math.min(DATES.length, (b.startDay ?? 0) + 1));
+                            const colSpan = Math.max(1, Math.min(DATES.length - (b.startDay ?? 0), b.span ?? 2));
 
                             return (
                               <div
@@ -2452,7 +2460,7 @@ export default function ReservationCalendarModule() {
                                 className={`pointer-events-auto h-7 rounded-md px-2 flex items-center justify-between text-xs font-semibold cursor-pointer select-none border ${
                                   config.bg
                                 } ${config.text} ${config.border} ${config.hover} ${
-                                  isSelectedInSidebar ? 'shadow-md ring-2 ring-slate-900/40' : 'shadow-2xs'
+                                  isSelectedInDeck ? 'shadow-md ring-2 ring-slate-900/40' : 'shadow-2xs'
                                 } ${isThisBookingActive ? FOCUS_CLASS : ''}`}
                               >
                                 <div className="flex items-center gap-1.5 truncate">
@@ -2477,342 +2485,213 @@ export default function ReservationCalendarModule() {
             </div>
           </div>
         </div>
-
-        {/* Right Column (xl:col-span-3): Selected Reservation Details (Level 3) */}
-        <div className="xl:col-span-3 h-full flex flex-col gap-2.5 overflow-hidden">
-          {/* Top Mini Calendar Widget */}
-          <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-2xs shrink-0">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-slate-800">September 2026</span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => triggerNotice('Previous month')}
-                  className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerNotice('Next month')}
-                  className="p-1 hover:bg-slate-100 rounded text-slate-600 cursor-pointer"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Mini Calendar Day Matrix */}
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400 mb-1">
-              <span>Su</span>
-              <span>Mo</span>
-              <span>Tu</span>
-              <span>We</span>
-              <span>Th</span>
-              <span>Fr</span>
-              <span>Sa</span>
-            </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-700">
-              <span className="text-slate-300 py-0.5">30</span>
-              <span className="text-slate-300 py-0.5">31</span>
-              {[...Array(30)].map((_, i) => {
-                const day = i + 1;
-                const isSelectedDay = day === 18;
-                const isTimelineSpan = day >= 18 && day <= 22;
-
-                return (
-                  <span
-                    key={day}
-                    onClick={() => triggerNotice(`Selected Date: ${day} Sep 2026`)}
-                    className={`py-0.5 cursor-pointer rounded-full transition-colors flex items-center justify-center ${
-                      isSelectedDay
-                        ? 'bg-blue-600 text-white font-bold shadow-xs'
-                        : isTimelineSpan
-                        ? 'bg-blue-50 text-blue-700 font-semibold'
-                        : 'hover:bg-slate-100'
-                    }`}
-                  >
-                    {day}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Selected Reservation Details Card */}
-          <div className="bg-white border border-slate-200/90 rounded-xl p-3 shadow-2xs space-y-3 overflow-y-auto flex-1 min-h-0">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div>
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Selected Reservation
-                </span>
-                <span className="text-xs font-black text-slate-900 font-mono">
-                  {selectedBooking ? selectedBooking.bookingNo || selectedBooking.id : 'None Selected'}
-                </span>
-              </div>
-
-              {selectedBooking && (
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      STATUS_CONFIG[selectedBooking.status]?.pillBg || 'bg-slate-100'
-                    } ${STATUS_CONFIG[selectedBooking.status]?.pillText || 'text-slate-800'}`}
-                  >
-                    ✓ {selectedBooking.status}
-                  </span>
-                  <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200">
-                    {selectedBooking.source}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {selectedBooking ? (
-              <>
-                {/* Guest Identity */}
-                <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5">
-                  <div className="text-sm font-bold text-slate-900 flex items-center justify-between">
-                    <span>{selectedBooking.guestName}</span>
-                    <span className="text-xs font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
-                      Room {selectedBooking.roomNo}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1 flex flex-col gap-0.5">
-                    <span className="flex items-center gap-1.5">
-                      <Phone className="w-3 h-3 text-slate-400" />
-                      {selectedBooking.phone || '+91 98765 43210'}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Mail className="w-3 h-3 text-slate-400" />
-                      {selectedBooking.email || 'guest@example.com'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Stay & Room Details */}
-                <div className="space-y-1.5 text-xs divide-y divide-slate-100">
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500">Room Category</span>
-                    <span className="font-semibold text-slate-800">{selectedBooking.roomType}</span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500">Check-in Date</span>
-                    <span className="font-semibold text-slate-800">
-                      {selectedBooking.checkIn || selectedBooking.checkInDate}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500">Check-out Date</span>
-                    <span className="font-semibold text-slate-800">
-                      {selectedBooking.checkOut || selectedBooking.checkOutDate}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-500">Duration & Pax</span>
-                    <span className="font-semibold text-slate-800">
-                      {selectedBooking.nights} Nights · {selectedBooking.adults}A, {selectedBooking.children}C
-                    </span>
-                  </div>
-                </div>
-
-                {/* Financial Summary */}
-                <div className="bg-slate-50 border border-slate-200/90 rounded-lg p-2.5 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Total Amount</span>
-                    <span className="font-bold text-slate-900">
-                      ₹ {Number(selectedBooking.totalAmount).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>Advance Paid</span>
-                    <span className="font-semibold text-emerald-700">
-                      - ₹ {Number(selectedBooking.advancePaid).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="border-t border-slate-200 pt-1 flex items-center justify-between">
-                    <span className="font-bold text-slate-900">Balance Due</span>
-                    <span className="text-sm font-black text-slate-950">
-                      ₹ {Number(selectedBooking.balance).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Level 3: Action Buttons */}
-                <div className="space-y-2 pt-1 overflow-visible">
-                  <button
-                    type="button"
-                    data-nav-id="sidebar-action-view-details"
-                    tabIndex={0}
-                    onClick={handleViewDetails}
-                    onFocus={() => {
-                      setCurrentLevel(LEVEL_3_SIDEBAR);
-                      setSidebarActionIdx(0);
-                    }}
-                    onMouseEnter={() => {
-                      setCurrentLevel(LEVEL_3_SIDEBAR);
-                      setSidebarActionIdx(0);
-                    }}
-                    className={`bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg w-full flex items-center justify-center text-xs shadow-xs gap-2 cursor-pointer ${getFocusRing(
-                      LEVEL_3_SIDEBAR,
-                      'view-details'
-                    )}`}
-                  >
-                    <span>View Folio Details</span>
-                    <kbd className="text-[10px] bg-blue-700 px-1.5 py-0.5 rounded text-blue-100 font-mono">
-                      Enter
-                    </kbd>
-                    {isItemFocused(LEVEL_3_SIDEBAR, 'view-details') && <FocusBadge />}
-                  </button>
-
-                  <div className="grid grid-cols-2 gap-2 overflow-visible">
-                    <button
-                      type="button"
-                      data-nav-id="sidebar-action-modify"
-                      tabIndex={0}
-                      onClick={() => setShowRoomSwapModal(true)}
-                      onFocus={() => {
-                        setCurrentLevel(LEVEL_3_SIDEBAR);
-                        setSidebarActionIdx(1);
-                      }}
-                      onMouseEnter={() => {
-                        setCurrentLevel(LEVEL_3_SIDEBAR);
-                        setSidebarActionIdx(1);
-                      }}
-                      className={`bg-white border border-blue-400 text-blue-700 hover:bg-blue-50 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${getFocusRing(
-                        LEVEL_3_SIDEBAR,
-                        'modify'
-                      )}`}
-                    >
-                      <ArrowRightLeft className="w-3 h-3" />
-                      <span>Shift Room</span>
-                      <kbd className="text-[9px] bg-blue-100 px-1 rounded text-blue-800 font-mono">F7</kbd>
-                      {isItemFocused(LEVEL_3_SIDEBAR, 'modify') && <FocusBadge label="F7" />}
-                    </button>
-
-                    <button
-                      type="button"
-                      data-nav-id="sidebar-action-cancel"
-                      tabIndex={0}
-                      onClick={handleCancelBooking}
-                      onFocus={() => {
-                        setCurrentLevel(LEVEL_3_SIDEBAR);
-                        setSidebarActionIdx(2);
-                      }}
-                      onMouseEnter={() => {
-                        setCurrentLevel(LEVEL_3_SIDEBAR);
-                        setSidebarActionIdx(2);
-                      }}
-                      className={`bg-white border border-rose-400 text-rose-700 hover:bg-rose-50 py-2 rounded-lg font-semibold text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${getFocusRing(
-                        LEVEL_3_SIDEBAR,
-                        'cancel'
-                      )}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Cancel</span>
-                      <kbd className="text-[9px] bg-rose-100 px-1 rounded text-rose-800 font-mono">F8</kbd>
-                      {isItemFocused(LEVEL_3_SIDEBAR, 'cancel') && <FocusBadge label="F8" />}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="p-4 text-center text-xs text-slate-500">
-                Click or navigate to any booking bar to inspect details.
-              </div>
-            )}
+      ) : (
+        /* Full-Width Reservations List View Table */
+        <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+          <div className="flex-1 overflow-y-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px] z-10 select-none">
+                <tr>
+                  <th className="py-3 px-4">Booking #</th>
+                  <th className="py-3 px-4">Guest Details</th>
+                  <th className="py-3 px-4">Room / Type</th>
+                  <th className="py-3 px-4">Stay Dates</th>
+                  <th className="py-3 px-4">Nights</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Source</th>
+                  <th className="py-3 px-4 text-right">Tariff</th>
+                  <th className="py-3 px-4 text-right">Balance Due</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium">
+                {filteredReservationsList.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="py-12 text-center text-slate-400 text-xs">
+                      No reservations found matching the active filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredReservationsList.map((res) => {
+                    const config = STATUS_CONFIG[res.status] || STATUS_CONFIG.Confirmed;
+                    const isSelected = selectedBookingId === res.id;
+                    return (
+                      <tr
+                        key={res.id}
+                        onClick={() => setSelectedBookingId(res.id)}
+                        className={`hover:bg-slate-50/80 cursor-pointer transition-colors ${
+                          isSelected ? 'bg-blue-50/50' : ''
+                        }`}
+                      >
+                        <td className="py-2.5 px-4 font-mono font-black text-slate-950">
+                          {res.bookingNo || res.id}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div className="font-bold text-slate-900">{res.guestName}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{res.phone || '+91 98765 43210'}</div>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className="font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded text-[11px]">
+                            Room {res.roomNo}
+                          </span>
+                          <span className="ml-1.5 text-slate-600 font-medium text-[11px]">{res.roomType}</span>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-700">
+                          <span>{res.checkIn || res.checkInDate}</span>
+                          <span className="text-slate-400 mx-1">→</span>
+                          <span>{res.checkOut || res.checkOutDate}</span>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600">
+                          {res.nights} Nights
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${config.pillBg} ${config.pillText} border ${config.pillBorder}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${config.bg}`} />
+                            {res.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600 text-[11px]">
+                          {res.source || res.bookingSource}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">
+                          ₹ {Number(res.totalAmount).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-rose-700">
+                          ₹ {Number(res.balance).toLocaleString('en-IN')}
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedBookingId(res.id);
+                              handleViewDetails();
+                            }}
+                            className="text-blue-600 hover:text-blue-800 font-bold focus:underline cursor-pointer"
+                          >
+                            Inspect (Enter)
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
+      )}
 
       {/* =========================================================================
-       * 4. FOOTER LINEAR SHORTCUT RIBBON
+       * 4. EXECUTIVE SHORTCUT FOOTER (Single-Row, Clean White Design)
        * ========================================================================= */}
-      <div className="bg-slate-900 text-slate-200 rounded-xl px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs border border-slate-800 shadow-md shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="font-bold text-white uppercase text-[11px] tracking-wide">
-            Linear Focus Engine:
-          </span>
-          <span className="text-slate-300">
-            Active Layer: <strong className="text-blue-400 font-mono uppercase">{LEVEL_NAMES[currentLevel]}</strong>
-          </span>
+      <footer className="h-10 bg-white border border-slate-200/90 rounded-xl px-3.5 shadow-xs flex items-center justify-between text-xs text-slate-600 shrink-0 select-none overflow-hidden gap-3">
+        {/* Left: Keyboard Nav & Operational Shortcuts Reel */}
+        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
+          {/* Section Indicator */}
+          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0 border border-slate-200/70">
+            <Command className="w-3 h-3 text-slate-500" />
+            <span>Hotkeys</span>
+          </div>
+
+          <div className="h-3.5 w-px bg-slate-200 shrink-0 mx-0.5" />
+
+          {/* Operational Action Hotkeys */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F2</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">New</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+C</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Corporate</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F4</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Walk-In</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F6</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Group</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+B</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Block</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F7</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Swap</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Ctrl+P</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Print</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F12</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Night Audit</span>
+            </span>
+          </div>
+
+          <div className="h-3.5 w-px bg-slate-200 shrink-0 mx-0.5" />
+
+          {/* Spatial Grid & Layer Navigation */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap">
+              <span className="flex items-center gap-0.5">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-700 border border-slate-300/80 px-1 py-0.5 rounded text-[10px] shadow-2xs">↑</kbd>
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-700 border border-slate-300/80 px-1 py-0.5 rounded text-[10px] shadow-2xs">↓</kbd>
+              </span>
+              <span className="text-[11px] font-medium text-slate-600">Rows</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap">
+              <span className="flex items-center gap-0.5">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-700 border border-slate-300/80 px-1 py-0.5 rounded text-[10px] shadow-2xs">←</kbd>
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-700 border border-slate-300/80 px-1 py-0.5 rounded text-[10px] shadow-2xs">→</kbd>
+              </span>
+              <span className="text-[11px] font-medium text-slate-600">Bookings</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Enter</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Folio</span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Tab</kbd>
+              <span className="text-[11px] font-semibold text-slate-700">Cycle</span>
+            </span>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              ↑ ↓
-            </kbd>{' '}
-            Levels/Rows
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              ← →
-            </kbd>{' '}
-            Bookings/Pills
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              Tab
-            </kbd>{' '}
-            Cycle Layers
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              Enter
-            </kbd>{' '}
-            Folio
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F2
-            </kbd>{' '}
-            New
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              Alt+C
-            </kbd>{' '}
-            Corporate
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F4
-            </kbd>{' '}
-            Walk-in
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F6
-            </kbd>{' '}
-            Group
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              Alt+B
-            </kbd>{' '}
-            Block
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F7
-            </kbd>{' '}
-            Swap
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              Ctrl+P
-            </kbd>{' '}
-            Print
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-white text-[10px]">
-              F12
-            </kbd>{' '}
-            Night Audit
-          </span>
+        {/* Right: Linear Focus Engine Telemetry Dock */}
+        <div className="flex items-center gap-2 shrink-0 pl-3 border-l border-slate-200">
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/90 rounded-lg px-2.5 py-1 shadow-2xs">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            <span className="text-[11px] font-bold text-slate-700 whitespace-nowrap">
+              Linear Engine:
+            </span>
+            <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100/70 border border-blue-200 px-1.5 py-0.2 rounded">
+              {LEVEL_NAMES[currentLevel] || 'Grid'}
+            </span>
+            <span className="text-slate-300 font-mono text-xs">|</span>
+            <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>14-Day Tape Matrix</span>
+            </span>
+          </div>
         </div>
-      </div>
+      </footer>
 
       {/* =========================================================================
        * 5. DETAILED RESERVATION INSPECTION MODAL (Enter to open)

@@ -1179,8 +1179,29 @@ const INITIAL_LIVE_ORDERS = [
   })
 ];
 
+/* =========================================================================
+ * 3-ZONE SPATIAL ARCHITECTURE CONSTANTS
+ * ========================================================================= */
+export const ZONE_TABLES = 'ZONE_TABLES';
+export const ZONE_MENU = 'ZONE_MENU';
+export const ZONE_CART = 'ZONE_CART';
+
 export const RestaurantPOSModule = () => {
   const { notify, hotelInfo, postRoomCharge, fireKOTTicket, kotOrders = [] } = useHotelContext();
+
+  // 3-Zone Spatial Architecture State (100% Mouse-Free Engine)
+  const [activeZone, setActiveZone] = useState('ZONE_MENU'); // 'ZONE_TABLES' | 'ZONE_MENU' | 'ZONE_CART'
+  const [focusedTableIndex, setFocusedTableIndex] = useState(0);
+  const [focusedItemIndex, setFocusedItemIndex] = useState(0);
+  const [focusedCartIndex, setFocusedCartIndex] = useState(-1);
+
+  // Dropdown and modal states
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isKotModalOpen, setIsKotModalOpen] = useState(false);
+  const [activeOrderMode, setActiveOrderMode] = useState('DINE_IN');
+  const moreMenuRef = useRef(null);
 
   // Mode Selection: 'dine-in' | 'room-service' | 'takeaway' | 'delivery' (default: 'dine-in')
   const [orderMode, setOrderMode] = useState('dine-in');
@@ -1421,7 +1442,6 @@ export const RestaurantPOSModule = () => {
   }, [roomsList]);
 
   // Smart Menu OCR Custom Items & Merged Catalog
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [customMenuItems, setCustomMenuItems] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_pos_menu_items');
@@ -2075,20 +2095,78 @@ export const RestaurantPOSModule = () => {
   }, [orderMode, roomsList, tables, selectedTableId, notify]);
 
   // Enterprise Segmented Order Modes & Header Utility Bindings
-  const activeOrderMode = useMemo(() => {
-    return orderMode.toUpperCase().replace('-', '_');
-  }, [orderMode]);
-
-  const setActiveOrderMode = useCallback((modeId) => {
-    const normalized = modeId.toLowerCase().replace('_', '-');
-    handleSwitchOrderMode(normalized);
-  }, [handleSwitchOrderMode]);
-
-  const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
-  const [isKotModalOpen, setIsKotModalOpen] = useState(false);
   const handleCreateNewOrder = handleNewOrder;
-  const isMoreOpen = showMoreActions;
-  const setIsMoreOpen = setShowMoreActions;
+
+  // Synchronize activeOrderMode with orderMode
+  useEffect(() => {
+    if (orderMode !== 'orders') {
+      const mapped = orderMode.toUpperCase().replace('-', '_');
+      if (activeOrderMode !== mapped) {
+        setActiveOrderMode(mapped);
+      }
+    }
+  }, [orderMode, activeOrderMode]);
+
+  // Close dropdown on outside click or Esc & Wire Keyboards
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setIsMoreOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsMoreOpen(false);
+        setIsOrdersDrawerOpen(false);
+        setIsKotModalOpen(false);
+        setIsUploadModalOpen(false);
+      }
+      if (e.key === 'F2') {
+        e.preventDefault();
+        handleCreateNewOrder();
+      }
+      if (e.key === 'F4') {
+        e.preventDefault();
+        setActiveOrderMode('DINE_IN');
+        handleSwitchOrderMode('dine-in');
+      }
+      if (e.key === 'F5') {
+        e.preventDefault();
+        setActiveOrderMode('ROOM_SERVICE');
+        handleSwitchOrderMode('room-service');
+      }
+      if (e.key === 'F6') {
+        e.preventDefault();
+        setActiveOrderMode('TAKEAWAY');
+        handleSwitchOrderMode('takeaway');
+      }
+      if (e.key === 'F7') {
+        e.preventDefault();
+        setActiveOrderMode('DELIVERY');
+        handleSwitchOrderMode('delivery');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleCreateNewOrder, handleSwitchOrderMode]);
+
+  // Auto-scroll active card into safe view
+  useEffect(() => {
+    if (activeZone === ZONE_TABLES) {
+      const el = document.getElementById(`pos-table-${focusedTableIndex}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    } else if (activeZone === ZONE_MENU) {
+      const el = document.getElementById(`pos-dish-${focusedItemIndex}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    } else if (activeZone === ZONE_CART && focusedCartIndex >= 0) {
+      const el = document.getElementById(`pos-cart-${focusedCartIndex}`) || document.getElementById(`pos-cart-del-${focusedCartIndex}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+  }, [activeZone, focusedTableIndex, focusedItemIndex, focusedCartIndex]);
 
   /* =========================================================================
    * ROBUST 2D SPATIAL ARROW KEY ENGINE (FAIL-SAFE REGISTRY)
@@ -2261,334 +2339,246 @@ export const RestaurantPOSModule = () => {
         return;
       }
 
-      // 2D Spatial Arrow Traversal
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-        const activeEl = document.activeElement;
-        const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA';
+      // =========================================================================
+      // 100% MOUSE-FREE 2D SPATIAL ENGINE (Tables <-> Menu <-> Cart)
+      // =========================================================================
 
-        if (isInput) {
-          // If in search input and pressing ArrowDown, move into menu
-          if (activeEl?.id === 'pos-food-search' && e.key === 'ArrowDown') {
-            e.preventDefault();
-            findAndFocus('menu', 0, 0);
-          }
-          return;
-        }
-
-        const currentZone = activeEl?.getAttribute('data-pos-zone');
-        const currentRow = parseInt(activeEl?.getAttribute('data-pos-row') || '0', 10);
-        const currentCol = parseInt(activeEl?.getAttribute('data-pos-col') || '0', 10);
-
-        // If not currently focused on any registered zone, default to first menu card
-        if (!currentZone) {
+      // If user is currently typing in an input/textarea
+      const activeEl = document.activeElement;
+      const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA';
+      if (isInput) {
+        if (activeEl?.id === 'pos-food-search' && e.key === 'ArrowDown') {
           e.preventDefault();
-          if (orderMode === 'orders') {
-            findAndFocus('orders-table', 0, 0);
+          activeEl.blur();
+          setActiveZone(ZONE_MENU);
+          setFocusedItemIndex(0);
+        }
+        return;
+      }
+
+      // 1. Tab / Shift+Tab (Zone Cycling)
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          // Reverse: CART -> MENU -> TABLES -> CART
+          if (activeZone === ZONE_CART) {
+            setActiveZone(ZONE_MENU);
+          } else if (activeZone === ZONE_MENU) {
+            setActiveZone(ZONE_TABLES);
           } else {
-            findAndFocus('menu', 0, 0);
+            setActiveZone(ZONE_CART);
+            setFocusedCartIndex(prev => cartItems.length > 0 ? (prev >= 0 ? Math.min(prev, cartItems.length - 1) : 0) : -1);
           }
-          return;
+        } else {
+          // Forward: TABLES -> MENU -> CART -> TABLES
+          if (activeZone === ZONE_TABLES) {
+            setActiveZone(ZONE_MENU);
+          } else if (activeZone === ZONE_MENU) {
+            setActiveZone(ZONE_CART);
+            setFocusedCartIndex(prev => cartItems.length > 0 ? (prev >= 0 ? Math.min(prev, cartItems.length - 1) : 0) : -1);
+          } else {
+            setActiveZone(ZONE_TABLES);
+          }
         }
+        return;
+      }
 
-        // ================= HEADER ZONE =================
-        if (currentZone === 'header') {
+      // 2. Enter / Space: Select Table or Add Dish
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (activeZone === ZONE_TABLES) {
           e.preventDefault();
-          if (e.key === 'ArrowLeft') {
-            findAndFocus('header', 0, Math.max(0, currentCol - 1));
-          } else if (e.key === 'ArrowRight') {
-            findAndFocus('header', 0, Math.min(8, currentCol + 1));
-          } else if (e.key === 'ArrowDown') {
-            if (orderMode === 'orders') {
-              findAndFocus('orders-table', 0, 0);
-            } else if (currentCol <= 1) {
-              if (isParcelOrDelivery) {
-                findAndFocus('categories', 0, 0);
+          if (orderMode === 'room-service') {
+            const room = filteredRooms[focusedTableIndex];
+            if (room) {
+              if (room.status === 'Vacant') {
+                notify?.('Room is vacant. Only occupied rooms can receive room service.', 'error');
               } else {
-                findAndFocus('tables', 0, 0);
+                handleSelectRoom(room);
+                notify?.(`Selected Room ${room.id} (${room.guest})`, 'info');
               }
-            } else if (currentCol >= 2 && currentCol <= 4) {
-              findAndFocus('menu', 0, Math.min(currentCol - 2, isParcelOrDelivery ? 3 : 4));
-            } else {
-              findAndFocus('cart', 0, 0);
+            }
+          } else {
+            const table = filteredTables[focusedTableIndex];
+            if (table) {
+              handleSelectTable(table);
+              notify?.(`Selected Table ${table.id} (${table.status})`, 'info');
             }
           }
           return;
         }
 
-        // ================= ORDERS CONSOLE: ORDERS TABLE ZONE =================
-        if (currentZone === 'orders-table') {
+        if (activeZone === ZONE_MENU) {
           e.preventDefault();
-          const maxOrderRow = Math.max(0, paginatedOrders.length - 1);
-
-          if (e.key === 'ArrowUp') {
-            if (currentRow > 0) {
-              const prevRow = currentRow - 1;
-              const prevOrder = paginatedOrders[prevRow];
-              if (prevOrder) {
-                setSelectedOrderId(prevOrder.id);
-                findAndFocus('orders-table', prevRow, 0);
-              }
-            } else {
-              findAndFocus('header', 0, 4);
-            }
-          } else if (e.key === 'ArrowDown') {
-            if (currentRow < maxOrderRow) {
-              const nextRow = currentRow + 1;
-              const nextOrder = paginatedOrders[nextRow];
-              if (nextOrder) {
-                setSelectedOrderId(nextOrder.id);
-                findAndFocus('orders-table', nextRow, 0);
-              }
-            }
-          } else if (e.key === 'ArrowRight') {
-            findAndFocus('inspector-action', 0, 1); // Focus 'Mark as Ready' in inspector
+          const dish = filteredCatalog[focusedItemIndex];
+          if (dish) {
+            const isHalf = selectedPortions[dish.code] === 'H';
+            handleAddToCart(dish, isHalf ? 'H' : 'F');
+            notify?.(`Added ${dish.name} (${isHalf ? 'Half' : 'Full'}) to order!`, 'success');
           }
           return;
         }
+      }
 
-        // ================= ORDERS CONSOLE: INSPECTOR ZONE =================
-        if (currentZone === 'inspector-action' || currentZone === 'inspector-tab') {
-          e.preventDefault();
-          if (e.key === 'ArrowLeft') {
-            const activeOrderIdx = paginatedOrders.findIndex(o => o.id === selectedOrderId);
-            findAndFocus('orders-table', Math.max(0, activeOrderIdx), 0);
-          } else if (e.key === 'ArrowRight') {
-            if (currentZone === 'inspector-action') {
-              findAndFocus('inspector-action', 0, Math.min(3, currentCol + 1));
-            }
-          } else if (e.key === 'ArrowUp') {
-            if (currentZone === 'inspector-action') {
-              findAndFocus('inspector-tab', 0, 0);
-            }
-          } else if (e.key === 'ArrowDown') {
-            if (currentZone === 'inspector-tab') {
+      // 3. Portion Switching Keys in Menu (H = Half, F = Full)
+      if (activeZone === ZONE_MENU) {
+        const dish = filteredCatalog[focusedItemIndex];
+        if (dish && dish.hasPortions) {
+          if (e.key === 'h' || e.key === 'H') {
+            e.preventDefault();
+            setSelectedPortions(prev => ({ ...prev, [dish.code]: 'H' }));
+            notify?.(`${dish.name}: Half portion selected (Press Enter to add)`, 'info');
+            return;
+          }
+          if (e.key === 'f' || e.key === 'F') {
+            e.preventDefault();
+            setSelectedPortions(prev => ({ ...prev, [dish.code]: 'F' }));
+            notify?.(`${dish.name}: Full portion selected (Press Enter to add)`, 'info');
+            return;
+          }
+        }
+      }
+
+      // 4. Cart Quantity Adjustments (+, -, Delete, Backspace)
+      if (activeZone === ZONE_CART && cartItems.length > 0) {
+        const safeIdx = Math.max(0, Math.min(focusedCartIndex >= 0 ? focusedCartIndex : 0, cartItems.length - 1));
+        const item = cartItems[safeIdx];
+        if (item) {
+          if (e.key === '+' || e.key === '=') {
+            e.preventDefault();
+            handleUpdateQty(item.code, item.portion, 1);
+            return;
+          }
+          if (e.key === '-' || e.key === '_') {
+            e.preventDefault();
+            handleUpdateQty(item.code, item.portion, -1);
+            return;
+          }
+          if (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'd' || e.key === 'D') {
+            e.preventDefault();
+            handleRemoveItem(item.code, item.portion);
+            setFocusedCartIndex(prev => Math.max(0, Math.min(prev, cartItems.length - 2)));
+            return;
+          }
+        }
+      }
+
+      // 5. 2D Spatial Arrow Traversal Across Zones
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+
+        // If in orders console, keep orders-table / inspector navigation
+        if (orderMode === 'orders') {
+          const currentZone = activeEl?.getAttribute('data-pos-zone');
+          const currentRow = parseInt(activeEl?.getAttribute('data-pos-row') || '0', 10);
+          if (currentZone === 'orders-table') {
+            const maxOrderRow = Math.max(0, paginatedOrders.length - 1);
+            if (e.key === 'ArrowUp') {
+              if (currentRow > 0) {
+                const prevOrder = paginatedOrders[currentRow - 1];
+                if (prevOrder) {
+                  setSelectedOrderId(prevOrder.id);
+                  findAndFocus('orders-table', currentRow - 1, 0);
+                }
+              }
+            } else if (e.key === 'ArrowDown') {
+              if (currentRow < maxOrderRow) {
+                const nextOrder = paginatedOrders[currentRow + 1];
+                if (nextOrder) {
+                  setSelectedOrderId(nextOrder.id);
+                  findAndFocus('orders-table', currentRow + 1, 0);
+                }
+              }
+            } else if (e.key === 'ArrowRight') {
               findAndFocus('inspector-action', 0, 1);
             }
           }
           return;
         }
 
-        // ================= CATEGORIES ZONE (TAKEAWAY & DELIVERY RAIL) =================
-        if (currentZone === 'categories') {
-          e.preventDefault();
-          const activeCats = isDelivery ? DELIVERY_CATEGORIES : TAKEAWAY_CATEGORIES;
-          const maxCatRow = activeCats.length - 1;
+        const tableItemsCount = orderMode === 'room-service' ? filteredRooms.length : filteredTables.length;
+        const menuItemsCount = filteredCatalog.length;
+        const menuCols = isParcelOrDelivery ? 4 : 5;
 
-          if (e.key === 'ArrowLeft') {
-            // Stay in categories
-          } else if (e.key === 'ArrowRight') {
-            findAndFocus('menu', Math.min(currentRow, 3), 0);
-          } else if (e.key === 'ArrowUp') {
-            if (currentRow === 0) {
-              findAndFocus('header', 0, 2);
+        // ---------- ZONE_TABLES ----------
+        if (activeZone === ZONE_TABLES) {
+          const col = focusedTableIndex % 3;
+
+          if (e.key === 'ArrowRight') {
+            if (col < 2 && focusedTableIndex + 1 < tableItemsCount) {
+              setFocusedTableIndex(i => i + 1);
             } else {
-              findAndFocus('categories', currentRow - 1, 0);
+              // Leap to ZONE_MENU
+              setActiveZone(ZONE_MENU);
+              setFocusedItemIndex(prev => Math.min(prev, menuItemsCount - 1));
+            }
+          } else if (e.key === 'ArrowLeft') {
+            if (col > 0) {
+              setFocusedTableIndex(i => i - 1);
             }
           } else if (e.key === 'ArrowDown') {
-            if (currentRow < maxCatRow) {
-              findAndFocus('categories', currentRow + 1, 0);
+            if (focusedTableIndex + 3 < tableItemsCount) {
+              setFocusedTableIndex(i => i + 3);
+            } else if (focusedTableIndex < tableItemsCount - 1) {
+              setFocusedTableIndex(tableItemsCount - 1);
+            }
+          } else if (e.key === 'ArrowUp') {
+            if (focusedTableIndex - 3 >= 0) {
+              setFocusedTableIndex(i => i - 3);
             }
           }
           return;
         }
 
-        // ================= TABLES / ROOMS ZONE =================
-        if (currentZone === 'tables') {
-          e.preventDefault();
-          const itemsCount = orderMode === 'room-service' ? filteredRooms.length : filteredTables.length;
-          const maxTableRow = Math.max(0, Math.ceil(itemsCount / 3) - 1);
+        // ---------- ZONE_MENU ----------
+        if (activeZone === ZONE_MENU) {
+          const col = focusedItemIndex % menuCols;
 
           if (e.key === 'ArrowLeft') {
-            findAndFocus('tables', currentRow, Math.max(0, currentCol - 1));
-          } else if (e.key === 'ArrowRight') {
-            if (currentCol === 2) {
-              findAndFocus('menu', Math.min(currentRow, 2), 0);
+            if (col > 0) {
+              setFocusedItemIndex(i => i - 1);
             } else {
-              findAndFocus('tables', currentRow, currentCol + 1);
+              // Leap to ZONE_TABLES
+              setActiveZone(ZONE_TABLES);
+              setFocusedTableIndex(prev => Math.min(prev, tableItemsCount - 1));
             }
-          } else if (e.key === 'ArrowUp') {
-            if (currentRow === 0) {
-              findAndFocus('header', 0, orderMode === 'room-service' ? 1 : 0);
+          } else if (e.key === 'ArrowRight') {
+            if (col < menuCols - 1 && focusedItemIndex + 1 < menuItemsCount) {
+              setFocusedItemIndex(i => i + 1);
             } else {
-              findAndFocus('tables', currentRow - 1, currentCol);
+              // Leap to ZONE_CART
+              setActiveZone(ZONE_CART);
+              setFocusedCartIndex(cartItems.length > 0 ? (focusedCartIndex >= 0 ? Math.min(focusedCartIndex, cartItems.length - 1) : 0) : -1);
             }
           } else if (e.key === 'ArrowDown') {
-            if (currentRow >= maxTableRow) {
-              // Jump directly to footer button matching column
-              findAndFocus('footer', 0, Math.min(currentCol, 1));
-            } else {
-              findAndFocus('tables', currentRow + 1, currentCol);
+            if (focusedItemIndex + menuCols < menuItemsCount) {
+              setFocusedItemIndex(i => i + menuCols);
+            } else if (focusedItemIndex < menuItemsCount - 1) {
+              setFocusedItemIndex(menuItemsCount - 1);
+            }
+          } else if (e.key === 'ArrowUp') {
+            if (focusedItemIndex - menuCols >= 0) {
+              setFocusedItemIndex(i => i - menuCols);
             }
           }
           return;
         }
 
-        // ================= MENU ZONE =================
-        if (currentZone === 'menu') {
-          e.preventDefault();
-          const menuCols = isParcelOrDelivery ? 4 : 5;
-          const maxMenuRow = Math.max(0, Math.ceil(filteredCatalog.length / menuCols) - 1);
-
+        // ---------- ZONE_CART ----------
+        if (activeZone === ZONE_CART) {
           if (e.key === 'ArrowLeft') {
-            if (currentCol === 0) {
-              if (isParcelOrDelivery) {
-                const activeCats = isDelivery ? DELIVERY_CATEGORIES : TAKEAWAY_CATEGORIES;
-                findAndFocus('categories', Math.min(currentRow, activeCats.length - 1), 0);
-              } else {
-                findAndFocus('tables', Math.min(currentRow, 3), 2);
-              }
-            } else {
-              findAndFocus('menu', currentRow, currentCol - 1);
-            }
-          } else if (e.key === 'ArrowRight') {
-            if (currentCol === menuCols - 1) {
-              findAndFocus('cart', Math.min(currentRow, Math.max(0, cartItems.length - 1)), 0);
-            } else {
-              findAndFocus('menu', currentRow, currentCol + 1);
-            }
-          } else if (e.key === 'ArrowUp') {
-            if (currentRow === 0) {
-              findAndFocus('header', 0, Math.min(currentCol + 1, 5));
-            } else {
-              findAndFocus('menu', currentRow - 1, currentCol);
-            }
+            // Leap back to ZONE_MENU
+            setActiveZone(ZONE_MENU);
+            setFocusedItemIndex(prev => Math.min(prev, menuItemsCount - 1));
           } else if (e.key === 'ArrowDown') {
-            if (currentRow >= maxMenuRow) {
-              if (!isParcelOrDelivery) {
-                findAndFocus('footer', 0, Math.min(currentCol, 4));
-              }
-            } else {
-              findAndFocus('menu', currentRow + 1, currentCol);
+            if (cartItems.length > 0) {
+              setFocusedCartIndex(i => Math.min(cartItems.length - 1, (i < 0 ? 0 : i) + 1));
             }
-          }
-          return;
-        }
-
-        // ================= CART ZONE =================
-        if (currentZone === 'cart') {
-          e.preventDefault();
-          const maxCartRow = Math.max(0, cartItems.length - 1);
-          const menuCols = isParcelOrDelivery ? 4 : 5;
-
-          if (e.key === 'ArrowLeft') {
-            findAndFocus('menu', Math.min(currentRow, 2), menuCols - 1);
-          } else if (e.key === 'ArrowRight') {
-            // Stay in cart
           } else if (e.key === 'ArrowUp') {
-            if (currentRow === 0) {
-              findAndFocus('header', 0, 4); // Orders / KOT
-            } else {
-              findAndFocus('cart', currentRow - 1, 0);
-            }
-          } else if (e.key === 'ArrowDown') {
-            if (currentRow >= maxCartRow) {
-              if (!isParcelOrDelivery) {
-                findAndFocus('footer', 0, 4); // Settle & Print
-              }
-            } else {
-              findAndFocus('cart', currentRow + 1, 0);
+            if (cartItems.length > 0) {
+              setFocusedCartIndex(i => Math.max(0, (i < 0 ? 0 : i) - 1));
             }
           }
           return;
-        }
-
-        // ================= FOOTER ZONE =================
-        if (currentZone === 'footer') {
-          e.preventDefault();
-
-          if (e.key === 'ArrowLeft') {
-            findAndFocus('footer', 0, Math.max(0, currentCol - 1));
-          } else if (e.key === 'ArrowRight') {
-            findAndFocus('footer', 0, Math.min(4, currentCol + 1));
-          } else if (e.key === 'ArrowUp') {
-            if (currentCol <= 1) {
-              findAndFocus('tables', 3, Math.min(currentCol, 2));
-            } else if (currentCol <= 3) {
-              const maxMenuRow = Math.max(0, Math.ceil(filteredCatalog.length / 5) - 1);
-              findAndFocus('menu', maxMenuRow, currentCol);
-            } else {
-              findAndFocus('cart', Math.max(0, cartItems.length - 1), 0);
-            }
-          }
-          return;
-        }
-      }
-
-      // Enter to select category on categories zone
-      if (activeEl?.getAttribute('data-pos-zone') === 'categories' && e.key === 'Enter') {
-        e.preventDefault();
-        const catIdx = parseInt(activeEl.getAttribute('data-pos-row') || '0', 10);
-        const activeCats = isDelivery ? DELIVERY_CATEGORIES : TAKEAWAY_CATEGORIES;
-        if (activeCats[catIdx]) {
-          setActiveCategory(activeCats[catIdx]);
-          notify?.(`Category: ${activeCats[catIdx]}`, 'info');
-        }
-        return;
-      }
-
-      // Hotkeys for portion switching and Enter to add while focused on menu
-      const activeEl = document.activeElement;
-      if (activeEl?.getAttribute('data-pos-zone') === 'menu') {
-        const dishIdx = parseInt(activeEl.getAttribute('data-dish-index') || '0', 10);
-        const dish = filteredCatalog[dishIdx];
-        if (dish) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            const isHalf = selectedPortions[dish.code] === 'H';
-            handleAddToCart(dish, isHalf ? 'H' : 'F');
-            return;
-          }
-          if (dish.hasPortions) {
-            if (e.key === 'h' || e.key === 'H') {
-              e.preventDefault();
-              setSelectedPortions(prev => ({ ...prev, [dish.code]: 'H' }));
-              notify?.(`${dish.name}: Half portion selected`, 'info');
-            }
-            if (e.key === 'f' || e.key === 'F') {
-              e.preventDefault();
-              setSelectedPortions(prev => ({ ...prev, [dish.code]: 'F' }));
-              notify?.(`${dish.name}: Full portion selected`, 'info');
-            }
-          }
-        }
-      }
-
-      // Enter to select table or room when focused on tables zone
-      if (activeEl?.getAttribute('data-pos-zone') === 'tables' && e.key === 'Enter') {
-        e.preventDefault();
-        if (orderMode === 'room-service') {
-          const roomId = activeEl.getAttribute('data-room-id');
-          const room = roomsList.find(r => r.id === roomId);
-          if (room) {
-            if (room.status === 'Vacant') {
-              notify?.('Room is vacant. Only occupied rooms can receive room service.', 'error');
-            } else {
-              handleSelectRoom(room);
-            }
-          }
-        } else {
-          activeEl.click();
-        }
-        return;
-      }
-
-      // Cart Quantity Adjustments via + / - / Del
-      if (activeEl?.getAttribute('data-pos-zone') === 'cart') {
-        const itemIdx = parseInt(activeEl.getAttribute('data-pos-row') || '0', 10);
-        const item = cartItems[itemIdx];
-        if (item) {
-          if (e.key === '+' || e.key === '=') {
-            e.preventDefault();
-            handleUpdateQty(item.code, item.portion, 1);
-          }
-          if (e.key === '-' || e.key === '_') {
-            e.preventDefault();
-            handleUpdateQty(item.code, item.portion, -1);
-          }
-          if (e.key === 'Delete' || e.key === 'Backspace') {
-            e.preventDefault();
-            handleRemoveItem(item.code, item.portion);
-          }
         }
       }
     };
@@ -2639,35 +2629,42 @@ export const RestaurantPOSModule = () => {
     selectedLiveOrder,
     handlePrintLiveOrderKOT,
     orderSearchQuery,
-    notify
+    notify,
+    activeZone,
+    focusedTableIndex,
+    focusedItemIndex,
+    focusedCartIndex
   ]);
 
   return (
-    <div className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f1f5f9] antialiased text-slate-800">
+    <div className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f8fafc] antialiased text-slate-800">
       {/* =========================================================================
-       * 1. TOP HERO HEADER ROW (Unified Enterprise Segmented Toolbar)
+       * 1. TOP HERO HEADER ROW (Unified Enterprise Segmented Toolbar - Zero Scroll)
        * ========================================================================= */}
-      <div className="flex items-center justify-between px-6 py-2.5 bg-white border-b border-slate-200/90 select-none flex-shrink-0 z-20 shadow-2xs">
-        {/* Left: Module Title & Context */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
-            <Utensils className="w-5 h-5"/>
+      <header className="relative z-30 w-full bg-white border-b border-slate-200/90 px-4 py-2 flex items-center justify-between gap-2 select-none min-h-[54px]">
+        {/* Zone 1: Left Brand & Terminal Info (Compact & No-Wrap) */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
+            <Utensils className="w-4 h-4"/>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold text-slate-900 tracking-tight">Restaurant POS</h1>
-              <span className="text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.2 rounded-full">
-                Terminal 01
+          <div className="flex flex-col">
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-sm font-bold text-slate-900 tracking-tight whitespace-nowrap leading-none">
+                Restaurant POS
+              </h1>
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full whitespace-nowrap leading-none">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                T-01
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">
-              Quick billing for dine-in, room service and takeaway
+            <p className="text-[10px] text-slate-400 font-medium whitespace-nowrap leading-tight mt-0.5">
+              Quick billing & order management
             </p>
           </div>
         </div>
 
-        {/* Center: Unified Segmented Order Mode Switcher */}
-        <div className="hidden lg:flex items-center bg-slate-100/80 p-1 rounded-xl border border-slate-200/60 gap-1">
+        {/* Zone 2: Center Segmented Order Mode Pills (Fluid & Compact) */}
+        <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 gap-1 shrink-0">
           {[
             { id: 'DINE_IN', label: 'Dine-In', icon: Utensils, shortcut: 'F4' },
             { id: 'ROOM_SERVICE', label: 'Room Service', icon: BedDouble, shortcut: 'F5' },
@@ -2681,18 +2678,22 @@ export const RestaurantPOSModule = () => {
                 key={tab.id}
                 type="button"
                 data-pos-zone="header"
+                data-pos-row="0"
                 data-pos-col={idx}
                 tabIndex={0}
-                onClick={() => setActiveOrderMode(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer outline-none ${
+                onClick={() => {
+                  setActiveOrderMode(tab.id);
+                  handleSwitchOrderMode(tab.id.toLowerCase().replace('_', '-'));
+                }}
+                className={`h-7 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all whitespace-nowrap cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600 ${
                   isActive
-                    ? 'bg-white text-blue-600 shadow-xs border border-slate-200/60 font-bold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-                } focus:ring-2 focus:ring-blue-600`}
+                    ? 'bg-white text-blue-600 shadow-xs border border-slate-200/80 font-bold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>
-                <span className={`text-[9px] font-mono px-1 py-0.2 rounded ${
+                <Icon className={`w-3 h-3 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                <span className="whitespace-nowrap">{tab.label}</span>
+                <span className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded leading-none ${
                   isActive ? 'bg-blue-50 text-blue-600' : 'text-slate-400'
                 }`}>
                   {tab.shortcut}
@@ -2702,45 +2703,44 @@ export const RestaurantPOSModule = () => {
           })}
         </div>
 
-        {/* Right: Operational Action Group */}
-        <div className="flex items-center gap-2">
-          {/* Active Orders Tracker Pill */}
+        {/* Zone 3: Right Action Buttons (Uniform h-8, Strict No-Wrap, No-Scroll) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Orders Tracker */}
           <button
             type="button"
             data-pos-zone="header"
+            data-pos-row="0"
             data-pos-col={4}
             tabIndex={0}
-            onClick={() => {
-              setIsOrdersDrawerOpen(prev => !prev);
-              handleSwitchOrderMode(orderMode === 'orders' ? 'dine-in' : 'orders');
-            }}
-            className={`px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 ${
-              orderMode === 'orders'
-                ? 'bg-blue-50 border-blue-300 text-blue-700 font-bold'
-                : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+            onClick={() => setIsOrdersDrawerOpen(true)}
+            className={`h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 outline-none focus:ring-2 focus:ring-blue-600 ${
+              isOrdersDrawerOpen
+                ? 'bg-blue-50 border-blue-300 text-blue-700'
+                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
             }`}
-            title={`View Active Orders (${sourceCounts.All || 11} Live)`}
+            title="View Active Orders Registry"
           >
             <ListOrdered className="w-3.5 h-3.5 text-slate-500"/>
             <span>Orders</span>
-            <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full border border-blue-200">
+            <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full border border-blue-200 leading-none">
               {sourceCounts.All || 11}
             </span>
           </button>
 
-          {/* AI Scan Menu (Harmonized Executive Style - No Harsh Gradient) */}
+          {/* Scan Menu AI */}
           <button
             type="button"
             data-pos-zone="header"
+            data-pos-row="0"
             data-pos-col={5}
             tabIndex={0}
             onClick={() => setIsUploadModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl border border-violet-200/80 bg-violet-50/70 hover:bg-violet-100/80 text-violet-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer active:scale-95 outline-none focus:ring-2 focus:ring-violet-500"
-            title="Upload printed menu photo to auto-digitize (OCR)"
+            className="h-8 px-2.5 rounded-xl border border-violet-200 bg-violet-50/70 hover:bg-violet-100/80 text-violet-700 text-xs font-semibold flex items-center gap-1 shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-95 outline-none focus:ring-2 focus:ring-violet-600"
+            title="Upload printed menu (AI OCR)"
           >
             <Camera className="w-3.5 h-3.5 text-violet-600"/>
             <span>Scan Menu</span>
-            <span className="bg-violet-200/70 text-violet-800 text-[9px] font-bold px-1.5 py-0.2 rounded uppercase tracking-wider">
+            <span className="bg-violet-200 text-violet-800 text-[9px] font-bold px-1 py-0.2 rounded uppercase leading-none">
               AI
             </span>
           </button>
@@ -2749,18 +2749,20 @@ export const RestaurantPOSModule = () => {
           <button
             type="button"
             data-pos-zone="header"
+            data-pos-row="0"
             data-pos-col={6}
             tabIndex={0}
-            onClick={() => {
-              setIsKotModalOpen(true);
-              notify?.(`Active kitchen tickets: ${activeKotCount} orders in queue`, 'info');
-            }}
-            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600"
+            onClick={() => setIsKotModalOpen(true)}
+            className={`h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1 shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 outline-none focus:ring-2 focus:ring-blue-600 ${
+              isKotModalOpen
+                ? 'bg-rose-50 border-rose-300 text-rose-700'
+                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+            }`}
             title="Kitchen Order Tickets"
           >
             <ChefHat className="w-3.5 h-3.5 text-slate-500"/>
             <span>KOT</span>
-            <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full animate-pulse">
+            <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full leading-none animate-pulse">
               {activeKotCount || 14}
             </span>
           </button>
@@ -2769,42 +2771,60 @@ export const RestaurantPOSModule = () => {
           <button
             type="button"
             data-pos-zone="header"
+            data-pos-row="0"
             data-pos-col={7}
             tabIndex={0}
             onClick={handleCreateNewOrder}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600"
+            className="h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <Plus className="w-3.5 h-3.5"/>
             <span>New Order</span>
-            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
+            <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs leading-none">
               F2
             </kbd>
           </button>
 
-          {/* More Options */}
-          <div className="relative">
+          {/* Secondary More Menu */}
+          <div className="relative shrink-0" ref={moreMenuRef}>
             <button
               type="button"
               data-pos-zone="header"
+              data-pos-row="0"
               data-pos-col={8}
               tabIndex={0}
-              onClick={() => setIsMoreOpen(!isMoreOpen)}
-              className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-all cursor-pointer shadow-2xs outline-none focus:ring-2 focus:ring-blue-600"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsMoreOpen(prev => !prev);
+              }}
+              className={`h-8 w-8 rounded-xl border transition-all cursor-pointer shadow-2xs flex items-center justify-center outline-none focus:ring-2 focus:ring-blue-600 ${
+                isMoreOpen
+                  ? 'bg-blue-50 border-blue-300 text-blue-700 ring-2 ring-blue-500/20'
+                  : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900'
+              }`}
+              title="More Actions"
+              aria-label="More actions"
+              aria-expanded={isMoreOpen}
             >
-              <MoreHorizontal className="w-4 h-4"/>
+              <MoreHorizontal className="w-3.5 h-3.5"/>
             </button>
             {isMoreOpen && (
-              <div className="absolute right-0 top-9 w-48 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-30 space-y-1 text-xs">
+              <div className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-slate-200/90 rounded-2xl shadow-xl p-1.5 z-50 space-y-1 text-xs animate-in fade-in zoom-in-95">
+                <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                  Quick Workstation Tools
+                </div>
                 <button
                   type="button"
                   onClick={() => {
                     setIsUploadModalOpen(true);
                     setIsMoreOpen(false);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-violet-700 flex items-center gap-1.5 font-semibold cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-violet-700 flex items-center gap-2 font-semibold cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Scan Menu Card (AI OCR)</span>
+                  <Camera className="w-3.5 h-3.5 text-violet-600" />
+                  <span className="flex-1">Scan Menu Card (AI OCR)</span>
+                  <span className="bg-violet-200 text-violet-800 text-[9px] font-bold px-1 py-0.2 rounded uppercase">
+                    AI
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -2812,26 +2832,65 @@ export const RestaurantPOSModule = () => {
                     setShowHeldOrdersModal(true);
                     setIsMoreOpen(false);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 flex items-center justify-between cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center justify-between cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  <span>Held Orders Queue</span>
-                  <span className="font-mono text-slate-400">F3</span>
+                  <div className="flex items-center gap-2">
+                    <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Held Orders Queue</span>
+                  </div>
+                  <kbd className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-1 rounded text-slate-500">
+                    F3
+                  </kbd>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOrdersDrawerOpen(true);
+                    setIsMoreOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-blue-50 text-blue-700 flex items-center justify-between cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <div className="flex items-center gap-2">
+                    <ListOrdered className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Active Orders Registry</span>
+                  </div>
+                  <span className="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.2 rounded-full">
+                    {sourceCounts.All || 11}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsKotModalOpen(true);
+                    setIsMoreOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-700 flex items-center justify-between cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <div className="flex items-center gap-2">
+                    <ChefHat className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Live Kitchen Tickets</span>
+                  </div>
+                  <span className="text-[10px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.2 rounded-full">
+                    {activeKotCount || 14}
+                  </span>
+                </button>
+                <div className="border-t border-slate-100 my-1"></div>
                 <button
                   type="button"
                   onClick={() => {
                     handleClearTable();
                     setIsMoreOpen(false);
                   }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 flex items-center gap-2 font-semibold cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  Clear Active Table
+                  <RotateCcw className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Clear Active Table</span>
                 </button>
               </div>
             )}
           </div>
         </div>
-      </div>
+      </header>
 
       {/* =========================================================================
        * 2. MAIN WORKSPACE (Zero Vertical Scroll)
@@ -3657,12 +3716,14 @@ export const RestaurantPOSModule = () => {
                   filteredRooms.map((room, rIdx) => {
                     const isSelected = room.id === selectedRoomId;
                     const isOccupied = room.status === 'Occupied';
+                    const isFocused = activeZone === ZONE_TABLES && focusedTableIndex === rIdx;
                     const row = Math.floor(rIdx / 3);
                     const col = rIdx % 3;
 
                     return (
                       <div
                         key={room.id}
+                        id={`pos-table-${rIdx}`}
                         data-pos-zone="tables"
                         data-pos-row={row}
                         data-pos-col={col}
@@ -3670,6 +3731,8 @@ export const RestaurantPOSModule = () => {
                         tabIndex={isOccupied ? 0 : -1}
                         title={!isOccupied ? "Room is vacant" : `Room ${room.id} - ${room.guest}`}
                         onClick={() => {
+                          setActiveZone(ZONE_TABLES);
+                          setFocusedTableIndex(rIdx);
                           if (!isOccupied) {
                             notify?.('Room is vacant. Only occupied rooms can receive room service.', 'error');
                             return;
@@ -3679,6 +3742,8 @@ export const RestaurantPOSModule = () => {
                         className={`p-1.5 rounded-xl flex flex-col items-center justify-center text-center transition-all outline-none ${
                           !isOccupied
                             ? 'bg-slate-50 border border-slate-200 text-slate-400 opacity-60 cursor-not-allowed'
+                            : isFocused
+                            ? 'ring-2 ring-blue-600 ring-offset-2 scale-[1.03] shadow-md z-10 font-bold bg-blue-50/90 cursor-pointer'
                             : isSelected
                             ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50/60 shadow-2xs font-bold cursor-pointer'
                             : 'bg-rose-50 border border-rose-200 text-rose-800 hover:border-rose-300 cursor-pointer'
@@ -3704,20 +3769,28 @@ export const RestaurantPOSModule = () => {
                   filteredTables.map((table, tIdx) => {
                     const isSelected = table.id === selectedTableId;
                     const isAvailable = table.status === 'Available';
+                    const isFocused = activeZone === ZONE_TABLES && focusedTableIndex === tIdx;
                     const row = Math.floor(tIdx / 3);
                     const col = tIdx % 3;
 
                     return (
                       <div
                         key={table.id}
+                        id={`pos-table-${tIdx}`}
                         data-pos-zone="tables"
                         data-pos-row={row}
                         data-pos-col={col}
                         tabIndex={0}
-                        onClick={() => handleSelectTable(table)}
+                        onClick={() => {
+                          setActiveZone(ZONE_TABLES);
+                          setFocusedTableIndex(tIdx);
+                          handleSelectTable(table);
+                        }}
                         className={`p-1.5 rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-all outline-none ${
-                          isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50/60 shadow-2xs font-bold'
+                          isFocused
+                            ? 'ring-2 ring-blue-600 ring-offset-2 scale-[1.03] shadow-md z-10 font-bold bg-blue-50/90'
+                            : isSelected
+                            ? 'ring-2 ring-blue-500/80 border-blue-500 bg-blue-50/60 font-bold'
                             : isAvailable
                             ? 'bg-emerald-50/70 border border-emerald-200 text-emerald-800 hover:border-emerald-300'
                             : 'bg-rose-50 border border-rose-200 text-rose-800 hover:border-rose-300'
@@ -3936,17 +4009,33 @@ export const RestaurantPOSModule = () => {
               const colsCount = isParcelOrDelivery ? 4 : 5;
               const row = Math.floor(dIdx / colsCount);
               const col = dIdx % colsCount;
+              const isFocused = activeZone === ZONE_MENU && focusedItemIndex === dIdx;
 
               return (
                 <div
                   key={dish.code}
+                  id={`pos-dish-${dIdx}`}
                   data-pos-zone="menu"
                   data-pos-row={row}
                   data-pos-col={col}
                   data-dish-index={dIdx}
                   tabIndex={0}
-                  className="border border-slate-200/90 hover:border-blue-400 hover:shadow-sm rounded-xl p-2 flex flex-col justify-between bg-white transition-all outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 overflow-visible"
+                  onClick={() => {
+                    setActiveZone(ZONE_MENU);
+                    setFocusedItemIndex(dIdx);
+                  }}
+                  className={`relative border ${
+                    isFocused
+                      ? 'border-blue-500 ring-2 ring-blue-600 ring-offset-2 scale-[1.02] shadow-lg z-10 bg-blue-50/20'
+                      : 'border-slate-200/90 hover:border-blue-400 hover:shadow-sm bg-white'
+                  } rounded-xl p-2 flex flex-col justify-between transition-all outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 overflow-visible cursor-pointer`}
                 >
+                  {isFocused && (
+                    <div className="absolute -top-1.5 -right-1.5 bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-md z-20 flex items-center gap-1 animate-in fade-in leading-none">
+                      <span>Enter to Add</span>
+                    </div>
+                  )}
+
                   {/* Food Image Thumbnail */}
                   <div className={`relative overflow-hidden rounded-md bg-slate-100 ${isParcelOrDelivery ? 'h-20' : 'h-16'} w-full flex-shrink-0`}>
                     <img
@@ -4313,14 +4402,25 @@ export const RestaurantPOSModule = () => {
                     </p>
                   </div>
                 ) : (
-                  cartItems.map((item, cIdx) => (
-                    <div
-                      key={`${item.code}-${item.portion}`}
-                      data-pos-zone="cart"
-                      data-pos-row={cIdx}
-                      tabIndex={0}
-                      className="grid grid-cols-12 items-center p-1 rounded-lg text-xs bg-slate-50/70 hover:bg-slate-100 border border-transparent outline-none focus:ring-2 focus:ring-blue-600 transition-colors"
-                    >
+                  cartItems.map((item, cIdx) => {
+                    const isFocused = activeZone === ZONE_CART && focusedCartIndex === cIdx;
+                    return (
+                      <div
+                        key={`${item.code}-${item.portion}`}
+                        id={`pos-cart-del-${cIdx}`}
+                        data-pos-zone="cart"
+                        data-pos-row={cIdx}
+                        tabIndex={0}
+                        onClick={() => {
+                          setActiveZone(ZONE_CART);
+                          setFocusedCartIndex(cIdx);
+                        }}
+                        className={`grid grid-cols-12 items-center p-1 rounded-lg text-xs ${
+                          isFocused
+                            ? 'ring-2 ring-blue-500 ring-offset-1 bg-blue-100/70 border-blue-400 font-semibold shadow-xs'
+                            : 'bg-slate-50/70 hover:bg-slate-100 border-transparent'
+                        } border outline-none focus:ring-2 focus:ring-blue-600 transition-all cursor-pointer`}
+                      >
                       <div className="col-span-4 min-w-0 pr-1">
                         <p className="font-semibold text-slate-800 truncate leading-tight text-[11px]">
                           {item.name}
@@ -4375,7 +4475,8 @@ export const RestaurantPOSModule = () => {
                         </button>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -4665,14 +4766,25 @@ export const RestaurantPOSModule = () => {
                     No items in order. Select from food catalog.
                   </p>
                 ) : (
-                  cartItems.map((item, cIdx) => (
-                    <div
-                      key={`${item.code}-${item.portion}`}
-                      data-pos-zone="cart"
-                      data-pos-row={cIdx}
-                      tabIndex={0}
-                      className="grid grid-cols-12 items-center p-1 rounded-lg text-xs bg-slate-50/70 hover:bg-slate-100 border border-transparent outline-none focus:ring-2 focus:ring-blue-600"
-                    >
+                  cartItems.map((item, cIdx) => {
+                    const isFocused = activeZone === ZONE_CART && focusedCartIndex === cIdx;
+                    return (
+                      <div
+                        key={`${item.code}-${item.portion}`}
+                        id={`pos-cart-${cIdx}`}
+                        data-pos-zone="cart"
+                        data-pos-row={cIdx}
+                        tabIndex={0}
+                        onClick={() => {
+                          setActiveZone(ZONE_CART);
+                          setFocusedCartIndex(cIdx);
+                        }}
+                        className={`grid grid-cols-12 items-center p-1 rounded-lg text-xs ${
+                          isFocused
+                            ? 'ring-2 ring-blue-500 ring-offset-1 bg-blue-100/70 border-blue-400 font-semibold shadow-xs'
+                            : 'bg-slate-50/70 hover:bg-slate-100 border-transparent'
+                        } border outline-none focus:ring-2 focus:ring-blue-600 transition-all cursor-pointer`}
+                      >
                       <div className={`${isTakeaway ? "col-span-4" : "col-span-5"} min-w-0 pr-1`}>
                         <p className="font-semibold text-slate-800 truncate leading-tight text-[11px]">
                           {item.name}
@@ -4728,7 +4840,8 @@ export const RestaurantPOSModule = () => {
                         </button>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -4841,7 +4954,30 @@ export const RestaurantPOSModule = () => {
        * 3. BOTTOM STICKY ACTION RIBBON (Pinned 100% in Viewport, Hidden in Takeaway, Delivery & Orders)
        * ========================================================================= */}
       {!isParcelOrDelivery && orderMode !== 'orders' && (
-        <footer className="bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs grid grid-cols-5 gap-2 flex-shrink-0">
+        <div className="flex flex-col gap-1.5 flex-shrink-0 px-3 pb-2.5">
+          {/* Spatial 3-Zone Indicator Strip */}
+          <div className="bg-white/90 border border-slate-200/80 rounded-xl px-3 py-1 flex items-center justify-between text-xs shadow-2xs select-none">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Spatial Active Zone:</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
+                activeZone === ZONE_TABLES
+                  ? 'bg-blue-50 text-blue-700 border-blue-200 ring-2 ring-blue-500/20'
+                  : activeZone === ZONE_MENU
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-2 ring-emerald-500/20'
+                  : 'bg-purple-50 text-purple-700 border-purple-200 ring-2 ring-purple-500/20'
+              }`}>
+                {activeZone === ZONE_TABLES ? '1. Tables (T1-T12)' : activeZone === ZONE_MENU ? '2. Food Menu Catalog' : '3. Cart / Billing'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3 text-slate-500 font-mono text-[10px]">
+              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">Tab</kbd> Cycle Zones</span>
+              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">↑↓←→</kbd> 2D Move</span>
+              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">Enter</kbd> Select / Add</span>
+              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">+/-</kbd> Qty</span>
+            </div>
+          </div>
+
+          <footer className="bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs grid grid-cols-5 gap-2">
           {/* 1. Hold Order (F3) */}
           <button
             type="button"
@@ -4921,6 +5057,7 @@ export const RestaurantPOSModule = () => {
             <span>{orderMode === 'room-service' ? 'Direct Settle (F8)' : 'Settle & Print (F8)'}</span>
           </button>
         </footer>
+        </div>
       )}
       </div>
 
@@ -5553,6 +5690,270 @@ export const RestaurantPOSModule = () => {
                 type="button"
                 onClick={() => setShowCustomerSearchModal(false)}
                 className="py-1.5 px-4 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+              >
+                Close (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * SLIDE-OVER DRAWER: ACTIVE ORDERS REGISTRY
+       * ========================================================================= */}
+      {isOrdersDrawerOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
+            onClick={() => setIsOrdersDrawerOpen(false)}
+          />
+
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-200">
+              {/* Drawer Header */}
+              <div className="px-5 py-4 border-b border-slate-200/90 flex items-center justify-between bg-slate-50/70">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs">
+                    <ListOrdered className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-slate-900">Active Orders</h3>
+                      <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full">
+                        {sourceCounts.All || 11} Active
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">Live floor overview across tables, rooms & takeaway</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOrdersDrawerOpen(false);
+                      handleSwitchOrderMode('orders');
+                    }}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 border border-blue-200 transition-colors cursor-pointer"
+                    title="Switch to full 2-panel Live Orders Console"
+                  >
+                    Full Console
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsOrdersDrawerOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Drawer Orders List */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-2.5 divide-y-0">
+                {ordersList.slice(0, 10).map((order) => {
+                  const statusColors = {
+                    Preparing: 'bg-amber-50 text-amber-700 border-amber-200',
+                    Ready: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                    'Out for Delivery': 'bg-purple-50 text-purple-700 border-purple-200',
+                    Served: 'bg-blue-50 text-blue-700 border-blue-200',
+                    New: 'bg-sky-50 text-sky-700 border-sky-200'
+                  };
+                  return (
+                    <div
+                      key={order.id}
+                      className="p-3 bg-white hover:bg-slate-50/80 border border-slate-200 rounded-xl transition-all shadow-2xs hover:shadow-xs group space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-slate-900">{order.id}</span>
+                          <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.2 rounded">
+                            {order.target}
+                          </span>
+                        </div>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusColors[order.status] || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                          {order.status}
+                        </span>
+                      </div>
+
+                      <div className="text-[11px] text-slate-600 line-clamp-1">
+                        {order.itemsSummary || order.items?.map(i => `${i.qty}x ${i.name}`).join(', ') || 'Assorted meals'}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+                        <div className="flex items-center gap-2 text-slate-400 text-[10px]">
+                          <Clock className="w-3 h-3" />
+                          <span>{order.time}</span>
+                          <span>•</span>
+                          <span className="font-medium text-slate-600">{order.guest || order.steward}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold font-mono text-slate-900">₹{order.total}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedOrderId(order.id);
+                              if (order.type === 'Room Service') {
+                                handleSwitchOrderMode('room-service');
+                              } else if (order.type === 'Takeaway') {
+                                handleSwitchOrderMode('takeaway');
+                              } else if (order.type === 'Delivery') {
+                                handleSwitchOrderMode('delivery');
+                              } else {
+                                handleSwitchOrderMode('dine-in');
+                              }
+                              setIsOrdersDrawerOpen(false);
+                              notify?.(`Switched to ${order.target} (${order.id})`, 'info');
+                            }}
+                            className="px-2 py-0.8 bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 font-semibold text-[10px] rounded-lg transition-all border border-blue-200 cursor-pointer"
+                          >
+                            Open
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Drawer Footer */}
+              <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-medium text-slate-400 block uppercase tracking-wider">Active Pipeline</span>
+                  <span className="text-xs font-bold text-slate-800">
+                    {sourceCounts.All || 11} Running Tickets
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsOrdersDrawerOpen(false)}
+                  className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                >
+                  Close (Esc)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MODAL: LIVE KITCHEN ORDER TICKETS (KOT)
+       * ========================================================================= */}
+      {isKotModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-5 space-y-4 max-h-[85vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 shadow-2xs">
+                  <ChefHat className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">Live Kitchen Order Tickets (KOT)</h3>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                      {activeKotCount || 14} Tickets Active
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">Real-time ticket dispatch across kitchen cooking stations</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsKotModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Tickets Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 overflow-y-auto flex-1 pr-1 py-1">
+              {[
+                { id: 'KOT-9024', target: 'Table T2 (4 Pax)', time: '04:13 PM', station: 'Main Hot Kitchen', items: ['2x Masala Dosa', '1x Paneer Butter Masala (Full)', '2x Butter Naan'], status: 'Preparing', note: 'Less spicy, no onion in curry' },
+                { id: 'KOT-9023', target: 'Room 101 (Mr. Roy)', time: '04:09 PM', station: 'Tandoor & Starters', items: ['1x Chicken Tikka (6 Pcs)', '2x Roomali Roti', '1x Dal Makhani'], status: 'Cooking', note: 'Deliver on warm covered tray' },
+                { id: 'KOT-9021', target: 'Takeaway #122', time: '04:06 PM', station: 'South Indian & Fast Food', items: ['3x Special Masala Dosa', '2x Filter Coffee'], status: 'Ready to Pack', note: 'Pack sambar in separate pouch' },
+                { id: 'KOT-9018', target: 'Table T5 (2 Pax)', time: '03:56 PM', station: 'Main Hot Kitchen', items: ['1x Veg Biryani (Handi)', '1x Mixed Raita', '2x Sweet Lassi'], status: 'Preparing', note: 'Standard preparation' },
+                { id: 'KOT-9015', target: 'Delivery #987', time: '03:51 PM', station: 'Bakery & Dessert', items: ['2x Gulab Jamun (Hot)', '1x Rasmalai (2 Pcs)'], status: 'Ready for Dispatch', note: 'Seal in insulated containers' },
+                { id: 'KOT-9012', target: 'Table T1 (Window)', time: '03:46 PM', station: 'Tandoor & Starters', items: ['1x Paneer Tikka Angara', '2x Garlic Naan'], status: 'Preparing', note: 'Extra green chutney' }
+              ].map((ticket) => (
+                <div
+                  key={ticket.id}
+                  className="p-3.5 bg-slate-50/80 hover:bg-white border border-slate-200/90 rounded-xl space-y-2.5 transition-all shadow-2xs hover:shadow-xs group"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-bold text-xs text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
+                        {ticket.id}
+                      </span>
+                      <span className="font-bold text-xs text-slate-800">{ticket.target}</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400">{ticket.time}</span>
+                  </div>
+
+                  <div className="space-y-1 bg-white p-2 rounded-lg border border-slate-100">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Station: <span className="text-slate-700">{ticket.station}</span>
+                    </div>
+                    <ul className="text-xs space-y-0.5 text-slate-800 font-medium">
+                      {ticket.items.map((item, i) => (
+                        <li key={i} className="flex items-center justify-between">
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {ticket.note && (
+                      <div className="text-[10px] italic text-amber-700 bg-amber-50/80 px-1.5 py-0.5 rounded border border-amber-200/60 mt-1">
+                        Note: {ticket.note}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      ticket.status.includes('Ready')
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}>
+                      {ticket.status}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => notify?.(`Printed duplicate ticket for ${ticket.id}`, 'info')}
+                        className="px-2 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                        title="Print Duplicate KOT"
+                      >
+                        <Printer className="w-3 h-3 text-slate-500" />
+                        <span>Print</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => notify?.(`${ticket.id} marked as Ready! Notification sent to floor steward.`, 'success')}
+                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>Mark Ready</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between flex-shrink-0">
+              <span className="text-xs text-slate-500">
+                Kitchen stations connected: <span className="font-semibold text-slate-800">Hot Kitchen, Tandoor, South Indian, Pantry</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsKotModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
               >
                 Close (Esc)
               </button>

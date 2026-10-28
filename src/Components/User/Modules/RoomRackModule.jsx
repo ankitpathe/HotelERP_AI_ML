@@ -8,6 +8,9 @@ import {
   Ban,
   ChevronDown,
   ChevronRight,
+  ChevronLeft,
+  CalendarRange,
+  ExternalLink,
   Search,
   Plus,
   LogIn,
@@ -210,6 +213,99 @@ const MOCK_OTA_ARRIVALS = {
     amount: 6400,
     specialRequests: 'Airport transfer cab required'
   }
+};
+
+// 14-Day Tape Chart Calendar Timeline Columns
+const CALENDAR_DATES = [
+  { id: '2026-09-18', day: '18', month: 'Sep', weekday: 'Thu', label: '18 Sep Thu', isToday: true },
+  { id: '2026-09-19', day: '19', month: 'Sep', weekday: 'Fri', label: '19 Sep Fri', isToday: false },
+  { id: '2026-09-20', day: '20', month: 'Sep', weekday: 'Sat', label: '20 Sep Sat', isToday: false },
+  { id: '2026-09-21', day: '21', month: 'Sep', weekday: 'Sun', label: '21 Sep Sun', isToday: false },
+  { id: '2026-09-22', day: '22', month: 'Sep', weekday: 'Mon', label: '22 Sep Mon', isToday: false },
+  { id: '2026-09-23', day: '23', month: 'Sep', weekday: 'Tue', label: '23 Sep Tue', isToday: false },
+  { id: '2026-09-24', day: '24', month: 'Sep', weekday: 'Wed', label: '24 Sep Wed', isToday: false },
+  { id: '2026-09-25', day: '25', month: 'Sep', weekday: 'Thu', label: '25 Sep Thu', isToday: false },
+  { id: '2026-09-26', day: '26', month: 'Sep', weekday: 'Fri', label: '26 Sep Fri', isToday: false },
+  { id: '2026-09-27', day: '27', month: 'Sep', weekday: 'Sat', label: '27 Sep Sat', isToday: false },
+  { id: '2026-09-28', day: '28', month: 'Sep', weekday: 'Sun', label: '28 Sep Sun', isToday: false },
+  { id: '2026-09-29', day: '29', month: 'Sep', weekday: 'Mon', label: '29 Sep Mon', isToday: false },
+  { id: '2026-09-30', day: '30', month: 'Sep', weekday: 'Tue', label: '30 Sep Tue', isToday: false },
+  { id: '2026-10-01', day: '01', month: 'Oct', weekday: 'Wed', label: '01 Oct Wed', isToday: false },
+];
+
+const getRoomTimelineBookings = (room) => {
+  const bookings = [];
+  const roomNum = parseInt(room.id, 10);
+
+  if (room.status === 'Occupied') {
+    bookings.push({
+      id: `BK-${room.id}-OCC`,
+      guestName: room.guest || 'Amit Verma',
+      channel: room.channel || 'Direct Walk-in',
+      startDay: 0,
+      span: 3,
+      status: 'Occupied',
+    });
+  } else if (room.status === 'Reserved') {
+    bookings.push({
+      id: `BK-${room.id}-RES`,
+      guestName: room.guest || 'Vikramaditya Roy',
+      channel: room.channel || 'MakeMyTrip',
+      startDay: 0,
+      span: 2,
+      status: 'Reserved',
+    });
+  } else if (room.status === 'Dirty') {
+    bookings.push({
+      id: `HK-${room.id}`,
+      guestName: 'HK Turndown Required',
+      channel: 'Housekeeping',
+      startDay: 0,
+      span: 1,
+      status: 'Dirty',
+    });
+  } else if (room.status === 'Maintenance') {
+    bookings.push({
+      id: `MNT-${room.id}`,
+      guestName: 'HVAC Coil Maintenance',
+      channel: 'Engineering',
+      startDay: 0,
+      span: 2,
+      status: 'Maintenance',
+    });
+  }
+
+  // Realistic future bookings for select rooms across the 14 days
+  if (roomNum % 3 === 0 && room.status === 'Available') {
+    bookings.push({
+      id: `BK-${room.id}-FUT1`,
+      guestName: roomNum % 2 === 0 ? 'Harish Rao' : 'Meera Nair',
+      channel: roomNum % 2 === 0 ? 'Booking.com' : 'Agoda',
+      startDay: 3,
+      span: 3,
+      status: 'Reserved',
+    });
+  } else if (roomNum % 5 === 0 && room.status === 'Available') {
+    bookings.push({
+      id: `BK-${room.id}-FUT2`,
+      guestName: 'Corporate (TCS Ltd)',
+      channel: 'Corporate',
+      startDay: 6,
+      span: 4,
+      status: 'Reserved',
+    });
+  } else if (room.status === 'Occupied' && roomNum % 2 === 0) {
+    bookings.push({
+      id: `BK-${room.id}-NEXT`,
+      guestName: 'Rajesh Kothari',
+      channel: 'MakeMyTrip',
+      startDay: 4,
+      span: 3,
+      status: 'Reserved',
+    });
+  }
+
+  return bookings;
 };
 
 // 60 Rooms Mock Data across 4 Floors (15 Rooms per Floor)
@@ -1469,20 +1565,225 @@ export const RoomRackModule = () => {
             </table>
           </div>
         ) : (
-          /* Calendar View Alternative */
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-8 shadow-xs text-center space-y-3">
-            <CalendarIcon className="w-10 h-10 text-blue-600 mx-auto" />
-            <h4 className="text-base font-bold text-slate-900">Tape Chart & Gantt Calendar</h4>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Real-time booking matrix. Switch back to Room Rack for physical floor-by-floor live matrix.
-            </p>
-            <button
-              type="button"
-              onClick={() => setViewMode('RACK')}
-              className="mt-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
-            >
-              Switch to Room Rack View
-            </button>
+          /* ===============================================================
+           * WORKING 14-DAY TAPE CHART & GANTT CALENDAR MATRIX
+           * =============================================================== */
+          <div className="w-full bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden flex flex-col h-[calc(100vh-270px)] select-none">
+            {/* Calendar Sub-Header: Date Timeline & Status Legend Strip */}
+            <div className="bg-slate-50/90 px-4 py-2 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+              {/* Left: 14-Day Timeline Indicator */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <CalendarRange className="w-3.5 h-3.5 text-blue-600" />
+                  <span>14-Day Tape Chart Timeline:</span>
+                  <span className="text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded font-mono">
+                    18 Sep 2026 — 01 Oct 2026
+                  </span>
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live 2-Way Sync Active
+                </span>
+              </div>
+
+              {/* Center: Status Legend Chips */}
+              <div className="hidden lg:flex items-center gap-2 text-[11px] font-medium text-slate-600">
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 shadow-2xs" />
+                  <span>Occupied</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-purple-600 shadow-2xs" />
+                  <span>Reserved</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400" />
+                  <span>Available</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-400" />
+                  <span>Dirty</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />
+                  <span>Maintenance</span>
+                </span>
+              </div>
+
+              {/* Right: Quick Action to Dedicated Reservations Page */}
+              <button
+                type="button"
+                onClick={() => navigate('/reservations')}
+                className="bg-white hover:bg-slate-100 text-blue-600 border border-slate-200 font-semibold px-2.5 py-1 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                title="Open Dedicated Fullscreen Tape Chart"
+              >
+                <span>Tape Chart Station</span>
+                <ExternalLink className="w-3 h-3 text-blue-500" />
+              </button>
+            </div>
+
+            {/* Scrollable Gantt Matrix */}
+            <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto relative min-w-[960px]">
+              {/* Sticky Top Header Row */}
+              <div className="flex bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
+                {/* Frozen Left Header */}
+                <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 sticky left-0 top-0 z-40 bg-slate-100">
+                  <div className="col-span-4 px-3 py-2 font-bold text-slate-700">Room</div>
+                  <div className="col-span-3 px-2 py-2 font-bold text-slate-700">Type</div>
+                  <div className="col-span-1 px-1 py-2 font-bold text-slate-700 text-center">Cap.</div>
+                </div>
+
+                {/* Date Columns */}
+                <div
+                  className="flex-1 grid divide-x divide-slate-200 min-w-0"
+                  style={{ gridTemplateColumns: `repeat(${CALENDAR_DATES.length}, minmax(0, 1fr))` }}
+                >
+                  {CALENDAR_DATES.map((d) => (
+                    <div
+                      key={d.id}
+                      className={`py-1.5 text-center transition-colors ${
+                        d.isToday
+                          ? 'bg-blue-600 text-white font-bold shadow-xs'
+                          : 'text-slate-700 font-medium hover:bg-slate-100/70'
+                      }`}
+                    >
+                      <div className="text-[11px] leading-tight font-extrabold">
+                        {d.day} {d.month}
+                      </div>
+                      <div
+                        className={`text-[9px] uppercase tracking-wider ${
+                          d.isToday ? 'text-blue-100' : 'text-slate-500'
+                        }`}
+                      >
+                        {d.weekday}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Room Rows & Timeline Canvas */}
+              <div className="divide-y divide-slate-100">
+                {filteredRooms.length === 0 ? (
+                  <div className="p-10 text-center text-slate-400 text-xs">
+                    No rooms match your filter criteria.
+                  </div>
+                ) : (
+                  filteredRooms.map((room) => {
+                    const bookings = getRoomTimelineBookings(room);
+
+                    return (
+                      <div
+                        key={room.id}
+                        className="flex min-h-[44px] transition-colors relative hover:bg-slate-50/60"
+                      >
+                        {/* Frozen Left Meta Cell */}
+                        <div
+                          onClick={() => setSelectedRoom(room)}
+                          className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 sticky left-0 z-30 bg-white hover:bg-blue-50/50 items-center text-xs py-1 cursor-pointer select-none transition-colors"
+                        >
+                          <div className="col-span-4 px-3 flex items-center gap-1.5">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                room.status === 'Available'
+                                  ? 'bg-emerald-500'
+                                  : room.status === 'Occupied'
+                                  ? 'bg-rose-500'
+                                  : room.status === 'Reserved'
+                                  ? 'bg-purple-500'
+                                  : room.status === 'Dirty'
+                                  ? 'bg-amber-500'
+                                  : 'bg-slate-400'
+                              }`}
+                            />
+                            <span className="font-mono font-black text-slate-900 text-xs">
+                              {room.id}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
+                              ({room.floor?.replace(' Floor', '')})
+                            </span>
+                          </div>
+                          <div className="col-span-3 px-2 text-slate-600 text-[11px] font-medium truncate">
+                            {room.type}
+                          </div>
+                          <div className="col-span-1 px-1 text-center flex items-center justify-center gap-0.5 text-slate-500 font-semibold text-[11px]">
+                            <Users className="w-3 h-3 text-slate-400" />
+                            <span>{room.bed?.includes('2') ? 2 : 2}</span>
+                          </div>
+                        </div>
+
+                        {/* Timeline Canvas (14 columns) */}
+                        <div
+                          className="flex-1 relative grid divide-x divide-slate-100 items-center p-1 overflow-visible min-w-0"
+                          style={{ gridTemplateColumns: `repeat(${CALENDAR_DATES.length}, minmax(0, 1fr))` }}
+                        >
+                          {/* Background Grid Days */}
+                          {CALENDAR_DATES.map((d) => (
+                            <div
+                              key={d.id}
+                              onClick={() => setSelectedRoom(room)}
+                              className={`h-full min-h-[36px] transition-colors cursor-pointer group flex items-center justify-center ${
+                                d.isToday ? 'bg-blue-50/20' : 'hover:bg-blue-50/30'
+                              }`}
+                              title={`Room ${room.id} on ${d.label} - Click to Book / Inspect`}
+                            >
+                              <span className="text-[9px] font-bold text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity">
+                                + Book
+                              </span>
+                            </div>
+                          ))}
+
+                          {/* Rendered Booking Gantt Bars */}
+                          <div
+                            className="absolute inset-x-1 inset-y-1 grid gap-1 items-center pointer-events-none overflow-visible"
+                            style={{ gridTemplateColumns: `repeat(${CALENDAR_DATES.length}, minmax(0, 1fr))` }}
+                          >
+                            {bookings.map((b) => {
+                              const colStart = Math.max(1, Math.min(CALENDAR_DATES.length, (b.startDay ?? 0) + 1));
+                              const colSpan = Math.max(1, Math.min(CALENDAR_DATES.length - (b.startDay ?? 0), b.span ?? 2));
+
+                              let barClass = 'bg-blue-600 text-white hover:bg-blue-700 shadow-2xs';
+                              let channelTag = b.channel;
+
+                              if (b.status === 'Reserved') {
+                                barClass = 'bg-purple-600 text-white hover:bg-purple-700 shadow-2xs';
+                              } else if (b.status === 'Dirty') {
+                                barClass = 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200';
+                              } else if (b.status === 'Maintenance') {
+                                barClass = 'bg-slate-200 text-slate-800 border border-slate-300 hover:bg-slate-300';
+                              }
+
+                              return (
+                                <div
+                                  key={b.id}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedRoom(room);
+                                  }}
+                                  style={{
+                                    gridColumn: `${colStart} / span ${colSpan}`
+                                  }}
+                                  className={`h-7 rounded-lg px-2 flex items-center justify-between text-xs transition-all pointer-events-auto cursor-pointer border border-black/10 select-none ${barClass}`}
+                                  title={`${b.guestName} (${b.channel}) - Click to inspect`}
+                                >
+                                  <div className="flex items-center gap-1.5 truncate">
+                                    <span className="font-bold truncate text-[11px]">{b.guestName}</span>
+                                  </div>
+                                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-black/15 font-semibold shrink-0 ml-1">
+                                    {channelTag}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>

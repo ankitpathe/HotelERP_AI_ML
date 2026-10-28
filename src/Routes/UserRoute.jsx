@@ -415,6 +415,7 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="cash-drawer" element={<Navigate to="/payments" replace />} />
 
     {/* TIER 3: Operating Expenses & Outflow (Hotel Owner & Super Admin only) */}
     <Route
@@ -443,6 +444,7 @@ export const UserRoute = [
     />
 
     {/* TIER 3: Staff & User Management (Hotel Owner & Super Admin only) */}
+    <Route path="settings/staff-roles" element={<Navigate to="/roles" replace />} />
     <Route
       path="roles"
       element={

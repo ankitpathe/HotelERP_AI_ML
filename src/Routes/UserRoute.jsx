@@ -224,7 +224,7 @@ export const UserRoute = [
       }
     />
 
-    {/* TIER 1: Front Desk (Staff, Manager, Owner, Super Admin) */}
+    {/* TIER 1: Front Desk (Room Rack Default View) */}
     <Route
       path="front-desk"
       element={
@@ -232,7 +232,7 @@ export const UserRoute = [
           allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
           fallback="/front-desk"
         >
-          <RouteWrapper Component={FrontDeskModule} fallbackBack="/dashboard" />
+          <RouteWrapper Component={RoomRackModule} fallbackBack="/dashboard" title={null} />
         </ProtectedRoute>
       }
     />
@@ -280,18 +280,9 @@ export const UserRoute = [
       }
     />
 
-    {/* TIER 2: Room Rack */}
-    <Route
-      path="rooms"
-      element={
-        <ProtectedRoute
-          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/front-desk"
-        >
-          <RouteWrapper Component={RoomRackModule} fallbackBack="/front-desk" />
-        </ProtectedRoute>
-      }
-    />
+    {/* TIER 2: Room Rack (Redirects to /front-desk) */}
+    <Route path="rooms" element={<Navigate to="/front-desk" replace />} />
+    <Route path="room-rack" element={<Navigate to="/front-desk" replace />} />
 
     {/* TIER 2: Availability Search */}
     <Route
@@ -452,6 +443,17 @@ export const UserRoute = [
     />
 
     {/* TIER 3: Staff & User Management (Hotel Owner & Super Admin only) */}
+    <Route
+      path="roles"
+      element={
+        <ProtectedRoute
+          allowedRoles={[USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/dashboard"
+        >
+          <RouteWrapper Component={StaffModule} fallbackBack="/dashboard" title={null} />
+        </ProtectedRoute>
+      }
+    />
     <Route
       path="staff"
       element={

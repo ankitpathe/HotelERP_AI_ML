@@ -1107,93 +1107,33 @@ export const RoomRackModule = () => {
             </div>
           </div>
 
-          {/* Right: Operational Actions (Fully Visible - No Truncation) */}
-          <div className="flex items-center gap-2.5">
-            {/* New Booking CTA (F2) */}
+          {/* Right: Operational Actions (Clean 2-Button Strip) */}
+          <div className="flex items-center gap-2 select-none">
+            {/* Primary 1: New Booking (F2) */}
             <button
               type="button"
               onClick={() => navigate('/new-reservation')}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5"/>
               <span>New Booking</span>
-              <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.5 rounded shadow-2xs">
+              <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
                 F2
               </kbd>
             </button>
 
-            {/* Quick Check-In CTA (F4) */}
+            {/* Primary 2: Check-In (F4) */}
             <button
               type="button"
               onClick={handleQuickCheckIn}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3.5 rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5"/>
               <span>Check-In</span>
-              <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.5 rounded shadow-2xs">
+              <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
                 F4
               </kbd>
             </button>
-
-            {/* Room Rates Link */}
-            <button
-              type="button"
-              onClick={() => navigate('/settings/room-rates')}
-              className="bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold py-2 px-3 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Coins className="w-3.5 h-3.5 text-slate-500"/>
-              <span>Room Rates</span>
-            </button>
-
-            {/* More Actions Dropdown (Completely Visible) */}
-            <div ref={moreActionsRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setIsMoreOpen(!isMoreOpen)}
-                className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-2 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
-              >
-                <span>More Actions</span>
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isMoreOpen ? 'rotate-180' : ''}`}/>
-              </button>
-
-              {isMoreOpen && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in slide-in-from-top-1">
-                  <button
-                    type="button"
-                    onClick={() => { setIsMoreOpen(false); handleWalkIn(); }}
-                    className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer"
-                  >
-                    <span>Walk-in Guest</span>
-                    <kbd className="text-[10px] text-slate-400">Ctrl+A</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setIsMoreOpen(false); handleGroupBooking(); }}
-                    className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer"
-                  >
-                    <span>Group Booking</span>
-                    <kbd className="text-[10px] text-slate-400">Ctrl+G</kbd>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setIsMoreOpen(false); handleBlockRoom(); }}
-                    className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer"
-                  >
-                    <span>Block Room</span>
-                    <kbd className="text-[10px] text-slate-400">Ctrl+B</kbd>
-                  </button>
-                  <div className="my-1 border-t border-slate-100" />
-                  <button
-                    type="button"
-                    onClick={() => { setIsMoreOpen(false); window.print(); }}
-                    className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer"
-                  >
-                    <span>Print Room Rack</span>
-                    <kbd className="text-[10px] text-slate-400">Ctrl+P</kbd>
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
         </div>
 

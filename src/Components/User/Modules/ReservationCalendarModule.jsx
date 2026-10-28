@@ -40,10 +40,12 @@ import {
   List,
   Command,
   CalendarRange,
-  UserPlus
+  UserPlus,
+  UserCheck
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
+import FrontDeskPage from './FrontDeskPage';
 
 // ============================================================================
 // CONSTANTS & CATALOG DATA
@@ -1887,6 +1889,17 @@ export default function ReservationCalendarModule() {
     return isItemFocused(level, keyOrIdx) ? FOCUS_CLASS : '';
   };
 
+  if (viewMode === 'DESK_OPERATIONS') {
+    return (
+      <FrontDeskPage
+        isEmbedded={true}
+        activeWorkstation="DESK_OPERATIONS"
+        onBackToTapeChart={() => setViewMode('TAPE')}
+        onSwitchWorkstation={(mode) => setViewMode(mode)}
+      />
+    );
+  }
+
   return (
     <div
       ref={containerRef}
@@ -2163,6 +2176,18 @@ export default function ReservationCalendarModule() {
               >
                 <List className="w-3 h-3" />
                 <span>List View</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('DESK_OPERATIONS')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  viewMode === 'DESK_OPERATIONS'
+                    ? 'bg-white text-blue-600 shadow-2xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>Arrivals &amp; Folios</span>
               </button>
             </div>
 

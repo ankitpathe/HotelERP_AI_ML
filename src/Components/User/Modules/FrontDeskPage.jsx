@@ -24,6 +24,8 @@ import {
   Mail,
   Clock,
   Calendar,
+  CalendarRange,
+  UserCheck,
   UtensilsCrossed,
   Sparkles,
   X,
@@ -1413,19 +1415,39 @@ export const FrontDeskPage = () => {
             onClick={() => {
               setActiveLevel(1);
               setLevel1Idx(2);
-              navigate('/rooms');
+              navigate('/front-desk');
             }}
             className={`bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/90 font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap ${
               activeLevel === 1 && level1Idx === 2
                 ? `${FOCUS_TOKEN} bg-purple-100 border-purple-400 text-purple-900 ring-offset-2`
                 : ''
             }`}
-            title="Open Visual Room Status Grid (Alt+4)"
+            title="Open Room Rack Matrix (Alt+4)"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-purple-600" />
             <span>Room Rack</span>
             <kbd className="bg-white border border-purple-200 text-[10px] font-bold text-purple-700 px-1.5 py-0.2 rounded shadow-2xs">
               Alt+4
+            </kbd>
+          </button>
+
+          {/* 4. Dedicated Tape Chart Button (Alt+3) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (props?.onBackToTapeChart) {
+                props.onBackToTapeChart();
+              } else {
+                navigate('/reservations');
+              }
+            }}
+            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/90 font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
+            title="Switch to Tape Chart Gantt Matrix (Alt+3)"
+          >
+            <CalendarRange className="w-3.5 h-3.5 text-blue-600" />
+            <span>Tape Chart</span>
+            <kbd className="bg-white border border-blue-200 text-[10px] font-bold text-blue-700 px-1.5 py-0.2 rounded shadow-2xs">
+              Alt+3
             </kbd>
           </button>
 

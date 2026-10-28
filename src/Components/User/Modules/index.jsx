@@ -14,6 +14,7 @@ import PaymentsModule from './PaymentsModule';
 import ExpensesModule from './ExpensesModule';
 import ReportsModule from './ReportsModule';
 import StaffUsersModule from './StaffUsersModule';
+import StaffRolesModule from './StaffRolesModule';
 import SettingsModule from './SettingsModule';
 import HotelPropertySettingsModule from './Settings/HotelPropertySettingsModule';
 import RoomSettingsModule from './Settings/RoomSettingsModule';
@@ -194,8 +195,8 @@ export { ExpensesModule };
 export { ReportsModule };
 
 // 15. Staff & Roles Module
-export { StaffUsersModule };
-export const StaffModule = (props) => <StaffUsersModule {...props} />;
+export { StaffUsersModule, StaffRolesModule };
+export const StaffModule = (props) => <StaffRolesModule {...props} />;
 
 // 16. Hotel Settings & Configuration Module
 export { SettingsModule };

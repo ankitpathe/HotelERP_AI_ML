@@ -2296,11 +2296,15 @@ export default function ReservationCalendarModule() {
        * ========================================================================= */}
       {viewMode === 'TAPE' ? (
         /* Full-Width 14-Day Tape Chart Gantt Matrix */
-        <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
-          <div className="flex-1 overflow-x-auto overflow-y-auto min-w-[960px] py-1 px-0.5">
-            {/* Grid Header Row */}
-            <div className="flex bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
-              <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200">
+        <div className="w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+          <div
+            ref={gridScrollRef}
+            className="h-[calc(100vh-270px)] overflow-x-auto overflow-y-auto min-w-[960px] relative"
+          >
+            {/* Grid Header Row (Sticky Top) */}
+            <div className="flex bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
+              {/* Frozen Left Header (Sticky Left + Sticky Top) */}
+              <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 sticky left-0 top-0 z-40 bg-slate-100">
                 <div className="col-span-4 px-3 py-2.5 font-bold text-slate-700">Room</div>
                 <div className="col-span-3 px-2 py-2.5 font-bold text-slate-700">Type</div>
                 <div className="col-span-1 px-1 py-2.5 font-bold text-slate-700 text-center">Cap.</div>
@@ -2368,8 +2372,12 @@ export default function ReservationCalendarModule() {
                           : 'hover:bg-slate-50/50'
                       }`}
                     >
-                      {/* Left Meta Cell */}
-                      <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 items-center text-xs py-1.5 cursor-pointer select-none">
+                      {/* Left Meta Cell (Sticky Left) */}
+                      <div
+                        className={`w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 sticky left-0 z-30 ${
+                          isCurrentRow ? 'bg-blue-50' : 'bg-white'
+                        } items-center text-xs py-1.5 cursor-pointer select-none`}
+                      >
                         <div className="col-span-4 px-3 flex items-center gap-1.5">
                           <span
                             className={`w-2 h-2 rounded-full ${
@@ -2487,7 +2495,7 @@ export default function ReservationCalendarModule() {
         </div>
       ) : (
         /* Full-Width Reservations List View Table */
-        <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+        <div className="h-[calc(100vh-270px)] w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
           <div className="flex-1 overflow-y-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px] z-10 select-none">

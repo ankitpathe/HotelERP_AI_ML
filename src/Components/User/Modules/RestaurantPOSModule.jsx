@@ -45,6 +45,7 @@ import {
   FileText,
   Timer,
   Camera,
+  Building,
   Building2,
   KeyRound
 } from 'lucide-react';
@@ -1295,8 +1296,18 @@ export const RestaurantPOSModule = () => {
   const [showOrdersListModal, setShowOrdersListModal] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [isPostToRoomModalOpen, setIsPostToRoomModalOpen] = useState(false);
-  const [postToRoomTargetId, setPostToRoomTargetId] = useState('102');
+  const [postToRoomTargetId, setPostToRoomTargetId] = useState('');
+  const [isRoomDropdownOpen, setIsRoomDropdownOpen] = useState(false);
+  const [highlightedRoomIndex, setHighlightedRoomIndex] = useState(0);
   const [isVerifiedBySignOff, setIsVerifiedBySignOff] = useState(true);
+  const [stewardFolioNote, setStewardFolioNote] = useState('Guest requested bill transfer at table');
+
+  // Refs for Add Food Bill to Room Modal Focus & Tab Traversal
+  const postRoomSelectTriggerRef = useRef(null);
+  const postRoomCheckboxRef = useRef(null);
+  const postRoomCancelButtonRef = useRef(null);
+  const postRoomConfirmButtonRef = useRef(null);
+  const postRoomDropdownListRef = useRef(null);
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [tenderCash, setTenderCash] = useState('');
 
@@ -1985,13 +1996,66 @@ export const RestaurantPOSModule = () => {
     notify?.(`✓ Order saved successfully for Table ${selectedTableId}!`, 'success');
   }, [cartItems, selectedTableId, tableNotes, notify]);
 
-  // Occupied Rooms Options for MoliaanSelect Folio Posting
+  // Helper to retrieve live outstanding folio balance for in-house rooms
+  const getRoomFolioBalance = useCallback((roomNumber) => {
+    try {
+      const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const target = (sourceRooms || []).find(r => String(r.roomNumber || r.id) === String(roomNumber));
+      if (target) {
+        if (typeof target.folio === 'object' && target.folio !== null) {
+          const bal = target.folio.outstandingBalance ?? target.folio.balance ?? target.balance;
+          if (typeof bal === 'number') return bal;
+        }
+        if (typeof target.balance === 'number') {
+          return target.balance;
+        }
+        if (typeof target.folio === 'number') {
+          return target.folio;
+        }
+      }
+    } catch (e) {
+      console.warn('Error fetching room folio balance:', e);
+    }
+    const fallbackMap = {
+      '102': 7500,
+      '104': 12400,
+      '112': 5800,
+      '202': 9200,
+    };
+    return fallbackMap[String(roomNumber)] || 7500;
+  }, [rooms]);
+
+  // Occupied Rooms Options for Enhanced MoliaanSelect Folio Posting
   const occupiedRoomSelectOptions = useMemo(() => {
     const defaultOccupied = [
-      { value: '102', label: 'Room 102 — Amit Verma (Executive King)', guest: 'Amit Verma', type: 'Executive King' },
-      { value: '104', label: 'Room 104 — Vikramaditya Roy (Executive Suite)', guest: 'Vikramaditya Roy', type: 'Executive Suite' },
-      { value: '112', label: 'Room 112 — Kavita Chawla (Standard Twin)', guest: 'Kavita Chawla', type: 'Standard Twin' },
-      { value: '202', label: 'Room 202 — Rohan Mehra (Executive Club)', guest: 'Rohan Mehra', type: 'Executive Club' },
+      { 
+        value: '102', 
+        label: `Room 102 — Amit Verma • Executive King • Current Folio: ₹ ${getRoomFolioBalance('102').toLocaleString('en-IN')}`, 
+        guest: 'Amit Verma', 
+        type: 'Executive King',
+        currentBalance: getRoomFolioBalance('102')
+      },
+      { 
+        value: '104', 
+        label: `Room 104 — Vikramaditya Roy • Executive Suite • Current Folio: ₹ ${getRoomFolioBalance('104').toLocaleString('en-IN')}`, 
+        guest: 'Vikramaditya Roy', 
+        type: 'Executive Suite',
+        currentBalance: getRoomFolioBalance('104')
+      },
+      { 
+        value: '112', 
+        label: `Room 112 — Kavita Chawla • Standard Twin • Current Folio: ₹ ${getRoomFolioBalance('112').toLocaleString('en-IN')}`, 
+        guest: 'Kavita Chawla', 
+        type: 'Standard Twin',
+        currentBalance: getRoomFolioBalance('112')
+      },
+      { 
+        value: '202', 
+        label: `Room 202 — Rohan Mehra • Executive Club • Current Folio: ₹ ${getRoomFolioBalance('202').toLocaleString('en-IN')}`, 
+        guest: 'Rohan Mehra', 
+        type: 'Executive Club',
+        currentBalance: getRoomFolioBalance('202')
+      },
     ];
 
     let liveOccupied = [];
@@ -1999,34 +2063,62 @@ export const RestaurantPOSModule = () => {
       const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
       liveOccupied = (sourceRooms || [])
         .filter(r => (String(r.status || '').toLowerCase() === 'occupied' || r.guest) && r.guest)
-        .map(r => ({
-          value: String(r.roomNumber || r.id),
-          label: `Room ${r.roomNumber || r.id} — ${r.guest} (${r.type || 'Standard'})`,
-          guest: r.guest,
-          type: r.type || 'Standard'
-        }));
+        .map(r => {
+          const rmNum = String(r.roomNumber || r.id);
+          const bal = getRoomFolioBalance(rmNum);
+          return {
+            value: rmNum,
+            label: `Room ${rmNum} — ${r.guest} • ${r.type || 'Standard'} • Current Folio: ₹ ${bal.toLocaleString('en-IN')}`,
+            guest: r.guest,
+            type: r.type || 'Standard',
+            currentBalance: bal
+          };
+        });
     } catch (e) {
       console.warn('Error reading occupied rooms for POS:', e);
     }
 
     const merged = [...defaultOccupied];
     liveOccupied.forEach(item => {
-      if (!merged.some(m => m.value === item.value)) {
+      const idx = merged.findIndex(m => m.value === item.value);
+      if (idx >= 0) {
+        merged[idx] = item;
+      } else {
         merged.push(item);
       }
     });
 
     return merged;
-  }, [rooms]);
+  }, [rooms, getRoomFolioBalance]);
 
-  // Open Post to Room Folio Modal (Alt+R)
+  // Selected Occupied Room's Balance for Live Projection
+  const selectedOccupiedRoomBalance = useMemo(() => {
+    if (!postToRoomTargetId) return 0;
+    const sel = occupiedRoomSelectOptions.find(o => o.value === postToRoomTargetId);
+    return sel?.currentBalance ?? (getRoomFolioBalance(postToRoomTargetId) || 0);
+  }, [occupiedRoomSelectOptions, postToRoomTargetId, getRoomFolioBalance]);
+
+  // Open Post to Room Folio Modal (F7 / Ctrl+M)
   const handleOpenPostToRoomModal = useCallback(() => {
     if (cartItems.length === 0) {
       notify?.('Cannot post empty order to Room Folio. Add food items first.', 'error');
       return;
     }
+
+    // Force an initial unselected state unless table has an explicit assigned room or in active room-service mode
+    const linkedRoom = selectedTable?.assignedRoom || 
+                       selectedTable?.roomNo || 
+                       selectedTable?.roomNumber || 
+                       (orderMode === 'room-service' ? selectedRoomId : null);
+
+    if (linkedRoom && occupiedRoomSelectOptions.some(o => String(o.value) === String(linkedRoom))) {
+      setPostToRoomTargetId(String(linkedRoom));
+    } else {
+      setPostToRoomTargetId('');
+    }
+
     setIsPostToRoomModalOpen(true);
-  }, [cartItems, notify]);
+  }, [cartItems, notify, selectedTable, orderMode, selectedRoomId, occupiedRoomSelectOptions]);
 
   // Confirm and Charge to Room Folio
   const handleConfirmPostToRoomFolio = useCallback(() => {
@@ -2036,14 +2128,24 @@ export const RestaurantPOSModule = () => {
       return;
     }
 
-    const selectedOption = occupiedRoomSelectOptions.find(o => o.value === postToRoomTargetId) || occupiedRoomSelectOptions[0];
-    const targetRoomNumber = selectedOption?.value || '102';
-    const targetGuestName = selectedOption?.guest || 'Amit Verma';
+    if (!postToRoomTargetId) {
+      notify?.('Please select an in-house guest room before confirming.', 'error');
+      return;
+    }
+
+    const selectedOption = occupiedRoomSelectOptions.find(o => o.value === postToRoomTargetId);
+    if (!selectedOption) {
+      notify?.('Selected room is invalid or no longer occupied.', 'error');
+      return;
+    }
+
+    const targetRoomNumber = selectedOption.value;
+    const targetGuestName = selectedOption.guest || 'In-House Guest';
     const billNo = `POS-${Math.floor(1000 + Math.random() * 9000)}`;
     const grandTotal = calculations.grandTotal;
     const currentTable = selectedTableId || 'T2';
     const itemNamesSummary = cartItems.map(i => `${i.qty}x ${i.name}`).slice(0, 3).join(', ') + (cartItems.length > 3 ? '...' : '');
-    const ledgerDesc = `Order ${currentTable} (${itemNamesSummary})`;
+    const ledgerDesc = `Direct Dining Folio Transfer — Table ${currentTable} (${itemNamesSummary})`;
 
     // 1. Update localStorage ('moliaan_hotel_rooms') & rooms state
     try {
@@ -2071,6 +2173,8 @@ export const RestaurantPOSModule = () => {
             type: 'F&B POS',
             desc: ledgerDesc,
             amount: grandTotal,
+            stewardNote: stewardFolioNote,
+            verified: isVerifiedBySignOff,
             timestamp: new Date().toISOString()
           };
 
@@ -2126,12 +2230,14 @@ export const RestaurantPOSModule = () => {
       return t;
     }));
 
-    // Clear saved table order
-    setTableOrders(prev => {
-      const updated = { ...prev };
-      delete updated[currentTable];
-      return updated;
-    });
+    // Clear saved table order (if supported)
+    if (typeof setTableOrders === 'function') {
+      setTableOrders(prev => {
+        const updated = { ...prev };
+        delete updated[currentTable];
+        return updated;
+      });
+    }
 
     // Also update room service running bill if in room-service mode
     setRoomsList(prev => prev.map(r => {
@@ -2151,9 +2257,170 @@ export const RestaurantPOSModule = () => {
 
     // 5. Display success toast
     notify?.(`✓ ₹ ${grandTotal} successfully posted to Room ${targetRoomNumber} (${targetGuestName}). Bill will be settled at checkout.`, 'success');
-  }, [cartItems, occupiedRoomSelectOptions, postToRoomTargetId, calculations.grandTotal, selectedTableId, rooms, setRooms, postRoomCharge, notify]);
+  }, [cartItems, occupiedRoomSelectOptions, postToRoomTargetId, calculations.grandTotal, selectedTableId, rooms, setRooms, postRoomCharge, stewardFolioNote, isVerifiedBySignOff, notify]);
 
-  // Bottom Action: Post to Room Folio (F6) - In Room Service Mode
+  // Selected Room Option for the Post to Room modal
+  const selectedRoomOption = useMemo(() => {
+    return occupiedRoomSelectOptions.find(o => String(o.value) === String(postToRoomTargetId)) || null;
+  }, [occupiedRoomSelectOptions, postToRoomTargetId]);
+
+  // Rule 1: FOCUS TRAP & AUTO-FOCUS - Focus selector immediately on modal open
+  useEffect(() => {
+    if (isPostToRoomModalOpen) {
+      setIsRoomDropdownOpen(false);
+      setHighlightedRoomIndex(0);
+      const timer = setTimeout(() => {
+        postRoomSelectTriggerRef.current?.focus();
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [isPostToRoomModalOpen]);
+
+  // Dedicated Modal Keydown Controller for Post to Room
+  const handlePostToRoomModalKeyDown = useCallback((e) => {
+    // 1. ESC: Close dropdown if open, else close modal
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isRoomDropdownOpen) {
+        setIsRoomDropdownOpen(false);
+        postRoomSelectTriggerRef.current?.focus();
+      } else {
+        setIsPostToRoomModalOpen(false);
+      }
+      return;
+    }
+
+    // 2. Dropdown open hone par Arrow Navigation & Selection
+    if (isRoomDropdownOpen) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        setHighlightedRoomIndex((prev) => {
+          const next = prev < occupiedRoomSelectOptions.length - 1 ? prev + 1 : 0;
+          setTimeout(() => {
+            const el = document.getElementById(`room-opt-${next}`);
+            el?.scrollIntoView({ block: 'nearest' });
+          }, 0);
+          return next;
+        });
+        return;
+      }
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation();
+        setHighlightedRoomIndex((prev) => {
+          const next = prev > 0 ? prev - 1 : occupiedRoomSelectOptions.length - 1;
+          setTimeout(() => {
+            const el = document.getElementById(`room-opt-${next}`);
+            el?.scrollIntoView({ block: 'nearest' });
+          }, 0);
+          return next;
+        });
+        return;
+      }
+
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        const chosen = occupiedRoomSelectOptions[highlightedRoomIndex];
+        if (chosen) {
+          setPostToRoomTargetId(chosen.value);
+          setIsRoomDropdownOpen(false);
+          postRoomSelectTriggerRef.current?.focus();
+        }
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsRoomDropdownOpen(false);
+        postRoomCheckboxRef.current?.focus();
+        return;
+      }
+
+      return;
+    }
+
+    // 3. Jab dropdown closed ho aur selector focused ho:
+    if (document.activeElement === postRoomSelectTriggerRef.current) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === ' ' || (!postToRoomTargetId && e.key === 'Enter')) {
+        e.preventDefault();
+        e.stopPropagation();
+        const currIdx = occupiedRoomSelectOptions.findIndex(o => String(o.value) === String(postToRoomTargetId));
+        setHighlightedRoomIndex(currIdx >= 0 ? currIdx : 0);
+        setIsRoomDropdownOpen(true);
+        return;
+      }
+    }
+
+    // 4. Tab Traversal (Cycle: Select -> Checkbox -> Cancel -> Confirm)
+    if (e.key === 'Tab') {
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        // Reverse Tab
+        if (active === postRoomSelectTriggerRef.current) {
+          e.preventDefault();
+          postRoomConfirmButtonRef.current?.focus();
+        } else if (active === postRoomCheckboxRef.current) {
+          e.preventDefault();
+          postRoomSelectTriggerRef.current?.focus();
+        } else if (active === postRoomCancelButtonRef.current) {
+          e.preventDefault();
+          postRoomCheckboxRef.current?.focus();
+        } else if (active === postRoomConfirmButtonRef.current) {
+          e.preventDefault();
+          postRoomCancelButtonRef.current?.focus();
+        }
+      } else {
+        // Forward Tab
+        if (active === postRoomSelectTriggerRef.current) {
+          e.preventDefault();
+          postRoomCheckboxRef.current?.focus();
+        } else if (active === postRoomCheckboxRef.current) {
+          e.preventDefault();
+          postRoomCancelButtonRef.current?.focus();
+        } else if (active === postRoomCancelButtonRef.current) {
+          e.preventDefault();
+          postRoomConfirmButtonRef.current?.focus();
+        } else if (active === postRoomConfirmButtonRef.current) {
+          e.preventDefault();
+          postRoomSelectTriggerRef.current?.focus();
+        }
+      }
+      return;
+    }
+
+    // 5. Room select ho chuka ho aur Enter dabayein toh direct confirm karein
+    if (e.key === 'Enter' && !isRoomDropdownOpen) {
+      if (document.activeElement === postRoomCancelButtonRef.current) {
+        e.preventDefault();
+        setIsPostToRoomModalOpen(false);
+        return;
+      }
+
+      if (postToRoomTargetId) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleConfirmPostToRoomFolio();
+      } else {
+        e.preventDefault();
+        notify?.('Please select an in-house guest room before confirming.', 'warning');
+        setIsRoomDropdownOpen(true);
+      }
+    }
+  }, [
+    isRoomDropdownOpen,
+    highlightedRoomIndex,
+    occupiedRoomSelectOptions,
+    postToRoomTargetId,
+    handleConfirmPostToRoomFolio,
+    notify
+  ]);
+
+  // Bottom Action: Post to Room Folio (F7) - In Room Service Mode
   const handlePostToRoomFolio = useCallback(() => {
     handleOpenPostToRoomModal();
   }, [handleOpenPostToRoomModal]);
@@ -2284,8 +2551,7 @@ export const RestaurantPOSModule = () => {
       }
       if (e.key === 'F7') {
         e.preventDefault();
-        setActiveOrderMode('DELIVERY');
-        handleSwitchOrderMode('delivery');
+        handleOpenPostToRoomModal();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -2294,7 +2560,7 @@ export const RestaurantPOSModule = () => {
       document.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleCreateNewOrder, handleSwitchOrderMode]);
+  }, [handleCreateNewOrder, handleSwitchOrderMode, handleOpenPostToRoomModal]);
 
   // Auto-scroll active card into safe view
   useEffect(() => {
@@ -2343,12 +2609,17 @@ export const RestaurantPOSModule = () => {
 
   useEffect(() => {
     const handleSpatialKeyDown = (e) => {
-      const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal || isPostToRoomModalOpen;
+      // Rule 1 & 2: If Post to Room Modal is open, delegate exclusively to its controller
+      if (isPostToRoomModalOpen) {
+        handlePostToRoomModalKeyDown(e);
+        return;
+      }
+
+      const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal;
 
       if (e.key === 'Escape') {
         if (isModalOpen) {
           e.preventDefault();
-          setIsPostToRoomModalOpen(false);
           setShowSettleModal(false);
           setShowBillPrintModal(false);
           setShowHeldOrdersModal(false);
@@ -2371,23 +2642,7 @@ export const RestaurantPOSModule = () => {
         }
       }
 
-      // If Post to Room Modal is open, Enter confirms
-      if (isPostToRoomModalOpen) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleConfirmPostToRoomFolio();
-        }
-        return;
-      }
-
       if (isModalOpen) return;
-
-      // Hotkey: Alt+R triggers Post to Room Folio Modal
-      if (e.altKey && (e.key === 'r' || e.key === 'R')) {
-        e.preventDefault();
-        handleOpenPostToRoomModal();
-        return;
-      }
 
       // Function Keys
       if (e.key === 'F1') {
@@ -2451,19 +2706,9 @@ export const RestaurantPOSModule = () => {
         }
         return;
       }
-      if (e.key === 'F7') {
+      if (e.key === 'F7' || (e.ctrlKey && (e.key === 'm' || e.key === 'M'))) {
         e.preventDefault();
-        if (cartItems.length > 0 && orderMode !== 'orders') {
-          if (orderMode === 'delivery') {
-            handleHoldDelivery();
-          } else if (orderMode === 'takeaway') {
-            handleHoldTakeaway();
-          } else {
-            handleSwitchOrderMode(orderMode === 'room-service' ? 'dine-in' : 'room-service');
-          }
-        } else {
-          handleSwitchOrderMode('delivery');
-        }
+        handleOpenPostToRoomModal();
         return;
       }
       if (e.ctrlKey && !e.altKey && e.key === '1') {
@@ -2766,6 +3011,7 @@ export const RestaurantPOSModule = () => {
     showOrdersListModal,
     showCustomerSearchModal,
     isPostToRoomModalOpen,
+    handlePostToRoomModalKeyDown,
     handleOpenPostToRoomModal,
     handleConfirmPostToRoomFolio,
     findAndFocus,
@@ -2831,7 +3077,7 @@ export const RestaurantPOSModule = () => {
             { id: 'DINE_IN', label: 'Dine-In', icon: Utensils, shortcut: 'F4' },
             { id: 'ROOM_SERVICE', label: 'Room Service', icon: BedDouble, shortcut: 'F5' },
             { id: 'TAKEAWAY', label: 'Takeaway', icon: ShoppingBag, shortcut: 'F6' },
-            { id: 'DELIVERY', label: 'Delivery', icon: Bike, shortcut: 'F7' }
+            { id: 'DELIVERY', label: 'Delivery', icon: Bike, shortcut: 'Ctrl+4' }
           ].map((tab, idx) => {
             const Icon = tab.icon;
             const isActive = activeOrderMode === tab.id;
@@ -3799,7 +4045,7 @@ export const RestaurantPOSModule = () => {
               </div>
             </div>
 
-            {/* Bottom Actions for Category Rail: Hold Order (F7) & Clear Order */}
+            {/* Bottom Actions for Category Rail: Hold Order & Clear Order */}
             <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
               <button
                 type="button"
@@ -3807,7 +4053,7 @@ export const RestaurantPOSModule = () => {
                 className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <PauseCircle className="w-3.5 h-3.5" />
-                <span>Hold Order (F7)</span>
+                <span>Hold Order (F3)</span>
               </button>
 
               <button
@@ -5081,40 +5327,6 @@ export const RestaurantPOSModule = () => {
                 </div>
               </div>
 
-              {/* Right Cart Bottom Actions Bar (Dine-in / Room Service) */}
-              {!isTakeaway && (
-                <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleSaveOrder}
-                      className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold py-2 px-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-slate-400"
-                    >
-                      <Check className="w-3 h-3 text-slate-600" />
-                      <span className="truncate">Save (F6)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleOpenPostToRoomModal}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600"
-                    >
-                      <Building2 className="w-3 h-3 text-white" />
-                      <span className="truncate">Post Room (Alt+R)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleSettleAndPrint}
-                      className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
-                    >
-                      <Receipt className="w-3 h-3 text-white" />
-                      <span className="truncate">Settle (F8)</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {/* Bottom Action Buttons for Takeaway (Directly inside Panel 3) */}
               {isTakeaway && (
                 <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
@@ -5176,6 +5388,7 @@ export const RestaurantPOSModule = () => {
               <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">↑↓←→</kbd> 2D Move</span>
               <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">Enter</kbd> Select / Add</span>
               <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">+/-</kbd> Qty</span>
+              <span><kbd className="bg-indigo-100 border border-indigo-200 px-1 py-0.2 rounded font-bold text-indigo-700">F7</kbd> Post to Room</span>
             </div>
           </div>
 
@@ -5232,17 +5445,17 @@ export const RestaurantPOSModule = () => {
             <span className="truncate">✓ Save (F6)</span>
           </button>
 
-          {/* 5. Action 5: Post to Room Folio (Alt+R) */}
+          {/* 5. Action 5: Post to Room Folio (F7) */}
           <button
             type="button"
             data-pos-zone="footer"
             data-pos-col="4"
             tabIndex={0}
             onClick={handleOpenPostToRoomModal}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600"
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap"
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span className="truncate">🏨 Post Room (Alt+R)</span>
+            <span className="truncate">🏨 Post to Room (F7)</span>
           </button>
 
           {/* 6. Action 6: Direct Cash/Card Settle (F8) */}
@@ -6164,137 +6377,250 @@ export const RestaurantPOSModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL: POST F&B BILL TO GUEST FOLIO (Alt+R)
+       * MODAL: ADD FOOD BILL TO ROOM (F7 / Ctrl+M)
        * ========================================================================= */}
       {isPostToRoomModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150 select-none">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 space-y-4">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div 
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              if (isRoomDropdownOpen) {
+                setIsRoomDropdownOpen(false);
+              } else {
+                setIsPostToRoomModalOpen(false);
+              }
+            }
+          }}
+          onKeyDown={handlePostToRoomModalKeyDown}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            
+            {/* 1. Header: Clear Purpose */}
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shadow-2xs">
-                  <Building2 className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
+                  <Building2 className="w-4 h-4"/>
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 leading-tight">
-                    Post F&B Bill to Guest Folio — Order {selectedTableId || 'T2'} (₹ {calculations.grandTotal})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Charge in-house dining bill to room folio for checkout settlement
-                  </p>
+                  <h3 className="text-sm font-bold tracking-tight">Add Food Bill to Room</h3>
+                  <p className="text-[11px] text-slate-300">Guest will pay this dining bill during Room Checkout</p>
                 </div>
               </div>
-              <button
+              <button 
                 type="button"
                 onClick={() => setIsPostToRoomModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3.5">
-              {/* Field 1: Select In-House Room & Guest */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>Select In-House Room & Guest</span>
-                  <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">
-                    In-House Guest Roster
-                  </span>
-                </label>
-                <MoliaanSelect
-                  value={postToRoomTargetId}
-                  onChange={(val) => setPostToRoomTargetId(val)}
-                  options={occupiedRoomSelectOptions}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Field 2: Verified by Room Key / Guest Sign-off (Yes/No) toggle */}
-              <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3 flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <KeyRound className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Verified by Room Key / Guest Sign-off</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Guest verified order bill charge to hotel room ledger
-                  </p>
-                </div>
-                <div className="flex items-center bg-slate-200/80 p-0.5 rounded-lg border border-slate-300">
-                  <button
-                    type="button"
-                    onClick={() => setIsVerifiedBySignOff(true)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                      isVerifiedBySignOff
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Yes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsVerifiedBySignOff(false)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                      !isVerifiedBySignOff
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    No
-                  </button>
-                </div>
-              </div>
-
-              {/* Field 3: Bill Summary & Taxes */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-600">
-                  <span>Food Subtotal ({cartItems.length} items):</span>
-                  <span className="font-mono font-semibold text-slate-800">₹ {calculations.itemsTotal}</span>
-                </div>
-                {calculations.discountAmount > 0 && (
-                  <div className="flex justify-between text-rose-600">
-                    <span>Discount ({discountPercent}%):</span>
-                    <span className="font-mono font-semibold">- ₹ {calculations.discountAmount}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-slate-600">
-                  <span>GST (5%):</span>
-                  <span className="font-mono font-semibold text-slate-800">₹ {calculations.taxes}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Service Charge (5%):</span>
-                  <span className="font-mono font-semibold text-slate-800">₹ {calculations.serviceCharge}</span>
-                </div>
-                <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
-                  <span className="text-sm font-bold text-slate-900">Total Amount:</span>
-                  <span className="text-xl font-black text-indigo-700 tracking-tight">
-                    ₹ {calculations.grandTotal}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* CTA Actions */}
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsPostToRoomModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+                className="text-slate-400 hover:text-white text-xs font-semibold px-2 py-1 rounded-lg transition-all cursor-pointer"
               >
                 Cancel (Esc)
               </button>
-              <button
-                type="button"
-                onClick={handleConfirmPostToRoomFolio}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+            </div>
+
+            {/* 2. Body: Simple & Non-Scrolling */}
+            <div className="p-4 space-y-3 bg-slate-50/50">
+              
+              {/* Table & Order Info Strip */}
+              <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-slate-200 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Dining Table</span>
+                  <span className="font-bold text-slate-800 truncate block">{selectedTable?.name || `Table ${selectedTableId}`}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Order ID</span>
+                  <span className="font-bold text-slate-800 font-mono block">#ORD-{String(selectedTableId || '9021').replace('T', '902')}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Waiter / Server</span>
+                  <span className="font-bold text-slate-800 truncate block">{selectedTable?.steward || 'Amit'}</span>
+                </div>
+              </div>
+
+              {/* Custom MoliaanSelect Keyboard-Wired Room Selector */}
+              <div className="relative">
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Select Guest Room *
+                </label>
+                
+                <button
+                  ref={postRoomSelectTriggerRef}
+                  type="button"
+                  tabIndex={0}
+                  onClick={() => setIsRoomDropdownOpen((prev) => !prev)}
+                  className={`w-full bg-white border font-medium flex items-center justify-between gap-1.5 transition-all shadow-2xs outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 h-9 px-3 py-1.5 text-xs rounded-xl cursor-pointer ${
+                    isRoomDropdownOpen
+                      ? 'border-blue-600 ring-2 ring-blue-100'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                  aria-haspopup="listbox"
+                  aria-expanded={isRoomDropdownOpen}
+                >
+                  <div className="flex items-center gap-1.5 truncate">
+                    <Bed className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    {selectedRoomOption ? (
+                      <span className="truncate font-semibold text-slate-800">
+                        {selectedRoomOption.label}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 font-normal">
+                        -- Select In-House Guest Room --
+                      </span>
+                    )}
+                  </div>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                      isRoomDropdownOpen ? 'rotate-180 text-blue-600' : 'text-slate-400'
+                    }`}
+                  />
+                </button>
+
+                {/* Dropdown Menu */}
+                {isRoomDropdownOpen && (
+                  <div 
+                    ref={postRoomDropdownListRef}
+                    className="absolute top-full left-0 right-0 mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
+                    role="listbox"
+                  >
+                    {occupiedRoomSelectOptions.map((opt, idx) => {
+                      const isSelected = String(opt.value) === String(postToRoomTargetId);
+                      const isHighlighted = idx === highlightedRoomIndex;
+                      return (
+                        <div
+                          key={opt.value}
+                          id={`room-opt-${idx}`}
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => {
+                            setPostToRoomTargetId(opt.value);
+                            setIsRoomDropdownOpen(false);
+                            postRoomSelectTriggerRef.current?.focus();
+                          }}
+                          onMouseEnter={() => setHighlightedRoomIndex(idx)}
+                          className={`px-3 py-2 text-xs flex items-center justify-between cursor-pointer transition-colors ${
+                            isHighlighted
+                              ? 'bg-blue-50 text-blue-900 font-bold'
+                              : isSelected
+                              ? 'bg-slate-50 text-slate-900 font-semibold'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${isSelected ? 'bg-blue-600' : 'bg-emerald-500'}`} />
+                            <span className="truncate">{opt.label}</span>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0 ml-2" />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!postToRoomTargetId && !isRoomDropdownOpen && (
+                  <p className="text-[11px] text-amber-600 font-medium mt-1">
+                    * Please choose a guest room from the list to continue
+                  </p>
+                )}
+              </div>
+
+              {/* Plain Checkbox for Verification */}
+              <label 
+                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer text-xs select-none focus-within:ring-2 focus-within:ring-emerald-500"
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>Confirm & Charge to Room Folio (Enter)</span>
+                <input
+                  ref={postRoomCheckboxRef}
+                  type="checkbox"
+                  tabIndex={0}
+                  checked={isVerifiedBySignOff}
+                  onChange={(e) => setIsVerifiedBySignOff(e.target.checked)}
+                  className="w-4 h-4 text-emerald-600 rounded border-emerald-300 focus:ring-0 cursor-pointer outline-none"
+                />
+                <span className="font-semibold text-emerald-900">
+                  Room Key Checked / Guest approved bill to room
+                </span>
+              </label>
+
+              {/* Bill & Food Summary Card */}
+              <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
+                <div className="flex justify-between text-slate-400 text-[11px] font-bold uppercase border-b border-slate-100 pb-1">
+                  <span>Items Ordered</span>
+                  <span>Price</span>
+                </div>
+                
+                <div className="flex justify-between font-medium text-slate-800">
+                  <span className="truncate pr-2">
+                    {cartItems.length > 0
+                      ? cartItems.map(i => `${i.name} x${i.qty}`).join(', ')
+                      : 'Paneer Butter Masala x1'}
+                  </span>
+                  <span className="shrink-0 font-mono">₹ {calculations.itemsTotal.toLocaleString('en-IN')}</span>
+                </div>
+                
+                {calculations.discountAmount > 0 && (
+                  <div className="flex justify-between text-rose-600 text-[11px]">
+                    <span>Discount ({discountPercent}%):</span>
+                    <span className="font-mono">- ₹ {calculations.discountAmount.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between text-slate-500 text-[11px] pt-1">
+                  <span>Taxes (5% GST) & Service</span>
+                  <span className="font-mono">₹ {(calculations.taxes + calculations.serviceCharge).toLocaleString('en-IN')}</span>
+                </div>
+
+                <div className="flex justify-between font-bold text-slate-900 text-sm pt-1.5 border-t border-slate-100">
+                  <span>Current Food Bill:</span>
+                  <span className="text-blue-600 font-mono font-bold">₹ {calculations.grandTotal.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              {/* Final Updated Room Total Strip */}
+              <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-[10px] text-blue-700 font-bold uppercase block">New Room Balance at Checkout</span>
+                  <span className="text-[11px] text-slate-600">
+                    {postToRoomTargetId 
+                      ? `Old Room Bill (₹ ${selectedOccupiedRoomBalance.toLocaleString('en-IN')}) + Current Food Bill (₹ ${calculations.grandTotal.toLocaleString('en-IN')})` 
+                      : `Select a room to calculate updated checkout balance (+ ₹ ${calculations.grandTotal.toLocaleString('en-IN')})`}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-base font-extrabold text-blue-900 font-mono">
+                    {postToRoomTargetId 
+                      ? `₹ ${(Number(selectedOccupiedRoomBalance || 0) + Number(calculations.grandTotal || 0)).toLocaleString('en-IN')}`
+                      : `₹ ${calculations.grandTotal.toLocaleString('en-IN')}`}
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+            {/* 3. Action Buttons (100% Mouse-Free) */}
+            <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between gap-3 select-none">
+              <button
+                ref={postRoomCancelButtonRef}
+                type="button"
+                tabIndex={0}
+                onClick={() => setIsPostToRoomModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer transition-all outline-none focus:ring-2 focus:ring-slate-400"
+              >
+                Cancel (Esc)
+              </button>
+
+              <button
+                ref={postRoomConfirmButtonRef}
+                type="button"
+                tabIndex={0}
+                disabled={!postToRoomTargetId}
+                onClick={handleConfirmPostToRoomFolio}
+                className={`flex-1 py-2.5 px-4 rounded-xl text-white text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2 outline-none focus:ring-2 focus:ring-emerald-500 ${
+                  !postToRoomTargetId
+                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60 shadow-none'
+                    : 'bg-emerald-600 hover:bg-emerald-700 hover:shadow-lg active:scale-95 cursor-pointer'
+                }`}
+                title={!postToRoomTargetId ? "Please choose an in-house room first" : "Confirm transfer (Enter)"}
+              >
+                <span>✓ Confirm & Add to Room (Enter)</span>
               </button>
             </div>
+
           </div>
         </div>
       )}

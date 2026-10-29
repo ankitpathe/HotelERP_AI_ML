@@ -2182,7 +2182,7 @@ export default function ReservationCalendarModule() {
                 }`}
               >
                 <UserCheck className="w-3.5 h-3.5" />
-                <span>Arrivals &amp; Folios</span>
+                <span>Arrivals &amp; In-House Guests</span>
               </button>
             </div>
 
@@ -2823,13 +2823,13 @@ export default function ReservationCalendarModule() {
                 <button
                   type="button"
                   onClick={() => {
-                    triggerNotice(`Printing Folio ${selectedBooking.bookingNo}...`);
+                    triggerNotice(`Printing Bill ${selectedBooking.bookingNo}...`);
                     setDetailsModalOpen(false);
                   }}
                   className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print Folio</span>
+                  <span>Print Bill</span>
                 </button>
                 <button
                   type="button"

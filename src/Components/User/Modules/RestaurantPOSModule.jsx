@@ -3496,7 +3496,7 @@ export const RestaurantPOSModule = () => {
             title="View Running & Held Orders (Alt+O)"
           >
             <ListOrdered className="w-3.5 h-3.5 text-slate-500"/>
-            <span>Orders</span>
+            <span>Active & Held Orders</span>
             <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full border border-blue-200 leading-none">
               {heldOrders.length > 0 ? `${heldOrders.length} Held` : (sourceCounts.All || 11)}
             </span>
@@ -4656,7 +4656,7 @@ export const RestaurantPOSModule = () => {
                       title="Transfer running food order to another table (Alt+T)"
                     >
                       <ArrowRightLeft className="w-3 h-3" />
-                      <span>Move Table (Alt+T)</span>
+                      <span>Change Table (Alt+T)</span>
                     </button>
                     <button
                       type="button"
@@ -5771,12 +5771,12 @@ export const RestaurantPOSModule = () => {
               <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">↑↓←→</kbd> 2D Move</span>
               <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">Enter</kbd> Select / Add</span>
               <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">+/-</kbd> Qty</span>
-              <span><kbd className="bg-indigo-100 border border-indigo-200 px-1 py-0.2 rounded font-bold text-indigo-700">F7</kbd> Post to Room</span>
+              <span><kbd className="bg-indigo-100 border border-indigo-200 px-1 py-0.2 rounded font-bold text-indigo-700">F7</kbd> Add Bill to Room</span>
             </div>
           </div>
 
           <footer className="bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs grid grid-cols-6 gap-2">
-          {/* 1. Hold Order (F3) */}
+          {/* 1. Hold Bill (F3) */}
           <button
             type="button"
             data-pos-zone="footer"
@@ -5786,10 +5786,10 @@ export const RestaurantPOSModule = () => {
             className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
           >
             <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
-            <span className="truncate">Hold (F3)</span>
+            <span className="truncate">Hold Bill (F3)</span>
           </button>
 
-          {/* 2. KOT (F4) */}
+          {/* 2. Send to Kitchen (F4) */}
           <button
             type="button"
             data-pos-zone="footer"
@@ -5799,10 +5799,10 @@ export const RestaurantPOSModule = () => {
             className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <ChefHat className="w-3.5 h-3.5 text-blue-600" />
-            <span className="truncate">{orderMode === 'room-service' ? 'KOT IRD (F4)' : 'Send KOT (F4)'}</span>
+            <span className="truncate">Send to Kitchen (F4)</span>
           </button>
 
-          {/* 3. Bill / Print (F5) */}
+          {/* 3. Print Bill (F5) */}
           <button
             type="button"
             data-pos-zone="footer"
@@ -5812,7 +5812,7 @@ export const RestaurantPOSModule = () => {
             className="bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <Printer className="w-3.5 h-3.5 text-blue-600" />
-            <span className="truncate">Bill / Print (F5)</span>
+            <span className="truncate">Print Bill (F5)</span>
           </button>
 
           {/* 4. Action 4: Save Order (F6) */}
@@ -5825,10 +5825,10 @@ export const RestaurantPOSModule = () => {
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
           >
             <Check className="w-3.5 h-3.5" />
-            <span className="truncate">Save (F6)</span>
+            <span className="truncate">Save Order (F6)</span>
           </button>
 
-          {/* 5. Action 5: Post to Room Folio (F7) */}
+          {/* 5. Action 5: Add Bill to Room (F7) */}
           <button
             type="button"
             data-pos-zone="footer"
@@ -5838,10 +5838,10 @@ export const RestaurantPOSModule = () => {
             className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap"
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span className="truncate">Post to Room (F7)</span>
+            <span className="truncate">Add Bill to Room (F7)</span>
           </button>
 
-          {/* 6. Action 6: Direct Cash/Card Settle / Pay & Print (F8) */}
+          {/* 6. Action 6: Pay & Print (F8) */}
           <button
             type="button"
             data-pos-zone="footer"
@@ -5851,7 +5851,7 @@ export const RestaurantPOSModule = () => {
             className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
           >
             <Receipt className="w-3.5 h-3.5" />
-            <span className="truncate">{orderMode === 'room-service' ? 'Direct Settle (F8)' : 'Pay & Print (F8)'}</span>
+            <span className="truncate">Pay & Print (F8)</span>
           </button>
         </footer>
         </div>
@@ -6747,7 +6747,7 @@ export const RestaurantPOSModule = () => {
               {/* Custom MoliaanSelect Keyboard-Wired Room Selector */}
               <div className="relative">
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Select Guest Room *
+                  Select Guest Room (In-House) *
                 </label>
                 
                 <button
@@ -6771,7 +6771,7 @@ export const RestaurantPOSModule = () => {
                       </span>
                     ) : (
                       <span className="text-slate-400 font-normal">
-                        -- Select In-House Guest Room --
+                        -- Select Guest Room (In-House) --
                       </span>
                     )}
                   </div>
@@ -6843,7 +6843,7 @@ export const RestaurantPOSModule = () => {
                   className="w-4 h-4 text-emerald-600 rounded border-emerald-300 focus:ring-0 cursor-pointer outline-none"
                 />
                 <span className="font-semibold text-emerald-900">
-                  Room Key Checked / Guest approved bill to room
+                  Room Key Checked (Guest Approved)
                 </span>
               </label>
 
@@ -6884,7 +6884,7 @@ export const RestaurantPOSModule = () => {
               {/* Final Updated Room Total Strip */}
               <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[10px] text-blue-700 font-bold uppercase block">New Room Balance at Checkout</span>
+                  <span className="text-[10px] text-blue-700 font-bold uppercase block">Total Room Bill at Checkout</span>
                   <span className="text-[11px] text-slate-600">
                     {postToRoomTargetId 
                       ? `Old Room Bill (₹ ${selectedOccupiedRoomBalance.toLocaleString('en-IN')}) + Current Food Bill (₹ ${calculations.grandTotal.toLocaleString('en-IN')})` 
@@ -6927,7 +6927,7 @@ export const RestaurantPOSModule = () => {
                 }`}
                 title={!postToRoomTargetId ? "Please choose an in-house room first" : "Confirm transfer (Enter)"}
               >
-                <span>✓ Confirm & Add to Room (Enter)</span>
+                <span>Confirm & Add to Room (Enter)</span>
               </button>
             </div>
 
@@ -6965,7 +6965,7 @@ export const RestaurantPOSModule = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <span>Move Table — Transfer Running Food Order</span>
+                    <span>Change Table — Transfer Running Food Order</span>
                     <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold border border-indigo-200">
                       Alt+T
                     </span>

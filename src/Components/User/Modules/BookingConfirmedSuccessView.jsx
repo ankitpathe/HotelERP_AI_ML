@@ -797,9 +797,9 @@ export const BookingConfirmedSuccessView = ({
             </div>
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                View / Print Folio
+                View / Print Bill
               </div>
-              <div className="text-[10px] text-slate-400 truncate">Open guest folio</div>
+              <div className="text-[10px] text-slate-400 truncate">Open guest bill & receipt</div>
             </div>
           </div>
 

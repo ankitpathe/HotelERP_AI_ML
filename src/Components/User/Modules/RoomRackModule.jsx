@@ -1549,26 +1549,22 @@ export const RoomRackModule = () => {
           <div className="flex items-center gap-3 shrink-0">
             {/* Live Status Summary Pill (Shifted Up to Row 1) */}
             <div className="hidden lg:flex items-center gap-2 bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl text-xs select-none shadow-2xs">
-              <span className="text-slate-500 font-medium">Total: <strong className="text-slate-900">{roomStats?.total || 60}</strong></span>
+              <span className="text-slate-500 font-medium">Total Rooms: <strong className="text-slate-900">{roomStats?.total || 60}</strong></span>
               <span className="text-slate-300">|</span>
               <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"/> Avail: {roomStats?.counts?.Available ?? 41}
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"/> Ready: {roomStats?.counts?.Available ?? 41}
               </span>
               <span className="text-slate-300">|</span>
               <span className="flex items-center gap-1 font-semibold text-rose-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500"/> Occ: {roomStats?.counts?.Occupied ?? 8}
-              </span>
-              <span className="text-slate-300">|</span>
-              <span className="flex items-center gap-1 font-semibold text-amber-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500"/> Res: {roomStats?.counts?.Reserved ?? 8}
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500"/> Booked: {roomStats?.counts?.Occupied ?? 8}
               </span>
               <span className="text-slate-300">|</span>
               <span className="flex items-center gap-1 font-semibold text-yellow-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-yellow-500"/> Dirty: {roomStats?.counts?.Dirty ?? 1}
+                <span className="w-1.5 h-1.5 rounded-full bg-yellow-500"/> Cleaning Needed: {roomStats?.counts?.Dirty ?? 1}
               </span>
               <span className="text-slate-300">|</span>
               <span className="flex items-center gap-1 font-semibold text-sky-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-sky-500"/> Maint: {roomStats?.counts?.Maintenance ?? 1}
+                <span className="w-1.5 h-1.5 rounded-full bg-sky-500"/> Under Repair: {roomStats?.counts?.Maintenance ?? 1}
               </span>
             </div>
 
@@ -1579,10 +1575,7 @@ export const RoomRackModule = () => {
               className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-xs border border-blue-500 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5"/>
-              <span>New Booking</span>
-              <kbd className="bg-blue-700/80 border border-blue-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
-                F2
-              </kbd>
+              <span>+ New Booking (F2)</span>
             </button>
 
             <button
@@ -1591,10 +1584,7 @@ export const RoomRackModule = () => {
               className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-xs border border-emerald-500 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5"/>
-              <span>Check-In</span>
-              <kbd className="bg-emerald-700/80 border border-emerald-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
-                F4
-              </kbd>
+              <span>Check-In Guest (F4)</span>
             </button>
 
             <button
@@ -2985,7 +2975,7 @@ export const RoomRackModule = () => {
                       className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     >
                       <ArrowRightLeft className="w-3.5 h-3.5" />
-                      <span>Shift Room (F9)</span>
+                      <span>Change Room (F9)</span>
                     </button>
                     <button
                       type="button"
@@ -3547,10 +3537,10 @@ export const RoomRackModule = () => {
                     <Globe className="w-4 h-4 text-blue-600" />
                     <div>
                       <h4 className="font-bold text-blue-950 uppercase tracking-wider text-[11px]">
-                        OTA Channel Allotment & Pooling
+                        Sell this Room Online (OTAs)
                       </h4>
                       <p className="text-[10px] text-blue-700">
-                        Pool this room into the Moliaan Channel Manager for automated online booking distribution
+                        Connect this room to online booking platforms for automatic reservations
                       </p>
                     </div>
                   </div>
@@ -3564,7 +3554,7 @@ export const RoomRackModule = () => {
                     />
                     <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
                     <span className="ml-2 text-xs font-bold text-blue-950">
-                      {roomFormData.isOtaEnabled ? 'Pooled Online' : 'Walk-In Only'}
+                      {roomFormData.isOtaEnabled ? 'Sell this Room Online (OTAs)' : 'Offline Only (Direct Walk-in)'}
                     </span>
                   </label>
                 </div>
@@ -3667,9 +3657,9 @@ export const RoomRackModule = () => {
                   </div>
                 ) : (
                   <div className="p-3 bg-slate-100/80 rounded-xl border border-slate-200 text-slate-600 text-xs">
-                    <p className="font-semibold text-slate-700">Offline Room Reservation Only</p>
+                    <p className="font-semibold text-slate-700">Offline Only (Direct Walk-in)</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      This room will not be pooled to online OTAs. It will only be available for front-desk Walk-Ins and Corporate direct reservations.
+                      This room will not be sold online. It is kept exclusively for direct front desk walk-ins and phone bookings.
                     </p>
                   </div>
                 )}
@@ -3735,7 +3725,7 @@ export const RoomRackModule = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <span>Shift Room — Move Guest to Another Room</span>
+                    <span>Change Room — Move Guest to Another Room</span>
                     <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold border border-amber-200">
                       F9
                     </span>

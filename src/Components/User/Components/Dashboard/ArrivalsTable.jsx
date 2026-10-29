@@ -42,7 +42,7 @@ export const ArrivalsTable = ({ focusedIndex = null, onSelectRow = null }) => {
             <tr>
               <th className="py-2.5 px-3 sm:px-4">Guest Details</th>
               <th className="py-2.5 px-3">Room & Channel</th>
-              <th className="py-2.5 px-3">Schedule & Folio</th>
+              <th className="py-2.5 px-3">Schedule & Bill</th>
               <th className="py-2.5 px-3">Status</th>
               <th className="py-2.5 px-3 sm:px-4 text-right">Action</th>
             </tr>

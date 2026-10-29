@@ -589,7 +589,7 @@ export const StockInventoryModule = () => {
             className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            <span>Stock In</span>
+            <span>+ Stock In (Buy Items)</span>
             <kbd className="bg-emerald-700/80 border border-emerald-400/50 text-[10px] font-mono text-white px-1.5 py-0.2 rounded shadow-2xs">
               F2
             </kbd>
@@ -602,7 +602,7 @@ export const StockInventoryModule = () => {
             className="h-9 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
           >
             <Minus className="w-4 h-4" />
-            <span>Stock Out</span>
+            <span>- Stock Out (Issue to Kitchen)</span>
             <kbd className="bg-rose-700/80 border border-rose-400/50 text-[10px] font-mono text-white px-1.5 py-0.2 rounded shadow-2xs">
               F3
             </kbd>
@@ -801,21 +801,20 @@ export const StockInventoryModule = () => {
                     />
                   </th>
                   <th className="py-2.5 px-2 w-8 text-center">#</th>
-                  <th className="py-2.5 px-3 w-48">Item &amp; SKU</th>
+                  <th className="py-2.5 px-3 w-52">Item Name</th>
                   <th className="py-2.5 px-3 w-28">Category</th>
                   <th className="py-2.5 px-3 w-16 text-center">Unit</th>
-                  <th className="py-2.5 px-3 w-28 text-right">Current Stock</th>
-                  <th className="py-2.5 px-3 w-24 text-right">Min. Safety</th>
+                  <th className="py-2.5 px-3 w-28 text-right">In Stock</th>
+                  <th className="py-2.5 px-3 w-28 text-right">Minimum Alert Level</th>
+                  <th className="py-2.5 px-3 w-24 text-right">Buy Price</th>
                   <th className="py-2.5 px-3 w-28 text-center">Status</th>
-                  <th className="py-2.5 px-3 w-24 text-right">Unit Cost</th>
-                  <th className="py-2.5 px-3 w-28">Last Purchase</th>
                   <th className="py-2.5 px-3 w-28 text-right pr-4">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan="11" className="py-14 text-center text-slate-400">
+                    <td colSpan="10" className="py-14 text-center text-slate-400">
                       <Package className="w-9 h-9 text-slate-300 mx-auto mb-2" />
                       <p className="font-bold text-slate-600 text-sm">No inventory items matched your filter</p>
                       <p className="text-xs text-slate-400 mt-0.5">Try searching with a different SKU, name, or clear active filters.</p>
@@ -868,8 +867,8 @@ export const StockInventoryModule = () => {
                           {idx + 1}
                         </td>
 
-                        {/* Col 3: Item Name & SKU (w-48) */}
-                        <td className="py-2.5 px-3 w-48">
+                        {/* Col 3: Item Name (w-52) */}
+                        <td className="py-2.5 px-3 w-52">
                           <div className="flex items-center gap-2 min-w-0">
                             <img
                               src={item.image}
@@ -908,12 +907,17 @@ export const StockInventoryModule = () => {
                           </span>
                         </td>
 
-                        {/* Col 7: Min. Safety (w-24) */}
-                        <td className="py-2.5 px-3 w-24 text-right font-mono text-slate-500">
+                        {/* Col 7: Minimum Alert Level (w-28) */}
+                        <td className="py-2.5 px-3 w-28 text-right font-mono text-slate-500">
                           {item.minStock.toFixed(1)}
                         </td>
 
-                        {/* Col 8: Status Badge (w-28) */}
+                        {/* Col 8: Buy Price (w-24) */}
+                        <td className="py-2.5 px-3 w-24 text-right font-mono text-slate-700">
+                          ₹ {item.cost.toLocaleString('en-IN')}
+                        </td>
+
+                        {/* Col 9: Status Badge (w-28) */}
                         <td className="py-2.5 px-3 w-28 text-center whitespace-nowrap">
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
@@ -937,17 +941,7 @@ export const StockInventoryModule = () => {
                           </span>
                         </td>
 
-                        {/* Col 9: Unit Cost (w-24) */}
-                        <td className="py-2.5 px-3 w-24 text-right font-mono text-slate-700">
-                          ₹ {item.cost.toLocaleString('en-IN')}
-                        </td>
-
-                        {/* Col 10: Last Purchase (w-28) */}
-                        <td className="py-2.5 px-3 w-28 text-slate-500 text-[11px] truncate">
-                          {item.lastPurchase}
-                        </td>
-
-                        {/* Col 11: Actions (w-28, unclipped, right-aligned) */}
+                        {/* Col 10: Actions (w-28, unclipped, right-aligned) */}
                         <td className="py-2.5 px-3 w-28 text-right pr-4" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                             {/* Fast Stock In Pill */}

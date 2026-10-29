@@ -30,7 +30,7 @@ export const DeparturesTable = ({ focusedIndex = null, onSelectRow = null }) => 
           onClick={() => setActiveModal('BILLING')}
           className="text-xs font-semibold text-slate-700 hover:text-blue-600 flex items-center gap-1.5 transition-colors"
         >
-          <span>Folio Ledger</span>
+          <span>Guest Bills</span>
           <ShortcutBadge variant="outline" size="xs">F8</ShortcutBadge>
         </button>
       </div>

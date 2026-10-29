@@ -2811,7 +2811,7 @@ export const NewReservationModule = () => {
                   onClick={() => setCurrentStep(6)}
                   className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
                 >
-                  <span>Review Booking Folio</span>
+                  <span>Review Booking Bill</span>
                   <ShortcutBadge variant="primary" size="xs">F7 / Enter</ShortcutBadge>
                   <ArrowRight className="w-4 h-4 ml-0.5" />
                 </button>
@@ -3040,7 +3040,7 @@ export const NewReservationModule = () => {
                   }}
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all text-sm cursor-pointer group"
                 >
-                  <span>Review Booking Folio</span>
+                  <span>Review Booking Bill</span>
                   <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30">F7 / Enter</ShortcutBadge>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>

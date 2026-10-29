@@ -176,6 +176,15 @@ export const CashDrawerModule = () => {
         }
       }
 
+      // F12 to close shift / handover
+      if (e.key === 'F12') {
+        e.preventDefault();
+        if (!isShiftClosed) {
+          setShowCloseModal(true);
+        }
+        return;
+      }
+
       // Ctrl + P to Print
       if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
         e.preventDefault();
@@ -201,7 +210,7 @@ export const CashDrawerModule = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-sm font-bold text-slate-900 tracking-tight">
-                Cash Drawer & Shift Register
+                Cash Register & Shift Handover
               </h1>
               <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 leading-none ${
                 isShiftClosed 
@@ -363,7 +372,7 @@ export const CashDrawerModule = () => {
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                  Quick Cash Counter Table (Denominations)
+                  Count Cash in Drawer
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   Enter physical banknote and coin counts counted in cash drawer
@@ -551,7 +560,7 @@ export const CashDrawerModule = () => {
                 <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-emerald-950 font-bold text-xs shadow-2xs">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>✓ Cash Perfectly Balanced (Difference: ₹ 0)</span>
+                    <span>✓ Cash Perfectly Balanced (Cash Difference: ₹ 0)</span>
                   </div>
                   <span className="font-mono text-[11px] text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-300">
                     MATCHED 100%
@@ -561,7 +570,7 @@ export const CashDrawerModule = () => {
                 <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-center justify-between text-rose-950 font-bold text-xs shadow-2xs">
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span>⚠ Discrepancy: Shortage of ₹ {Math.abs(cashDifference).toLocaleString('en-IN')}</span>
+                    <span>⚠ Cash Difference (Missing): Shortage of ₹ {Math.abs(cashDifference).toLocaleString('en-IN')}</span>
                   </div>
                   <span className="font-mono text-[11px] text-rose-800 bg-rose-100/80 px-2 py-0.5 rounded border border-rose-300">
                     CASH DEFICIT
@@ -571,7 +580,7 @@ export const CashDrawerModule = () => {
                 <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between text-amber-950 font-bold text-xs shadow-2xs">
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>⚠ Discrepancy: Excess of ₹ {cashDifference.toLocaleString('en-IN')}</span>
+                    <span>⚠ Cash Difference (Extra): Excess of ₹ {cashDifference.toLocaleString('en-IN')}</span>
                   </div>
                   <span className="font-mono text-[11px] text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded border border-amber-300">
                     CASH SURPLUS
@@ -599,7 +608,7 @@ export const CashDrawerModule = () => {
                 className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-all"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Close Shift & Lock Register (Enter)</span>
+                <span>Close Shift & Submit Cash (Enter)</span>
               </button>
             ) : (
               <div className="flex-1 flex items-center gap-2">
@@ -675,7 +684,7 @@ export const CashDrawerModule = () => {
                   <span className="font-mono font-bold text-emerald-700">₹ {totalCountedCash.toLocaleString('en-IN')}</span>
                 </div>
                 <div className="pt-2 border-t border-slate-200 flex justify-between font-bold">
-                  <span className="text-slate-900">Balancing Status:</span>
+                  <span className="text-slate-900">Cash Difference (Extra / Missing):</span>
                   <span className={cashDifference === 0 ? 'text-emerald-700 font-mono' : 'text-rose-700 font-mono'}>
                     {cashDifference === 0 
                       ? '✓ Balanced (₹ 0)' 
@@ -706,7 +715,7 @@ export const CashDrawerModule = () => {
                 className="flex-1 ml-3 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
               >
                 <Check className="w-4 h-4" />
-                <span>Confirm & Lock Register (Enter)</span>
+                <span>Confirm Close Shift & Submit Cash (Enter)</span>
               </button>
             </div>
           </div>

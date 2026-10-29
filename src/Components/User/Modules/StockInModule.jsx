@@ -1225,7 +1225,7 @@ export const StockInModule = () => {
 
         {/* Right Actions: Print GRN | Save as Draft | Save Stock In */}
         <div className="flex items-center gap-2">
-          {/* Print GRN (F5) */}
+          {/* Print Inward Slip (F5) */}
           <button
             type="button"
             onClick={() => setShowGRNModal(true)}
@@ -1236,7 +1236,7 @@ export const StockInModule = () => {
             }`}
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Print GRN (F5)</span>
+            <span>Print Inward Slip (F5)</span>
           </button>
 
           {/* Save as Draft */}

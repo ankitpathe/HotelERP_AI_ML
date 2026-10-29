@@ -6,11 +6,13 @@ import FrontDeskPage from './FrontDeskPage';
 import RestaurantPOSModule from './RestaurantPOSModule';
 import KitchenKOTModule from './KitchenKOTModule';
 import InventoryModule from './InventoryModule';
+import StockInventoryModule from './StockInventoryModule';
 import StockInModule from './StockInModule';
 import AddSupplierModule from './AddSupplierModule';
 import HousekeepingModule from './HousekeepingModule';
 import MaintenanceModule from './MaintenanceModule';
 import PaymentsModule from './PaymentsModule';
+import CashDrawerModule from './CashDrawerModule';
 import ExpensesModule from './ExpensesModule';
 import ReportsModule from './ReportsModule';
 import StaffUsersModule from './StaffUsersModule';
@@ -127,6 +129,7 @@ export const KotKitchenModule = (props) => <KitchenKOTModule {...props} />;
 
 // 8. Inventory & Stock Module
 export { InventoryModule };
+export { StockInventoryModule };
 export { StockInModule };
 export { AddSupplierModule };
 
@@ -186,7 +189,7 @@ export { HousekeepingModule };
 export { MaintenanceModule };
 
 // 12. Payments & Cash Register Module
-export { PaymentsModule };
+export { PaymentsModule, CashDrawerModule };
 
 // 13. Operating Expenses Module
 export { ExpensesModule };

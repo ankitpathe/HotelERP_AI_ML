@@ -21,6 +21,7 @@ import {
   ChevronRight,
   LogOut,
   ShoppingCart,
+  Truck,
   Wrench,
   DollarSign,
   UserCog,
@@ -40,11 +41,11 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   const navItems = [
     { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, shortcut: 'Alt+1', modal: null },
     { id: 'front-desk', path: '/front-desk', label: 'Front Desk', icon: UserCheck, shortcut: 'Alt+2', modal: null },
-    { id: 'reservations', path: '/reservations', label: 'Reservations Calendar', icon: CalendarCheck, shortcut: 'Alt+3', modal: null },
+    { id: 'reservations', path: '/reservations', label: 'Reservations', icon: CalendarCheck, shortcut: 'Alt+3', modal: null },
     { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant POS', icon: UtensilsCrossed, shortcut: 'Alt+5', modal: null },
     { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen (KOT)', icon: UtensilsCrossed, shortcut: 'Alt+6', modal: null },
     { id: 'inventory', path: '/inventory', label: 'Stock & Inventory', icon: Package, shortcut: 'Alt+7', modal: null },
-    { id: 'purchase', path: '/purchase', label: 'Purchase Orders', icon: ShoppingCart, shortcut: 'Alt+P', modal: null },
+    { id: 'suppliers', path: '/purchase', label: 'Vendors & Suppliers', icon: Truck, shortcut: 'Alt+P', modal: null },
     { id: 'housekeeping', path: '/housekeeping', label: 'Housekeeping', icon: Sparkles, shortcut: 'Alt+8', modal: null },
     { id: 'maintenance', path: '/maintenance', label: 'Maintenance & Repairs', icon: Wrench, shortcut: 'Alt+9', modal: null },
     { id: 'payments', path: '/payments', label: 'Payments & Cash Register', icon: CreditCard, shortcut: 'Alt+0', modal: null },
@@ -109,7 +110,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
             location.pathname === item.path ||
             (item.path === '/dashboard' && location.pathname === '/') ||
             (item.id === 'reservations' && (location.pathname === '/reservations' || location.pathname === '/new-reservation' || location.pathname === '/corporate-booking' || location.pathname === '/reservation-calendar' || location.pathname === '/tape-chart')) ||
-            (item.id === 'purchase' && (location.pathname === '/purchase' || location.pathname === '/purchase/add-supplier' || location.pathname === '/add-supplier' || location.pathname === '/inventory/add-supplier')) ||
+            ((item.id === 'suppliers' || item.id === 'purchase') && (location.pathname === '/purchase' || location.pathname === '/suppliers' || location.pathname === '/vendors' || location.pathname === '/purchase/add-supplier' || location.pathname === '/add-supplier' || location.pathname === '/inventory/add-supplier')) ||
             (item.id === 'inventory' && (location.pathname === '/inventory' || location.pathname === '/inventory/stock-in' || location.pathname === '/stock-in'));
 
           return (

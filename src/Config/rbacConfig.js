@@ -29,8 +29,11 @@ export const ROUTE_ACCESS_MAP = [
   { path: '/availability-search', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/inventory', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/purchase', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
+  { path: '/suppliers', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
+  { path: '/vendors', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/purchase/add-supplier', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/payments', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
+  { path: '/cash-drawer', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
 
   // TIER 3: MERCHANT / HOTEL OWNER ONLY (Owner, Super Admin)
   { path: '/expenses', roles: [USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/dashboard' },

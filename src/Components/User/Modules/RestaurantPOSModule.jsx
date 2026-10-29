@@ -47,7 +47,8 @@ import {
   Camera,
   Building,
   Building2,
-  KeyRound
+  KeyRound,
+  ArrowRightLeft
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import SmartMenuOCRModal from '../../Common/SmartMenuOCRModal';
@@ -859,7 +860,7 @@ const INITIAL_LIVE_ORDERS = [
       { step: 'Preparing in Kitchen', time: '04:08 PM', desc: 'Chef Ranveer accepted & cooking', done: true },
       { step: 'Quality & Tray Check', time: '04:28 PM', desc: 'Plating on royal silver tray with cloche', done: false },
       { step: 'Room Service Dispatch', time: '04:32 PM', desc: 'Runner Mahesh delivering to Room 101', done: false },
-      { step: 'Folio Settle & Closed', time: '04:40 PM', desc: 'Bill posted to guest room folio', done: false }
+      { step: 'Room Bill Settle & Closed', time: '04:40 PM', desc: 'Bill added to guest room bill', done: false }
     ]
   },
 
@@ -1212,11 +1213,23 @@ export const RestaurantPOSModule = () => {
   const isTakeaway = orderMode === 'takeaway';
   const isParcelOrDelivery = isTakeaway || isDelivery;
 
-  // Tables State
-  const [tables, setTables] = useState(INITIAL_TABLES);
+  // Tables State with localStorage persistence
+  const [tables, setTables] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_pos_tables');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return INITIAL_TABLES;
+  });
   const [selectedTableId, setSelectedTableId] = useState('T2');
   const [tableFilter, setTableFilter] = useState('All'); // 'All' | 'Available' | 'Occupied'
   const [tableNotes, setTableNotes] = useState('Near garden window, requested prompt water refill');
+
+  // Move Table (Table Transfer) State (Task 2)
+  const [isMoveTableModalOpen, setIsMoveTableModalOpen] = useState(false);
+  const [targetMoveTableId, setTargetMoveTableId] = useState('');
 
   // Rooms State for In-Room Dining (Room Service)
   const [roomsList, setRoomsList] = useState(INITIAL_ROOMS_DATA);
@@ -1286,8 +1299,16 @@ export const RestaurantPOSModule = () => {
     return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
   };
 
-  // Held Orders Memory
-  const [heldOrders, setHeldOrders] = useState([]);
+  // Held Orders Memory with localStorage persistence
+  const [heldOrders, setHeldOrders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_pos_held_orders');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error(e);
+    }
+    return [];
+  });
 
   // Modals
   const [showSettleModal, setShowSettleModal] = useState(false);
@@ -1813,6 +1834,86 @@ export const RestaurantPOSModule = () => {
     notify?.(`Table ${selectedTableId} cleared and marked Available!`, 'success');
   }, [selectedTableId, notify]);
 
+  // Target Tables Available for Table Transfer (Task 2)
+  const availableTargetTables = useMemo(() => {
+    return tables
+      .filter(t => t.status === 'Available' && t.id !== selectedTableId)
+      .map(t => ({
+        value: t.id,
+        label: `${t.name || `Table ${t.id}`} (${t.capacity || '4 Seater'})`,
+        sublabel: `Steward: ${t.steward || 'Staff'} • Clean & Ready`
+      }));
+  }, [tables, selectedTableId]);
+
+  const handleOpenMoveTableModal = useCallback(() => {
+    if (orderMode !== 'dine-in') {
+      notify?.('Table transfer is only applicable for Dine-In orders.', 'warning');
+      return;
+    }
+    const available = tables.filter(t => t.status === 'Available' && t.id !== selectedTableId);
+    if (available.length === 0) {
+      notify?.('No available tables found to transfer this order.', 'warning');
+      return;
+    }
+    setTargetMoveTableId(available[0].id);
+    setIsMoveTableModalOpen(true);
+  }, [orderMode, tables, selectedTableId, notify]);
+
+  const handleConfirmMoveTable = useCallback(() => {
+    if (!targetMoveTableId) {
+      notify?.('Please select an available destination table.', 'warning');
+      return;
+    }
+    const sourceTable = tables.find(t => t.id === selectedTableId);
+    const targetTable = tables.find(t => t.id === targetMoveTableId);
+    if (!targetTable) {
+      notify?.('Destination table not found.', 'error');
+      return;
+    }
+
+    const itemsToMove = cartItems.length > 0 ? cartItems : (sourceTable?.items || []);
+    const stewardToMove = sourceTable?.steward || 'Ramesh';
+    const startedAtToMove = sourceTable?.startedAt || '18 Sep 2026 03:45 PM';
+    const notesToMove = tableNotes || sourceTable?.notes || '';
+
+    const updatedTables = tables.map(t => {
+      if (t.id === selectedTableId) {
+        return {
+          ...t,
+          status: 'Available',
+          startedAt: null,
+          items: [],
+          notes: ''
+        };
+      }
+      if (t.id === targetMoveTableId) {
+        return {
+          ...t,
+          status: 'Occupied',
+          startedAt: startedAtToMove,
+          steward: stewardToMove,
+          items: itemsToMove,
+          notes: notesToMove
+        };
+      }
+      return t;
+    });
+
+    setTables(updatedTables);
+    try {
+      localStorage.setItem('moliaan_pos_tables', JSON.stringify(updatedTables));
+    } catch (err) {
+      console.error('Failed to sync tables to localStorage', err);
+    }
+
+    setSelectedTableId(targetMoveTableId);
+    setCartItems(itemsToMove);
+    setTableNotes(notesToMove);
+    setIsMoveTableModalOpen(false);
+
+    notify?.(`Running order transferred to ${targetTable.name || `Table ${targetMoveTableId}`}! Table ${selectedTableId} marked Available.`, 'success');
+  }, [targetMoveTableId, selectedTableId, tables, cartItems, tableNotes, notify]);
+
   const handleAddToCart = useCallback((dish, explicitPortion = null) => {
     const isHalf = explicitPortion === 'H' || selectedPortions[dish.code] === 'H';
     const portion = dish.hasPortions ? (isHalf ? 'Half' : 'Full') : 'Standard';
@@ -1880,9 +1981,17 @@ export const RestaurantPOSModule = () => {
       total: calculations.grandTotal
     };
 
-    setHeldOrders(prev => [holdTicket, ...prev]);
+    setHeldOrders(prev => {
+      const updated = [holdTicket, ...prev];
+      try {
+        localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error saving held orders to localStorage:', e);
+      }
+      return updated;
+    });
     setCartItems([]);
-    notify?.(`Order for ${isRoom ? `Room ${selectedRoom.id}` : selectedTable.id} held safely (Ticket ${holdTicket.id}).`, 'success');
+    notify?.(`Order for ${isRoom ? `Room ${selectedRoom.id}` : selectedTable.name || `Table ${selectedTable.id}`} held safely (Ticket ${holdTicket.id}).`, 'success');
   }, [cartItems, heldOrders, orderMode, selectedRoom, selectedTable, calculations.grandTotal, notify]);
 
   // Bottom Action: KOT (F4)
@@ -1935,18 +2044,26 @@ export const RestaurantPOSModule = () => {
       }));
       notify?.(`🔥 KOT ${kotNo} dispatched for ROOM SERVICE - Room ${selectedRoom.id}!`, 'success');
     } else {
-      setTables(prev => prev.map(t => {
-        if (t.id === selectedTableId) {
-          return {
-            ...t,
-            status: 'Occupied',
-            startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
-            items: cartItems,
-            notes: tableNotes
-          };
+      setTables(prev => {
+        const updated = prev.map(t => {
+          if (t.id === selectedTableId) {
+            return {
+              ...t,
+              status: 'Occupied',
+              startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+              items: cartItems,
+              notes: tableNotes
+            };
+          }
+          return t;
+        });
+        try {
+          localStorage.setItem('moliaan_pos_tables', JSON.stringify(updated));
+        } catch (e) {
+          console.error('Error saving tables to localStorage:', e);
         }
-        return t;
-      }));
+        return updated;
+      });
       notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display!`, 'success');
     }
   }, [
@@ -1973,28 +2090,41 @@ export const RestaurantPOSModule = () => {
     setShowBillPrintModal(true);
   }, [cartItems, notify]);
 
-  // Bottom Action: Save Order (F6) - Dine-In
+  // Bottom Action: Save Order (F6) - Saves cart changes to active table in localStorage without closing table
   const handleSaveOrder = useCallback(() => {
     if (cartItems.length === 0) {
       notify?.('Cannot save empty order. Add items first.', 'error');
       return;
     }
 
-    setTables(prev => prev.map(t => {
-      if (t.id === selectedTableId) {
-        return {
-          ...t,
-          status: 'Occupied',
-          startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
-          items: cartItems,
-          notes: tableNotes
-        };
+    setTables(prev => {
+      const updated = prev.map(t => {
+        if (t.id === selectedTableId) {
+          return {
+            ...t,
+            status: 'Occupied',
+            startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+            items: cartItems,
+            notes: tableNotes
+          };
+        }
+        return t;
+      });
+      try {
+        localStorage.setItem('moliaan_pos_tables', JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error saving tables to localStorage:', e);
       }
-      return t;
-    }));
+      return updated;
+    });
 
     notify?.(`✓ Order saved successfully for Table ${selectedTableId}!`, 'success');
   }, [cartItems, selectedTableId, tableNotes, notify]);
+
+  // Toolbar Action Aliases
+  const handleSendKOT = handleKOT;
+  const handlePrintPreBill = handleBillPrint;
+  const handleSaveRunningOrder = handleSaveOrder;
 
   // Helper to retrieve live outstanding folio balance for in-house rooms
   const getRoomFolioBalance = useCallback((roomNumber) => {
@@ -2030,28 +2160,28 @@ export const RestaurantPOSModule = () => {
     const defaultOccupied = [
       { 
         value: '102', 
-        label: `Room 102 — Amit Verma • Executive King • Current Folio: ₹ ${getRoomFolioBalance('102').toLocaleString('en-IN')}`, 
+        label: `Room 102 — Amit Verma • Executive King • Current Room Bill: ₹ ${getRoomFolioBalance('102').toLocaleString('en-IN')}`, 
         guest: 'Amit Verma', 
         type: 'Executive King',
         currentBalance: getRoomFolioBalance('102')
       },
       { 
         value: '104', 
-        label: `Room 104 — Vikramaditya Roy • Executive Suite • Current Folio: ₹ ${getRoomFolioBalance('104').toLocaleString('en-IN')}`, 
+        label: `Room 104 — Vikramaditya Roy • Executive Suite • Current Room Bill: ₹ ${getRoomFolioBalance('104').toLocaleString('en-IN')}`, 
         guest: 'Vikramaditya Roy', 
         type: 'Executive Suite',
         currentBalance: getRoomFolioBalance('104')
       },
       { 
         value: '112', 
-        label: `Room 112 — Kavita Chawla • Standard Twin • Current Folio: ₹ ${getRoomFolioBalance('112').toLocaleString('en-IN')}`, 
+        label: `Room 112 — Kavita Chawla • Standard Twin • Current Room Bill: ₹ ${getRoomFolioBalance('112').toLocaleString('en-IN')}`, 
         guest: 'Kavita Chawla', 
         type: 'Standard Twin',
         currentBalance: getRoomFolioBalance('112')
       },
       { 
         value: '202', 
-        label: `Room 202 — Rohan Mehra • Executive Club • Current Folio: ₹ ${getRoomFolioBalance('202').toLocaleString('en-IN')}`, 
+        label: `Room 202 — Rohan Mehra • Executive Club • Current Room Bill: ₹ ${getRoomFolioBalance('202').toLocaleString('en-IN')}`, 
         guest: 'Rohan Mehra', 
         type: 'Executive Club',
         currentBalance: getRoomFolioBalance('202')
@@ -2068,7 +2198,7 @@ export const RestaurantPOSModule = () => {
           const bal = getRoomFolioBalance(rmNum);
           return {
             value: rmNum,
-            label: `Room ${rmNum} — ${r.guest} • ${r.type || 'Standard'} • Current Folio: ₹ ${bal.toLocaleString('en-IN')}`,
+            label: `Room ${rmNum} — ${r.guest} • ${r.type || 'Standard'} • Current Room Bill: ₹ ${bal.toLocaleString('en-IN')}`,
             guest: r.guest,
             type: r.type || 'Standard',
             currentBalance: bal
@@ -2098,10 +2228,10 @@ export const RestaurantPOSModule = () => {
     return sel?.currentBalance ?? (getRoomFolioBalance(postToRoomTargetId) || 0);
   }, [occupiedRoomSelectOptions, postToRoomTargetId, getRoomFolioBalance]);
 
-  // Open Post to Room Folio Modal (F7 / Ctrl+M)
+  // Open Post to Room Bill Modal (F7 / Ctrl+M)
   const handleOpenPostToRoomModal = useCallback(() => {
     if (cartItems.length === 0) {
-      notify?.('Cannot post empty order to Room Folio. Add food items first.', 'error');
+      notify?.('Cannot add empty order to Room Bill. Add food items first.', 'error');
       return;
     }
 
@@ -2120,10 +2250,10 @@ export const RestaurantPOSModule = () => {
     setIsPostToRoomModalOpen(true);
   }, [cartItems, notify, selectedTable, orderMode, selectedRoomId, occupiedRoomSelectOptions]);
 
-  // Confirm and Charge to Room Folio
+  // Confirm and Charge to Room Bill
   const handleConfirmPostToRoomFolio = useCallback(() => {
     if (cartItems.length === 0) {
-      notify?.('Cannot post empty order to Room Folio. Add items first.', 'error');
+      notify?.('Cannot add empty order to Room Bill. Add items first.', 'error');
       setIsPostToRoomModalOpen(false);
       return;
     }
@@ -2145,7 +2275,7 @@ export const RestaurantPOSModule = () => {
     const grandTotal = calculations.grandTotal;
     const currentTable = selectedTableId || 'T2';
     const itemNamesSummary = cartItems.map(i => `${i.qty}x ${i.name}`).slice(0, 3).join(', ') + (cartItems.length > 3 ? '...' : '');
-    const ledgerDesc = `Direct Dining Folio Transfer — Table ${currentTable} (${itemNamesSummary})`;
+    const ledgerDesc = `Food Bill Transfer — Table ${currentTable} (${itemNamesSummary})`;
 
     // 1. Update localStorage ('moliaan_hotel_rooms') & rooms state
     try {
@@ -2344,7 +2474,7 @@ export const RestaurantPOSModule = () => {
       return;
     }
 
-    // 3. Jab dropdown closed ho aur selector focused ho:
+    // 3. When dropdown is closed and selector is focused:
     if (document.activeElement === postRoomSelectTriggerRef.current) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === ' ' || (!postToRoomTargetId && e.key === 'Enter')) {
         e.preventDefault();
@@ -2393,7 +2523,7 @@ export const RestaurantPOSModule = () => {
       return;
     }
 
-    // 5. Room select ho chuka ho aur Enter dabayein toh direct confirm karein
+    // 5. When room is selected and Enter is pressed, confirm transfer
     if (e.key === 'Enter' && !isRoomDropdownOpen) {
       if (document.activeElement === postRoomCancelButtonRef.current) {
         e.preventDefault();
@@ -2433,6 +2563,10 @@ export const RestaurantPOSModule = () => {
     }
     setShowSettleModal(true);
   }, [cartItems, notify]);
+
+  // Toolbar Action Aliases (F7, F8)
+  const handleOpenPostRoomModal = handleOpenPostToRoomModal;
+  const handleOpenSettleDrawer = handleSettleAndPrint;
 
   const handleCompleteSettlement = useCallback(() => {
     if (orderMode === 'room-service') {
@@ -2516,7 +2650,7 @@ export const RestaurantPOSModule = () => {
     }
   }, [orderMode, activeOrderMode]);
 
-  // Close dropdown on outside click or Esc & Wire Keyboards
+  // Close dropdown on outside click or Esc
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
@@ -2530,29 +2664,6 @@ export const RestaurantPOSModule = () => {
         setIsKotModalOpen(false);
         setIsUploadModalOpen(false);
       }
-      if (e.key === 'F2') {
-        e.preventDefault();
-        handleCreateNewOrder();
-      }
-      if (e.key === 'F4') {
-        e.preventDefault();
-        setActiveOrderMode('DINE_IN');
-        handleSwitchOrderMode('dine-in');
-      }
-      if (e.key === 'F5') {
-        e.preventDefault();
-        setActiveOrderMode('ROOM_SERVICE');
-        handleSwitchOrderMode('room-service');
-      }
-      if (e.key === 'F6') {
-        e.preventDefault();
-        setActiveOrderMode('TAKEAWAY');
-        handleSwitchOrderMode('takeaway');
-      }
-      if (e.key === 'F7') {
-        e.preventDefault();
-        handleOpenPostToRoomModal();
-      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     window.addEventListener('keydown', handleKeyDown);
@@ -2560,7 +2671,74 @@ export const RestaurantPOSModule = () => {
       document.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [handleCreateNewOrder, handleSwitchOrderMode, handleOpenPostToRoomModal]);
+  }, []);
+
+  // Active Order entity context for bottom action toolbar
+  const activeOrder = useMemo(() => {
+    if (orderMode === 'room-service') {
+      return {
+        id: selectedRoomId,
+        type: 'room',
+        name: `Room ${selectedRoomId}`,
+        guest: selectedRoom?.guest || 'Guest',
+        items: cartItems,
+        total: calculations.grandTotal
+      };
+    }
+    return {
+      id: selectedTableId,
+      type: 'table',
+      name: selectedTable?.name || `Table ${selectedTableId}`,
+      steward: selectedTable?.steward || 'Ramesh',
+      items: cartItems,
+      total: calculations.grandTotal
+    };
+  }, [orderMode, selectedRoomId, selectedRoom, selectedTableId, selectedTable, cartItems, calculations.grandTotal]);
+
+  // Dedicated Bottom Action Toolbar Global Function Keys Controller (F3 - F8)
+  useEffect(() => {
+    const handleToolbarKeys = (e) => {
+      if (['F3', 'F4', 'F5', 'F6', 'F7', 'F8'].includes(e.key)) {
+        e.preventDefault();
+      }
+      // If any modal is open, prevent browser defaults (e.g. F5 reload, F3 search) but avoid re-triggering actions
+      if (isPostToRoomModalOpen || isMoveTableModalOpen || showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal) {
+        return;
+      }
+
+      if (e.altKey && (e.key === 't' || e.key === 'T')) {
+        e.preventDefault();
+        handleOpenMoveTableModal();
+        return;
+      }
+
+      if (e.key === 'F3') handleHoldOrder();
+      if (e.key === 'F4') handleSendKOT();
+      if (e.key === 'F5') handlePrintPreBill();
+      if (e.key === 'F6') handleSaveRunningOrder();
+      if (e.key === 'F7') handleOpenPostRoomModal();
+      if (e.key === 'F8') handleOpenSettleDrawer();
+    };
+    window.addEventListener('keydown', handleToolbarKeys);
+    return () => window.removeEventListener('keydown', handleToolbarKeys);
+  }, [
+    activeOrder,
+    cartItems,
+    isPostToRoomModalOpen,
+    isMoveTableModalOpen,
+    handleOpenMoveTableModal,
+    showSettleModal,
+    showBillPrintModal,
+    showHeldOrdersModal,
+    showOrdersListModal,
+    showCustomerSearchModal,
+    handleHoldOrder,
+    handleSendKOT,
+    handlePrintPreBill,
+    handleSaveRunningOrder,
+    handleOpenPostRoomModal,
+    handleOpenSettleDrawer
+  ]);
 
   // Auto-scroll active card into safe view
   useEffect(() => {
@@ -2615,6 +2793,18 @@ export const RestaurantPOSModule = () => {
         return;
       }
 
+      if (isMoveTableModalOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setIsMoveTableModalOpen(false);
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmMoveTable();
+        }
+        return;
+      }
+
       const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal;
 
       if (e.key === 'Escape') {
@@ -2659,56 +2849,14 @@ export const RestaurantPOSModule = () => {
         handleNewOrder();
         return;
       }
-      if (e.key === 'F3') {
-        e.preventDefault();
-        if (isParcelOrDelivery) {
-          const searchEl = document.getElementById('pos-food-search');
-          if (searchEl) searchEl.focus();
-        } else {
-          handleHoldOrder();
-        }
-        return;
-      }
-      if (e.key === 'F4') {
-        e.preventDefault();
-        if (cartItems.length > 0 && orderMode !== 'orders') {
-          handleKOT();
-        } else {
-          handleSwitchOrderMode('dine-in');
-        }
-        return;
-      }
-      if (e.key === 'F5') {
-        e.preventDefault();
-        if (cartItems.length > 0 && orderMode !== 'orders') {
-          handleBillPrint();
-        } else if (orderMode === 'orders') {
-          handlePrintLiveOrderKOT(selectedLiveOrder);
-        } else {
-          handleSwitchOrderMode('room-service');
-        }
-        return;
-      }
-      if (e.key === 'F6') {
-        e.preventDefault();
-        if (cartItems.length > 0 && orderMode !== 'orders') {
-          if (orderMode === 'room-service') {
-            handlePostToRoomFolio();
-          } else if (orderMode === 'delivery') {
-            notify?.(`✓ Delivery order for ${deliveryCustomerName} saved!`, 'success');
-          } else if (orderMode === 'takeaway') {
-            notify?.(`✓ Takeaway order for ${customerName} saved!`, 'success');
-          } else {
-            handleSaveOrder();
-          }
-        } else {
-          handleSwitchOrderMode('takeaway');
-        }
-        return;
-      }
-      if (e.key === 'F7' || (e.ctrlKey && (e.key === 'm' || e.key === 'M'))) {
+      if (e.ctrlKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
         handleOpenPostToRoomModal();
+        return;
+      }
+      if (e.altKey && (e.key === 't' || e.key === 'T')) {
+        e.preventDefault();
+        handleOpenMoveTableModal();
         return;
       }
       if (e.ctrlKey && !e.altKey && e.key === '1') {
@@ -2729,17 +2877,6 @@ export const RestaurantPOSModule = () => {
       if (e.ctrlKey && !e.altKey && e.key === '4') {
         e.preventDefault();
         handleSwitchOrderMode('delivery');
-        return;
-      }
-      if (e.key === 'F8') {
-        e.preventDefault();
-        if (orderMode === 'delivery') {
-          handleConfirmDelivery();
-        } else if (orderMode === 'takeaway') {
-          handleConfirmTakeaway();
-        } else {
-          handleSettleAndPrint();
-        }
         return;
       }
 
@@ -3011,6 +3148,9 @@ export const RestaurantPOSModule = () => {
     showOrdersListModal,
     showCustomerSearchModal,
     isPostToRoomModalOpen,
+    isMoveTableModalOpen,
+    handleOpenMoveTableModal,
+    handleConfirmMoveTable,
     handlePostToRoomModalKeyDown,
     handleOpenPostToRoomModal,
     handleConfirmPostToRoomFolio,
@@ -4242,7 +4382,7 @@ export const RestaurantPOSModule = () => {
                     <span className="font-bold text-slate-900">{selectedRoom.guest || 'In-House Guest'}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
-                    <span>Folio / Booking ID:</span>
+                    <span>Room Bill / Booking ID:</span>
                     <span className="font-mono text-[10px] text-slate-700 font-semibold">{selectedRoom.bookingId}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
@@ -4276,13 +4416,24 @@ export const RestaurantPOSModule = () => {
               <div className="bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-xs space-y-1.5 flex-shrink-0">
                 <div className="flex items-center justify-between pb-1 border-b border-slate-100">
                   <span className="font-bold text-xs text-slate-900">Table Info</span>
-                  <button
-                    type="button"
-                    onClick={handleClearTable}
-                    className="text-rose-600 hover:bg-rose-50 text-[11px] px-2 py-0.5 rounded border border-rose-200 font-semibold cursor-pointer transition-colors"
-                  >
-                    Clear Table
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleOpenMoveTableModal}
+                      className="text-indigo-600 hover:bg-indigo-50 text-[11px] px-2 py-0.5 rounded border border-indigo-200 font-semibold cursor-pointer transition-colors flex items-center gap-1"
+                      title="Transfer running food order to another table (Alt+T)"
+                    >
+                      <ArrowRightLeft className="w-3 h-3" />
+                      <span>Move Table (Alt+T)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearTable}
+                      className="text-rose-600 hover:bg-rose-50 text-[11px] px-2 py-0.5 rounded border border-rose-200 font-semibold cursor-pointer transition-colors"
+                    >
+                      Clear Table
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1 text-[11px]">
@@ -5412,11 +5563,11 @@ export const RestaurantPOSModule = () => {
             data-pos-zone="footer"
             data-pos-col="1"
             tabIndex={0}
-            onClick={handleKOT}
+            onClick={handleSendKOT}
             className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <ChefHat className="w-3.5 h-3.5 text-blue-600" />
-            <span className="truncate">{orderMode === 'room-service' ? 'KOT IRD (F4)' : 'KOT (F4)'}</span>
+            <span className="truncate">{orderMode === 'room-service' ? 'KOT IRD (F4)' : 'Send KOT (F4)'}</span>
           </button>
 
           {/* 3. Bill / Print (F5) */}
@@ -5425,7 +5576,7 @@ export const RestaurantPOSModule = () => {
             data-pos-zone="footer"
             data-pos-col="2"
             tabIndex={0}
-            onClick={handleBillPrint}
+            onClick={handlePrintPreBill}
             className="bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <Printer className="w-3.5 h-3.5 text-blue-600" />
@@ -5438,11 +5589,11 @@ export const RestaurantPOSModule = () => {
             data-pos-zone="footer"
             data-pos-col="3"
             tabIndex={0}
-            onClick={handleSaveOrder}
+            onClick={handleSaveRunningOrder}
             className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
           >
             <Check className="w-3.5 h-3.5" />
-            <span className="truncate">✓ Save (F6)</span>
+            <span className="truncate">Save (F6)</span>
           </button>
 
           {/* 5. Action 5: Post to Room Folio (F7) */}
@@ -5451,11 +5602,11 @@ export const RestaurantPOSModule = () => {
             data-pos-zone="footer"
             data-pos-col="4"
             tabIndex={0}
-            onClick={handleOpenPostToRoomModal}
+            onClick={handleOpenPostRoomModal}
             className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap"
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span className="truncate">🏨 Post to Room (F7)</span>
+            <span className="truncate">Post to Room (F7)</span>
           </button>
 
           {/* 6. Action 6: Direct Cash/Card Settle (F8) */}
@@ -5464,7 +5615,7 @@ export const RestaurantPOSModule = () => {
             data-pos-zone="footer"
             data-pos-col="5"
             tabIndex={0}
-            onClick={handleSettleAndPrint}
+            onClick={handleOpenSettleDrawer}
             className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
           >
             <Receipt className="w-3.5 h-3.5" />
@@ -5901,7 +6052,7 @@ export const RestaurantPOSModule = () => {
                           <span className="text-[10px] text-slate-400 font-mono">{r.runner}</span>
                         </div>
                         <p className="text-[11px] text-slate-600 mt-1">
-                          {(r.items || []).map(i => `${i.qty}x ${i.name}`).join(', ') || `Running IRD Folio: ₹${r.runningBill}`}
+                          {(r.items || []).map(i => `${i.qty}x ${i.name}`).join(', ') || `Running Room Bill: ₹${r.runningBill}`}
                         </p>
                       </div>
 
@@ -6621,6 +6772,134 @@ export const RestaurantPOSModule = () => {
               </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MOVE TABLE MODAL — TRANSFER RUNNING FOOD ORDER (Alt+T)
+       * ========================================================================= */}
+      {isMoveTableModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+          onClick={() => setIsMoveTableModalOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setIsMoveTableModalOpen(false);
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleConfirmMoveTable();
+            }
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col justify-between max-h-[90vh] animate-in zoom-in-95 duration-150"
+          >
+            {/* Modal Header */}
+            <div className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">
+                  <ArrowRightLeft className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>Move Table — Transfer Running Food Order</span>
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold border border-indigo-200">
+                      Alt+T
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Reallocate seated guests and their running food ticket
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMoveTableModalOpen(false)}
+                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 space-y-3.5 overflow-y-auto">
+              {/* Current Source Summary Card */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Current Table (Source)
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-bold text-slate-900">
+                      {selectedTable.name || `Table ${selectedTable.id}`} ({selectedTable.capacity || '4 Seater'})
+                    </span>
+                    <span className="text-xs text-slate-500 ml-2">
+                      • {cartItems.reduce((acc, i) => acc + (i.qty || 1), 0)} Items
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-sm font-extrabold font-mono text-slate-900">
+                      ₹ {calculations.grandTotal.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-1.5 pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Steward: {selectedTable.steward || 'Ramesh'}</span>
+                  <span>Started: {selectedTable.startedAt || 'Active'}</span>
+                </div>
+              </div>
+
+              {/* Target Table Selector */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Destination Available Table <span className="text-rose-500">*</span>
+                </label>
+                {availableTargetTables.length > 0 ? (
+                  <MoliaanSelect
+                    value={targetMoveTableId}
+                    onChange={(val) => setTargetMoveTableId(val)}
+                    options={availableTargetTables}
+                    placeholder="-- Choose Available Table --"
+                    className="w-full"
+                  />
+                ) : (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+                    No available clean tables currently found. Clear or settle an occupied table first.
+                  </div>
+                )}
+              </div>
+
+              {/* Notice */}
+              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-[11px] text-blue-900">
+                <span>
+                  All active items, KOT status, and steward assignment will move cleanly to <strong>{targetMoveTableId ? `Table ${targetMoveTableId}` : 'the destination table'}</strong>. Table <strong>{selectedTable.id}</strong> will automatically be reset to <strong>Available</strong>.
+                </span>
+              </div>
+            </div>
+
+            {/* Modal Actions Footer */}
+            <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsMoveTableModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+              >
+                Cancel (Esc)
+              </button>
+              <button
+                type="button"
+                disabled={!targetMoveTableId || availableTargetTables.length === 0}
+                onClick={handleConfirmMoveTable}
+                className="flex-1 ml-3 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+              >
+                <ArrowRightLeft className="w-4 h-4" />
+                <span>Confirm Transfer to New Table (Enter)</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -621,6 +621,142 @@ export const RoomRackModule = () => {
   // Auto-fetched indicator for OTA bookings
   const [isAutoFetched, setIsAutoFetched] = useState(false);
 
+  // =========================================================================
+  // SHIFT ROOM (MOVE GUEST TO ANOTHER ROOM) WORKFLOW STATE (Task 1)
+  // =========================================================================
+  const [isShiftRoomModalOpen, setIsShiftRoomModalOpen] = useState(false);
+  const [shiftSourceRoom, setShiftSourceRoom] = useState(null);
+  const [shiftTargetRoomId, setShiftTargetRoomId] = useState('');
+  const [shiftReason, setShiftReason] = useState('Guest Request (Upgrade/Downgrade)');
+  const [shiftTariffPolicy, setShiftTariffPolicy] = useState('KEEP_OLD'); // 'KEEP_OLD' | 'APPLY_DIFF'
+
+  const SHIFT_REASONS = [
+    { value: 'Guest Request (Upgrade/Downgrade)', label: 'Guest Request (Upgrade/Downgrade)' },
+    { value: 'AC / Maintenance Issue', label: 'AC / Maintenance Issue' },
+    { value: 'Noise / Disturbance', label: 'Noise / Disturbance' },
+    { value: 'Plumbing Issue', label: 'Plumbing Issue' }
+  ];
+
+  const availableTargetOptions = useMemo(() => {
+    if (!shiftSourceRoom) return [];
+    return rooms
+      .filter((r) => r.status === 'Available' && String(r.id) !== String(shiftSourceRoom.id))
+      .map((r) => {
+        const priceDiff = (r.rate || r.basePrice || 0) - (shiftSourceRoom.rate || shiftSourceRoom.basePrice || 0);
+        const diffLabel = priceDiff === 0 
+          ? '(Same Tariff)' 
+          : priceDiff > 0 
+          ? `(+₹${priceDiff.toLocaleString('en-IN')}/night)` 
+          : `(-₹${Math.abs(priceDiff).toLocaleString('en-IN')}/night)`;
+        return {
+          value: String(r.id),
+          label: `Room ${r.roomNumber || r.id} — ${r.type || 'Deluxe'} (₹${(r.rate || r.basePrice || 0).toLocaleString('en-IN')}/night)`,
+          sublabel: `${r.floor || 'Floor 1'} • Rate Diff: ${diffLabel}`
+        };
+      });
+  }, [rooms, shiftSourceRoom]);
+
+  const handleOpenShiftRoomModal = useCallback((roomToShift = null) => {
+    const targetRoom = roomToShift || selectedRoom;
+    if (!targetRoom || targetRoom.status !== 'Occupied') {
+      notify('Please select an Occupied room to shift.', 'warning');
+      return;
+    }
+    setShiftSourceRoom(targetRoom);
+    const available = rooms.filter((r) => r.status === 'Available' && String(r.id) !== String(targetRoom.id));
+    setShiftTargetRoomId(available.length > 0 ? String(available[0].id) : '');
+    setShiftReason('Guest Request (Upgrade/Downgrade)');
+    setShiftTariffPolicy('KEEP_OLD');
+    setIsShiftRoomModalOpen(true);
+  }, [selectedRoom, rooms, notify]);
+
+  const handleConfirmShiftRoom = useCallback(() => {
+    if (!shiftSourceRoom) return;
+    if (!shiftTargetRoomId) {
+      notify('Please select an available destination clean room.', 'warning');
+      return;
+    }
+
+    const targetRoom = rooms.find((r) => String(r.id) === String(shiftTargetRoomId));
+    if (!targetRoom || targetRoom.status !== 'Available') {
+      notify('Selected destination room is no longer available.', 'error');
+      return;
+    }
+
+    const sourceRate = Number(shiftSourceRoom.rate || shiftSourceRoom.basePrice || 0);
+    const targetRate = Number(targetRoom.rate || targetRoom.basePrice || 0);
+    const rateDiff = targetRate - sourceRate;
+    const newFolio = shiftTariffPolicy === 'APPLY_DIFF'
+      ? Math.max(0, (Number(shiftSourceRoom.folio) || 0) + rateDiff)
+      : (Number(shiftSourceRoom.folio) || 0);
+    const newBalance = shiftTariffPolicy === 'APPLY_DIFF'
+      ? Math.max(0, (Number(shiftSourceRoom.balance) || 0) + rateDiff)
+      : (Number(shiftSourceRoom.balance) || 0);
+    const finalRate = shiftTariffPolicy === 'APPLY_DIFF' ? targetRate : sourceRate;
+
+    const updatedRooms = rooms.map((r) => {
+      // 1. Source room turns to Dirty / Turn (Cleaning Required)
+      if (String(r.id) === String(shiftSourceRoom.id)) {
+        return normalizeRoom({
+          ...r,
+          status: 'Dirty',
+          guest: null,
+          phone: null,
+          email: null,
+          checkIn: null,
+          checkOut: null,
+          folio: 0,
+          paid: 0,
+          balance: 0,
+          extraGuests: [],
+          hasExtraBed: false,
+          posCharges: [],
+          notes: `Shifted to Room ${targetRoom.roomNumber || targetRoom.id} (${shiftReason})`
+        });
+      }
+
+      // 2. Destination room becomes Occupied with full guest profile & charges
+      if (String(r.id) === String(targetRoom.id)) {
+        return normalizeRoom({
+          ...r,
+          status: 'Occupied',
+          guest: shiftSourceRoom.guest,
+          phone: shiftSourceRoom.phone,
+          email: shiftSourceRoom.email,
+          checkIn: shiftSourceRoom.checkIn,
+          checkOut: shiftSourceRoom.checkOut,
+          folio: newFolio,
+          paid: shiftSourceRoom.paid || 0,
+          balance: newBalance,
+          rate: finalRate,
+          basePrice: finalRate,
+          guestCount: shiftSourceRoom.guestCount || 2,
+          channel: shiftSourceRoom.channel || 'Direct Walk-in',
+          extraGuests: shiftSourceRoom.extraGuests || [],
+          hasExtraBed: shiftSourceRoom.hasExtraBed || false,
+          posCharges: shiftSourceRoom.posCharges || [],
+          shiftedFrom: shiftSourceRoom.roomNumber || shiftSourceRoom.id,
+          shiftReason: shiftReason,
+          notes: `Shifted from Room ${shiftSourceRoom.roomNumber || shiftSourceRoom.id} (${shiftReason})`
+        });
+      }
+
+      return r;
+    });
+
+    updateRoomsPersistently(updatedRooms);
+    setSelectedRoom(normalizeRoom({
+      ...targetRoom,
+      status: 'Occupied',
+      guest: shiftSourceRoom.guest,
+      folio: newFolio,
+      balance: newBalance
+    }));
+    setIsShiftRoomModalOpen(false);
+    setShiftSourceRoom(null);
+    notify(`Room shifted successfully! Guest moved to Room ${targetRoom.roomNumber || targetRoom.id}. Room ${shiftSourceRoom.roomNumber || shiftSourceRoom.id} marked Dirty for housekeeping.`, 'success');
+  }, [shiftSourceRoom, shiftTargetRoomId, shiftReason, shiftTariffPolicy, rooms, updateRoomsPersistently, notify]);
+
   // Search input and room element refs
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -1097,7 +1233,7 @@ export const RoomRackModule = () => {
       notify(`Room ${room.id} released to Available inventory.`, 'success');
       setSelectedRoom(null);
     } else if (actionType === 'BILLING') {
-      notify(`Opening Folio & Settlement for Room ${room.id}...`, 'info');
+      notify(`Opening Room Bill & Settlement for Room ${room.id}...`, 'info');
       setSelectedRoom(null);
       navigate('/front-desk', { state: { preselectedRoom: room.id, openFolio: true } });
     } else if (actionType === 'KOT') {
@@ -1212,7 +1348,7 @@ export const RoomRackModule = () => {
     setIsExtraGuestModalOpen(false);
 
     notify(
-      `Extra guest "${extraGuestForm.guestName.trim()}" added to Room ${selectedRoom.id}! +₹${totalSurcharge.toLocaleString('en-IN')} added to Folio.${extraGuestForm.autoDispatchHousekeeping ? ' Housekeeping dispatched.' : ''}`,
+      `Extra guest "${extraGuestForm.guestName.trim()}" added to Room ${selectedRoom.id}! +₹${totalSurcharge.toLocaleString('en-IN')} added to Room Bill.${extraGuestForm.autoDispatchHousekeeping ? ' Housekeeping dispatched.' : ''}`,
       'success'
     );
   };
@@ -1222,6 +1358,11 @@ export const RoomRackModule = () => {
     const handleKeyDown = (e) => {
       // Direct Escape key handling
       if (e.key === 'Escape') {
+        if (isShiftRoomModalOpen) {
+          e.preventDefault();
+          setIsShiftRoomModalOpen(false);
+          return;
+        }
         if (isAddRoomModalOpen) {
           e.preventDefault();
           setIsAddRoomModalOpen(false);
@@ -1301,6 +1442,18 @@ export const RoomRackModule = () => {
         return;
       }
 
+      // F9 -> Shift Room (Move Guest to Another Room)
+      if (e.key === 'F9') {
+        e.preventDefault();
+        const candidate = selectedRoom || filteredRooms[focusedRoomIndex];
+        if (candidate && candidate.status === 'Occupied') {
+          handleOpenShiftRoomModal(candidate);
+        } else {
+          notify('Please focus on or select an Occupied room to shift (F9).', 'warning');
+        }
+        return;
+      }
+
       // Ctrl + A or Ctrl + W -> Walk-in Guest
       if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A' || e.key === 'w' || e.key === 'W')) {
         e.preventDefault();
@@ -1346,6 +1499,8 @@ export const RoomRackModule = () => {
     filteredRooms,
     focusedRoomIndex,
     selectedRoom,
+    isShiftRoomModalOpen,
+    handleOpenShiftRoomModal,
     isExtraGuestModalOpen,
     isAddRoomModalOpen,
     handleOpenAddRoomModal,
@@ -2506,7 +2661,7 @@ export const RoomRackModule = () => {
                       </div>
 
                       <div className="flex justify-between items-center pt-1.5 border-t border-slate-200 text-sm font-bold">
-                        <span className="text-slate-900">Estimated Total Folio:</span>
+                        <span className="text-slate-900">Estimated Total Room Bill:</span>
                         <span className="font-mono font-black text-emerald-800 text-base">
                           ₹{instantBookingCalculation.totalFolio.toLocaleString('en-IN')}
                         </span>
@@ -2549,7 +2704,7 @@ export const RoomRackModule = () => {
                         </div>
                       ) : (
                         <div className="flex items-center text-slate-400 text-[11px] italic pt-4">
-                          Folio balance billed to guest at departure.
+                          Room bill balance billed to guest at departure.
                         </div>
                       )}
                     </div>
@@ -2651,7 +2806,7 @@ export const RoomRackModule = () => {
                       <div className="flex items-center justify-between border-b border-blue-200/70 pb-1.5">
                         <span className="font-bold text-blue-950 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                           <User className="w-4 h-4 text-blue-600" />
-                          <span>{selectedRoom.status === 'Occupied' ? 'In-House Guest & Folio' : 'Reservation Details'}</span>
+                          <span>{selectedRoom.status === 'Occupied' ? 'In-House Guest & Room Bill' : 'Reservation Details'}</span>
                         </span>
                         <span className="text-[10px] font-mono font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded border border-blue-200">
                           {selectedRoom.channel || 'Direct Walk-in'}
@@ -2684,7 +2839,7 @@ export const RoomRackModule = () => {
                         {selectedRoom.folio !== undefined && (
                           <div className="pt-2 border-t border-blue-200/60 space-y-1">
                             <div className="flex justify-between text-slate-600">
-                              <span>Total Folio Amount:</span>
+                              <span>Total Room Bill Amount:</span>
                               <span className="font-mono font-bold text-slate-900">₹{selectedRoom.folio?.toLocaleString('en-IN')}</span>
                             </div>
                             <div className="flex justify-between text-slate-600">
@@ -2812,7 +2967,7 @@ export const RoomRackModule = () => {
                       className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
-                      <span>Folio & Settle (F8)</span>
+                      <span>Room Bill & Settle (F8)</span>
                     </button>
                     <button
                       type="button"
@@ -2826,10 +2981,11 @@ export const RoomRackModule = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => handleRoomAction('KOT', selectedRoom)}
-                      className="bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                      onClick={() => handleOpenShiftRoomModal(selectedRoom)}
+                      className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     >
-                      <span>Add Room Service KOT</span>
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                      <span>Shift Room (F9)</span>
                     </button>
                     <button
                       type="button"
@@ -2840,6 +2996,13 @@ export const RoomRackModule = () => {
                       <span>Express Check-Out</span>
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRoomAction('KOT', selectedRoom)}
+                    className="w-full bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Add Room Service Food Order</span>
+                  </button>
                 </div>
               )}
 
@@ -3122,7 +3285,7 @@ export const RoomRackModule = () => {
                 {/* 4. Real-Time Dynamic Surcharge Preview Card */}
                 <div className="bg-gradient-to-br from-emerald-50 to-blue-50 border border-emerald-200/90 rounded-xl p-3.5 space-y-2">
                   <div className="text-[11px] font-bold text-emerald-950 uppercase tracking-wider flex items-center justify-between border-b border-emerald-200/60 pb-1">
-                    <span>Live Folio Charge Breakdown</span>
+                    <span>Live Room Bill Charge Breakdown</span>
                     <span className="font-mono font-bold text-slate-600">
                       {extraGuestForm.billingType === 'PER_NIGHT'
                         ? `${extraGuestForm.stayNightsRemaining} Night(s)`
@@ -3157,7 +3320,7 @@ export const RoomRackModule = () => {
                     )}
 
                     <div className="pt-2 border-t border-emerald-200 flex justify-between items-center font-bold">
-                      <span className="text-emerald-950">Total Surcharge Posted to Folio:</span>
+                      <span className="text-emerald-950">Total Surcharge Posted to Room Bill:</span>
                       <span className="font-mono font-black text-sm text-emerald-700">
                         +₹{calculatedTotalSurcharge.toLocaleString('en-IN')}
                       </span>
@@ -3538,6 +3701,200 @@ export const RoomRackModule = () => {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 7. SHIFT ROOM (MOVE GUEST TO ANOTHER ROOM) MODAL (F9)
+       * ========================================================================= */}
+      {isShiftRoomModalOpen && shiftSourceRoom && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150 select-none"
+          onClick={() => setIsShiftRoomModalOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setIsShiftRoomModalOpen(false);
+            }
+            if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'TEXTAREA') {
+              e.preventDefault();
+              handleConfirmShiftRoom();
+            }
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] overflow-hidden flex flex-col justify-between animate-in zoom-in-95 duration-150"
+          >
+            {/* Modal Header */}
+            <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center">
+                  <ArrowRightLeft className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>Shift Room — Move Guest to Another Room</span>
+                    <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold border border-amber-200">
+                      F9
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Transfer guest profile, room bill & orders to an available room
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsShiftRoomModalOpen(false)}
+                className="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 space-y-3.5 overflow-y-auto">
+              {/* Source Room Summary Card */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                  Current Room (Source)
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-base font-black font-mono text-slate-900">
+                      Room {shiftSourceRoom.roomNumber || shiftSourceRoom.id}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-700">
+                      {shiftSourceRoom.guest || 'In-House Guest'}
+                    </span>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      • {shiftSourceRoom.type || 'Deluxe King'}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-bold text-slate-900 font-mono">
+                      ₹{(shiftSourceRoom.rate || shiftSourceRoom.basePrice || 0).toLocaleString('en-IN')}/night
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-1.5 pt-1.5 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Floor: {shiftSourceRoom.floor || 'Floor 1'}</span>
+                  <span>Current Room Bill: ₹{(shiftSourceRoom.folio || shiftSourceRoom.balance || 0).toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              {/* Destination Room Selector */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Destination Clean Room <span className="text-rose-500">*</span>
+                </label>
+                {availableTargetOptions.length > 0 ? (
+                  <MoliaanSelect
+                    value={shiftTargetRoomId}
+                    onChange={(val) => setShiftTargetRoomId(val)}
+                    options={availableTargetOptions}
+                    placeholder="-- Select Available Clean Room --"
+                    className="w-full"
+                  />
+                ) : (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>No clean Available rooms currently vacant. Clean a dirty room first.</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Reason for Shifting */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Reason for Shifting <span className="text-rose-500">*</span>
+                </label>
+                <MoliaanSelect
+                  value={shiftReason}
+                  onChange={(val) => setShiftReason(val)}
+                  options={SHIFT_REASONS}
+                  placeholder="Select reason for room shift"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Tariff Adjustment Policy Toggle */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Tariff Adjustment Policy
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShiftTariffPolicy('KEEP_OLD')}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                      shiftTariffPolicy === 'KEEP_OLD'
+                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 shadow-2xs'
+                        : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold">Keep Old Room Tariff</span>
+                      {shiftTariffPolicy === 'KEEP_OLD' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-tight">
+                      Guest continues paying original rate ₹{(shiftSourceRoom.rate || shiftSourceRoom.basePrice || 0).toLocaleString('en-IN')}/night
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShiftTariffPolicy('APPLY_DIFF')}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all ${
+                      shiftTariffPolicy === 'APPLY_DIFF'
+                        ? 'border-blue-500 bg-blue-50/70 text-blue-900 shadow-2xs'
+                        : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-bold">Apply Tariff Difference</span>
+                      {shiftTariffPolicy === 'APPLY_DIFF' && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-tight">
+                      Recalculate bill by destination room difference
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Operational Flow Notice */}
+              <div className="p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-[11px] text-amber-900 space-y-1">
+                <div className="font-semibold flex items-center gap-1.5 text-amber-950">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Housekeeping & Key Card Workflow Notice</span>
+                </div>
+                <p className="text-amber-800">
+                  Old Room <strong>{shiftSourceRoom.roomNumber || shiftSourceRoom.id}</strong> will automatically be marked as <strong>Dirty / Turn (Cleaning Required)</strong>. Key card encoder station will be flagged for Room {shiftTargetRoomId || 'new'}.
+                </p>
+              </div>
+            </div>
+
+            {/* Modal Actions Footer */}
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsShiftRoomModalOpen(false)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+              >
+                Cancel (Esc)
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmShiftRoom}
+                disabled={!shiftTargetRoomId || availableTargetOptions.length === 0}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+              >
+                <ArrowRightLeft className="w-4 h-4" />
+                <span>Confirm Room Shift (Enter)</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

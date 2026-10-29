@@ -4184,7 +4184,7 @@ export const HousekeepingModule = () => {
                 <div className="bg-gradient-to-br from-emerald-50 to-teal-50/70 rounded-xl border border-emerald-200/90 shadow-2xs p-3 space-y-1.5 flex-shrink-0">
                   <div className="flex items-center gap-1.5 text-emerald-900 font-bold text-xs">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Peak Checkout Turnaround Synchronized</span>
+                    <span>Peak Checkout Clean / Ready Synchronized</span>
                   </div>
                   <p className="text-[11px] text-emerald-800 leading-snug">
                     All 18 checkout rooms processed under the 25-minute SLA. Afternoon arrivals starting 01:00 PM have clean rooms guaranteed.

@@ -32,6 +32,7 @@ import {
   HousekeepingModule,
   MaintenanceModule,
   PaymentsModule,
+  CashDrawerModule,
   ExpensesModule,
   ReportsModule,
   StaffModule,
@@ -347,9 +348,24 @@ export const UserRoute = [
     />
     <Route path="stock-in" element={<Navigate to="/inventory?tab=stock-in" replace />} />
 
-    {/* TIER 2: Purchase Orders (Mapped directly to AddSupplierModule) */}
+    {/* TIER 2: Vendors & Suppliers (AddSupplierModule) */}
     <Route
       path="purchase"
+      element={
+        <ProtectedRoute
+          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/front-desk"
+        >
+          <RouteWrapper
+            Component={AddSupplierModule}
+            fallbackBack="/dashboard"
+            title={null}
+          />
+        </ProtectedRoute>
+      }
+    />
+    <Route
+      path="suppliers"
       element={
         <ProtectedRoute
           allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
@@ -374,6 +390,7 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="vendors" element={<Navigate to="/purchase" replace />} />
     <Route path="add-supplier" element={<Navigate to="/purchase" replace />} />
     <Route path="inventory/add-supplier" element={<Navigate to="/purchase" replace />} />
 
@@ -415,7 +432,17 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
-    <Route path="cash-drawer" element={<Navigate to="/payments" replace />} />
+    <Route
+      path="cash-drawer"
+      element={
+        <ProtectedRoute
+          allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/front-desk"
+        >
+          <RouteWrapper Component={CashDrawerModule} fallbackBack="/front-desk" title={null} />
+        </ProtectedRoute>
+      }
+    />
 
     {/* TIER 3: Operating Expenses & Outflow (Hotel Owner & Super Admin only) */}
     <Route

@@ -25,6 +25,8 @@ export const useHotkeys = () => {
           case '0': e.preventDefault(); navigate('/payments'); return;
           case 'p':
           case 'P': 
+          case 'v':
+          case 'V':
             if (location.pathname === '/kitchen-kot') return;
             e.preventDefault(); navigate('/purchase'); return;
           case 'e':

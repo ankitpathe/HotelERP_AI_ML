@@ -44,7 +44,9 @@ import {
   AlertCircle,
   FileText,
   Timer,
-  Camera
+  Camera,
+  Building2,
+  KeyRound
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import SmartMenuOCRModal from '../../Common/SmartMenuOCRModal';
@@ -1187,7 +1189,7 @@ export const ZONE_MENU = 'ZONE_MENU';
 export const ZONE_CART = 'ZONE_CART';
 
 export const RestaurantPOSModule = () => {
-  const { notify, hotelInfo, postRoomCharge, fireKOTTicket, kotOrders = [] } = useHotelContext();
+  const { notify, hotelInfo, postRoomCharge, fireKOTTicket, kotOrders = [], rooms = [], setRooms } = useHotelContext();
 
   // 3-Zone Spatial Architecture State (100% Mouse-Free Engine)
   const [activeZone, setActiveZone] = useState('ZONE_MENU'); // 'ZONE_TABLES' | 'ZONE_MENU' | 'ZONE_CART'
@@ -1292,6 +1294,9 @@ export const RestaurantPOSModule = () => {
   const [showHeldOrdersModal, setShowHeldOrdersModal] = useState(false);
   const [showOrdersListModal, setShowOrdersListModal] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
+  const [isPostToRoomModalOpen, setIsPostToRoomModalOpen] = useState(false);
+  const [postToRoomTargetId, setPostToRoomTargetId] = useState('102');
+  const [isVerifiedBySignOff, setIsVerifiedBySignOff] = useState(true);
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [tenderCash, setTenderCash] = useState('');
 
@@ -1980,41 +1985,178 @@ export const RestaurantPOSModule = () => {
     notify?.(`✓ Order saved successfully for Table ${selectedTableId}!`, 'success');
   }, [cartItems, selectedTableId, tableNotes, notify]);
 
-  // Bottom Action: Post to Room Folio (F6) - Room Service
-  const handlePostToRoomFolio = useCallback(() => {
+  // Occupied Rooms Options for MoliaanSelect Folio Posting
+  const occupiedRoomSelectOptions = useMemo(() => {
+    const defaultOccupied = [
+      { value: '102', label: 'Room 102 — Amit Verma (Executive King)', guest: 'Amit Verma', type: 'Executive King' },
+      { value: '104', label: 'Room 104 — Vikramaditya Roy (Executive Suite)', guest: 'Vikramaditya Roy', type: 'Executive Suite' },
+      { value: '112', label: 'Room 112 — Kavita Chawla (Standard Twin)', guest: 'Kavita Chawla', type: 'Standard Twin' },
+      { value: '202', label: 'Room 202 — Rohan Mehra (Executive Club)', guest: 'Rohan Mehra', type: 'Executive Club' },
+    ];
+
+    let liveOccupied = [];
+    try {
+      const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      liveOccupied = (sourceRooms || [])
+        .filter(r => (String(r.status || '').toLowerCase() === 'occupied' || r.guest) && r.guest)
+        .map(r => ({
+          value: String(r.roomNumber || r.id),
+          label: `Room ${r.roomNumber || r.id} — ${r.guest} (${r.type || 'Standard'})`,
+          guest: r.guest,
+          type: r.type || 'Standard'
+        }));
+    } catch (e) {
+      console.warn('Error reading occupied rooms for POS:', e);
+    }
+
+    const merged = [...defaultOccupied];
+    liveOccupied.forEach(item => {
+      if (!merged.some(m => m.value === item.value)) {
+        merged.push(item);
+      }
+    });
+
+    return merged;
+  }, [rooms]);
+
+  // Open Post to Room Folio Modal (Alt+R)
+  const handleOpenPostToRoomModal = useCallback(() => {
+    if (cartItems.length === 0) {
+      notify?.('Cannot post empty order to Room Folio. Add food items first.', 'error');
+      return;
+    }
+    setIsPostToRoomModalOpen(true);
+  }, [cartItems, notify]);
+
+  // Confirm and Charge to Room Folio
+  const handleConfirmPostToRoomFolio = useCallback(() => {
     if (cartItems.length === 0) {
       notify?.('Cannot post empty order to Room Folio. Add items first.', 'error');
+      setIsPostToRoomModalOpen(false);
       return;
     }
 
-    const billNo = `IRD-${Math.floor(1000 + Math.random() * 9000)}`;
-    const totalAmount = calculations.grandTotal;
+    const selectedOption = occupiedRoomSelectOptions.find(o => o.value === postToRoomTargetId) || occupiedRoomSelectOptions[0];
+    const targetRoomNumber = selectedOption?.value || '102';
+    const targetGuestName = selectedOption?.guest || 'Amit Verma';
+    const billNo = `POS-${Math.floor(1000 + Math.random() * 9000)}`;
+    const grandTotal = calculations.grandTotal;
+    const currentTable = selectedTableId || 'T2';
+    const itemNamesSummary = cartItems.map(i => `${i.qty}x ${i.name}`).slice(0, 3).join(', ') + (cartItems.length > 3 ? '...' : '');
+    const ledgerDesc = `Order ${currentTable} (${itemNamesSummary})`;
 
+    // 1. Update localStorage ('moliaan_hotel_rooms') & rooms state
+    try {
+      const raw = localStorage.getItem('moliaan_hotel_rooms');
+      let roomsData = raw ? JSON.parse(raw) : (rooms && rooms.length > 0 ? rooms : []);
+
+      roomsData = roomsData.map(rm => {
+        const rmNum = String(rm.roomNumber || rm.id);
+        if (rmNum === targetRoomNumber) {
+          const currentFolio = typeof rm.folio === 'object' && rm.folio !== null ? rm.folio : {
+            total: (typeof rm.folio === 'number' ? rm.folio : 0),
+            roomCharges: (typeof rm.folio === 'number' ? rm.folio : 0),
+            foodAndBeverageTotal: 0,
+            outstandingBalance: rm.balance || 0,
+            balance: rm.balance || 0,
+            ledger: []
+          };
+
+          const newFnbTotal = (currentFolio.foodAndBeverageTotal || 0) + grandTotal;
+          const newOutstanding = (currentFolio.outstandingBalance || 0) + grandTotal;
+          const newBalance = (rm.balance || 0) + grandTotal;
+
+          const ledgerEntry = {
+            id: `FNB-${Date.now()}`,
+            type: 'F&B POS',
+            desc: ledgerDesc,
+            amount: grandTotal,
+            timestamp: new Date().toISOString()
+          };
+
+          const existingLedger = Array.isArray(rm.ledger) ? rm.ledger : (Array.isArray(currentFolio.ledger) ? currentFolio.ledger : []);
+
+          return {
+            ...rm,
+            balance: newBalance,
+            folio: {
+              ...currentFolio,
+              foodAndBeverageTotal: newFnbTotal,
+              outstandingBalance: newOutstanding,
+              balance: newBalance,
+              total: (currentFolio.total || 0) + grandTotal,
+              ledger: [...existingLedger, ledgerEntry]
+            },
+            ledger: [...existingLedger, ledgerEntry]
+          };
+        }
+        return rm;
+      });
+
+      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(roomsData));
+      if (setRooms) {
+        setRooms(roomsData);
+      }
+    } catch (err) {
+      console.warn('Error updating moliaan_hotel_rooms for POS folio charge:', err);
+    }
+
+    // 2. Call postRoomCharge from useHotelContext()
     if (postRoomCharge) {
       postRoomCharge(
-        selectedRoom.id,
-        totalAmount,
+        targetRoomNumber,
+        grandTotal,
         billNo,
         cartItems,
-        selectedRoom.guest || 'In-House Guest'
+        targetGuestName
       );
     }
 
-    // Update room running bill & reset items
+    // 3. Mark Table as Available / Cleared
+    setTables(prev => prev.map(t => {
+      if (t.id === currentTable) {
+        return {
+          ...t,
+          status: 'Available',
+          startedAt: null,
+          items: [],
+          notes: ''
+        };
+      }
+      return t;
+    }));
+
+    // Clear saved table order
+    setTableOrders(prev => {
+      const updated = { ...prev };
+      delete updated[currentTable];
+      return updated;
+    });
+
+    // Also update room service running bill if in room-service mode
     setRoomsList(prev => prev.map(r => {
-      if (r.id === selectedRoomId) {
+      if (r.id === targetRoomNumber) {
         return {
           ...r,
-          runningBill: (r.runningBill || 0) + totalAmount,
+          runningBill: (r.runningBill || 0) + grandTotal,
           items: []
         };
       }
       return r;
     }));
 
+    // 4. Reset active POS cart
     setCartItems([]);
-    notify?.(`✓ ₹${totalAmount.toLocaleString('en-IN')} posted to Room ${selectedRoom.id} Folio (${selectedRoom.guest})! Ticket: ${billNo}`, 'success');
-  }, [cartItems, calculations.grandTotal, postRoomCharge, selectedRoom, selectedRoomId, notify]);
+    setIsPostToRoomModalOpen(false);
+
+    // 5. Display success toast
+    notify?.(`✓ ₹ ${grandTotal} successfully posted to Room ${targetRoomNumber} (${targetGuestName}). Bill will be settled at checkout.`, 'success');
+  }, [cartItems, occupiedRoomSelectOptions, postToRoomTargetId, calculations.grandTotal, selectedTableId, rooms, setRooms, postRoomCharge, notify]);
+
+  // Bottom Action: Post to Room Folio (F6) - In Room Service Mode
+  const handlePostToRoomFolio = useCallback(() => {
+    handleOpenPostToRoomModal();
+  }, [handleOpenPostToRoomModal]);
 
   // Bottom Action: Settle & Print (F8)
   const handleSettleAndPrint = useCallback(() => {
@@ -2201,11 +2343,12 @@ export const RestaurantPOSModule = () => {
 
   useEffect(() => {
     const handleSpatialKeyDown = (e) => {
-      const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal;
+      const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal || isPostToRoomModalOpen;
 
       if (e.key === 'Escape') {
         if (isModalOpen) {
           e.preventDefault();
+          setIsPostToRoomModalOpen(false);
           setShowSettleModal(false);
           setShowBillPrintModal(false);
           setShowHeldOrdersModal(false);
@@ -2228,7 +2371,23 @@ export const RestaurantPOSModule = () => {
         }
       }
 
+      // If Post to Room Modal is open, Enter confirms
+      if (isPostToRoomModalOpen) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmPostToRoomFolio();
+        }
+        return;
+      }
+
       if (isModalOpen) return;
+
+      // Hotkey: Alt+R triggers Post to Room Folio Modal
+      if (e.altKey && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        handleOpenPostToRoomModal();
+        return;
+      }
 
       // Function Keys
       if (e.key === 'F1') {
@@ -2606,6 +2765,9 @@ export const RestaurantPOSModule = () => {
     showHeldOrdersModal,
     showOrdersListModal,
     showCustomerSearchModal,
+    isPostToRoomModalOpen,
+    handleOpenPostToRoomModal,
+    handleConfirmPostToRoomFolio,
     findAndFocus,
     handleNewOrder,
     handleHoldOrder,
@@ -4002,7 +4164,7 @@ export const RestaurantPOSModule = () => {
           )}
 
           {/* Food Items Grid (4-Column in Takeaway & Delivery, 5-Column in Dine-in) */}
-          <div className={`grid ${isParcelOrDelivery ? 'grid-cols-4 gap-2.5' : 'grid-cols-5 gap-2'} overflow-y-auto flex-1 content-start pr-0.5`}>
+          <div className={`grid ${isParcelOrDelivery ? 'grid-cols-4 gap-2.5' : 'grid-cols-5 gap-2'} overflow-y-auto flex-1 content-start p-2`}>
             {filteredCatalog.map((dish, dIdx) => {
               const isHalf = selectedPortions[dish.code] === 'H';
               const displayRate = dish.hasPortions ? (isHalf ? dish.halfRate : dish.rate) : dish.rate;
@@ -4026,16 +4188,10 @@ export const RestaurantPOSModule = () => {
                   }}
                   className={`relative border ${
                     isFocused
-                      ? 'border-blue-500 ring-2 ring-blue-600 ring-offset-2 scale-[1.02] shadow-lg z-10 bg-blue-50/20'
+                      ? 'border-blue-500 ring-2 ring-blue-600 ring-offset-2 scale-[1.01] shadow-md z-10 bg-blue-50/20'
                       : 'border-slate-200/90 hover:border-blue-400 hover:shadow-sm bg-white'
-                  } rounded-xl p-2 flex flex-col justify-between transition-all outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 overflow-visible cursor-pointer`}
+                  } rounded-xl p-2 flex flex-col justify-between transition-all outline-none overflow-visible cursor-pointer`}
                 >
-                  {isFocused && (
-                    <div className="absolute -top-1.5 -right-1.5 bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full shadow-md z-20 flex items-center gap-1 animate-in fade-in leading-none">
-                      <span>Enter to Add</span>
-                    </div>
-                  )}
-
                   {/* Food Image Thumbnail */}
                   <div className={`relative overflow-hidden rounded-md bg-slate-100 ${isParcelOrDelivery ? 'h-20' : 'h-16'} w-full flex-shrink-0`}>
                     <img
@@ -4098,18 +4254,30 @@ export const RestaurantPOSModule = () => {
                     )}
                   </div>
 
-                  {/* Full-Width Unclipped + Add Button (Line 2) */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleAddToCart(dish, isHalf ? 'H' : 'F');
-                    }}
-                    className="w-full py-1.5 px-2 text-xs font-semibold rounded-md bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-200 transition-all flex items-center justify-center gap-1 active:scale-95 cursor-pointer"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>+ Add</span>
-                  </button>
+                  {/* Dynamic Keyboard-Aware CTA Area (Line 2) */}
+                  {isFocused ? (
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAddToCart(dish, isHalf ? 'H' : 'F');
+                      }}
+                      className="w-full py-1 bg-blue-600 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 shadow-xs animate-in fade-in duration-100 cursor-pointer"
+                    >
+                      <span>↵ Enter to Add</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAddToCart(dish, isHalf ? 'H' : 'F');
+                      }}
+                      className="w-full py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>+ Add</span>
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -4913,6 +5081,40 @@ export const RestaurantPOSModule = () => {
                 </div>
               </div>
 
+              {/* Right Cart Bottom Actions Bar (Dine-in / Room Service) */}
+              {!isTakeaway && (
+                <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleSaveOrder}
+                      className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold py-2 px-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-slate-400"
+                    >
+                      <Check className="w-3 h-3 text-slate-600" />
+                      <span className="truncate">Save (F6)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenPostToRoomModal}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600"
+                    >
+                      <Building2 className="w-3 h-3 text-white" />
+                      <span className="truncate">Post Room (Alt+R)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSettleAndPrint}
+                      className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-1.5 rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
+                    >
+                      <Receipt className="w-3 h-3 text-white" />
+                      <span className="truncate">Settle (F8)</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Bottom Action Buttons for Takeaway (Directly inside Panel 3) */}
               {isTakeaway && (
                 <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
@@ -4977,7 +5179,7 @@ export const RestaurantPOSModule = () => {
             </div>
           </div>
 
-          <footer className="bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs grid grid-cols-5 gap-2">
+          <footer className="bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs grid grid-cols-6 gap-2">
           {/* 1. Hold Order (F3) */}
           <button
             type="button"
@@ -4985,10 +5187,10 @@ export const RestaurantPOSModule = () => {
             data-pos-col="0"
             tabIndex={0}
             onClick={handleHoldOrder}
-            className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
+            className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
           >
             <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
-            <span>Hold Order (F3)</span>
+            <span className="truncate">Hold (F3)</span>
           </button>
 
           {/* 2. KOT (F4) */}
@@ -4998,10 +5200,10 @@ export const RestaurantPOSModule = () => {
             data-pos-col="1"
             tabIndex={0}
             onClick={handleKOT}
-            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <ChefHat className="w-3.5 h-3.5 text-blue-600" />
-            <span>{orderMode === 'room-service' ? 'KOT IRD (F4)' : 'KOT (F4)'}</span>
+            <span className="truncate">{orderMode === 'room-service' ? 'KOT IRD (F4)' : 'KOT (F4)'}</span>
           </button>
 
           {/* 3. Bill / Print (F5) */}
@@ -5011,50 +5213,49 @@ export const RestaurantPOSModule = () => {
             data-pos-col="2"
             tabIndex={0}
             onClick={handleBillPrint}
-            className="bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold py-2 px-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+            className="bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
           >
             <Printer className="w-3.5 h-3.5 text-blue-600" />
-            <span>Bill / Print (F5)</span>
+            <span className="truncate">Bill / Print (F5)</span>
           </button>
 
-          {/* 4. Action 4: Save Order (F6) or Post to Room Folio (F6) */}
-          {orderMode === 'room-service' ? (
-            <button
-              type="button"
-              data-pos-zone="footer"
-              data-pos-col="3"
-              tabIndex={0}
-              onClick={handlePostToRoomFolio}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>✓ Post to Room Folio (F6)</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-pos-zone="footer"
-              data-pos-col="3"
-              tabIndex={0}
-              onClick={handleSaveOrder}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>✓ Save Order (F6)</span>
-            </button>
-          )}
+          {/* 4. Action 4: Save Order (F6) */}
+          <button
+            type="button"
+            data-pos-zone="footer"
+            data-pos-col="3"
+            tabIndex={0}
+            onClick={handleSaveOrder}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
+          >
+            <Check className="w-3.5 h-3.5" />
+            <span className="truncate">✓ Save (F6)</span>
+          </button>
 
-          {/* 5. Action 5: Direct Cash/Card Settle (F8) */}
+          {/* 5. Action 5: Post to Room Folio (Alt+R) */}
           <button
             type="button"
             data-pos-zone="footer"
             data-pos-col="4"
             tabIndex={0}
+            onClick={handleOpenPostToRoomModal}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600"
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span className="truncate">🏨 Post Room (Alt+R)</span>
+          </button>
+
+          {/* 6. Action 6: Direct Cash/Card Settle (F8) */}
+          <button
+            type="button"
+            data-pos-zone="footer"
+            data-pos-col="5"
+            tabIndex={0}
             onClick={handleSettleAndPrint}
-            className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
+            className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
           >
             <Receipt className="w-3.5 h-3.5" />
-            <span>{orderMode === 'room-service' ? 'Direct Settle (F8)' : 'Settle & Print (F8)'}</span>
+            <span className="truncate">{orderMode === 'room-service' ? 'Direct Settle (F8)' : 'Settle & Print (F8)'}</span>
           </button>
         </footer>
         </div>
@@ -5956,6 +6157,142 @@ export const RestaurantPOSModule = () => {
                 className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
               >
                 Close (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MODAL: POST F&B BILL TO GUEST FOLIO (Alt+R)
+       * ========================================================================= */}
+      {isPostToRoomModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150 select-none">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 space-y-4">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shadow-2xs">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 leading-tight">
+                    Post F&B Bill to Guest Folio — Order {selectedTableId || 'T2'} (₹ {calculations.grandTotal})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Charge in-house dining bill to room folio for checkout settlement
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPostToRoomModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5">
+              {/* Field 1: Select In-House Room & Guest */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                  <span>Select In-House Room & Guest</span>
+                  <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">
+                    In-House Guest Roster
+                  </span>
+                </label>
+                <MoliaanSelect
+                  value={postToRoomTargetId}
+                  onChange={(val) => setPostToRoomTargetId(val)}
+                  options={occupiedRoomSelectOptions}
+                  size="md"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Field 2: Verified by Room Key / Guest Sign-off (Yes/No) toggle */}
+              <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-3 flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <KeyRound className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Verified by Room Key / Guest Sign-off</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Guest verified order bill charge to hotel room ledger
+                  </p>
+                </div>
+                <div className="flex items-center bg-slate-200/80 p-0.5 rounded-lg border border-slate-300">
+                  <button
+                    type="button"
+                    onClick={() => setIsVerifiedBySignOff(true)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                      isVerifiedBySignOff
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsVerifiedBySignOff(false)}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                      !isVerifiedBySignOff
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    No
+                  </button>
+                </div>
+              </div>
+
+              {/* Field 3: Bill Summary & Taxes */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-600">
+                  <span>Food Subtotal ({cartItems.length} items):</span>
+                  <span className="font-mono font-semibold text-slate-800">₹ {calculations.itemsTotal}</span>
+                </div>
+                {calculations.discountAmount > 0 && (
+                  <div className="flex justify-between text-rose-600">
+                    <span>Discount ({discountPercent}%):</span>
+                    <span className="font-mono font-semibold">- ₹ {calculations.discountAmount}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-slate-600">
+                  <span>GST (5%):</span>
+                  <span className="font-mono font-semibold text-slate-800">₹ {calculations.taxes}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Service Charge (5%):</span>
+                  <span className="font-mono font-semibold text-slate-800">₹ {calculations.serviceCharge}</span>
+                </div>
+                <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
+                  <span className="text-sm font-bold text-slate-900">Total Amount:</span>
+                  <span className="text-xl font-black text-indigo-700 tracking-tight">
+                    ₹ {calculations.grandTotal}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* CTA Actions */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsPostToRoomModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+              >
+                Cancel (Esc)
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmPostToRoomFolio}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Confirm & Charge to Room Folio (Enter)</span>
               </button>
             </div>
           </div>

@@ -41,7 +41,8 @@ import {
   Eye,
   CreditCard,
   Flame,
-  BadgePercent
+  BadgePercent,
+  Globe
 } from 'lucide-react';
 import MoliaanSelect from '../../../Common/MoliaanSelect';
 
@@ -150,10 +151,10 @@ const FLOOR_STATUS_OPTIONS = [
  * INITIAL FACTORY DEFAULT DATA
  * ========================================================================= */
 const DEFAULT_ROOM_TYPES = [
-  { id: 1, name: 'Deluxe Room', code: 'DLX', basePrice: 2400, capacityAdults: 2, capacityKids: 1, totalRooms: 12, status: 'Active' },
-  { id: 2, name: 'Super Deluxe', code: 'SDX', basePrice: 3800, capacityAdults: 2, capacityKids: 2, totalRooms: 8, status: 'Active' },
-  { id: 3, name: 'Executive Suite', code: 'STE', basePrice: 6200, capacityAdults: 4, capacityKids: 2, totalRooms: 4, status: 'Active' },
-  { id: 4, name: 'Standard Room', code: 'STD', basePrice: 1800, capacityAdults: 2, capacityKids: 0, totalRooms: 6, status: 'Active' }
+  { id: 1, name: 'Deluxe Room', code: 'DLX', basePrice: 2400, capacityAdults: 2, capacityKids: 1, totalRooms: 12, status: 'Active', isOtaEnabled: true, otaChannels: ['OYO', 'MMT', 'BOOKING_COM'], otaDynamicRate: 2600 },
+  { id: 2, name: 'Super Deluxe', code: 'SDX', basePrice: 3800, capacityAdults: 2, capacityKids: 2, totalRooms: 8, status: 'Active', isOtaEnabled: true, otaChannels: ['OYO', 'MMT', 'BOOKING_COM'], otaDynamicRate: 4100 },
+  { id: 3, name: 'Executive Suite', code: 'STE', basePrice: 6200, capacityAdults: 4, capacityKids: 2, totalRooms: 4, status: 'Active', isOtaEnabled: true, otaChannels: ['OYO', 'MMT', 'BOOKING_COM'], otaDynamicRate: 6700 },
+  { id: 4, name: 'Standard Room', code: 'STD', basePrice: 1800, capacityAdults: 2, capacityKids: 0, totalRooms: 6, status: 'Active', isOtaEnabled: false, otaChannels: ['Walk-In'], otaDynamicRate: 1800 }
 ];
 
 const DEFAULT_PRICING_RULES = {
@@ -655,7 +656,10 @@ export default function RoomSettingsModule() {
                     capacityAdults: 2,
                     capacityKids: 1,
                     totalRooms: 10,
-                    status: 'Active'
+                    status: 'Active',
+                    isOtaEnabled: true,
+                    otaChannels: ['OYO', 'MMT', 'BOOKING_COM'],
+                    otaDynamicRate: 2700
                   });
                   setIsAddRoomModalOpen(true);
                 }}
@@ -676,6 +680,7 @@ export default function RoomSettingsModule() {
                   <th className="py-2.5 px-3">Base Tariff (₹ / Night)</th>
                   <th className="py-2.5 px-3">Capacity (Adults + Kids)</th>
                   <th className="py-2.5 px-3">Total Inventory</th>
+                  <th className="py-2.5 px-3">OTA Allotment</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
@@ -748,6 +753,24 @@ export default function RoomSettingsModule() {
                         />
                         <span className="text-slate-400 text-[10px]">Rooms</span>
                       </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {room.isOtaEnabled !== false ? (
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {(room.otaChannels || ['OYO', 'MMT', 'BOOKING_COM']).map((ch) => (
+                            <span key={ch} className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                              {ch}
+                            </span>
+                          ))}
+                          <span className="text-[10px] font-mono font-semibold text-slate-500">
+                            ₹{room.otaDynamicRate || Math.round((room.basePrice || 2400) * 1.08)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
+                          Direct Walk-In Only
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="w-32">
@@ -1849,6 +1872,78 @@ export default function RoomSettingsModule() {
                     size="sm"
                   />
                 </div>
+              </div>
+
+              {/* Channel Allotment & OTA Pooling Config */}
+              <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-blue-950 uppercase tracking-wider flex items-center gap-1">
+                    <Globe className="w-3 h-3 text-blue-600" />
+                    OTA Channel Allotment
+                  </span>
+                  <label className="relative inline-flex items-center cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editingRoomType.isOtaEnabled !== false}
+                      onChange={(e) => setEditingRoomType({ ...editingRoomType, isOtaEnabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-7 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                    <span className="ml-1.5 text-[10px] font-bold text-blue-900">
+                      {editingRoomType.isOtaEnabled !== false ? 'Online Pool' : 'Walk-In'}
+                    </span>
+                  </label>
+                </div>
+
+                {editingRoomType.isOtaEnabled !== false && (
+                  <div className="space-y-2 pt-1 border-t border-blue-200/60">
+                    <div>
+                      <span className="text-[9px] font-bold text-slate-600 block mb-1">Mapped Channels</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {['OYO', 'MMT', 'BOOKING_COM', 'AGODA', 'EXPEDIA'].map((ch) => {
+                          const currentChannels = editingRoomType.otaChannels || ['OYO', 'MMT', 'BOOKING_COM'];
+                          const isSelected = currentChannels.includes(ch);
+                          return (
+                            <button
+                              key={ch}
+                              type="button"
+                              onClick={() => {
+                                const next = isSelected
+                                  ? currentChannels.filter((c) => c !== ch)
+                                  : [...currentChannels, ch];
+                                setEditingRoomType({ ...editingRoomType, otaChannels: next });
+                              }}
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              {ch}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[9px] font-bold text-slate-600 block mb-0.5">
+                        Dynamic Channel Rate (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={editingRoomType.otaDynamicRate || Math.round((editingRoomType.basePrice || 2500) * 1.08)}
+                        onChange={(e) =>
+                          setEditingRoomType({
+                            ...editingRoomType,
+                            otaDynamicRate: Number(e.target.value) || 0
+                          })
+                        }
+                        className="w-full h-7 px-2 font-mono bg-white border border-slate-200 rounded text-xs font-bold focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

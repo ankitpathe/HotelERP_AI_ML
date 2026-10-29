@@ -6,7 +6,27 @@ const HotelContext = createContext(null);
 
 export const HotelProvider = ({ children }) => {
   // Shared Live Rooms Inventory across all modules (Room Rack, Front Desk, Housekeeping)
-  const [rooms, setRooms] = useState(INITIAL_ROOMS);
+  const [rooms, setRoomsState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Failed to parse moliaan_hotel_rooms in HotelContext', e);
+    }
+    return INITIAL_ROOMS;
+  });
+
+  const setRooms = (newRoomsOrFn) => {
+    setRoomsState(prev => {
+      const updated = typeof newRoomsOrFn === 'function' ? newRoomsOrFn(prev) : newRoomsOrFn;
+      try {
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updated));
+      } catch (e) {
+        console.warn('Failed to save moliaan_hotel_rooms from HotelContext', e);
+      }
+      return updated;
+    });
+  };
   // Hotel Profile Info
   const [hotelInfo] = useState({
     name: 'ABC Grand Hotel',

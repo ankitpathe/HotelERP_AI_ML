@@ -41,16 +41,129 @@ import {
   Hash,
   ShieldCheck,
   Check,
-  Command
+  Command,
+  Edit3,
+  Percent,
+  DollarSign
 } from 'lucide-react';
 
+import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 import { FOCUS_RING_CLASS, FocusBadge } from '../../../Utils/focusTokens';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
+// Supported Channel Listing for OTA Allotment Engine
+export const OTA_CHANNELS_LIST = [
+  { id: 'OYO', name: 'OYO Rooms', short: 'OYO', badge: 'bg-rose-50 text-rose-700 border-rose-300' },
+  { id: 'MMT', name: 'MakeMyTrip', short: 'MMT', badge: 'bg-red-50 text-red-700 border-red-300' },
+  { id: 'BOOKING_COM', name: 'Booking.com', short: 'Booking', badge: 'bg-blue-50 text-blue-700 border-blue-300' },
+  { id: 'AGODA', name: 'Agoda', short: 'Agoda', badge: 'bg-emerald-50 text-emerald-700 border-emerald-300' },
+  { id: 'EXPEDIA', name: 'Expedia', short: 'Expedia', badge: 'bg-amber-50 text-amber-700 border-amber-300' }
+];
+
+// Floor Options for MoliaanSelect (Zero Native Selects)
+export const FLOOR_SELECT_OPTIONS = [
+  { value: 'Ground Floor', label: 'Ground Floor (Floor 1)' },
+  { value: 'First Floor', label: 'First Floor (Floor 2)' },
+  { value: 'Second Floor', label: 'Second Floor (Floor 3)' },
+  { value: 'Third Floor', label: 'Third Floor (Floor 4)' },
+  { value: 'Fourth Floor', label: 'Fourth Floor (Floor 5)' }
+];
+
+// Room Type Options for MoliaanSelect (Zero Native Selects)
+export const ROOM_TYPE_SELECT_OPTIONS = [
+  { value: 'Deluxe King', label: 'Deluxe King' },
+  { value: 'Standard Twin', label: 'Standard Twin' },
+  { value: 'Super Deluxe', label: 'Super Deluxe' },
+  { value: 'Executive Suite', label: 'Executive Suite' },
+  { value: 'Executive Club', label: 'Executive Club' },
+  { value: 'Deluxe Twin', label: 'Deluxe Twin' },
+  { value: 'Family Suite', label: 'Family Suite' },
+  { value: 'Presidential Suite', label: 'Presidential Suite' }
+];
+
+// Bed Setup Options for MoliaanSelect (Zero Native Selects)
+export const BED_SELECT_OPTIONS = [
+  { value: '1 King Bed', label: '1 King Bed' },
+  { value: '2 Single Beds', label: '2 Single Beds' },
+  { value: '1 Queen Bed', label: '1 Queen Bed' },
+  { value: '1 King + Living Area', label: '1 King + Living Area' },
+  { value: '1 King + Balcony', label: '1 King + Balcony' },
+  { value: '2 King Beds', label: '2 King Beds' },
+  { value: 'Master Penthouse King', label: 'Master Penthouse King' }
+];
+
+// Capacity Options for MoliaanSelect (Zero Native Selects)
+export const MAX_GUESTS_OPTIONS = [
+  { value: '1', label: '1 Guest (Single)' },
+  { value: '2', label: '2 Guests (Standard Double)' },
+  { value: '3', label: '3 Guests (Triple)' },
+  { value: '4', label: '4 Guests (Family / Suite)' },
+  { value: '6', label: '6 Guests (Presidential)' }
+];
+
+// Status Options for MoliaanSelect (Zero Native Selects)
+export const STATUS_SELECT_OPTIONS = [
+  { value: 'Available', label: 'Available (Ready for Check-In)' },
+  { value: 'Dirty', label: 'Dirty (Requires Turndown / Cleaning)' },
+  { value: 'Maintenance', label: 'Maintenance (Under Service)' },
+  { value: 'Out of Order', label: 'Out of Order (Temporarily Inactive)' }
+];
+
+// Normalizer ensuring adherence to Task 1 Room Object Schema
+export const normalizeRoom = (r) => {
+  if (!r) return null;
+  const rNum = String(r.roomNumber || r.id || '').trim();
+  const rateVal = Number(r.basePrice || r.rate || 3200);
+  const statusRaw = r.status || 'Available';
+  const statusUpper = String(statusRaw).toUpperCase();
+  const normalizedStatus =
+    statusUpper === 'AVAILABLE' ? 'Available' :
+    statusUpper === 'OCCUPIED' ? 'Occupied' :
+    statusUpper === 'RESERVED' ? 'Reserved' :
+    statusUpper === 'DIRTY' ? 'Dirty' :
+    statusUpper === 'MAINTENANCE' ? 'Maintenance' :
+    (statusUpper === 'OUT OF ORDER' || statusUpper === 'OUT_OF_ORDER') ? 'Out of Order' :
+    statusRaw;
+
+  const floorNormalized =
+    r.floor === 'GROUND' ? 'Ground Floor' :
+    r.floor === 'FIRST' ? 'First Floor' :
+    r.floor === 'SECOND' ? 'Second Floor' :
+    r.floor === 'THIRD' ? 'Third Floor' :
+    r.floor === 'FOURTH' ? 'Fourth Floor' :
+    (r.floor || 'Ground Floor');
+
+  return {
+    ...r,
+    id: rNum,
+    roomNumber: rNum,
+    floor: floorNormalized,
+    type: r.type || 'Deluxe King',
+    rate: rateVal,
+    basePrice: rateVal,
+    maxGuests: Number(r.maxGuests || (r.type?.includes('Suite') || r.type?.includes('Family') ? 4 : 2)),
+    status: normalizedStatus,
+    bed: r.bed || '1 King Bed',
+    // OTA Configuration Schema
+    isOtaEnabled: r.isOtaEnabled !== undefined ? Boolean(r.isOtaEnabled) : true,
+    otaChannels: Array.isArray(r.otaChannels) ? r.otaChannels : ['OYO', 'MMT', 'BOOKING_COM'],
+    otaDynamicRate: Number(r.otaDynamicRate || Math.round(rateVal * 1.08))
+  };
+};
+
 // Saturated, High-Contrast Status Tokens (Deep Contrast, Instant Recognition)
 const STATUS_CONFIG = {
   Available: {
+    container: 'bg-[#dcfce7] border-2 border-[#86efac] hover:border-[#4ade80]',
+    textAndIcon: 'text-[#15803d]',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-[#166534]',
+    label: 'Available',
+    dot: 'bg-[#15803d]',
+    icon: BedDouble
+  },
+  AVAILABLE: {
     container: 'bg-[#dcfce7] border-2 border-[#86efac] hover:border-[#4ade80]',
     textAndIcon: 'text-[#15803d]',
     roomNumber: 'text-slate-950 font-black',
@@ -68,7 +181,25 @@ const STATUS_CONFIG = {
     dot: 'bg-[#b91c1c]',
     icon: BedDouble
   },
+  OCCUPIED: {
+    container: 'bg-[#fee2e2] border-2 border-[#fca5a5] hover:border-[#f87171]',
+    textAndIcon: 'text-[#b91c1c]',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-[#991b1b] truncate',
+    label: 'Occupied',
+    dot: 'bg-[#b91c1c]',
+    icon: BedDouble
+  },
   Reserved: {
+    container: 'bg-[#ede9fe] border-2 border-[#c4b5fd] hover:border-[#a78bfa]',
+    textAndIcon: 'text-[#6d28d9]',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-[#5b21b6] truncate',
+    label: 'Reserved',
+    dot: 'bg-[#6d28d9]',
+    icon: BedDouble
+  },
+  RESERVED: {
     container: 'bg-[#ede9fe] border-2 border-[#c4b5fd] hover:border-[#a78bfa]',
     textAndIcon: 'text-[#6d28d9]',
     roomNumber: 'text-slate-950 font-black',
@@ -86,6 +217,15 @@ const STATUS_CONFIG = {
     dot: 'bg-[#b45309]',
     icon: Sparkles
   },
+  DIRTY: {
+    container: 'bg-[#fef3c7] border-2 border-[#fcd34d] hover:border-[#fbbf24]',
+    textAndIcon: 'text-[#b45309]',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-[#b45309]',
+    label: 'Dirty',
+    dot: 'bg-[#b45309]',
+    icon: Sparkles
+  },
   Maintenance: {
     container: 'bg-[#ccfbf1] border-2 border-[#5eead4] hover:border-[#2dd4bf]',
     textAndIcon: 'text-[#0f766e]',
@@ -95,7 +235,34 @@ const STATUS_CONFIG = {
     dot: 'bg-[#0f766e]',
     icon: Wrench
   },
+  MAINTENANCE: {
+    container: 'bg-[#ccfbf1] border-2 border-[#5eead4] hover:border-[#2dd4bf]',
+    textAndIcon: 'text-[#0f766e]',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-[#0f766e]',
+    label: 'Maintenance',
+    dot: 'bg-[#0f766e]',
+    icon: Wrench
+  },
   'Out of Order': {
+    container: 'bg-[#e2e8f0] border-2 border-[#94a3b8] hover:border-[#64748b]',
+    textAndIcon: 'text-slate-600',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-slate-600',
+    label: 'Out of Order',
+    dot: 'bg-slate-600',
+    icon: Ban
+  },
+  OUT_OF_ORDER: {
+    container: 'bg-[#e2e8f0] border-2 border-[#94a3b8] hover:border-[#64748b]',
+    textAndIcon: 'text-slate-600',
+    roomNumber: 'text-slate-950 font-black',
+    statusTag: 'text-xs font-bold text-slate-600',
+    label: 'Out of Order',
+    dot: 'bg-slate-600',
+    icon: Ban
+  },
+  'OUT OF ORDER': {
     container: 'bg-[#e2e8f0] border-2 border-[#94a3b8] hover:border-[#64748b]',
     textAndIcon: 'text-slate-600',
     roomNumber: 'text-slate-950 font-black',
@@ -239,77 +406,6 @@ const getRoomTimelineBookings = (room) => {
   return bookings;
 };
 
-// 60 Rooms Mock Data across 4 Floors (15 Rooms per Floor)
-const INITIAL_ROOMS = [
-  // Ground Floor (Floor 1: Rooms 101 - 115)
-  { id: '101', floor: 'Ground Floor', type: 'Deluxe King', status: 'Available', rate: 3200, bed: '1 King Bed' },
-  { id: '102', floor: 'Ground Floor', type: 'Deluxe King', status: 'Occupied', guest: 'Amit Verma', phone: '+91 98201 22340', checkIn: '16 Oct, 02:00 PM', checkOut: '18 Oct, 11:00 AM', rate: 3200, folio: 6400, paid: 6400, balance: 0, channel: 'Direct Walk-in', guestCount: 2 },
-  { id: '103', floor: 'Ground Floor', type: 'Standard Twin', status: 'Available', rate: 2800, bed: '2 Single Beds' },
-  { id: '104', floor: 'Ground Floor', type: 'Executive Suite', status: 'Reserved', guest: 'Vikramaditya Roy', phone: '+91 98231 44510', checkIn: '17 Oct, 12:30 PM', checkOut: '19 Oct, 11:00 AM', rate: 5500, folio: 11000, paid: 11000, balance: 0, channel: 'MakeMyTrip' },
-  { id: '105', floor: 'Ground Floor', type: 'Deluxe King', status: 'Available', rate: 3200, bed: '1 King Bed' },
-  { id: '106', floor: 'Ground Floor', type: 'Standard Twin', status: 'Dirty', rate: 2800, bed: '2 Single Beds', notes: 'Checkout done. Turndown & linen change required.' },
-  { id: '107', floor: 'Ground Floor', type: 'Deluxe King', status: 'Maintenance', rate: 3200, bed: '1 King Bed', notes: 'HVAC Air Conditioner cooling coil servicing.' },
-  { id: '108', floor: 'Ground Floor', type: 'Executive Suite', status: 'Available', rate: 5500, bed: '1 King + Living Area' },
-  { id: '109', floor: 'Ground Floor', type: 'Deluxe King', status: 'Available', rate: 3200, bed: '1 King Bed' },
-  { id: '110', floor: 'Ground Floor', type: 'Standard Twin', status: 'Available', rate: 2800, bed: '2 Single Beds' },
-  { id: '111', floor: 'Ground Floor', type: 'Deluxe King', status: 'Available', rate: 3200, bed: '1 King Bed' },
-  { id: '112', floor: 'Ground Floor', type: 'Standard Twin', status: 'Reserved', guest: 'Kavita Chawla', phone: '+91 97110 56214', checkIn: '17 Oct, 03:15 PM', checkOut: '18 Oct, 11:00 AM', rate: 2800, folio: 2800, paid: 2800, balance: 0, channel: 'Agoda' },
-  { id: '113', floor: 'Ground Floor', type: 'Executive Suite', status: 'Available', rate: 5500, bed: '1 King + Living Area' },
-  { id: '114', floor: 'Ground Floor', type: 'Deluxe King', status: 'Available', rate: 3200, bed: '1 King Bed' },
-  { id: '115', floor: 'Ground Floor', type: 'Standard Twin', status: 'Available', rate: 2800, bed: '2 Single Beds' },
-
-  // First Floor (Floor 2: Rooms 201 - 215)
-  { id: '201', floor: 'First Floor', type: 'Deluxe King', status: 'Available', rate: 3500, bed: '1 King Bed' },
-  { id: '202', floor: 'First Floor', type: 'Executive Club', status: 'Occupied', guest: 'Rohan Mehra', phone: '+91 91672 90123', checkIn: '15 Oct, 04:00 PM', checkOut: '19 Oct, 11:00 AM', rate: 4500, folio: 18000, paid: 0, balance: 18000, channel: 'Corporate (TCS)' },
-  { id: '203', floor: 'First Floor', type: 'Standard Twin', status: 'Available', rate: 3000, bed: '2 Single Beds' },
-  { id: '204', floor: 'First Floor', type: 'Deluxe King', status: 'Available', rate: 3500, bed: '1 King Bed' },
-  { id: '205', floor: 'First Floor', type: 'Executive Suite', status: 'Reserved', guest: 'Neha Singh', phone: '+91 98199 43210', checkIn: '17 Oct, 01:00 PM', checkOut: '19 Oct, 11:00 AM', rate: 5800, folio: 11600, paid: 5000, balance: 6600, channel: 'Direct Call' },
-  { id: '206', floor: 'First Floor', type: 'Deluxe King', status: 'Available', rate: 3500, bed: '1 King Bed' },
-  { id: '207', floor: 'First Floor', type: 'Deluxe Twin', status: 'Available', rate: 3200, bed: '2 Single Beds' },
-  { id: '208', floor: 'First Floor', type: 'Deluxe King', status: 'Occupied', guest: 'Dr. Sunita Deshmukh', phone: '+91 94220 88712', checkIn: '16 Oct, 01:00 PM', checkOut: '17 Oct, 11:00 AM', rate: 3500, folio: 3500, paid: 0, balance: 3500, channel: 'Direct Call' },
-  { id: '209', floor: 'First Floor', type: 'Standard Twin', status: 'Available', rate: 3000, bed: '2 Single Beds' },
-  { id: '210', floor: 'First Floor', type: 'Deluxe King', status: 'Available', rate: 3500, bed: '1 King Bed' },
-  { id: '211', floor: 'First Floor', type: 'Executive Club', status: 'Available', rate: 4500, bed: '1 King Bed' },
-  { id: '212', floor: 'First Floor', type: 'Standard Twin', status: 'Available', rate: 3000, bed: '2 Single Beds' },
-  { id: '213', floor: 'First Floor', type: 'Deluxe King', status: 'Available', rate: 3500, bed: '1 King Bed' },
-  { id: '214', floor: 'First Floor', type: 'Executive Suite', status: 'Available', rate: 5800, bed: '1 King + Balcony' },
-  { id: '215', floor: 'First Floor', type: 'Standard Twin', status: 'Available', rate: 3000, bed: '2 Single Beds' },
-
-  // Second Floor (Floor 3: Rooms 301 - 315)
-  { id: '301', floor: 'Second Floor', type: 'Deluxe King', status: 'Available', rate: 3800, bed: '1 King Bed' },
-  { id: '302', floor: 'Second Floor', type: 'Standard Twin', status: 'Available', rate: 3200, bed: '2 Single Beds' },
-  { id: '303', floor: 'Second Floor', type: 'Super Deluxe', status: 'Occupied', guest: 'Siddharth Jain', phone: '+91 99203 88124', checkIn: '14 Oct, 03:00 PM', checkOut: '18 Oct, 11:00 AM', rate: 4200, folio: 16800, paid: 16800, balance: 0, channel: 'Booking.com' },
-  { id: '304', floor: 'Second Floor', type: 'Deluxe King', status: 'Available', rate: 3800, bed: '1 King Bed' },
-  { id: '305', floor: 'Second Floor', type: 'Family Suite', status: 'Reserved', guest: 'Amitabh Sen', phone: '+91 98912 33451', checkIn: '17 Oct, 02:00 PM', checkOut: '20 Oct, 11:00 AM', rate: 6500, folio: 19500, paid: 4000, balance: 15500, channel: 'Booking.com' },
-  { id: '306', floor: 'Second Floor', type: 'Executive Suite', status: 'Reserved', guest: 'Pooja Hegde', phone: '+91 98331 77650', checkIn: '17 Oct, 05:00 PM', checkOut: '19 Oct, 11:00 AM', rate: 6000, folio: 12000, paid: 12000, balance: 0, channel: 'MakeMyTrip' },
-  { id: '307', floor: 'Second Floor', type: 'Deluxe King', status: 'Available', rate: 3800, bed: '1 King Bed' },
-  { id: '308', floor: 'Second Floor', type: 'Deluxe King', status: 'Occupied', guest: 'Karan Johar', phone: '+91 98210 11223', checkIn: '16 Oct, 06:00 PM', checkOut: '18 Oct, 11:00 AM', rate: 3800, folio: 7600, paid: 7600, balance: 0, channel: 'Direct Walk-in' },
-  { id: '309', floor: 'Second Floor', type: 'Standard Twin', status: 'Available', rate: 3200, bed: '2 Single Beds' },
-  { id: '310', floor: 'Second Floor', type: 'Presidential Suite', status: 'Occupied', guest: 'Meera Singhania', phone: '+91 98111 23456', checkIn: '16 Oct, 12:00 PM', checkOut: '17 Oct, 12:00 PM', rate: 9800, folio: 9800, paid: 9800, balance: 0, channel: 'VIP Desk' },
-  { id: '311', floor: 'Second Floor', type: 'Super Deluxe', status: 'Available', rate: 4200, bed: '1 King Bed' },
-  { id: '312', floor: 'Second Floor', type: 'Deluxe King', status: 'Available', rate: 3800, bed: '1 King Bed' },
-  { id: '313', floor: 'Second Floor', type: 'Standard Twin', status: 'Available', rate: 3200, bed: '2 Single Beds' },
-  { id: '314', floor: 'Second Floor', type: 'Deluxe King', status: 'Available', rate: 3800, bed: '1 King Bed' },
-  { id: '315', floor: 'Second Floor', type: 'Family Suite', status: 'Reserved', guest: 'Rakesh Sharma', phone: '+91 94140 55432', checkIn: '17 Oct, 04:30 PM', checkOut: '19 Oct, 11:00 AM', rate: 6500, folio: 13000, paid: 13000, balance: 0, channel: 'MakeMyTrip' },
-
-  // Third Floor (Floor 4: Rooms 401 - 415)
-  { id: '401', floor: 'Third Floor', type: 'Deluxe King', status: 'Available', rate: 4000, bed: '1 King Bed' },
-  { id: '402', floor: 'Third Floor', type: 'Standard Twin', status: 'Available', rate: 3500, bed: '2 Single Beds' },
-  { id: '403', floor: 'Third Floor', type: 'Executive Suite', status: 'Available', rate: 6200, bed: '1 King + City View' },
-  { id: '404', floor: 'Third Floor', type: 'Presidential Suite', status: 'Occupied', guest: 'Gaurav Kapoor', phone: '+91 98765 43210', checkIn: '15 Oct, 01:00 PM', checkOut: '18 Oct, 11:00 AM', rate: 8500, folio: 25500, paid: 25500, balance: 0, channel: 'Direct Corporate' },
-  { id: '405', floor: 'Third Floor', type: 'Super Deluxe', status: 'Reserved', guest: 'Ananya Panday', phone: '+91 98200 99887', checkIn: '17 Oct, 03:00 PM', checkOut: '19 Oct, 11:00 AM', rate: 4500, folio: 9000, paid: 9000, balance: 0, channel: 'Agoda' },
-  { id: '406', floor: 'Third Floor', type: 'Presidential Suite', status: 'Out of Order', rate: 8500, bed: 'Master Suite', notes: 'Bathroom plumbing overhaul & tile replacement.' },
-  { id: '407', floor: 'Third Floor', type: 'Deluxe King', status: 'Available', rate: 4000, bed: '1 King Bed' },
-  { id: '408', floor: 'Third Floor', type: 'Super Deluxe', status: 'Occupied', guest: 'Kabir Thapar', phone: '+91 99300 44556', checkIn: '16 Oct, 05:00 PM', checkOut: '19 Oct, 11:00 AM', rate: 4500, folio: 13500, paid: 5000, balance: 8500, channel: 'Booking.com' },
-  { id: '409', floor: 'Third Floor', type: 'Standard Twin', status: 'Available', rate: 3500, bed: '2 Single Beds' },
-  { id: '410', floor: 'Third Floor', type: 'Deluxe King', status: 'Available', rate: 4000, bed: '1 King Bed' },
-  { id: '411', floor: 'Third Floor', type: 'Super Deluxe', status: 'Available', rate: 4500, bed: '1 King Bed' },
-  { id: '412', floor: 'Third Floor', type: 'Standard Twin', status: 'Available', rate: 3500, bed: '2 Single Beds' },
-  { id: '413', floor: 'Third Floor', type: 'Deluxe King', status: 'Available', rate: 4000, bed: '1 King Bed' },
-  { id: '414', floor: 'Third Floor', type: 'Executive Suite', status: 'Available', rate: 6200, bed: '1 King + Balcony' },
-  { id: '415', floor: 'Third Floor', type: 'Reserved', guest: 'Rajeev Khandelwal', status: 'Reserved', phone: '+91 98222 33110', checkIn: '17 Oct, 06:00 PM', checkOut: '18 Oct, 11:00 AM', rate: 6200, folio: 6200, paid: 6200, balance: 0, channel: 'MakeMyTrip' }
-];
-
 export const RoomRackModule = () => {
   const navigate = useNavigate();
   const {
@@ -330,20 +426,26 @@ export const RoomRackModule = () => {
   const [localRooms, setLocalRooms] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_hotel_rooms');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(normalizeRoom);
+        }
+      }
     } catch (e) {
       console.warn('Failed to parse moliaan_hotel_rooms from localStorage', e);
     }
-    return INITIAL_ROOMS;
+    return INITIAL_ROOMS.map(normalizeRoom);
   });
 
-  const rooms = sharedRooms || localRooms;
+  const rooms = (sharedRooms || localRooms).map(normalizeRoom);
   const setRooms = setSharedRooms || setLocalRooms;
 
   // Sync rooms changes to localStorage
   const updateRoomsPersistently = useCallback((newRoomsOrFn) => {
     setRooms((prev) => {
-      const updated = typeof newRoomsOrFn === 'function' ? newRoomsOrFn(prev) : newRoomsOrFn;
+      const rawUpdated = typeof newRoomsOrFn === 'function' ? newRoomsOrFn(prev) : newRoomsOrFn;
+      const updated = Array.isArray(rawUpdated) ? rawUpdated.map(normalizeRoom) : rawUpdated;
       try {
         localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updated));
       } catch (e) {
@@ -352,6 +454,146 @@ export const RoomRackModule = () => {
       return updated;
     });
   }, [setRooms]);
+
+  // =========================================================================
+  // ADD / EDIT ROOM & OTA ALLOTMENT STATE
+  // =========================================================================
+  const [isAddRoomModalOpen, setIsAddRoomModalOpen] = useState(false);
+  const [editingRoom, setEditingRoom] = useState(null);
+  const [roomFormData, setRoomFormData] = useState({
+    roomNumber: '',
+    floor: 'Ground Floor',
+    type: 'Deluxe King',
+    bed: '1 King Bed',
+    basePrice: 3200,
+    maxGuests: 2,
+    status: 'Available',
+    // OTA Configuration Schema (Task 1)
+    isOtaEnabled: true,
+    otaChannels: ['OYO', 'MMT', 'BOOKING_COM'],
+    otaDynamicRate: 3450
+  });
+
+  // Open Add/Edit Modal (New or Existing Room)
+  const handleOpenAddRoomModal = useCallback((roomToEdit = null) => {
+    if (roomToEdit) {
+      const norm = normalizeRoom(roomToEdit);
+      setEditingRoom(norm);
+      setRoomFormData({
+        roomNumber: norm.roomNumber,
+        floor: norm.floor,
+        type: norm.type,
+        bed: norm.bed,
+        basePrice: norm.basePrice,
+        maxGuests: norm.maxGuests,
+        status: norm.status,
+        isOtaEnabled: norm.isOtaEnabled,
+        otaChannels: norm.otaChannels,
+        otaDynamicRate: norm.otaDynamicRate
+      });
+    } else {
+      // Auto-suggest next room number based on existing rooms
+      const maxNum = rooms.reduce((max, r) => {
+        const parsed = parseInt(r.roomNumber || r.id, 10);
+        return !isNaN(parsed) && parsed > max ? parsed : max;
+      }, 115);
+      const nextRoomNo = String(maxNum + 1);
+
+      setEditingRoom(null);
+      setRoomFormData({
+        roomNumber: nextRoomNo,
+        floor: 'Ground Floor',
+        type: 'Deluxe King',
+        bed: '1 King Bed',
+        basePrice: 3200,
+        maxGuests: 2,
+        status: 'Available',
+        isOtaEnabled: true,
+        otaChannels: ['OYO', 'MMT', 'BOOKING_COM'],
+        otaDynamicRate: 3450
+      });
+    }
+    setIsAddRoomModalOpen(true);
+  }, [rooms]);
+
+  // Toggle OTA Channel selection in Add/Edit Room Modal
+  const handleToggleFormChannel = (channelId) => {
+    setRoomFormData((prev) => {
+      const exists = prev.otaChannels.includes(channelId);
+      const nextChannels = exists
+        ? prev.otaChannels.filter((c) => c !== channelId)
+        : [...prev.otaChannels, channelId];
+      return { ...prev, otaChannels: nextChannels };
+    });
+  };
+
+  // Helper markup preset (% over basePrice)
+  const handleMarkupPreset = (percent) => {
+    const base = Number(roomFormData.basePrice) || 3200;
+    const markupVal = Math.round(base * (1 + percent / 100));
+    setRoomFormData((prev) => ({
+      ...prev,
+      otaDynamicRate: markupVal
+    }));
+  };
+
+  // Save Add/Edit Room Modal
+  const handleSaveRoom = (e) => {
+    if (e) e.preventDefault();
+    const rNum = String(roomFormData.roomNumber).trim();
+    if (!rNum) {
+      notify({ type: 'error', message: 'Room number is required' });
+      return;
+    }
+
+    // Check duplicate room number when adding new
+    if (!editingRoom && rooms.some((r) => String(r.roomNumber || r.id).trim() === rNum)) {
+      notify({ type: 'error', message: `Room ${rNum} already exists in hotel inventory!` });
+      return;
+    }
+
+    const baseTariff = Number(roomFormData.basePrice) || 3200;
+    const dynamicRate = Number(roomFormData.otaDynamicRate) || Math.round(baseTariff * 1.08);
+
+    const finalizedRoom = normalizeRoom({
+      ...(editingRoom || {}),
+      id: rNum,
+      roomNumber: rNum,
+      floor: roomFormData.floor,
+      type: roomFormData.type,
+      bed: roomFormData.bed,
+      basePrice: baseTariff,
+      rate: baseTariff,
+      maxGuests: Number(roomFormData.maxGuests) || 2,
+      status: roomFormData.status,
+      isOtaEnabled: Boolean(roomFormData.isOtaEnabled),
+      otaChannels: roomFormData.isOtaEnabled ? roomFormData.otaChannels : [],
+      otaDynamicRate: dynamicRate,
+      updatedAt: new Date().toISOString()
+    });
+
+    updateRoomsPersistently((prev) => {
+      if (editingRoom) {
+        return prev.map((r) =>
+          String(r.roomNumber || r.id).trim() === String(editingRoom.roomNumber || editingRoom.id).trim()
+            ? finalizedRoom
+            : r
+        );
+      } else {
+        return [...prev, finalizedRoom];
+      }
+    });
+
+    notify({
+      type: 'success',
+      message: editingRoom
+        ? `Room ${rNum} updated successfully with OTA Allotment (${finalizedRoom.otaChannels.length} channels active)!`
+        : `Room ${rNum} created with OTA Allotment (${finalizedRoom.otaChannels.length} channels active)!`
+    });
+
+    setIsAddRoomModalOpen(false);
+    setEditingRoom(null);
+  };
 
   // Filters State
   const [selectedFloor, setSelectedFloor] = useState('All');
@@ -980,6 +1222,11 @@ export const RoomRackModule = () => {
     const handleKeyDown = (e) => {
       // Direct Escape key handling
       if (e.key === 'Escape') {
+        if (isAddRoomModalOpen) {
+          e.preventDefault();
+          setIsAddRoomModalOpen(false);
+          return;
+        }
         if (isExtraGuestModalOpen) {
           e.preventDefault();
           setIsExtraGuestModalOpen(false);
@@ -1041,11 +1288,15 @@ export const RoomRackModule = () => {
         return;
       }
 
-      // F7 -> Modify Booking Modal / Drawer on focused room
+      // F7 -> Add Room Modal or Edit focused room Allotment
       if (e.key === 'F7') {
         e.preventDefault();
-        if (filteredRooms[focusedRoomIndex]) {
-          setSelectedRoom(filteredRooms[focusedRoomIndex]);
+        if (selectedRoom) {
+          handleOpenAddRoomModal(selectedRoom);
+        } else if (filteredRooms[focusedRoomIndex]) {
+          handleOpenAddRoomModal(filteredRooms[focusedRoomIndex]);
+        } else {
+          handleOpenAddRoomModal();
         }
         return;
       }
@@ -1096,6 +1347,8 @@ export const RoomRackModule = () => {
     focusedRoomIndex,
     selectedRoom,
     isExtraGuestModalOpen,
+    isAddRoomModalOpen,
+    handleOpenAddRoomModal,
     searchQuery,
     isMoreOpen,
     notify,
@@ -1186,6 +1439,18 @@ export const RoomRackModule = () => {
               <span>Check-In</span>
               <kbd className="bg-emerald-700/80 border border-emerald-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
                 F4
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleOpenAddRoomModal()}
+              className="h-9 px-3.5 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-xs border border-purple-500 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            >
+              <BedDouble className="w-3.5 h-3.5"/>
+              <span>Add Room</span>
+              <kbd className="bg-purple-700/80 border border-purple-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
+                F7
               </kbd>
             </button>
           </div>
@@ -1377,9 +1642,19 @@ export const RoomRackModule = () => {
 
                             {/* Top Row: Room Number & Icon */}
                             <div className="flex items-center justify-between">
-                              <span className="text-base font-black text-slate-950 font-mono tracking-tight">
-                                {room.id}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-base font-black text-slate-950 font-mono tracking-tight">
+                                  {room.roomNumber || room.id}
+                                </span>
+                                {room.isOtaEnabled && (
+                                  <span
+                                    title={`Pooled to Online OTAs: ${(room.otaChannels || []).join(', ')} • ₹${room.otaDynamicRate || room.rate}`}
+                                    className="text-[9px] px-1 py-0.2 rounded font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200"
+                                  >
+                                    OTA
+                                  </span>
+                                )}
+                              </div>
                               <IconComp className={`w-4 h-4 ${config.textAndIcon}`} />
                             </div>
 
@@ -1452,6 +1727,7 @@ export const RoomRackModule = () => {
                   <th className="py-3 px-4">Room Type</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Current Guest</th>
+                  <th className="py-3 px-4">OTA Allotment</th>
                   <th className="py-3 px-4 text-right">Rate / Night</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -1465,7 +1741,7 @@ export const RoomRackModule = () => {
                       onClick={() => setSelectedRoom(room)}
                       className="hover:bg-slate-50/80 cursor-pointer transition-colors"
                     >
-                      <td className="py-2.5 px-4 font-mono font-black text-slate-950">{room.id}</td>
+                      <td className="py-2.5 px-4 font-mono font-black text-slate-950">{room.roomNumber || room.id}</td>
                       <td className="py-2.5 px-4 text-slate-600">{room.floor}</td>
                       <td className="py-2.5 px-4 font-semibold text-slate-800">{room.type}</td>
                       <td className="py-2.5 px-4">
@@ -1487,10 +1763,41 @@ export const RoomRackModule = () => {
                           </span>
                         )}
                       </td>
+                      <td className="py-2.5 px-4">
+                        {room.isOtaEnabled ? (
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {(room.otaChannels || []).map((ch) => (
+                              <span
+                                key={ch}
+                                className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200"
+                              >
+                                {ch}
+                              </span>
+                            ))}
+                            <span className="text-[10px] font-mono text-slate-500">
+                              (₹{room.otaDynamicRate || room.rate})
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold border border-slate-200">
+                            Direct Walk-In
+                          </span>
+                        )}
+                      </td>
                       <td className="py-2.5 px-4 text-right font-mono font-black text-slate-900">
                         ₹{room.rate.toLocaleString('en-IN')}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-2.5 px-4 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenAddRoomModal(room);
+                          }}
+                          className="text-purple-600 hover:text-purple-800 font-bold focus:underline cursor-pointer"
+                        >
+                          Edit
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1499,7 +1806,7 @@ export const RoomRackModule = () => {
                           }}
                           className="text-blue-600 hover:text-blue-800 font-bold focus:underline cursor-pointer"
                         >
-                          Inspect (Enter)
+                          Inspect
                         </button>
                       </td>
                     </tr>
@@ -1847,10 +2154,10 @@ export const RoomRackModule = () => {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-base font-black text-slate-900">
+                    <span className="text-base font-black text-slate-950">
                       {selectedRoom.status === 'Available'
-                        ? `Instant Check-In — Room ${selectedRoom.id}`
-                        : `Room ${selectedRoom.id} • ${selectedRoom.status}`}
+                        ? `Instant Check-In — Room ${selectedRoom.roomNumber || selectedRoom.id}`
+                        : `Room ${selectedRoom.roomNumber || selectedRoom.id} • ${selectedRoom.status}`}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                       STATUS_CONFIG[selectedRoom.status]?.container || 'bg-slate-100 text-slate-700'
@@ -1858,9 +2165,18 @@ export const RoomRackModule = () => {
                       {selectedRoom.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    {selectedRoom.type} • {selectedRoom.floor} • Base Rate: ₹{selectedRoom.rate?.toLocaleString('en-IN')}/night
-                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <p className="text-xs text-slate-500 font-medium">
+                      {selectedRoom.type} • {selectedRoom.floor} • Base: ₹{selectedRoom.rate?.toLocaleString('en-IN')}/night
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAddRoomModal(selectedRoom)}
+                      className="text-[10px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-1.5 py-0.2 rounded flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-2.5 h-2.5" /> Edit Room
+                    </button>
+                  </div>
                 </div>
               </div>
               <button
@@ -1876,6 +2192,43 @@ export const RoomRackModule = () => {
 
             {/* Drawer Body - Scrollable Content */}
             <div className="p-5 overflow-y-auto space-y-4 flex-1 text-xs text-slate-700">
+              {/* Executive OTA Channel Allotment Status Strip */}
+              <div className="p-3 bg-gradient-to-r from-blue-50/90 to-indigo-50/90 border border-blue-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="font-bold text-xs text-slate-900">
+                      OTA Channel Distribution
+                    </span>
+                  </div>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    selectedRoom.isOtaEnabled 
+                      ? 'bg-blue-100 text-blue-800 border-blue-300' 
+                      : 'bg-slate-100 text-slate-600 border-slate-300'
+                  }`}>
+                    {selectedRoom.isOtaEnabled ? 'Pooled to OTAs' : 'Direct Only'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-blue-100 flex-wrap gap-2">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <span className="text-[10px] text-slate-500 font-semibold">Mapped Channels:</span>
+                    {selectedRoom.isOtaEnabled && selectedRoom.otaChannels && selectedRoom.otaChannels.length > 0 ? (
+                      selectedRoom.otaChannels.map((ch) => (
+                        <span key={ch} className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-white text-blue-800 border border-blue-200 shadow-2xs">
+                          {ch}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[10px] text-slate-400 italic">None (Offline Walk-In Only)</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] font-mono font-bold text-blue-900">
+                    <span className="text-slate-400 font-sans font-normal text-[10px]">OTA Tariff:</span>
+                    <span>₹{(selectedRoom.otaDynamicRate || selectedRoom.rate)?.toLocaleString('en-IN')}/night</span>
+                  </div>
+                </div>
+              </div>
               {/* ================================================================
                * A. AVAILABLE ROOM: SMART MANUAL VS AUTO-FILLED OTA BOOKING FORM
                * ================================================================ */}
@@ -2870,6 +3223,317 @@ export const RoomRackModule = () => {
                   >
                     <UserPlus className="w-4 h-4" />
                     <span>Confirm & Post Surcharge (↵)</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 6. EXECUTIVE ADD / EDIT ROOM & CHANNEL ALLOTMENT MODAL
+       * ========================================================================= */}
+      {isAddRoomModalOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+          onClick={() => {
+            setIsAddRoomModalOpen(false);
+            setEditingRoom(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+          >
+            {/* Modal Header */}
+            <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 border border-purple-200 flex items-center justify-center">
+                  <BedDouble className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>{editingRoom ? `Edit Room ${editingRoom.roomNumber || editingRoom.id}` : 'Add New Inventory Room'}</span>
+                    <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 font-bold border border-purple-200">
+                      Channel Allotment
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Configure physical specs, base tariff, and online OTA inventory pooling
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddRoomModalOpen(false);
+                  setEditingRoom(null);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                title="Close (Esc)"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <form onSubmit={handleSaveRoom} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+              {/* SECTION 1: PHYSICAL ROOM SPECIFICATIONS */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5 pb-1 border-b border-slate-200">
+                  <BedDouble className="w-3.5 h-3.5 text-purple-600" />
+                  <span>Physical Room Specifications</span>
+                </h4>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Room Number <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={roomFormData.roomNumber}
+                      onChange={(e) => setRoomFormData({ ...roomFormData, roomNumber: e.target.value })}
+                      placeholder="e.g. 116 or 501"
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Floor Level</label>
+                    <MoliaanSelect
+                      value={roomFormData.floor}
+                      onChange={(val) => setRoomFormData({ ...roomFormData, floor: val })}
+                      options={FLOOR_SELECT_OPTIONS}
+                      size="sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Category</label>
+                    <MoliaanSelect
+                      value={roomFormData.type}
+                      onChange={(val) => setRoomFormData({ ...roomFormData, type: val })}
+                      options={ROOM_TYPE_SELECT_OPTIONS}
+                      size="sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Bed Configuration</label>
+                    <MoliaanSelect
+                      value={roomFormData.bed}
+                      onChange={(val) => setRoomFormData({ ...roomFormData, bed: val })}
+                      options={BED_SELECT_OPTIONS}
+                      size="sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Max Guests Capacity</label>
+                    <MoliaanSelect
+                      value={String(roomFormData.maxGuests)}
+                      onChange={(val) => setRoomFormData({ ...roomFormData, maxGuests: Number(val) || 2 })}
+                      options={MAX_GUESTS_OPTIONS}
+                      size="sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Operational Status</label>
+                    <MoliaanSelect
+                      value={roomFormData.status}
+                      onChange={(val) => setRoomFormData({ ...roomFormData, status: val })}
+                      options={STATUS_SELECT_OPTIONS}
+                      size="sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Base Rack Tariff (₹ per night) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative max-w-xs">
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
+                    <input
+                      type="number"
+                      required
+                      min="100"
+                      value={roomFormData.basePrice}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setRoomFormData({
+                          ...roomFormData,
+                          basePrice: val,
+                          otaDynamicRate: Math.round(val * 1.08)
+                        });
+                      }}
+                      className="w-full pl-7 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 2: OTA CHANNEL ALLOTMENT & DYNAMIC TARIFF ENGINE */}
+              <div className="bg-gradient-to-br from-blue-50/80 to-indigo-50/50 p-4 rounded-xl border border-blue-200/90 space-y-3.5">
+                <div className="flex items-center justify-between border-b border-blue-200/80 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <h4 className="font-bold text-blue-950 uppercase tracking-wider text-[11px]">
+                        OTA Channel Allotment & Pooling
+                      </h4>
+                      <p className="text-[10px] text-blue-700">
+                        Pool this room into the Moliaan Channel Manager for automated online booking distribution
+                      </p>
+                    </div>
+                  </div>
+                  {/* Master Toggle */}
+                  <label className="relative inline-flex items-center cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={roomFormData.isOtaEnabled}
+                      onChange={(e) => setRoomFormData({ ...roomFormData, isOtaEnabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                    <span className="ml-2 text-xs font-bold text-blue-950">
+                      {roomFormData.isOtaEnabled ? 'Pooled Online' : 'Walk-In Only'}
+                    </span>
+                  </label>
+                </div>
+
+                {roomFormData.isOtaEnabled ? (
+                  <div className="space-y-3 animate-in fade-in duration-150">
+                    {/* Active Channels Selector */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-800 mb-1.5">
+                        Active Mapped Channels (Click to Toggle):
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {OTA_CHANNELS_LIST.map((ch) => {
+                          const isMapped = roomFormData.otaChannels.includes(ch.id);
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              onClick={() => handleToggleFormChannel(ch.id)}
+                              className={`p-2 rounded-xl border text-xs font-bold flex items-center justify-between transition-all cursor-pointer ${
+                                isMapped
+                                  ? `${ch.badge} ring-2 ring-blue-500/50 shadow-2xs`
+                                  : 'bg-white/80 border-slate-200 text-slate-400 hover:text-slate-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-1.5 truncate">
+                                <span className="w-2 h-2 rounded-full bg-current opacity-70" />
+                                <span className="truncate">{ch.name}</span>
+                              </div>
+                              {isMapped && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Dynamic OTA Tariff */}
+                    <div className="p-3 bg-white/90 border border-blue-200 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-slate-900">
+                          Dynamic OTA Tariff (₹ / Night)
+                        </label>
+                        <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
+                          {roomFormData.otaDynamicRate > roomFormData.basePrice
+                            ? `+₹${roomFormData.otaDynamicRate - roomFormData.basePrice} (+${Math.round(((roomFormData.otaDynamicRate - roomFormData.basePrice) / (roomFormData.basePrice || 1)) * 100)}% markup)`
+                            : roomFormData.otaDynamicRate < roomFormData.basePrice
+                            ? `-₹${roomFormData.basePrice - roomFormData.otaDynamicRate} discount`
+                            : 'Matching Base Tariff'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
+                          <input
+                            type="number"
+                            min="100"
+                            value={roomFormData.otaDynamicRate}
+                            onChange={(e) => setRoomFormData({ ...roomFormData, otaDynamicRate: Number(e.target.value) || 0 })}
+                            className="w-full pl-7 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        {/* Quick Markup Helpers */}
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleMarkupPreset(0)}
+                            className="px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer"
+                          >
+                            Base
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMarkupPreset(5)}
+                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg text-[10px] font-bold text-blue-700 cursor-pointer"
+                          >
+                            +5%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMarkupPreset(10)}
+                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg text-[10px] font-bold text-blue-700 cursor-pointer"
+                          >
+                            +10%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMarkupPreset(15)}
+                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg text-[10px] font-bold text-blue-700 cursor-pointer"
+                          >
+                            +15%
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-500 italic">
+                        All mapped channels ({roomFormData.otaChannels.join(', ') || 'None'}) will receive this rate via 2-way sync.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 bg-slate-100/80 rounded-xl border border-slate-200 text-slate-600 text-xs">
+                    <p className="font-semibold text-slate-700">Offline Room Reservation Only</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      This room will not be pooled to online OTAs. It will only be available for front-desk Walk-Ins and Corporate direct reservations.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between shrink-0">
+                <span className="text-[11px] text-slate-400">
+                  Press <kbd className="font-mono bg-slate-100 border border-slate-200 px-1 py-0.5 rounded text-[10px]">Esc</kbd> to cancel
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddRoomModalOpen(false);
+                      setEditingRoom(null);
+                    }}
+                    className="px-4 py-2 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-xs border border-purple-500 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{editingRoom ? 'Update Room & Allotment' : 'Save Room to Inventory'}</span>
                   </button>
                 </div>
               </div>

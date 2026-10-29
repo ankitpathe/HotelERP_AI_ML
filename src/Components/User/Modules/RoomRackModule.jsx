@@ -15,7 +15,6 @@ import {
   Plus,
   LogIn,
   SlidersHorizontal,
-  Calendar as CalendarIcon,
   List,
   Grid3X3,
   LayoutGrid,
@@ -121,20 +120,16 @@ const BILLING_TYPE_OPTIONS = [
   { value: 'ONE_TIME_FLAT', label: 'One-Time Flat Surcharge' }
 ];
 
-// Booking Channels for Channel Selector
+// Booking Channels for Channel Selector (Strictly Walk-In & OTA Channels)
 const BOOKING_CHANNELS = [
-  { id: 'Walk-In', label: 'Walk-In (Manual Entry)', icon: '🚶', badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
-  { id: 'OYO Rooms', label: 'OYO Rooms', icon: '🔴', badgeBg: 'bg-red-50 text-red-800 border-red-300' },
-  { id: 'MakeMyTrip', label: 'MakeMyTrip', icon: '🟠', badgeBg: 'bg-orange-50 text-orange-800 border-orange-300' },
-  { id: 'Booking.com', label: 'Booking.com', icon: '🔵', badgeBg: 'bg-blue-50 text-blue-800 border-blue-300' },
-  { id: 'Agoda', label: 'Agoda', icon: '🟡', badgeBg: 'bg-amber-50 text-amber-800 border-amber-300' },
-  { id: 'Corporate Account', label: 'Corporate Account', icon: '🏢', badgeBg: 'bg-purple-50 text-purple-800 border-purple-300' }
+  { id: 'Walk-In', label: 'Walk-In', icon: '🚶', badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
+  { id: 'OTA Channels', label: 'OTA Channels', icon: '🌐', badgeBg: 'bg-blue-50 text-blue-800 border-blue-300' }
 ];
 
 // Mock Incoming OTA Queue for Instant Auto-Fill
 const MOCK_OTA_ARRIVALS = {
-  'OYO Rooms': {
-    voucher: 'OYO-98214',
+  'OTA Channels': {
+    voucher: 'OTA-78921',
     name: 'Rajeev Singhania',
     phone: '+91 98112 44321',
     email: 'rajeev.singhania@gmail.com',
@@ -145,73 +140,9 @@ const MOCK_OTA_ARRIVALS = {
     nights: 2,
     paymentStatus: 'Full Advance Received',
     paymentMode: 'UPI / QR',
-    paidLabel: 'Prepaid (OYO Collect)',
+    paidLabel: 'Prepaid Online (Channel Manager)',
     amount: 6400,
     specialRequests: 'Quiet room on upper floor preferred'
-  },
-  'MakeMyTrip': {
-    voucher: 'MMT-66512',
-    name: 'Kunal Kapoor',
-    phone: '+91 98220 11984',
-    email: 'kunal.kapoor@outlook.com',
-    idProofType: 'Driving License',
-    idNumber: 'DL-0420180029',
-    adults: '2 Adults',
-    children: '0 Children',
-    nights: 1,
-    paymentStatus: 'Pay at Checkout / Direct Bill',
-    paymentMode: 'Cash',
-    paidLabel: 'Hotel Collect',
-    amount: 3200,
-    specialRequests: 'Late arrival estimated 8:30 PM'
-  },
-  'Booking.com': {
-    voucher: 'BKC-33419',
-    name: 'David Miller',
-    phone: '+44 7911 123456',
-    email: 'david.miller@ukmail.co.uk',
-    idProofType: 'Passport',
-    idNumber: 'GB9821045A',
-    adults: '2 Adults',
-    children: '1 Child',
-    nights: 3,
-    paymentStatus: 'Full Advance Received',
-    paymentMode: 'Card EDC',
-    paidLabel: 'Card Pre-Authorized (Booking.com)',
-    amount: 9600,
-    specialRequests: 'Twin beds requested'
-  },
-  'Agoda': {
-    voucher: 'AGD-71204',
-    name: 'Aarav Mehta',
-    phone: '+91 97110 56214',
-    email: 'aarav.mehta@yahoo.com',
-    idProofType: 'Aadhaar Card',
-    idNumber: '9921 4451 0923',
-    adults: '1 Adult',
-    children: '0 Children',
-    nights: 2,
-    paymentStatus: 'Full Advance Received',
-    paymentMode: 'Card EDC',
-    paidLabel: 'Prepaid (Agoda Virtual Card)',
-    amount: 6400,
-    specialRequests: 'Non-smoking room'
-  },
-  'Corporate Account': {
-    voucher: 'CORP-TCS-091',
-    name: 'Vikramaditya Roy',
-    phone: '+91 98231 44510',
-    email: 'v.roy@tcs.com',
-    idProofType: 'PAN Card',
-    idNumber: 'ABCDE1234F',
-    adults: '1 Adult',
-    children: '0 Children',
-    nights: 2,
-    paymentStatus: 'Pay at Checkout / Direct Bill',
-    paymentMode: 'Cash',
-    paidLabel: 'Corporate Bill to Company (TCS)',
-    amount: 6400,
-    specialRequests: 'Airport transfer cab required'
   }
 };
 
@@ -427,7 +358,7 @@ export const RoomRackModule = () => {
   const [selectedType, setSelectedType] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('RACK'); // 'RACK' | 'LIST' | 'CALENDAR'
+  const [viewMode, setViewMode] = useState('RACK'); // 'RACK' | 'LIST'
 
   // Accordion Floors Collapse/Expand state
   const [collapsedFloors, setCollapsedFloors] = useState({});
@@ -548,7 +479,7 @@ export const RoomRackModule = () => {
       setIsAutoFetched(false);
     } else {
       // Mode B: Incoming OTA Reservation Queue Auto-Fill
-      const otaData = MOCK_OTA_ARRIVALS[channelId];
+      const otaData = MOCK_OTA_ARRIVALS[channelId] || MOCK_OTA_ARRIVALS['OTA Channels'];
       if (otaData) {
         const outDate = new Date(Date.now() + (otaData.nights || 1) * 86400000).toISOString().split('T')[0];
         setInstantForm((prev) => ({
@@ -704,8 +635,8 @@ export const RoomRackModule = () => {
     return groups;
   }, [filteredRooms]);
 
-  // Status Counts (Live Dynamic)
-  const statusCounts = useMemo(() => {
+  // Status Counts & Room Statistics (Live Dynamic)
+  const roomStats = useMemo(() => {
     const counts = {
       Available: 0,
       Occupied: 0,
@@ -724,6 +655,7 @@ export const RoomRackModule = () => {
       total: rooms.length
     };
   }, [rooms]);
+  const statusCounts = roomStats;
 
   // Toggle Accordion floor
   const toggleFloor = (floorName) => {
@@ -1181,80 +1113,104 @@ export const RoomRackModule = () => {
       {/* =========================================================================
        * 1. 2-TIER EXECUTIVE CONTROL RIBBON (Well-Padded, Complete Visibility)
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs select-none shrink-0 overflow-visible">
-        {/* Tier 1: Page Identity & Primary Action Buttons */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 overflow-visible">
-          {/* Left: Module Title & Badges */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
-              <LayoutGrid className="w-5 h-5"/>
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs mb-3 select-none shrink-0">
+        {/* ROW 1: Title (Left) + Total Status Capsule + Executive Action Buttons (Right) */}
+        <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-100">
+          {/* Left: Module Title & Pulse */}
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
+              <LayoutGrid className="w-4 h-4"/>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-slate-900 tracking-tight">Front Desk — Room Rack</h1>
-                <span className="text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <h1 className="text-sm font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                  Front Desk — Room Rack
+                </h1>
+                <span className="text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap leading-none">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   LIVE MATRIX
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-medium mt-0.5">
+              <p className="text-[11px] text-slate-400 font-medium whitespace-nowrap leading-none mt-1">
                 Real-time interactive room matrix and desk allocation
               </p>
             </div>
           </div>
 
-          {/* Right: Operational Actions (Clean 2-Button Strip) */}
-          <div className="flex items-center gap-2 select-none">
-            {/* Primary 1: New Booking (F2) */}
+          {/* Right: Status Metric Capsule + Executive Corporate Buttons */}
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Live Status Summary Pill (Shifted Up to Row 1) */}
+            <div className="hidden lg:flex items-center gap-2 bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl text-xs select-none shadow-2xs">
+              <span className="text-slate-500 font-medium">Total: <strong className="text-slate-900">{roomStats?.total || 60}</strong></span>
+              <span className="text-slate-300">|</span>
+              <span className="flex items-center gap-1 font-semibold text-emerald-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"/> Avail: {roomStats?.counts?.Available ?? 41}
+              </span>
+              <span className="text-slate-300">|</span>
+              <span className="flex items-center gap-1 font-semibold text-rose-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500"/> Occ: {roomStats?.counts?.Occupied ?? 8}
+              </span>
+              <span className="text-slate-300">|</span>
+              <span className="flex items-center gap-1 font-semibold text-amber-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500"/> Res: {roomStats?.counts?.Reserved ?? 8}
+              </span>
+              <span className="text-slate-300">|</span>
+              <span className="flex items-center gap-1 font-semibold text-yellow-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-yellow-500"/> Dirty: {roomStats?.counts?.Dirty ?? 1}
+              </span>
+              <span className="text-slate-300">|</span>
+              <span className="flex items-center gap-1 font-semibold text-sky-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-sky-500"/> Maint: {roomStats?.counts?.Maintenance ?? 1}
+              </span>
+            </div>
+
+            {/* Redesigned Executive Primary Buttons */}
             <button
               type="button"
               onClick={() => navigate('/new-reservation')}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+              className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-xs border border-blue-500 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5"/>
               <span>New Booking</span>
-              <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
+              <kbd className="bg-blue-700/80 border border-blue-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
                 F2
               </kbd>
             </button>
 
-            {/* Primary 2: Check-In (F4) */}
             <button
               type="button"
               onClick={handleQuickCheckIn}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+              className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-xs border border-emerald-500 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5"/>
               <span>Check-In</span>
-              <kbd className="bg-white/20 border border-white/30 text-[10px] font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
+              <kbd className="bg-emerald-700/80 border border-emerald-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">
                 F4
               </kbd>
             </button>
           </div>
         </div>
 
-        {/* Tier 2: Search, Filters & View Selectors */}
-        <div className="flex items-center justify-between pt-3 gap-3 overflow-visible">
+        {/* ROW 2: Filters (Left) + View Switcher (Right) - Uncrowded & Balanced */}
+        <div className="flex items-center justify-between pt-2.5 gap-4">
           {/* Left: Search Bar & Filters */}
-          <div className="flex items-center gap-2.5 flex-1 max-w-3xl overflow-visible">
-            {/* Search Input */}
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"/>
+          <div className="flex items-center gap-2.5 flex-1 max-w-3xl">
+            <div className="relative w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"/>
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search room no, or guest name... (F5)"
-                className="w-full bg-slate-50/80 border border-slate-200 rounded-xl pl-9 pr-8 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                placeholder="Search room no, guest... (F5)"
+                className="w-full bg-slate-50 border border-slate-200/90 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
               />
-              <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400 bg-white border border-slate-200 px-1 rounded shadow-2xs">
+              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400 bg-white border border-slate-200 px-1 rounded">
                 F5
               </kbd>
             </div>
 
-            {/* Filter Dropdowns (MoliaanSelect) */}
-            <div className="w-36 shrink-0">
+            <div className="w-36">
               <MoliaanSelect
                 value={selectedFloor}
                 onChange={(val) => setSelectedFloor(val)}
@@ -1269,7 +1225,7 @@ export const RoomRackModule = () => {
               />
             </div>
 
-            <div className="w-36 shrink-0">
+            <div className="w-36">
               <MoliaanSelect
                 value={selectedType}
                 onChange={(val) => setSelectedType(val)}
@@ -1285,7 +1241,7 @@ export const RoomRackModule = () => {
               />
             </div>
 
-            <div className="w-36 shrink-0">
+            <div className="w-36">
               <MoliaanSelect
                 value={selectedStatus}
                 onChange={(val) => setSelectedStatus(val)}
@@ -1303,15 +1259,15 @@ export const RoomRackModule = () => {
             </div>
           </div>
 
-          {/* Right: View Mode Segmented Switcher */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 gap-1 select-none shrink-0">
+          {/* Right: View Switcher */}
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('RACK')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === 'RACK'
-                  ? 'bg-blue-600 text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5"/>
@@ -1322,24 +1278,12 @@ export const RoomRackModule = () => {
               onClick={() => setViewMode('LIST')}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 viewMode === 'LIST'
-                  ? 'bg-blue-600 text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <List className="w-3.5 h-3.5"/>
               <span>List View</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('CALENDAR')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'CALENDAR'
-                  ? 'bg-blue-600 text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-            >
-              <CalendarIcon className="w-3.5 h-3.5"/>
-              <span>Calendar</span>
             </button>
           </div>
         </div>
@@ -1945,11 +1889,11 @@ export const RoomRackModule = () => {
                         <span>Channel / Booking Source</span>
                       </span>
                       <span className="text-[10px] text-slate-400 font-normal">
-                        Select an OTA to auto-populate incoming booking
+                        Select Walk-In or OTA Channels
                       </span>
                     </label>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 gap-2.5">
                       {BOOKING_CHANNELS.map((ch) => {
                         const isSelected = instantForm.source === ch.id;
                         return (
@@ -1957,14 +1901,17 @@ export const RoomRackModule = () => {
                             key={ch.id}
                             type="button"
                             onClick={() => handleChannelSelect(ch.id)}
-                            className={`px-2.5 py-2 rounded-xl text-xs font-bold border transition-all text-left flex items-center gap-1.5 cursor-pointer ${
+                            className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-all text-left flex items-center justify-between cursor-pointer ${
                               isSelected
                                 ? `${ch.badgeBg} ring-2 ring-blue-500 ring-offset-1 shadow-2xs`
                                 : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                             }`}
                           >
-                            <span>{ch.icon}</span>
-                            <span className="truncate">{ch.label}</span>
+                            <span className="flex items-center gap-2">
+                              <span>{ch.icon}</span>
+                              <span className="truncate">{ch.label}</span>
+                            </span>
+                            {isSelected && <Check className="w-4 h-4 text-emerald-600" />}
                           </button>
                         );
                       })}

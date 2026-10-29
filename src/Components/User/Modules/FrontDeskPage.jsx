@@ -596,7 +596,9 @@ const INITIAL_DEPARTURES = [
 // Unified High-Contrast Focus Ring Token
 const FOCUS_TOKEN = 'ring-2 ring-blue-500 ring-offset-1 border-blue-500 outline-none transition-all';
 
-export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}) => {
+export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded = false, onClose = null, ...props } = {}) => {
+  const isEmbeddedMode = Boolean(isEmbedded || props.isEmbedded);
+  const isModalMode = Boolean(!isEmbeddedMode && (isModal || isModalView || props.isModal || props.isModalView));
   const navigate = useNavigate();
   const { notify, checkInGuest, checkOutGuest, roomSwap, rooms, roomFolioCharges = [] } = useHotelContext();
 
@@ -1141,8 +1143,8 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
         return;
       }
 
-      // Quick Tab Switch via Ctrl + 1/2/3/4
-      if (e.ctrlKey && !e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+      // Quick Tab Switch via Alt + 1/2/3/4 or Ctrl + 1/2/3/4
+      if ((e.altKey || e.ctrlKey) && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         const tabKeys = ['arrivals', 'inhouse', 'departures', 'unassigned'];
         const tabIdx = Number(e.key) - 1;
@@ -1308,53 +1310,59 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
     <div
       ref={containerRef}
       className={`${
-        isModal ? 'h-full w-full' : '-m-5 h-[calc(100vh-4rem)]'
-      } overflow-hidden flex flex-col justify-between bg-[#f8fafc] p-3 gap-2 font-sans select-none`}
+        isEmbeddedMode
+          ? 'h-full w-full bg-transparent p-0 gap-2'
+          : isModalMode
+          ? 'h-full w-full bg-[#f8fafc] p-3 gap-2'
+          : '-m-5 h-[calc(100vh-4rem)] bg-[#f8fafc] p-3 gap-2'
+      } overflow-hidden flex flex-col justify-between font-sans select-none`}
     >
       {/* =========================================================================
        * 1. OPERATIONAL CONTROL HEADER & CLEAN SUMMARY (LEVEL 1)
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
-        {/* Left: Title & Shift Metrics */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs shrink-0">
-            <Building2 className="w-4 h-4 stroke-[2.3]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold text-slate-900 tracking-tight leading-none">
-                Guest Arrivals &amp; Bookings
-              </h1>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Desk
-              </span>
+      {!isEmbeddedMode && (
+        <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+          {/* Left: Title & Shift Metrics */}
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs shrink-0">
+              <Building2 className="w-4 h-4 stroke-[2.3]" />
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1 font-medium">
-              <span>Daily in-house guests and arrivals roster</span>
-              <span className="text-slate-300">•</span>
-              <span>In-House: <strong className="text-slate-800 font-mono">42/60</strong> (70%)</span>
-              <span className="text-slate-300">•</span>
-              <span>Shift Cash: <strong className="text-slate-800 font-mono">₹ 84,500</strong></span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold text-slate-900 tracking-tight leading-none">
+                  Guest Arrivals &amp; Bookings
+                </h1>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Desk
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1 font-medium">
+                <span>Daily in-house guests and arrivals roster</span>
+                <span className="text-slate-300">•</span>
+                <span>In-House: <strong className="text-slate-800 font-mono">42/60</strong> (70%)</span>
+                <span className="text-slate-300">•</span>
+                <span>Shift Cash: <strong className="text-slate-800 font-mono">₹ 84,500</strong></span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Right: Close button when rendered inside modal */}
-        {isModal && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-            <span>Close</span>
-            <kbd className="bg-white border border-slate-300 text-[10px] font-bold text-slate-600 px-1.5 py-0.2 rounded shadow-2xs">
-              Esc
-            </kbd>
-          </button>
-        )}
-      </div>
+          {/* Right: Close button when rendered inside modal */}
+          {isModalMode && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>Close</span>
+              <kbd className="bg-white border border-slate-300 text-[10px] font-bold text-slate-600 px-1.5 py-0.2 rounded shadow-2xs">
+                Esc
+              </kbd>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* =========================================================================
        * 2. QUEUE TABS & FAST SEARCH (LEVEL 2)
@@ -1446,7 +1454,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
        * 3. MAIN OPERATIONAL TABLE (LEVEL 3)
        * ========================================================================= */}
       <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
-        <div className="overflow-y-auto flex-1 min-h-0">
+        <div className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 w-full">
           {/* -------------------------------------------------------------------
            * TAB A: EXPECTED ARRIVALS QUEUE
            * ------------------------------------------------------------------- */}
@@ -1454,13 +1462,13 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
             <table className="w-full table-fixed border-collapse text-left text-xs">
               <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
                 <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
+                  <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
                   <th className="w-[18%] py-2.5 px-3 whitespace-nowrap">GUEST NAME &amp; PHONE</th>
-                  <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECK-IN DATE &amp; TIME</th>
-                  <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECKOUT DATE</th>
-                  <th className="w-[14%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
-                  <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
-                  <th className="w-[18%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
+                  <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECK-IN</th>
+                  <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECKOUT</th>
+                  <th className="w-[15%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
+                  <th className="w-[10%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
+                  <th className="w-[22%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1587,7 +1595,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                                     handleInstantCheckIn(row);
                                   }
                                 }}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer"
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2.5 py-1 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
                               >
                                 <LogIn className="w-3.5 h-3.5 shrink-0" />
                                 <span>Check-In</span>
@@ -1599,7 +1607,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                                   e.stopPropagation();
                                   handleOpenAssignModal(row);
                                 }}
-                                className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer"
+                                className="bg-amber-500 hover:bg-amber-600 text-white font-bold px-2.5 py-1 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
                               >
                                 <Key className="w-3.5 h-3.5 shrink-0" />
                                 <span>Assign Room</span>
@@ -1613,7 +1621,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                                 setActiveModalItem(row);
                                 setShowPostChargeModal(true);
                               }}
-                              className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                               title="Add Food Bill"
                             >
                               <UtensilsCrossed className="w-3 h-3 text-slate-500" />
@@ -1627,7 +1635,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                                 window.print();
                                 notify(`Printing Reservation Voucher for ${row.guestName}`, 'info');
                               }}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                              className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
                               title="Print Bill"
                             >
                               <Printer className="w-3.5 h-3.5" />
@@ -1652,13 +1660,13 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
+                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
                 <th className="w-[18%] py-2.5 px-3 whitespace-nowrap">GUEST NAME &amp; PHONE</th>
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECK-IN DATE &amp; TIME</th>
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECKOUT DATE</th>
-                <th className="w-[14%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
-                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
-                <th className="w-[18%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
+                <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECK-IN</th>
+                <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECKOUT</th>
+                <th className="w-[15%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
+                <th className="w-[10%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
+                <th className="w-[22%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1774,10 +1782,11 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               setActiveModalItem(row);
                               setShowPostChargeModal(true);
                             }}
-                            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold px-2 py-1 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Add Food Bill"
                           >
                             <UtensilsCrossed className="w-3 h-3 text-blue-600" />
-                            <span>Add Food Bill</span>
+                            <span>+ Food</span>
                           </button>
 
                           <button
@@ -1787,10 +1796,11 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               setActiveModalItem(row);
                               setShowRoomSwapModal(true);
                             }}
-                            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold px-2 py-1 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Shift Room"
                           >
                             <ArrowRightLeft className="w-3 h-3 text-purple-600" />
-                            <span>Change Room</span>
+                            <span>Shift Room</span>
                           </button>
 
                           <button
@@ -1800,7 +1810,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               window.print();
                               notify(`Printing Room Bill for ${row.guestName}`, 'info');
                             }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
                             title="Print Bill"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -1822,13 +1832,13 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
+                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
                 <th className="w-[18%] py-2.5 px-3 whitespace-nowrap">GUEST NAME &amp; PHONE</th>
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECK-IN DATE &amp; TIME</th>
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECKOUT DATE</th>
-                <th className="w-[14%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
-                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
-                <th className="w-[18%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
+                <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECK-IN</th>
+                <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECKOUT</th>
+                <th className="w-[15%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
+                <th className="w-[10%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
+                <th className="w-[22%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1930,7 +1940,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               e.stopPropagation();
                               handleExpressCheckout(row);
                             }}
-                            className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer"
+                            className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
                           >
                             <LogOut className="w-3.5 h-3.5 shrink-0" />
                             <span>Check-Out</span>
@@ -1943,7 +1953,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               setActiveModalItem(row);
                               setShowPostChargeModal(true);
                             }}
-                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                             title="Add Food Bill"
                           >
                             <UtensilsCrossed className="w-3 h-3 text-slate-500" />
@@ -1957,7 +1967,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               window.print();
                               notify(`Printing Final Folio Bill for ${row.guestName}`, 'info');
                             }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
                             title="Print Bill"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -1979,13 +1989,13 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
+                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
                 <th className="w-[18%] py-2.5 px-3 whitespace-nowrap">GUEST NAME &amp; PHONE</th>
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECK-IN DATE &amp; TIME</th>
-                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECKOUT DATE</th>
-                <th className="w-[14%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
-                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
-                <th className="w-[18%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
+                <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECK-IN</th>
+                <th className="w-[12%] py-2.5 px-3 whitespace-nowrap">CHECKOUT</th>
+                <th className="w-[15%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
+                <th className="w-[10%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
+                <th className="w-[22%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -2077,10 +2087,10 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               e.stopPropagation();
                               handleOpenAssignModal(row);
                             }}
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer"
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
                           >
                             <Key className="w-3.5 h-3.5 shrink-0" />
-                            <span>Assign Room &amp; In</span>
+                            <span>Assign Room</span>
                           </button>
 
                           <button
@@ -2090,7 +2100,7 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
                               window.print();
                               notify(`Printing Booking Voucher for ${row.guestName}`, 'info');
                             }}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer shrink-0"
                             title="Print Bill"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -2110,28 +2120,30 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
       {/* =========================================================================
        * 4. BOTTOM KEYBOARD SHORTCUTS & STATUS STRIP
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2 text-[11px] text-slate-500 flex items-center justify-between shrink-0 shadow-2xs font-medium">
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">↑↓</kbd> Navigate Rows
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">Alt+1..4</kbd> Switch Tabs
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">F5</kbd> Search
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">Enter</kbd> Primary Action
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">Ctrl+P</kbd> Print Bill
-          </span>
+      {!isEmbeddedMode && (
+        <div className="bg-white border border-slate-200/90 rounded-xl px-4 py-2 text-[11px] text-slate-500 flex items-center justify-between shrink-0 shadow-2xs font-medium">
+          <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">↑↓</kbd> Navigate Rows
+            </span>
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">Alt+1..4</kbd> Switch Tabs
+            </span>
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">F5</kbd> Search
+            </span>
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">Enter</kbd> Primary Action
+            </span>
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] text-slate-700 font-bold">Ctrl+P</kbd> Print Bill
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-slate-400 font-mono text-[10px]">
+            <span>Selected: <strong className="text-slate-700 font-bold">{selectedGuestItem ? `${selectedGuestItem.guestName} (${selectedGuestItem.roomNumber ? 'Room ' + selectedGuestItem.roomNumber : selectedGuestItem.roomAssigned ? 'Room ' + selectedGuestItem.roomAssigned : selectedGuestItem.id})` : 'None'}</strong></span>
+          </div>
         </div>
-        <div className="flex items-center gap-2 text-slate-400 font-mono text-[10px]">
-          <span>Selected: <strong className="text-slate-700 font-bold">{selectedGuestItem ? `${selectedGuestItem.guestName} (${selectedGuestItem.roomNumber ? 'Room ' + selectedGuestItem.roomNumber : selectedGuestItem.roomAssigned ? 'Room ' + selectedGuestItem.roomAssigned : selectedGuestItem.id})` : 'None'}</strong></span>
-        </div>
-      </div>
+      )}
 
       {/* =========================================================================
        * 6. BUILT-IN OPERATIONAL MODALS (ACCESSIBLE VIA HOTKEYS)

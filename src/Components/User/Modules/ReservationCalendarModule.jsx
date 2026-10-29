@@ -41,7 +41,8 @@ import {
   Command,
   CalendarRange,
   UserPlus,
-  UserCheck
+  UserCheck,
+  ShieldAlert
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
@@ -920,7 +921,7 @@ const LEVEL_2_GRID = 2;
 
 const LEVEL_NAMES = ['Level 0: Actions', 'Level 1: Filters', 'Level 2: Grid Rows'];
 
-const TOP_ACTION_KEYS = ['new-booking', 'corporate-booking', 'walkin', 'group-booking', 'more-actions'];
+const TOP_ACTION_KEYS = ['new-booking', 'more-actions'];
 const FILTER_KEYS = ['date-range', 'view-by', 'floor', 'type', 'status', 'search'];
 
 // High-Visibility Active Cursor Focus Class
@@ -951,7 +952,13 @@ export default function ReservationCalendarModule() {
   const [filterIdx, setFilterIdx] = useState(0);
   const [roomRowIdx, setRoomRowIdx] = useState(0); // Default: Room 101 (index 0)
   const [roomBookingIdx, setRoomBookingIdx] = useState(0);
-  const [viewMode, setViewMode] = useState('TAPE'); // 'TAPE' | 'LIST'
+  const [viewMode, setViewMode] = useState('TAPE'); // 'TAPE' | 'LIST' | 'ARRIVALS'
+  const activeView = viewMode === 'TAPE' ? 'TAPE_CHART' : viewMode === 'LIST' ? 'LIST_VIEW' : viewMode;
+  const setActiveView = (v) => {
+    if (v === 'TAPE_CHART') setViewMode('TAPE');
+    else if (v === 'LIST_VIEW') setViewMode('LIST');
+    else setViewMode(v);
+  };
 
   // Core Persistent Reservations State
   const [reservationsData, setReservationsData] = useState(() => {
@@ -999,7 +1006,6 @@ export default function ReservationCalendarModule() {
   const [showRoomSwapModal, setShowRoomSwapModal] = useState(false);
   const [showLegendModal, setShowLegendModal] = useState(false);
   const [showNightAuditModal, setShowNightAuditModal] = useState(false);
-  const [showArrivalsModal, setShowArrivalsModal] = useState(false);
   const [actionNotice, setActionNotice] = useState(null);
 
   // Forms State
@@ -1067,7 +1073,7 @@ export default function ReservationCalendarModule() {
     showNightAuditModal;
 
   // Spatial Navigation Hook for DOM-driven Arrow Key navigation
-  useSpatialNavigation(containerRef, !isAnyModalOpen);
+  useSpatialNavigation(containerRef, !isAnyModalOpen && viewMode !== 'ARRIVALS');
 
   // Close more-actions dropdown on outside click
   useEffect(() => {
@@ -1313,6 +1319,10 @@ export default function ReservationCalendarModule() {
 
   const handleGroupBooking = useCallback(() => {
     setShowGroupModal(true);
+  }, []);
+
+  const handleBlockMaintenance = useCallback(() => {
+    setShowBlockRoomModal(true);
   }, []);
 
   const handleFocusSearch = useCallback(() => {
@@ -1704,14 +1714,14 @@ export default function ReservationCalendarModule() {
         setShowNightAuditModal(true);
         return;
       }
+      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+        e.preventDefault();
+        setViewMode((prev) => (prev === 'ARRIVALS' ? 'TAPE' : 'ARRIVALS'));
+        return;
+      }
 
       // Close open modals / dropdowns on Escape
       if (e.key === 'Escape') {
-        if (showArrivalsModal) {
-          setShowArrivalsModal(false);
-          e.preventDefault();
-          return;
-        }
         if (detailsModalOpen) {
           setDetailsModalOpen(false);
           e.preventDefault();
@@ -1767,6 +1777,7 @@ export default function ReservationCalendarModule() {
 
       // 2. Tab Navigation between Linear Levels
       if (e.key === 'Tab') {
+        if (viewMode === 'ARRIVALS') return;
         if (!isInput) {
           e.preventDefault();
           if (e.shiftKey) {
@@ -1780,6 +1791,7 @@ export default function ReservationCalendarModule() {
 
       // 3. Arrow Keys 2D Spatial Steering
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        if (viewMode === 'ARRIVALS') return;
         if (isInput && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           return; // Allow text editing inside search
         }
@@ -1831,6 +1843,7 @@ export default function ReservationCalendarModule() {
 
       // 4. Enter Key Execution
       if (e.key === 'Enter') {
+        if (viewMode === 'ARRIVALS') return;
         if (!isInput) {
           e.preventDefault();
           if (currentLevel === LEVEL_0_ACTIONS) {
@@ -1856,6 +1869,7 @@ export default function ReservationCalendarModule() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    viewMode,
     currentLevel,
     topActionIdx,
     filterIdx,
@@ -1921,273 +1935,191 @@ export default function ReservationCalendarModule() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-slate-900 tracking-tight">Reservation Calendar</h1>
+                <h1 className="text-sm font-bold text-slate-900 tracking-tight">Bookings</h1>
                 <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.2 rounded-full">
-                  TAPE CHART MATRIX
+                  BOOKINGS WORKSTATION
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Right: Operational Actions (Primary CTAs) */}
-          <div className="flex items-center gap-2 overflow-visible">
-            <button
-              type="button"
-              data-nav-id="top-action-new-booking"
-              tabIndex={0}
-              onClick={handleNewBooking}
-              className={`bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${getFocusRing(
-                LEVEL_0_ACTIONS,
-                'new-booking'
-              )}`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Booking</span>
-              <kbd className="bg-white/20 text-[10px] text-white px-1 rounded">F2</kbd>
-              {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
-            </button>
-
-            <button
-              type="button"
-              data-nav-id="top-action-corporate-booking"
-              tabIndex={0}
-              onClick={handleCorporateBooking}
-              className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${getFocusRing(
-                LEVEL_0_ACTIONS,
-                'corporate-booking'
-              )}`}
-            >
-              <Building2 className="w-3.5 h-3.5 text-slate-500" />
-              <span>Corporate</span>
-              <kbd className="text-[10px] text-slate-400">Alt+C</kbd>
-              {isItemFocused(LEVEL_0_ACTIONS, 'corporate-booking') && <FocusBadge />}
-            </button>
-
-            <button
-              type="button"
-              data-nav-id="top-action-walkin"
-              tabIndex={0}
-              onClick={handleWalkIn}
-              className={`bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${getFocusRing(
-                LEVEL_0_ACTIONS,
-                'walkin'
-              )}`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Walk-In</span>
-              <kbd className="bg-white/20 text-[10px] text-white px-1 rounded">F4</kbd>
-              {isItemFocused(LEVEL_0_ACTIONS, 'walkin') && <FocusBadge />}
-            </button>
-
-            <button
-              type="button"
-              data-nav-id="top-action-group-booking"
-              tabIndex={0}
-              onClick={handleGroupBooking}
-              className={`bg-amber-500 hover:bg-amber-600 text-white font-bold py-1.5 px-3 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${getFocusRing(
-                LEVEL_0_ACTIONS,
-                'group-booking'
-              )}`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Group</span>
-              <kbd className="bg-white/20 text-[10px] text-white px-1 rounded">F6</kbd>
-              {isItemFocused(LEVEL_0_ACTIONS, 'group-booking') && <FocusBadge />}
-            </button>
-
-            <div ref={moreActionsRef} className="relative overflow-visible">
-              <button
-                type="button"
-                data-nav-id="top-action-more-actions"
-                tabIndex={0}
-                onClick={() => setShowMoreActions((p) => !p)}
-                className={`bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold py-1.5 px-2.5 rounded-xl text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer ${getFocusRing(
-                  LEVEL_0_ACTIONS,
-                  'more-actions'
-                )}`}
-              >
-                <span>More</span>
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showMoreActions ? 'rotate-180' : ''}`} />
-                {isItemFocused(LEVEL_0_ACTIONS, 'more-actions') && <FocusBadge label="OPEN ▾" />}
-              </button>
-
-              {showMoreActions && (
-                <div className="absolute right-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 text-xs animate-in fade-in slide-in-from-top-1 duration-150 divide-y divide-slate-100">
-                  <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Room & Maintenance Actions
-                  </div>
-                  <div className="py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        setShowBlockRoomModal(true);
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Ban className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Block Room for Maintenance</span>
-                      </div>
-                      <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
-                        Alt+B
-                      </kbd>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        setShowRoomSwapModal(true);
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Room Swap / Transfer</span>
-                      </div>
-                      <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
-                        F7
-                      </kbd>
-                    </button>
-                  </div>
-
-                  <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Reports & Audits
-                  </div>
-                  <div className="py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        handlePrintMatrix();
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Printer className="w-3.5 h-3.5 text-slate-600" />
-                        <span>Print Tape Chart Matrix</span>
-                      </div>
-                      <kbd className="bg-slate-100 border border-slate-200 text-[10px] px-1 py-0.2 rounded font-mono text-slate-500">
-                        Ctrl+P
-                      </kbd>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        handleExportCSV();
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Download className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Export Calendar (CSV)</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400">Excel / Sheets</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        setShowLegendModal(true);
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Layers className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Tape Chart Legend & Guide</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400">7 States</span>
-                    </button>
-                  </div>
-
-                  <div className="py-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        setShowNightAuditModal(true);
-                      }}
-                      className="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center justify-between text-amber-900 font-semibold cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Moon className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Run Night Audit</span>
-                      </div>
-                      <kbd className="bg-amber-100 border border-amber-300 text-[10px] px-1 py-0.2 rounded font-mono text-amber-800">
-                        F12
-                      </kbd>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Row: Filters (Left) + Balanced Quick Overview & Navigation (Right) */}
-        <div className="flex items-center justify-between pt-2.5 gap-3 overflow-visible">
-          {/* Left Zone: Search, View Mode & Filters */}
-          <div className="flex items-center gap-2 flex-wrap overflow-visible">
-            {/* Search Input */}
-            <div className="relative w-48">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          {/* Right: Operational Actions (Clean Executive Hero Action Strip) */}
+          <div className="flex items-center gap-2.5 select-none shrink-0 overflow-visible">
+            {/* Global Search Input beside New Booking */}
+            <div className="relative w-56 shrink-0 flex items-center">
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search guest / room... (F5)"
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-7 py-1 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
+                className="w-full h-9 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all shadow-2xs"
               />
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400">F5</kbd>
+              <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+              <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400 bg-slate-200/60 px-1 py-0.2 rounded border border-slate-300/50 pointer-events-none z-10">
+                F5
+              </kbd>
             </div>
 
-            {/* View Mode Switcher */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setViewMode('TAPE')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
-                  viewMode === 'TAPE'
-                    ? 'bg-white text-blue-600 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <CalendarRange className="w-3 h-3" />
-                <span>Tape Chart</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('LIST')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
-                  viewMode === 'LIST'
-                    ? 'bg-white text-blue-600 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <List className="w-3 h-3" />
-                <span>List View</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowArrivalsModal(true)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  showArrivalsModal
-                    ? 'bg-white text-blue-600 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Arrivals &amp; In-House Guests</span>
-              </button>
-            </div>
+            {/* Single Primary CTA */}
+            <button
+              type="button"
+              data-nav-id="top-action-new-booking"
+              tabIndex={0}
+              onClick={() => handleNewBooking()}
+              className={`h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap ${getFocusRing(
+                LEVEL_0_ACTIONS,
+                'new-booking'
+              )}`}
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Booking</span>
+              <kbd className="bg-blue-700/80 border border-blue-400/50 text-[10px] font-mono text-white px-1.5 py-0.2 rounded shadow-2xs">
+                F2
+              </kbd>
+              {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
+            </button>
 
+            {/* Consolidated More Actions Dropdown */}
+            <div ref={moreActionsRef} className="relative overflow-visible">
+              <button
+                type="button"
+                data-nav-id="top-action-more-actions"
+                tabIndex={0}
+                onClick={() => setShowMoreActions((prev) => !prev)}
+                className={`h-9 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap ${getFocusRing(
+                  LEVEL_0_ACTIONS,
+                  'more-actions'
+                )}`}
+              >
+                <span>More Actions</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                    showMoreActions ? 'rotate-180' : ''
+                  }`}
+                />
+                {isItemFocused(LEVEL_0_ACTIONS, 'more-actions') && <FocusBadge label="OPEN ▾" />}
+              </button>
+
+              {showMoreActions && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowMoreActions(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in duration-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        handleWalkIn();
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer font-medium"
+                    >
+                      <span className="flex items-center gap-2">
+                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" /> Walk-In Guest
+                      </span>
+                      <kbd className="text-[10px] text-slate-400 font-mono">F4</kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        handleCorporateBooking();
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer font-medium"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Building2 className="w-3.5 h-3.5 text-blue-600" /> Corporate Booking
+                      </span>
+                      <kbd className="text-[10px] text-slate-400 font-mono">Alt+C</kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        handleGroupBooking();
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer font-medium"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Users className="w-3.5 h-3.5 text-amber-600" /> Group Booking
+                      </span>
+                      <kbd className="text-[10px] text-slate-400 font-mono">F6</kbd>
+                    </button>
+
+                    <div className="my-1 border-t border-slate-100" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreActions(false);
+                        handleBlockMaintenance();
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer font-medium"
+                    >
+                      <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Block Room (Maintenance)</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: Unified Filter & Navigation Toolbar (Strictly Single Row) */}
+        <div className="flex items-center justify-between gap-3 w-full flex-nowrap shrink-0 py-2 select-none border-b border-slate-100">
+          
+          {/* ZONE 1 (LEFT): View Switcher Pill Strip */}
+          <div className="flex items-center gap-1 p-1 bg-slate-100/80 rounded-xl border border-slate-200/80 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveView('TAPE_CHART')}
+              className={`h-7 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                (viewMode === 'TAPE' || activeView === 'TAPE_CHART')
+                  ? 'bg-white text-blue-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5"/>
+              <span>Tape Chart</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('LIST_VIEW')}
+              className={`h-7 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                (viewMode === 'LIST' || activeView === 'LIST_VIEW')
+                  ? 'bg-white text-blue-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List className="w-3.5 h-3.5"/>
+              <span>List View</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('ARRIVALS')}
+              className={`h-7 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                viewMode === 'ARRIVALS'
+                  ? 'bg-white text-blue-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5"/>
+              <span>Arrivals &amp; Bookings</span>
+              <kbd className="text-[9px] font-mono font-bold bg-slate-200/80 text-slate-600 px-1 py-0.2 rounded shadow-2xs">
+                Alt+O
+              </kbd>
+            </button>
+          </div>
+
+          {/* ZONE 2 (CENTER): Quick MoliaanSelect Filters */}
+          <div className="flex items-center gap-2.5 flex-1 justify-center max-w-xl min-w-0">
             {/* MoliaanSelect Filters */}
-            <div className="w-32">
+            <div className="w-32 shrink-0">
               <MoliaanSelect
                 value={floorFilter}
                 onChange={(val) => setFloorFilter(val)}
@@ -2196,7 +2128,7 @@ export default function ReservationCalendarModule() {
                 className="w-full"
               />
             </div>
-            <div className="w-32">
+            <div className="w-32 shrink-0">
               <MoliaanSelect
                 value={typeFilter}
                 onChange={(val) => setTypeFilter(val)}
@@ -2205,7 +2137,7 @@ export default function ReservationCalendarModule() {
                 className="w-full"
               />
             </div>
-            <div className="w-32">
+            <div className="w-32 shrink-0">
               <MoliaanSelect
                 value={statusFilter}
                 onChange={(val) => setStatusFilter(val)}
@@ -2216,10 +2148,10 @@ export default function ReservationCalendarModule() {
             </div>
           </div>
 
-          {/* Right Zone: Fill White Space with Date Navigator & Capacity Stat */}
-          <div className="flex items-center gap-3">
+          {/* ZONE 3 (RIGHT): Occupancy Capacity Badge & Date Navigator */}
+          <div className="flex items-center gap-2.5 shrink-0">
             {/* Mini Capacity Badge */}
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs whitespace-nowrap">
               <span className="text-slate-500 font-medium">Occupancy:</span>
               <span className="font-bold text-slate-800">
                 {occupancyStats.occupied}/{occupancyStats.total}
@@ -2230,7 +2162,7 @@ export default function ReservationCalendarModule() {
             </div>
 
             {/* Date Range Jump Navigator */}
-            <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5 text-xs">
+            <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5 text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => handleShiftTimeline(-7)}
@@ -2242,7 +2174,7 @@ export default function ReservationCalendarModule() {
               <button
                 type="button"
                 onClick={handleResetToToday}
-                className="px-2 py-0.5 font-bold text-slate-700 hover:text-blue-600 transition-all text-[11px] cursor-pointer"
+                className="px-2 py-0.5 font-bold text-slate-700 hover:text-blue-600 transition-all text-[11px] cursor-pointer whitespace-nowrap"
               >
                 Today
               </button>
@@ -2262,7 +2194,7 @@ export default function ReservationCalendarModule() {
       {/* =========================================================================
        * ACTIVE SELECTED RESERVATION PILL IN HERO DECK (Task 2)
        * ========================================================================= */}
-      {selectedBooking && (
+      {selectedBooking && viewMode !== 'ARRIVALS' && (
         <div className="flex items-center gap-3 bg-blue-50/80 border border-blue-200 px-3 py-1.5 rounded-xl text-xs select-text shrink-0 animate-in fade-in duration-150">
           <span className="font-bold text-blue-900 flex items-center gap-1.5">
             <User className="w-3.5 h-3.5 text-blue-600" />
@@ -2312,14 +2244,14 @@ export default function ReservationCalendarModule() {
       )}
 
       {/* =========================================================================
-       * 3. MAIN WORKSTATION: FULL-WIDTH 14-DAY TAPE CHART OR LIST VIEW
+       * 3. MAIN WORKSTATION: FULL-WIDTH 14-DAY TAPE CHART, LIST VIEW, OR ARRIVALS
        * ========================================================================= */}
       {viewMode === 'TAPE' ? (
         /* Full-Width 14-Day Tape Chart Gantt Matrix */
-        <div className="w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+        <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
           <div
             ref={gridScrollRef}
-            className="h-[calc(100vh-270px)] overflow-x-auto overflow-y-auto min-w-[960px] relative"
+            className="flex-1 overflow-x-auto overflow-y-auto min-w-[960px] relative"
           >
             {/* Grid Header Row (Sticky Top) */}
             <div className="flex bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
@@ -2513,9 +2445,9 @@ export default function ReservationCalendarModule() {
             </div>
           </div>
         </div>
-      ) : (
+      ) : viewMode === 'LIST' ? (
         /* Full-Width Reservations List View Table */
-        <div className="h-[calc(100vh-270px)] w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
+        <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
           <div className="flex-1 overflow-y-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px] z-10 select-none">
@@ -2608,6 +2540,11 @@ export default function ReservationCalendarModule() {
             </table>
           </div>
         </div>
+      ) : (
+        /* In-Place Arrivals & In-House Guest Workstation */
+        <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col">
+          <FrontDeskPage isEmbedded={true} />
+        </div>
       )}
 
       {/* =========================================================================
@@ -2625,47 +2562,91 @@ export default function ReservationCalendarModule() {
           <div className="h-3.5 w-px bg-slate-200 shrink-0 mx-0.5" />
 
           {/* Operational Action Hotkeys */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F2</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">New</span>
-            </span>
+          {viewMode === 'ARRIVALS' ? (
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F2</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">New Booking</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+C</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Corporate</span>
-            </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+1</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Arrivals</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F4</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Walk-In</span>
-            </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+2</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">In-House</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F6</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Group</span>
-            </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+3</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Departures</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+B</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Block</span>
-            </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+4</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Unassigned</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F7</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Swap</span>
-            </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">↑↓</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Navigate Rows</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Ctrl+P</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Print</span>
-            </span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Enter</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Action</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F12</kbd>
-              <span className="text-[11px] font-semibold text-slate-700">Night Audit</span>
-            </span>
-          </div>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+O</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Tape Chart</span>
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F2</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">New</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+C</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Corporate</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F4</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Walk-In</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F6</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Group</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Alt+B</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Block</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F7</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Swap</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">Ctrl+P</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Print</span>
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <kbd className="font-mono font-bold bg-slate-50 text-slate-800 border border-slate-300/80 px-1.5 py-0.5 rounded text-[10px] shadow-2xs">F12</kbd>
+                <span className="text-[11px] font-semibold text-slate-700">Night Audit</span>
+              </span>
+            </div>
+          )}
 
           <div className="h-3.5 w-px bg-slate-200 shrink-0 mx-0.5" />
 
@@ -2710,12 +2691,12 @@ export default function ReservationCalendarModule() {
               Linear Engine:
             </span>
             <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100/70 border border-blue-200 px-1.5 py-0.2 rounded">
-              {LEVEL_NAMES[currentLevel] || 'Grid'}
+              {viewMode === 'ARRIVALS' ? 'Arrivals & Bookings' : LEVEL_NAMES[currentLevel] || 'Grid'}
             </span>
             <span className="text-slate-300 font-mono text-xs">|</span>
             <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>14-Day Tape Matrix</span>
+              <span>{viewMode === 'ARRIVALS' ? 'Arrivals Roster' : '14-Day Tape Matrix'}</span>
             </span>
           </div>
         </div>
@@ -3478,24 +3459,6 @@ export default function ReservationCalendarModule() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: ARRIVALS & IN-HOUSE GUEST LIST */}
-      {showArrivalsModal && (
-        <div
-          onClick={() => setShowArrivalsModal(false)}
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-7xl h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
-          >
-            <FrontDeskPage
-              isModal={true}
-              onClose={() => setShowArrivalsModal(false)}
-            />
           </div>
         </div>
       )}

@@ -833,7 +833,7 @@ export const KitchenKOTModule = () => {
 
   return (
     <div
-      className={`-m-5 h-[calc(100vh-4rem)] flex flex-col justify-between overflow-hidden bg-[#f8fafc] text-slate-800 select-none antialiased ${
+      className={`-m-5 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[#f8fafc] text-slate-800 select-none antialiased ${
         isKitchenDisplayMode ? 'ring-8 ring-slate-900' : ''
       }`}
     >
@@ -850,7 +850,7 @@ export const KitchenKOTModule = () => {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-none">
-                  KOT & Kitchen Display
+                  Kitchen Orders (KOT)
                 </h1>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
@@ -858,7 +858,7 @@ export const KitchenKOTModule = () => {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-0.5 leading-none truncate hidden sm:block">
-                Live order pipeline and kitchen operations
+                Live kitchen pipeline and order status
               </p>
             </div>
           </div>
@@ -1056,14 +1056,14 @@ export const KitchenKOTModule = () => {
        * ========================================================================= */}
       <div className="flex-1 flex overflow-hidden p-3 gap-3 min-h-0">
         {/* Kanban Main Columns Container */}
-        <main className="flex-1 h-full overflow-hidden flex flex-col min-w-0">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 h-full overflow-hidden">
+        <main className="flex-1 h-full min-h-0 overflow-hidden flex flex-col min-w-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 h-full min-h-0 overflow-hidden">
             {/* -------------------------------------------------------------------
              * COLUMN 1: NEW ORDERS
              * ------------------------------------------------------------------- */}
             <div
-              className={`bg-slate-100/60 rounded-2xl p-2.5 border flex flex-col h-full overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 0 ? 'ring-2 ring-rose-500/70 border-rose-300' : 'border-slate-200/70'
+              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
+                activeLaneIdx === 0 ? 'ring-2 ring-rose-500/60 border-rose-300 bg-rose-50/15' : 'bg-slate-100/70 border-slate-200/80'
               }`}
             >
               {/* Executive Column Header Card */}
@@ -1078,7 +1078,7 @@ export const KitchenKOTModule = () => {
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
                 {laneTickets.newOrders.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
                     No orders in this queue
@@ -1100,7 +1100,7 @@ export const KitchenKOTModule = () => {
                         }}
                         className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-md transform scale-[1.01]'
+                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
@@ -1213,46 +1213,52 @@ export const KitchenKOTModule = () => {
                           <span>{ticket.steward}</span>
                         </div>
 
-                        {/* Dish List with Bold Quantities & Veg Badges */}
-                        <div className="space-y-1.5 my-2.5">
+                        {/* Dish List with Bold Quantities & Food Type Badges */}
+                        <div className="space-y-1.5 my-2">
                           {ticket.items.map((item, itemIdx) => (
-                            <div key={itemIdx} className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-xs">{item.isVeg ? '🟢' : '🔴'}</span>
-                                <img
-                                  src={item.image}
-                                  alt={item.name}
-                                  className="w-7 h-7 rounded object-cover flex-shrink-0 border border-slate-200"
+                            <div
+                              key={itemIdx}
+                              className="flex items-center justify-between gap-1.5 py-0.5"
+                              title={`${item.name} (${item.qty}x ${item.portion})`}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                <span
+                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
+                                  }`}
                                 />
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-slate-800 leading-tight truncate">
-                                    {item.name}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1 flex-shrink-0">
-                                <span className="font-mono font-bold text-xs bg-slate-100 text-slate-900 px-1.5 py-0.5 rounded">
+                                <span className="font-mono font-bold text-xs bg-slate-100 text-slate-900 px-1 py-0.5 rounded flex-shrink-0 leading-none">
                                   {item.qty}x
                                 </span>
-                                <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-1 py-0.5 rounded">
-                                  {item.portion}
+                                <span className="text-xs font-semibold text-slate-800 truncate">
+                                  {item.name}
                                 </span>
                               </div>
+                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100/90 px-1.5 py-0.5 rounded flex-shrink-0">
+                                {item.portion}
+                              </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Single Primary Progression CTA */}
+                        {/* Professional Progression Action Button */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleStartPreparing(ticket.id);
                           }}
-                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 w-full cursor-pointer transition-colors shadow-2xs mt-1"
+                          className="w-full mt-2 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <Play className="w-3 h-3 fill-white text-white" />
-                          <span>Start Cooking (Space / Enter)</span>
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                              <Play className="w-3 h-3 fill-white text-white" />
+                            </div>
+                            <span className="tracking-tight font-medium">Start Cooking</span>
+                          </div>
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-700/80 text-indigo-100 font-bold border border-indigo-400/30">
+                            Enter
+                          </kbd>
                         </button>
                       </div>
                     );
@@ -1265,8 +1271,8 @@ export const KitchenKOTModule = () => {
              * COLUMN 2: IN PREPARATION
              * ------------------------------------------------------------------- */}
             <div
-              className={`bg-slate-100/60 rounded-2xl p-2.5 border flex flex-col h-full overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 1 ? 'ring-2 ring-amber-500/70 border-amber-300' : 'border-slate-200/70'
+              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
+                activeLaneIdx === 1 ? 'ring-2 ring-amber-500/60 border-amber-300 bg-amber-50/15' : 'bg-slate-100/70 border-slate-200/80'
               }`}
             >
               {/* Executive Column Header Card */}
@@ -1281,7 +1287,7 @@ export const KitchenKOTModule = () => {
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
                 {laneTickets.preparing.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
                     No orders in this queue
@@ -1303,7 +1309,7 @@ export const KitchenKOTModule = () => {
                         }}
                         className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-md transform scale-[1.01]'
+                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
@@ -1428,46 +1434,52 @@ export const KitchenKOTModule = () => {
                           <span>{ticket.steward}</span>
                         </div>
 
-                        {/* Dish List with Bold Quantities & Veg Badges */}
-                        <div className="space-y-1.5 my-2.5">
+                        {/* Dish List with Bold Quantities & Food Type Badges */}
+                        <div className="space-y-1.5 my-2">
                           {ticket.items.map((item, itemIdx) => (
-                            <div key={itemIdx} className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="text-xs">{item.isVeg ? '🟢' : '🔴'}</span>
-                                <img
-                                  src={item.image}
-                                  alt={item.name}
-                                  className="w-7 h-7 rounded object-cover flex-shrink-0 border border-slate-200"
+                            <div
+                              key={itemIdx}
+                              className="flex items-center justify-between gap-1.5 py-0.5"
+                              title={`${item.name} (${item.qty}x ${item.portion})`}
+                            >
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                <span
+                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
+                                  }`}
                                 />
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-slate-800 leading-tight truncate">
-                                    {item.name}
-                                  </p>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1 flex-shrink-0">
-                                <span className="font-mono font-bold text-xs bg-slate-100 text-slate-900 px-1.5 py-0.5 rounded">
+                                <span className="font-mono font-bold text-xs bg-slate-100 text-slate-900 px-1 py-0.5 rounded flex-shrink-0 leading-none">
                                   {item.qty}x
                                 </span>
-                                <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-1 py-0.5 rounded">
-                                  {item.portion}
+                                <span className="text-xs font-semibold text-slate-800 truncate">
+                                  {item.name}
                                 </span>
                               </div>
+                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100/90 px-1.5 py-0.5 rounded flex-shrink-0">
+                                {item.portion}
+                              </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Single Primary Progression CTA */}
+                        {/* Professional Progression Action Button */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleMarkReady(ticket.id);
                           }}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 w-full cursor-pointer transition-colors shadow-2xs mt-1"
+                          className="w-full mt-2 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          <span>Mark Ready (Space / Enter)</span>
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </div>
+                            <span className="tracking-tight font-medium">Mark Ready</span>
+                          </div>
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-700/80 text-emerald-100 font-bold border border-emerald-400/30">
+                            Enter
+                          </kbd>
                         </button>
                       </div>
                     );
@@ -1480,8 +1492,8 @@ export const KitchenKOTModule = () => {
              * COLUMN 3: PARTIAL / ASSEMBLY
              * ------------------------------------------------------------------- */}
             <div
-              className={`bg-slate-100/60 rounded-2xl p-2.5 border flex flex-col h-full overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 2 ? 'ring-2 ring-sky-500/70 border-sky-300' : 'border-slate-200/70'
+              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
+                activeLaneIdx === 2 ? 'ring-2 ring-sky-500/60 border-sky-300 bg-sky-50/15' : 'bg-slate-100/70 border-slate-200/80'
               }`}
             >
               {/* Executive Column Header Card */}
@@ -1496,7 +1508,7 @@ export const KitchenKOTModule = () => {
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
                 {laneTickets.partialReady.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
                     No orders in this queue
@@ -1518,7 +1530,7 @@ export const KitchenKOTModule = () => {
                         }}
                         className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-md transform scale-[1.01]'
+                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
@@ -1622,7 +1634,7 @@ export const KitchenKOTModule = () => {
                         </div>
 
                         {/* Interactive Item Checklist */}
-                        <div className="space-y-1.5 my-2.5">
+                        <div className="space-y-1.5 my-2">
                           {ticket.items.map((item) => (
                             <div
                               key={item.id}
@@ -1636,13 +1648,17 @@ export const KitchenKOTModule = () => {
                                   : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300'
                               }`}
                             >
-                              <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                 {item.done ? (
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                                 ) : (
                                   <Circle className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                                 )}
-                                <span className="text-xs">{item.isVeg ? '🟢' : '🔴'}</span>
+                                <span
+                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
+                                  }`}
+                                />
                                 <span
                                   className={`text-xs font-semibold leading-tight truncate ${
                                     item.done ? 'line-through text-slate-400 font-normal' : ''
@@ -1651,24 +1667,31 @@ export const KitchenKOTModule = () => {
                                   {item.name}
                                 </span>
                               </div>
-                              <span className="font-mono text-[11px] font-bold text-slate-600">
+                              <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-1 py-0.5 rounded flex-shrink-0">
                                 {item.qty}x
                               </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Single Primary Progression CTA */}
+                        {/* Professional Progression Action Button */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleMarkReady(ticket.id);
                           }}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 w-full cursor-pointer transition-colors shadow-2xs mt-1"
+                          className="w-full mt-2 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          <span>Complete KOT (Space / Enter)</span>
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            </div>
+                            <span className="tracking-tight font-medium">Complete KOT</span>
+                          </div>
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-700/80 text-emerald-100 font-bold border border-emerald-400/30">
+                            Enter
+                          </kbd>
                         </button>
                       </div>
                     );
@@ -1681,8 +1704,8 @@ export const KitchenKOTModule = () => {
              * COLUMN 4: READY FOR SERVICE
              * ------------------------------------------------------------------- */}
             <div
-              className={`bg-slate-100/60 rounded-2xl p-2.5 border flex flex-col h-full overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 3 ? 'ring-2 ring-emerald-500/70 border-emerald-300' : 'border-slate-200/70'
+              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
+                activeLaneIdx === 3 ? 'ring-2 ring-emerald-500/60 border-emerald-300 bg-emerald-50/15' : 'bg-slate-100/70 border-slate-200/80'
               }`}
             >
               {/* Executive Column Header Card */}
@@ -1697,7 +1720,7 @@ export const KitchenKOTModule = () => {
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
                 {laneTickets.ready.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
                     No orders in this queue
@@ -1720,7 +1743,7 @@ export const KitchenKOTModule = () => {
                         }}
                         className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-md transform scale-[1.01]'
+                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
@@ -1826,37 +1849,48 @@ export const KitchenKOTModule = () => {
                         </div>
 
                         {/* All items completed list */}
-                        <div className="space-y-1.5 my-2.5">
+                        <div className="space-y-1.5 my-2">
                           {ticket.items.map((item) => (
                             <div
                               key={item.id}
                               className="bg-emerald-50/40 border border-emerald-100 p-1.5 rounded-lg flex items-center justify-between gap-1.5"
                             >
-                              <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                                <span className="text-xs">{item.isVeg ? '🟢' : '🔴'}</span>
+                                <span
+                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
+                                  }`}
+                                />
                                 <span className="text-xs font-semibold text-slate-800 leading-tight truncate">
                                   {item.name}
                                 </span>
                               </div>
-                              <span className="font-mono text-[11px] font-bold text-slate-700">
+                              <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-1 py-0.5 rounded flex-shrink-0">
                                 {item.qty}x
                               </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Single Primary Progression CTA */}
+                        {/* Professional Progression Action Button */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleSendToService(ticket.id, isDelivery);
                           }}
-                          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl text-xs w-full flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors mt-1"
+                          className="w-full mt-2 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <Bell className="w-3.5 h-3.5" />
-                          <span>Dispatch (Space / Enter)</span>
+                          <div className="flex items-center gap-2">
+                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
+                              <Bell className="w-3.5 h-3.5 text-white" />
+                            </div>
+                            <span className="tracking-tight font-medium">Dispatch & Serve</span>
+                          </div>
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-700/80 text-blue-100 font-bold border border-blue-400/30">
+                            Enter
+                          </kbd>
                         </button>
                       </div>
                     );
@@ -1871,7 +1905,7 @@ export const KitchenKOTModule = () => {
          * TASK 3: STREAMLINED RIGHT-SIDE INSPECTION DRAWER (~25% Width)
          * ======================================================================= */}
         <aside
-          className={`w-80 xl:w-96 flex-shrink-0 bg-white rounded-xl border flex flex-col h-full overflow-hidden shadow-xs transition-all ${
+          className={`w-80 xl:w-96 flex-shrink-0 bg-white rounded-xl border flex flex-col h-full min-h-0 overflow-hidden shadow-xs transition-all ${
             activeLaneIdx === 4 ? 'ring-2 ring-blue-600 border-blue-600' : 'border-slate-200'
           }`}
         >
@@ -1945,7 +1979,7 @@ export const KitchenKOTModule = () => {
               </div>
 
               {/* Scrollable Body */}
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+              <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
                 {/* 6-Box Metadata Grid */}
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
@@ -2066,8 +2100,9 @@ export const KitchenKOTModule = () => {
                             >
                               {item.name}
                             </p>
-                            <span className="text-[10px] text-slate-400">
-                              {item.isVeg ? '🟢 Veg' : '🔴 Non-Veg'}
+                            <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 font-medium">
+                              <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                              <span>{item.isVeg ? 'Veg' : 'Non-Veg'}</span>
                             </span>
                           </div>
                         </div>
@@ -2122,10 +2157,17 @@ export const KitchenKOTModule = () => {
                   <button
                     type="button"
                     onClick={() => handleStartPreparing(inspectorTicket.id)}
-                    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 rounded-xl cursor-pointer transition-colors text-center shadow-xs flex items-center justify-center gap-1.5"
+                    className="group w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-white text-white" />
-                    <span>Start Cooking (Enter)</span>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Play className="w-3.5 h-3.5 fill-white text-white" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold tracking-tight">Start Cooking Order</span>
+                    </div>
+                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-700/80 text-white font-bold border border-indigo-400/30">
+                      Enter
+                    </kbd>
                   </button>
                 )}
 
@@ -2133,10 +2175,17 @@ export const KitchenKOTModule = () => {
                   <button
                     type="button"
                     onClick={() => handleMarkReady(inspectorTicket.id)}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2 rounded-xl cursor-pointer transition-colors text-center shadow-xs flex items-center justify-center gap-1.5"
+                    className="group w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
                   >
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    <span>Mark All Items Ready (Enter)</span>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Check className="w-4 h-4 stroke-[3]" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold tracking-tight">Mark All Items Ready</span>
+                    </div>
+                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-700/80 text-white font-bold border border-emerald-400/30">
+                      Enter
+                    </kbd>
                   </button>
                 )}
 
@@ -2144,10 +2193,17 @@ export const KitchenKOTModule = () => {
                   <button
                     type="button"
                     onClick={() => handleSendToService(inspectorTicket.id, inspectorTicket.orderType === 'Delivery')}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2 rounded-xl cursor-pointer transition-colors text-center shadow-xs flex items-center justify-center gap-1.5"
+                    className="group w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
                   >
-                    <Bell className="w-3.5 h-3.5" />
-                    <span>Dispatch (Enter)</span>
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Bell className="w-3.5 h-3.5 text-white" />
+                      </div>
+                      <span className="text-xs sm:text-sm font-bold tracking-tight">Dispatch & Serve</span>
+                    </div>
+                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-700/80 text-white font-bold border border-blue-400/30">
+                      Enter
+                    </kbd>
                   </button>
                 )}
 
@@ -2156,20 +2212,25 @@ export const KitchenKOTModule = () => {
                   <button
                     type="button"
                     onClick={() => setShowReprintModal(true)}
-                    className="flex-1 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    className="flex-1 border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl flex items-center justify-between gap-1.5 cursor-pointer transition-colors shadow-2xs"
                   >
-                    <Printer className="w-3.5 h-3.5 text-slate-600" />
-                    <span>Print Ticket (F5)</span>
+                    <span className="flex items-center gap-1.5">
+                      <Printer className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Print Ticket</span>
+                    </span>
+                    <kbd className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 font-bold">
+                      F5
+                    </kbd>
                   </button>
 
                   <div className="relative flex-1" ref={drawerMoreRef}>
                     <button
                       type="button"
                       onClick={() => setIsDrawerMoreOpen(prev => !prev)}
-                      className="w-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold py-1.5 px-3 rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                      className="w-full border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl flex items-center justify-between gap-1 cursor-pointer transition-colors shadow-2xs"
                     >
                       <span>More Actions</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
                     </button>
 
                     {isDrawerMoreOpen && (

@@ -1645,6 +1645,9 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
         {/* -------------------------------------------------------------------
          * TAB B: IN-HOUSE STAYS TABLE
          * ------------------------------------------------------------------- */}
+        {/* -------------------------------------------------------------------
+         * TAB B: IN-HOUSE STAYS TABLE
+         * ------------------------------------------------------------------- */}
         {activeTab === 'inhouse' && (
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
@@ -1659,129 +1662,155 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredInHouse.map((row, idx) => {
-                const isSelected = activeLevel === 3 && selectedRowIndex === idx;
-                return (
-                  <tr
-                    key={row.id}
-                    ref={(el) => (tableRowRefs.current[idx] = el)}
-                    onClick={() => {
-                      setActiveLevel(3);
-                      setSelectedRowIndex(idx);
-                    }}
-                    className={`cursor-pointer transition-all ${
-                      isSelected
-                        ? `${FOCUS_TOKEN} bg-blue-50/90 border-l-4 border-l-blue-600 z-10 shadow-xs`
-                        : 'hover:bg-slate-50/70'
-                    }`}
-                  >
-                    {/* Room # */}
-                    <td className="py-2.5 px-2">
-                      <div className="font-mono font-black text-slate-900 text-sm whitespace-nowrap">
-                        Room {row.roomNumber}
-                      </div>
-                      <div className="text-[10px] text-slate-400 truncate" title={row.roomType}>{row.roomType}</div>
-                    </td>
+              {filteredInHouse.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                    No in-house guests match your filter criteria.
+                  </td>
+                </tr>
+              ) : (
+                filteredInHouse.map((row, idx) => {
+                  const isSelected = activeLevel === 3 && selectedRowIndex === idx;
 
-                    {/* Guest Profile */}
-                    <td className="py-2.5 px-2 min-w-0">
-                      <div className="font-bold text-slate-900 flex items-center gap-1 min-w-0">
-                        <span className="truncate" title={row.guestName}>{row.guestName}</span>
-                        {row.vip && (
-                          <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
-                            VIP
-                          </span>
-                        )}
-                        {row.corporate && (
-                          <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700">
-                            CORP
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">{row.phone}</div>
-                    </td>
+                  return (
+                    <tr
+                      key={row.id}
+                      ref={(el) => (tableRowRefs.current[idx] = el)}
+                      onClick={() => {
+                        setActiveLevel(3);
+                        setSelectedRowIndex(idx);
+                      }}
+                      className={`cursor-pointer transition-all ${
+                        isSelected
+                          ? `${FOCUS_TOKEN} bg-blue-50/90 border-l-4 border-l-blue-600 z-10 shadow-xs`
+                          : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      {/* 1. ROOM # */}
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-black text-slate-900 text-xs whitespace-nowrap">
+                          Room {row.roomNumber}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5" title={row.roomType}>
+                          {row.roomType}
+                        </div>
+                      </td>
 
-                    {/* Check-in Date */}
-                    <td className="py-2.5 px-2 text-slate-700 truncate">{row.checkInDate}</td>
+                      {/* 2. GUEST NAME & PHONE */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-bold text-slate-900 flex items-center gap-1.5 min-w-0">
+                          <span className="truncate" title={row.guestName}>{row.guestName}</span>
+                          {row.vip && (
+                            <span className="shrink-0 inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
+                              VIP
+                            </span>
+                          )}
+                          {row.corporate && (
+                            <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700">
+                              CORP
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">
+                          {row.phone}
+                        </div>
+                      </td>
 
-                    {/* Expected Checkout */}
-                    <td className="py-2.5 px-2 text-slate-700 font-medium truncate">{row.expectedCheckout}</td>
+                      {/* 3. CHECK-IN DATE & TIME */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-medium text-slate-800 text-xs truncate">{row.checkInDate}</div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">Checked-In</div>
+                      </td>
 
-                    {/* Folio Balance */}
-                    <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                      {row.folioBalance === 0 ? (
-                        <span className="font-mono font-bold text-emerald-700">₹ 0 (Paid)</span>
-                      ) : typeof row.folioBalance === 'number' ? (
-                        <span className="font-mono font-bold text-rose-700">
-                          Due: ₹ {row.folioBalance.toLocaleString('en-IN')}
+                      {/* 4. CHECKOUT DATE */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-medium text-slate-800 text-xs truncate">{row.expectedCheckout}</div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">Scheduled Departure</div>
+                      </td>
+
+                      {/* 5. ROOM BILL / BALANCE */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-mono text-xs font-bold text-slate-900">
+                          ₹ {(row.totalBill || 11000).toLocaleString('en-IN')}
+                        </div>
+                        <div className="mt-0.5">
+                          {row.folioBalance === 0 ? (
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 font-mono">
+                              ₹ {(row.paymentsReceived || row.totalBill || 11000).toLocaleString('en-IN')} Paid • ₹ 0 Due
+                            </span>
+                          ) : typeof row.folioBalance === 'number' ? (
+                            <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200 font-mono">
+                              ₹ {(row.paymentsReceived || 0).toLocaleString('en-IN')} Paid • ₹ {row.folioBalance.toLocaleString('en-IN')} Due
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-200">
+                              {row.folioBalance}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 6. KEYCARD */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${
+                            (row.keycardStatus || '').includes('Active')
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          }`}
+                        >
+                          <Key className="w-2.5 h-2.5 shrink-0" />
+                          <span className="truncate">{row.keycardStatus || 'Active Key'}</span>
                         </span>
-                      ) : (
-                        <span className="font-medium text-indigo-700 text-[11px]">{row.folioBalance}</span>
-                      )}
-                    </td>
+                      </td>
 
-                    {/* Keycard Status */}
-                    <td className="py-2.5 px-2">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${
-                          row.keycardStatus.includes('Active')
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        <Key className="w-2.5 h-2.5 shrink-0" />
-                        <span className="truncate">{row.keycardStatus}</span>
-                      </span>
-                    </td>
+                      {/* 7. ACTIONS */}
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveModalItem(row);
+                              setShowPostChargeModal(true);
+                            }}
+                            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <UtensilsCrossed className="w-3 h-3 text-blue-600" />
+                            <span>Add Food Bill</span>
+                          </button>
 
-                    {/* Post Room Service (F9) */}
-                    <td className="py-2.5 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveModalItem(row);
-                          setShowPostChargeModal(true);
-                        }}
-                        className="w-full max-w-[105px] whitespace-nowrap py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors shadow-2xs inline-flex items-center justify-center"
-                      >
-                        + Post POS
-                      </button>
-                    </td>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveModalItem(row);
+                              setShowRoomSwapModal(true);
+                            }}
+                            className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <ArrowRightLeft className="w-3 h-3 text-purple-600" />
+                            <span>Change Room</span>
+                          </button>
 
-                    {/* Room Swap */}
-                    <td className="py-2.5 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActiveModalItem(row);
-                          setShowRoomSwapModal(true);
-                        }}
-                        className="w-full max-w-[85px] whitespace-nowrap py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors shadow-2xs inline-flex items-center justify-center"
-                      >
-                        Swap
-                      </button>
-                    </td>
-
-                    {/* Folio Actions */}
-                    <td className="py-2.5 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          window.print();
-                        }}
-                        className="w-full max-w-[90px] py-1.5 px-2 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-blue-50 border border-slate-200/80 transition-colors inline-flex items-center justify-center gap-1 text-xs font-semibold"
-                        title="Print Folio"
-                      >
-                        <Printer className="w-3.5 h-3.5 shrink-0" />
-                        <span>Print</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.print();
+                              notify(`Printing Room Bill for ${row.guestName}`, 'info');
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            title="Print Bill"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         )}
@@ -1793,106 +1822,152 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="w-[8%] py-2.5 px-2 whitespace-nowrap">Room #</th>
-                <th className="w-[18%] py-2.5 px-2 whitespace-nowrap">Guest Name</th>
-                <th className="w-[11%] py-2.5 px-2 text-right whitespace-nowrap">Total Stay Bill</th>
-                <th className="w-[12%] py-2.5 px-2 text-right whitespace-nowrap">Payments Received</th>
-                <th className="w-[13%] py-2.5 px-2 text-right whitespace-nowrap">Outstanding Balance</th>
-                <th className="w-[18%] py-2.5 px-2 text-center whitespace-nowrap">Minibar / F&B Verified</th>
-                <th className="w-[20%] py-2.5 px-2 text-center whitespace-nowrap">Action</th>
+                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
+                <th className="w-[18%] py-2.5 px-3 whitespace-nowrap">GUEST NAME &amp; PHONE</th>
+                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECK-IN DATE &amp; TIME</th>
+                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECKOUT DATE</th>
+                <th className="w-[14%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
+                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
+                <th className="w-[18%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredDepartures.map((row, idx) => {
-                const isSelected = activeLevel === 3 && selectedRowIndex === idx;
-                return (
-                  <tr
-                    key={row.id}
-                    ref={(el) => (tableRowRefs.current[idx] = el)}
-                    onClick={() => {
-                      setActiveLevel(3);
-                      setSelectedRowIndex(idx);
-                    }}
-                    className={`cursor-pointer transition-all ${
-                      isSelected
-                        ? `${FOCUS_TOKEN} bg-blue-50/90 border-l-4 border-l-blue-600 z-10 shadow-xs`
-                        : 'hover:bg-slate-50/70'
-                    }`}
-                  >
-                    {/* Room # */}
-                    <td className="py-2.5 px-2 font-mono font-black text-slate-900 text-sm whitespace-nowrap">
-                      Room {row.roomNumber}
-                    </td>
+              {filteredDepartures.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                    No expected departures match your filter criteria.
+                  </td>
+                </tr>
+              ) : (
+                filteredDepartures.map((row, idx) => {
+                  const isSelected = activeLevel === 3 && selectedRowIndex === idx;
 
-                    {/* Guest Name */}
-                    <td className="py-2.5 px-2 min-w-0">
-                      <div className="font-bold text-slate-900 flex items-center gap-1 min-w-0">
-                        <span className="truncate" title={row.guestName}>{row.guestName}</span>
-                        {row.vip && (
-                          <span className="shrink-0 inline-flex items-center px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
-                            VIP
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">{row.phone}</div>
-                    </td>
+                  return (
+                    <tr
+                      key={row.id}
+                      ref={(el) => (tableRowRefs.current[idx] = el)}
+                      onClick={() => {
+                        setActiveLevel(3);
+                        setSelectedRowIndex(idx);
+                      }}
+                      className={`cursor-pointer transition-all ${
+                        isSelected
+                          ? `${FOCUS_TOKEN} bg-blue-50/90 border-l-4 border-l-blue-600 z-10 shadow-xs`
+                          : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      {/* 1. ROOM # */}
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-black text-slate-900 text-xs whitespace-nowrap">
+                          Room {row.roomNumber}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5" title={row.roomType}>
+                          {row.roomType}
+                        </div>
+                      </td>
 
-                    {/* Total Stay Bill */}
-                    <td className="py-2.5 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                      ₹ {row.totalStayBill.toLocaleString('en-IN')}
-                    </td>
+                      {/* 2. GUEST NAME & PHONE */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-bold text-slate-900 flex items-center gap-1.5 min-w-0">
+                          <span className="truncate" title={row.guestName}>{row.guestName}</span>
+                          {row.vip && (
+                            <span className="shrink-0 inline-flex items-center px-1 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
+                              VIP
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">
+                          {row.phone}
+                        </div>
+                      </td>
 
-                    {/* Payments Received */}
-                    <td className="py-2.5 px-2 text-right font-mono font-medium text-emerald-700 whitespace-nowrap">
-                      ₹ {row.paymentsReceived.toLocaleString('en-IN')}
-                    </td>
+                      {/* 3. CHECK-IN DATE & TIME */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-medium text-slate-800 text-xs truncate">Check-in Completed</div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">
+                          Minibar: {row.minibarVerified ? 'Verified' : 'Pending Check'}
+                        </div>
+                      </td>
 
-                    {/* Outstanding Balance */}
-                    <td className="py-2.5 px-2 text-right font-mono whitespace-nowrap">
-                      {row.outstandingBalance === 0 ? (
-                        <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 text-[11px]">
-                          ₹ 0 (Cleared)
+                      {/* 4. CHECKOUT DATE */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-medium text-slate-800 text-xs truncate">Today, {row.checkOutTime}</div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">Turnover Pending</div>
+                      </td>
+
+                      {/* 5. ROOM BILL / BALANCE */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-mono text-xs font-bold text-slate-900">
+                          ₹ {row.totalStayBill?.toLocaleString('en-IN')}
+                        </div>
+                        <div className="mt-0.5">
+                          {row.outstandingBalance === 0 ? (
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200 font-mono">
+                              ₹ {row.paymentsReceived?.toLocaleString('en-IN')} Paid • ₹ 0 Due
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.2 rounded border border-rose-200 font-mono">
+                              ₹ {row.paymentsReceived?.toLocaleString('en-IN')} Paid • ₹ {row.outstandingBalance?.toLocaleString('en-IN')} Due
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* 6. KEYCARD */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                          <Key className="w-2.5 h-2.5 shrink-0" />
+                          <span>Card In-Hand</span>
                         </span>
-                      ) : (
-                        <span className="text-rose-700 font-bold bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 text-[11px]">
-                          ₹ {row.outstandingBalance.toLocaleString('en-IN')}
-                        </span>
-                      )}
-                    </td>
+                      </td>
 
-                    {/* Minibar / F&B Verified */}
-                    <td className="py-2.5 px-2 text-center whitespace-nowrap">
-                      {row.minibarVerified ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Verified
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" /> Pending Check
-                        </span>
-                      )}
-                    </td>
+                      {/* 7. ACTIONS */}
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleExpressCheckout(row);
+                            }}
+                            className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer"
+                          >
+                            <LogOut className="w-3.5 h-3.5 shrink-0" />
+                            <span>Check-Out</span>
+                          </button>
 
-                    {/* Action Button: Express Checkout */}
-                    <td className="py-2.5 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleExpressCheckout(row);
-                        }}
-                        className="w-full max-w-[190px] whitespace-nowrap bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                      >
-                        <LogOut className="w-3.5 h-3.5 shrink-0" />
-                        <span>Express Check-Out</span>
-                        <ShortcutBadge variant="outline" size="xs" className="bg-white/20 text-white border-white/30">
-                          F10
-                        </ShortcutBadge>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveModalItem(row);
+                              setShowPostChargeModal(true);
+                            }}
+                            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-2 py-1.5 rounded-lg text-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Add Food Bill"
+                          >
+                            <UtensilsCrossed className="w-3 h-3 text-slate-500" />
+                            <span>+ Food</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.print();
+                              notify(`Printing Final Folio Bill for ${row.guestName}`, 'info');
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            title="Print Bill"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         )}
@@ -1904,65 +1979,128 @@ export const FrontDeskPage = ({ isModal = false, onClose = null, ...props } = {}
           <table className="w-full table-fixed border-collapse text-left text-xs">
             <thead className="sticky top-0 bg-slate-50/95 backdrop-blur-xs z-10 border-b border-slate-200">
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="w-[9%] py-2.5 px-2 whitespace-nowrap">Booking #</th>
-                <th className="w-[19%] py-2.5 px-2 whitespace-nowrap">Guest Name</th>
-                <th className="w-[13%] py-2.5 px-2 whitespace-nowrap">Room Type Booked</th>
-                <th className="w-[13%] py-2.5 px-2 whitespace-nowrap">Dates / Nights</th>
-                <th className="w-[6%] py-2.5 px-1.5 text-center whitespace-nowrap">Pax</th>
-                <th className="w-[10%] py-2.5 px-2 text-right whitespace-nowrap">Tariff Total</th>
-                <th className="w-[13%] py-2.5 px-2 whitespace-nowrap">Status</th>
-                <th className="w-[17%] py-2.5 px-2 text-center whitespace-nowrap">Action</th>
+                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">ROOM #</th>
+                <th className="w-[18%] py-2.5 px-3 whitespace-nowrap">GUEST NAME &amp; PHONE</th>
+                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECK-IN DATE &amp; TIME</th>
+                <th className="w-[13%] py-2.5 px-3 whitespace-nowrap">CHECKOUT DATE</th>
+                <th className="w-[14%] py-2.5 px-3 whitespace-nowrap">ROOM BILL / BALANCE</th>
+                <th className="w-[11%] py-2.5 px-3 whitespace-nowrap">KEYCARD</th>
+                <th className="w-[18%] py-2.5 px-3 text-right whitespace-nowrap">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {unassignedList.map((row, idx) => {
-                const isSelected = activeLevel === 3 && selectedRowIndex === idx;
-                return (
-                  <tr
-                    key={row.id}
-                    ref={(el) => (tableRowRefs.current[idx] = el)}
-                    onClick={() => {
-                      setActiveLevel(3);
-                      setSelectedRowIndex(idx);
-                    }}
-                    className={`cursor-pointer transition-all ${
-                      isSelected
-                        ? `${FOCUS_TOKEN} bg-blue-50/90 border-l-4 border-l-blue-600 z-10 shadow-xs`
-                        : 'hover:bg-slate-50/70'
-                    }`}
-                  >
-                    <td className="py-2.5 px-2 font-mono font-bold text-slate-900 truncate">{row.id}</td>
-                    <td className="py-2.5 px-2 min-w-0">
-                      <div className="font-bold text-slate-900 truncate" title={row.guestName}>{row.guestName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono truncate">{row.phone}</div>
-                    </td>
-                    <td className="py-2.5 px-2 text-slate-700 font-medium truncate" title={row.roomType}>{row.roomType}</td>
-                    <td className="py-2.5 px-2 text-slate-700 truncate">{row.dates} ({row.nights}N)</td>
-                    <td className="py-2.5 px-1.5 text-slate-600 text-center whitespace-nowrap">{row.pax}</td>
-                    <td className="py-2.5 px-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                      ₹ {row.tariffTotal.toLocaleString('en-IN')}
-                    </td>
-                    <td className="py-2.5 px-2">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                        <AlertCircle className="w-3 h-3 shrink-0" /> Needs Allocation
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-2 text-center">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOpenAssignModal(row);
-                        }}
-                        className="w-full max-w-[160px] whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white font-bold px-2 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center justify-center gap-1 transition-all cursor-pointer"
-                      >
-                        <Key className="w-3.5 h-3.5 shrink-0" />
-                        <span>Assign & Check-In</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {unassignedList.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-16 text-center text-slate-400">
+                    All bookings have rooms assigned. No pending allocations.
+                  </td>
+                </tr>
+              ) : (
+                unassignedList.map((row, idx) => {
+                  const isSelected = activeLevel === 3 && selectedRowIndex === idx;
+                  const dates = (row.dates || '').split(' - ');
+                  const checkInDate = dates[0] || row.dates || 'Upcoming';
+                  const checkOutDate = dates[1] || 'Upcoming';
+
+                  return (
+                    <tr
+                      key={row.id}
+                      ref={(el) => (tableRowRefs.current[idx] = el)}
+                      onClick={() => {
+                        setActiveLevel(3);
+                        setSelectedRowIndex(idx);
+                      }}
+                      className={`cursor-pointer transition-all ${
+                        isSelected
+                          ? `${FOCUS_TOKEN} bg-blue-50/90 border-l-4 border-l-blue-600 z-10 shadow-xs`
+                          : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      {/* 1. ROOM # */}
+                      <td className="py-2.5 px-3">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                          <AlertCircle className="w-3 h-3 shrink-0" /> Needs Allocation
+                        </span>
+                        <div className="text-[10px] text-slate-400 truncate mt-0.5" title={row.roomType}>
+                          {row.roomType}
+                        </div>
+                      </td>
+
+                      {/* 2. GUEST NAME & PHONE */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-bold text-slate-900 truncate" title={row.guestName}>
+                          {row.guestName}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5 truncate">
+                          {row.phone}
+                        </div>
+                      </td>
+
+                      {/* 3. CHECK-IN DATE & TIME */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-medium text-slate-800 text-xs truncate">{checkInDate}</div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">Booking #{row.id}</div>
+                      </td>
+
+                      {/* 4. CHECKOUT DATE */}
+                      <td className="py-2.5 px-3 min-w-0">
+                        <div className="font-medium text-slate-800 text-xs truncate">{checkOutDate}</div>
+                        <div className="text-[10px] text-slate-400 font-mono truncate">{row.nights} Nights • {row.pax}</div>
+                      </td>
+
+                      {/* 5. ROOM BILL / BALANCE */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-mono text-xs font-bold text-slate-900">
+                          ₹ {row.tariffTotal?.toLocaleString('en-IN')}
+                        </div>
+                        <div className="mt-0.5">
+                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200 font-mono">
+                            ₹ 0 Paid • ₹ {row.tariffTotal?.toLocaleString('en-IN')} Due
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* 6. KEYCARD */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                          <Key className="w-2.5 h-2.5 shrink-0" />
+                          <span>Pending Room</span>
+                        </span>
+                      </td>
+
+                      {/* 7. ACTIONS */}
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenAssignModal(row);
+                            }}
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs shadow-2xs inline-flex items-center gap-1 transition-all cursor-pointer"
+                          >
+                            <Key className="w-3.5 h-3.5 shrink-0" />
+                            <span>Assign Room &amp; In</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.print();
+                              notify(`Printing Booking Voucher for ${row.guestName}`, 'info');
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors inline-flex items-center justify-center cursor-pointer"
+                            title="Print Bill"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         )}

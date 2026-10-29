@@ -999,6 +999,7 @@ export default function ReservationCalendarModule() {
   const [showRoomSwapModal, setShowRoomSwapModal] = useState(false);
   const [showLegendModal, setShowLegendModal] = useState(false);
   const [showNightAuditModal, setShowNightAuditModal] = useState(false);
+  const [showArrivalsModal, setShowArrivalsModal] = useState(false);
   const [actionNotice, setActionNotice] = useState(null);
 
   // Forms State
@@ -1706,6 +1707,11 @@ export default function ReservationCalendarModule() {
 
       // Close open modals / dropdowns on Escape
       if (e.key === 'Escape') {
+        if (showArrivalsModal) {
+          setShowArrivalsModal(false);
+          e.preventDefault();
+          return;
+        }
         if (detailsModalOpen) {
           setDetailsModalOpen(false);
           e.preventDefault();
@@ -1888,17 +1894,6 @@ export default function ReservationCalendarModule() {
   const getFocusRing = (level, keyOrIdx) => {
     return isItemFocused(level, keyOrIdx) ? FOCUS_CLASS : '';
   };
-
-  if (viewMode === 'DESK_OPERATIONS') {
-    return (
-      <FrontDeskPage
-        isEmbedded={true}
-        activeWorkstation="DESK_OPERATIONS"
-        onBackToTapeChart={() => setViewMode('TAPE')}
-        onSwitchWorkstation={(mode) => setViewMode(mode)}
-      />
-    );
-  }
 
   return (
     <div
@@ -2179,9 +2174,9 @@ export default function ReservationCalendarModule() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('DESK_OPERATIONS')}
+                onClick={() => setShowArrivalsModal(true)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === 'DESK_OPERATIONS'
+                  showArrivalsModal
                     ? 'bg-white text-blue-600 shadow-2xs font-bold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -3483,6 +3478,24 @@ export default function ReservationCalendarModule() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: ARRIVALS & IN-HOUSE GUEST LIST */}
+      {showArrivalsModal && (
+        <div
+          onClick={() => setShowArrivalsModal(false)}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-7xl h-[92vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
+          >
+            <FrontDeskPage
+              isModal={true}
+              onClose={() => setShowArrivalsModal(false)}
+            />
           </div>
         </div>
       )}

@@ -1193,6 +1193,10 @@ export const ZONE_CART = 'ZONE_CART';
 export const RestaurantPOSModule = () => {
   const { notify, hotelInfo, postRoomCharge, fireKOTTicket, kotOrders = [], rooms = [], setRooms } = useHotelContext();
 
+  const showToast = useCallback((msg, type = 'info') => {
+    notify?.(msg, type);
+  }, [notify]);
+
   // 3-Zone Spatial Architecture State (100% Mouse-Free Engine)
   const [activeZone, setActiveZone] = useState('ZONE_MENU'); // 'ZONE_TABLES' | 'ZONE_MENU' | 'ZONE_CART'
   const [focusedTableIndex, setFocusedTableIndex] = useState(0);
@@ -1202,6 +1206,8 @@ export const RestaurantPOSModule = () => {
   // Dropdown and modal states
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
+  const [activeDrawerTab, setActiveDrawerTab] = useState('HELD'); // 'RUNNING' | 'HELD'
+  const [highlightedOrderIndex, setHighlightedOrderIndex] = useState(0);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isKotModalOpen, setIsKotModalOpen] = useState(false);
   const [activeOrderMode, setActiveOrderMode] = useState('DINE_IN');
@@ -1302,12 +1308,10 @@ export const RestaurantPOSModule = () => {
   // Held Orders Memory with localStorage persistence
   const [heldOrders, setHeldOrders] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_held_orders');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error(e);
+      return JSON.parse(localStorage.getItem('moliaan_pos_held_orders')) || [];
+    } catch {
+      return [];
     }
-    return [];
   });
 
   // Modals
@@ -1712,11 +1716,14 @@ export const RestaurantPOSModule = () => {
 
   // Delivery Action: Hold Delivery Order (F7)
   const handleHoldDelivery = useCallback(() => {
-    if (cartItems.length === 0) {
-      if (heldOrders.length > 0) {
-        setShowHeldOrdersModal(true);
+    if (!cartItems || cartItems.length === 0) {
+      if (heldOrders && heldOrders.length > 0) {
+        setIsOrdersDrawerOpen(true);
+        setActiveDrawerTab('HELD');
+        setHighlightedOrderIndex(0);
+        showToast('Viewing held orders queue (Alt+O).');
       } else {
-        notify?.('Order is empty. No active items to hold.', 'error');
+        showToast('Order is empty. No active items to hold.', 'error');
       }
       return;
     }
@@ -1724,11 +1731,17 @@ export const RestaurantPOSModule = () => {
     const holdTicket = {
       id: `HOLD-DEL-${Date.now().toString().slice(-4)}`,
       orderMode: 'delivery',
+      table: `Delivery (${deliveryCustomerName || 'Customer'})`,
+      target: `Delivery (${deliveryCustomerName || 'Customer'})`,
       targetId: deliveryCustomerPhone || 'Delivery',
       targetName: `Delivery - ${deliveryCustomerName}`,
-      items: cartItems,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      steward: 'Delivery Staff',
+      items: [...cartItems],
+      subtotal: calculations.itemsTotal,
+      grandTotal: calculations.grandTotal,
       total: calculations.grandTotal,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       meta: {
         name: deliveryCustomerName,
         phone: deliveryCustomerPhone,
@@ -1740,10 +1753,16 @@ export const RestaurantPOSModule = () => {
       }
     };
 
-    setHeldOrders(prev => [holdTicket, ...prev]);
+    const updated = [holdTicket, ...heldOrders];
+    setHeldOrders(updated);
+    try {
+      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updated));
+    } catch (e) {
+      console.error(e);
+    }
     setCartItems([]);
-    notify?.(`Delivery order for ${deliveryCustomerName} held safely! (Ticket ${holdTicket.id}).`, 'success');
-  }, [cartItems, heldOrders, deliveryCustomerName, deliveryCustomerPhone, deliveryAddress, deliveryLandmark, deliveryType, deliveryTiming, deliveryCharge, calculations.grandTotal, notify]);
+    showToast(`Delivery order for ${deliveryCustomerName} held safely! (Ticket ${holdTicket.id}).`, 'success');
+  }, [cartItems, heldOrders, deliveryCustomerName, deliveryCustomerPhone, deliveryAddress, deliveryLandmark, deliveryType, deliveryTiming, deliveryCharge, calculations, showToast]);
 
   // Delivery Action: Clear Order
   const handleClearDelivery = useCallback(() => {
@@ -1786,11 +1805,14 @@ export const RestaurantPOSModule = () => {
 
   // Takeaway Action: Hold Takeaway Order (F7)
   const handleHoldTakeaway = useCallback(() => {
-    if (cartItems.length === 0) {
-      if (heldOrders.length > 0) {
-        setShowHeldOrdersModal(true);
+    if (!cartItems || cartItems.length === 0) {
+      if (heldOrders && heldOrders.length > 0) {
+        setIsOrdersDrawerOpen(true);
+        setActiveDrawerTab('HELD');
+        setHighlightedOrderIndex(0);
+        showToast('Viewing held orders queue (Alt+O).');
       } else {
-        notify?.('Order is empty. No active items to hold.', 'error');
+        showToast('Order is empty. No active items to hold.', 'error');
       }
       return;
     }
@@ -1798,17 +1820,29 @@ export const RestaurantPOSModule = () => {
     const holdTicket = {
       id: `HOLD-${Date.now().toString().slice(-4)}`,
       orderMode: 'takeaway',
+      table: `Takeaway (${customerName || 'Walk-in'})`,
+      target: `Takeaway (${customerName || 'Walk-in'})`,
       targetId: customerPhone || 'Walk-in',
       targetName: `Takeaway - ${customerName}`,
-      items: cartItems,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      total: calculations.grandTotal
+      steward: 'Staff',
+      items: [...cartItems],
+      subtotal: calculations.itemsTotal,
+      grandTotal: calculations.grandTotal,
+      total: calculations.grandTotal,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    setHeldOrders(prev => [holdTicket, ...prev]);
+    const updated = [holdTicket, ...heldOrders];
+    setHeldOrders(updated);
+    try {
+      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updated));
+    } catch (e) {
+      console.error(e);
+    }
     setCartItems([]);
-    notify?.(`Takeaway order for ${customerName} held safely! (Ticket ${holdTicket.id}).`, 'success');
-  }, [cartItems, heldOrders, customerName, customerPhone, calculations.grandTotal, notify]);
+    showToast(`Takeaway order for ${customerName} held safely! (Ticket ${holdTicket.id}).`, 'success');
+  }, [cartItems, heldOrders, customerName, customerPhone, calculations, showToast]);
 
   // Takeaway Action: Clear Takeaway Order
   const handleClearTakeaway = useCallback(() => {
@@ -1959,40 +1993,149 @@ export const RestaurantPOSModule = () => {
     setCartItems(prev => prev.filter(i => !(i.code === code && i.portion === portion)));
   }, []);
 
-  // Bottom Action: Hold Order (F3)
+  // Hold Order Handler (F3 / Alt+O)
   const handleHoldOrder = useCallback(() => {
-    if (cartItems.length === 0) {
-      if (heldOrders.length > 0) {
-        setShowHeldOrdersModal(true);
+    if (!cartItems || cartItems.length === 0) {
+      if (heldOrders && heldOrders.length > 0) {
+        setIsOrdersDrawerOpen(true);
+        setActiveDrawerTab('HELD');
+        setHighlightedOrderIndex(0);
+        showToast('Viewing held orders queue (Alt+O).');
       } else {
-        notify?.('Order is empty. No active items to hold.', 'error');
+        showToast('Cart is empty. Nothing to hold.', 'error');
       }
       return;
     }
 
     const isRoom = orderMode === 'room-service';
-    const holdTicket = {
+    const isTakeawayMode = orderMode === 'takeaway';
+    const isDeliveryMode = orderMode === 'delivery';
+
+    let tableIdentifier = selectedTableId || 'Counter / Takeaway';
+    if (isRoom) {
+      tableIdentifier = `Room ${selectedRoomId || selectedRoom?.id || '101'}`;
+    } else if (isTakeawayMode) {
+      tableIdentifier = `Takeaway (${customerName || 'Walk-in'})`;
+    } else if (isDeliveryMode) {
+      tableIdentifier = `Delivery (${deliveryCustomerName || 'Customer'})`;
+    }
+
+    const activeSteward = isRoom
+      ? selectedRunner
+      : isDeliveryMode
+      ? 'Delivery Staff'
+      : (selectedTable?.steward || 'Staff');
+
+    const cartSubtotal = calculations.itemsTotal;
+    const cartGrandTotal = calculations.grandTotal;
+
+    const newHeldOrder = {
       id: `HOLD-${Date.now().toString().slice(-4)}`,
       orderMode,
-      targetId: isRoom ? selectedRoom.id : selectedTable.id,
-      targetName: isRoom ? `Room ${selectedRoom.id} (${selectedRoom.guest})` : selectedTable.name,
-      items: cartItems,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      total: calculations.grandTotal
+      table: tableIdentifier,
+      target: tableIdentifier,
+      targetId: isRoom ? (selectedRoomId || selectedRoom?.id) : selectedTableId,
+      targetName: tableIdentifier,
+      steward: activeSteward || 'Staff',
+      items: [...cartItems],
+      subtotal: cartSubtotal,
+      grandTotal: cartGrandTotal,
+      total: cartGrandTotal,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
-    setHeldOrders(prev => {
-      const updated = [holdTicket, ...prev];
-      try {
-        localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updated));
-      } catch (e) {
-        console.error('Error saving held orders to localStorage:', e);
-      }
-      return updated;
-    });
+    const updatedHeld = [newHeldOrder, ...heldOrders];
+    setHeldOrders(updatedHeld);
+    try {
+      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updatedHeld));
+    } catch (e) {
+      console.error(e);
+    }
+
+    // Clear current active cart so cashier can serve next customer
     setCartItems([]);
-    notify?.(`Order for ${isRoom ? `Room ${selectedRoom.id}` : selectedTable.name || `Table ${selectedTable.id}`} held safely (Ticket ${holdTicket.id}).`, 'success');
-  }, [cartItems, heldOrders, orderMode, selectedRoom, selectedTable, calculations.grandTotal, notify]);
+    showToast(`Order held as #${newHeldOrder.id}. View in Orders (Alt+O)`, 'success');
+  }, [cartItems, heldOrders, orderMode, selectedRoomId, selectedRoom, selectedTableId, selectedTable, selectedRunner, customerName, deliveryCustomerName, calculations, showToast]);
+
+  // Resume Held Order Handler
+  const handleResumeOrder = useCallback((orderToResume) => {
+    if (!orderToResume) return;
+
+    setCartItems(orderToResume.items || []);
+
+    if (orderToResume.table && String(orderToResume.table).startsWith('T')) {
+      setOrderMode('dine-in');
+      setSelectedTableId(orderToResume.table);
+    } else if (orderToResume.targetId && String(orderToResume.targetId).startsWith('T')) {
+      setOrderMode('dine-in');
+      setSelectedTableId(orderToResume.targetId);
+    } else if (orderToResume.orderMode === 'room-service' || String(orderToResume.table).startsWith('Room')) {
+      setOrderMode('room-service');
+      const roomNum = orderToResume.targetId || String(orderToResume.table).replace('Room ', '').trim();
+      setSelectedRoomId(roomNum);
+    } else if (orderToResume.orderMode === 'takeaway' || String(orderToResume.table).startsWith('Takeaway')) {
+      setOrderMode('takeaway');
+    } else if (orderToResume.orderMode === 'delivery' || String(orderToResume.table).startsWith('Delivery')) {
+      setOrderMode('delivery');
+    }
+
+    // Remove from held orders
+    const filtered = heldOrders.filter(o => o.id !== orderToResume.id);
+    setHeldOrders(filtered);
+    try {
+      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(filtered));
+    } catch (e) {
+      console.error(e);
+    }
+
+    setIsOrdersDrawerOpen(false);
+    showToast(`Resumed Order #${orderToResume.id} into active cart.`, 'success');
+  }, [heldOrders, showToast]);
+
+  // Discard Held Order Handler
+  const handleDiscardHeldOrder = useCallback((orderId, e) => {
+    e?.stopPropagation();
+    const filtered = heldOrders.filter(o => o.id !== orderId);
+    setHeldOrders(filtered);
+    try {
+      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(filtered));
+    } catch (e) {
+      console.error(e);
+    }
+    showToast(`Discarded held order #${orderId}`, 'info');
+  }, [heldOrders, showToast]);
+
+  // Resume / Switch to Running Order Handler
+  const handleResumeRunningOrder = useCallback((order) => {
+    if (!order) return;
+    if (order.items && order.items.length > 0) {
+      setCartItems(order.items);
+    }
+    if (order.type === 'Room Service' || (order.target && String(order.target).startsWith('Room'))) {
+      setOrderMode('room-service');
+      const roomId = order.roomId || String(order.target).replace('Room ', '').trim();
+      setSelectedRoomId(roomId);
+    } else if (order.type === 'Takeaway' || String(order.target).includes('Takeaway')) {
+      setOrderMode('takeaway');
+    } else if (order.type === 'Delivery' || String(order.target).includes('Delivery')) {
+      setOrderMode('delivery');
+    } else {
+      setOrderMode('dine-in');
+      const tableId = order.tableId || order.targetId || (order.target?.startsWith('Table ') ? order.target.replace('Table ', '').trim() : null);
+      if (tableId) setSelectedTableId(tableId);
+    }
+    setIsOrdersDrawerOpen(false);
+    showToast(`Loaded order ${order.id} (${order.target}) into active cart.`, 'info');
+  }, [showToast]);
+
+  // Auto-scroll active card in Orders Drawer into safe view
+  useEffect(() => {
+    if (isOrdersDrawerOpen) {
+      const el = document.getElementById(`drawer-order-item-${highlightedOrderIndex}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [isOrdersDrawerOpen, highlightedOrderIndex, activeDrawerTab]);
 
   // Bottom Action: KOT (F4)
   const handleKOT = useCallback(() => {
@@ -2555,18 +2698,19 @@ export const RestaurantPOSModule = () => {
     handleOpenPostToRoomModal();
   }, [handleOpenPostToRoomModal]);
 
-  // Bottom Action: Settle & Print (F8)
-  const handleSettleAndPrint = useCallback(() => {
+  // Bottom Action: Pay & Print (F8)
+  const handlePayAndPrint = useCallback(() => {
     if (cartItems.length === 0) {
-      notify?.('Order ledger is empty. Nothing to settle.', 'error');
+      showToast('Order ledger is empty. Nothing to settle.', 'error');
       return;
     }
     setShowSettleModal(true);
-  }, [cartItems, notify]);
+  }, [cartItems, showToast]);
 
   // Toolbar Action Aliases (F7, F8)
   const handleOpenPostRoomModal = handleOpenPostToRoomModal;
-  const handleOpenSettleDrawer = handleSettleAndPrint;
+  const handleOpenSettleDrawer = handlePayAndPrint;
+  const handleSettleAndPrint = handlePayAndPrint;
 
   const handleCompleteSettlement = useCallback(() => {
     if (orderMode === 'room-service') {
@@ -2695,14 +2839,20 @@ export const RestaurantPOSModule = () => {
     };
   }, [orderMode, selectedRoomId, selectedRoom, selectedTableId, selectedTable, cartItems, calculations.grandTotal]);
 
-  // Dedicated Bottom Action Toolbar Global Function Keys Controller (F3 - F8)
+  // Dedicated Bottom Action Toolbar Global Function Keys Controller (F3 - F8, Alt+O)
   useEffect(() => {
     const handleToolbarKeys = (e) => {
       if (['F3', 'F4', 'F5', 'F6', 'F7', 'F8'].includes(e.key)) {
         e.preventDefault();
       }
-      // If any modal is open, prevent browser defaults (e.g. F5 reload, F3 search) but avoid re-triggering actions
-      if (isPostToRoomModalOpen || isMoveTableModalOpen || showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal) {
+      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+        e.preventDefault();
+        setIsOrdersDrawerOpen(prev => !prev);
+        setHighlightedOrderIndex(0);
+        return;
+      }
+      // If any modal or drawer is open, prevent browser defaults (e.g. F5 reload, F3 search) but avoid re-triggering actions
+      if (isPostToRoomModalOpen || isMoveTableModalOpen || showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal || isOrdersDrawerOpen) {
         return;
       }
 
@@ -2787,6 +2937,72 @@ export const RestaurantPOSModule = () => {
 
   useEffect(() => {
     const handleSpatialKeyDown = (e) => {
+      // Global shortcut Alt+O toggles Orders Drawer
+      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+        e.preventDefault();
+        setIsOrdersDrawerOpen(prev => !prev);
+        setHighlightedOrderIndex(0);
+        return;
+      }
+
+      // If Orders Drawer is open, delegate exclusively to its controller
+      if (isOrdersDrawerOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setIsOrdersDrawerOpen(false);
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          setActiveDrawerTab(prev => (prev === 'HELD' ? 'RUNNING' : 'HELD'));
+          setHighlightedOrderIndex(0);
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setActiveDrawerTab('HELD');
+          setHighlightedOrderIndex(0);
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          setActiveDrawerTab('RUNNING');
+          setHighlightedOrderIndex(0);
+          return;
+        }
+        const currentList = activeDrawerTab === 'HELD' ? heldOrders : ordersList;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (currentList.length > 0) {
+            setHighlightedOrderIndex(prev => Math.min(prev + 1, currentList.length - 1));
+          }
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (currentList.length > 0) {
+            setHighlightedOrderIndex(prev => Math.max(prev - 1, 0));
+          }
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (activeDrawerTab === 'HELD') {
+            const orderToResume = heldOrders[highlightedOrderIndex];
+            if (orderToResume) {
+              handleResumeOrder(orderToResume);
+            }
+          } else {
+            const runningOrder = ordersList[highlightedOrderIndex];
+            if (runningOrder) {
+              handleResumeRunningOrder(runningOrder);
+            }
+          }
+          return;
+        }
+        return;
+      }
+
       // Rule 1 & 2: If Post to Room Modal is open, delegate exclusively to its controller
       if (isPostToRoomModalOpen) {
         handlePostToRoomModalKeyDown(e);
@@ -2805,7 +3021,7 @@ export const RestaurantPOSModule = () => {
         return;
       }
 
-      const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal;
+      const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal || isOrdersDrawerOpen;
 
       if (e.key === 'Escape') {
         if (isModalOpen) {
@@ -2817,6 +3033,7 @@ export const RestaurantPOSModule = () => {
           setShowMoreActions(false);
           setShowCustomerSearchModal(false);
           setShowInspectorOptions(false);
+          setIsOrdersDrawerOpen(false);
           return;
         }
         if (orderMode === 'orders') {
@@ -3147,6 +3364,13 @@ export const RestaurantPOSModule = () => {
     showHeldOrdersModal,
     showOrdersListModal,
     showCustomerSearchModal,
+    isOrdersDrawerOpen,
+    activeDrawerTab,
+    highlightedOrderIndex,
+    heldOrders,
+    ordersList,
+    handleResumeOrder,
+    handleResumeRunningOrder,
     isPostToRoomModalOpen,
     isMoveTableModalOpen,
     handleOpenMoveTableModal,
@@ -3260,19 +3484,25 @@ export const RestaurantPOSModule = () => {
             data-pos-row="0"
             data-pos-col={4}
             tabIndex={0}
-            onClick={() => setIsOrdersDrawerOpen(true)}
+            onClick={() => {
+              setIsOrdersDrawerOpen(true);
+              setHighlightedOrderIndex(0);
+            }}
             className={`h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap shrink-0 outline-none focus:ring-2 focus:ring-blue-600 ${
               isOrdersDrawerOpen
                 ? 'bg-blue-50 border-blue-300 text-blue-700'
                 : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
             }`}
-            title="View Active Orders Registry"
+            title="View Running & Held Orders (Alt+O)"
           >
             <ListOrdered className="w-3.5 h-3.5 text-slate-500"/>
             <span>Orders</span>
             <span className="bg-blue-50 text-blue-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full border border-blue-200 leading-none">
-              {sourceCounts.All || 11}
+              {heldOrders.length > 0 ? `${heldOrders.length} Held` : (sourceCounts.All || 11)}
             </span>
+            <kbd className="font-mono text-[9px] bg-slate-100 border border-slate-200 px-1 rounded text-slate-500 font-bold">
+              Alt+O
+            </kbd>
           </button>
 
           {/* Scan Menu AI */}
@@ -3377,7 +3607,9 @@ export const RestaurantPOSModule = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setShowHeldOrdersModal(true);
+                    setIsOrdersDrawerOpen(true);
+                    setActiveDrawerTab('HELD');
+                    setHighlightedOrderIndex(0);
                     setIsMoreOpen(false);
                   }}
                   className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center justify-between cursor-pointer transition-colors whitespace-nowrap"
@@ -3386,8 +3618,8 @@ export const RestaurantPOSModule = () => {
                     <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
                     <span>Held Orders Queue</span>
                   </div>
-                  <kbd className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-1 rounded text-slate-500">
-                    F3
+                  <kbd className="font-mono text-[10px] bg-slate-100 border border-slate-200 px-1 rounded text-slate-500 font-bold">
+                    Alt+O
                   </kbd>
                 </button>
                 <button
@@ -5609,7 +5841,7 @@ export const RestaurantPOSModule = () => {
             <span className="truncate">Post to Room (F7)</span>
           </button>
 
-          {/* 6. Action 6: Direct Cash/Card Settle (F8) */}
+          {/* 6. Action 6: Direct Cash/Card Settle / Pay & Print (F8) */}
           <button
             type="button"
             data-pos-zone="footer"
@@ -5619,7 +5851,7 @@ export const RestaurantPOSModule = () => {
             className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
           >
             <Receipt className="w-3.5 h-3.5" />
-            <span className="truncate">{orderMode === 'room-service' ? 'Direct Settle (F8)' : 'Settle & Print (F8)'}</span>
+            <span className="truncate">{orderMode === 'room-service' ? 'Direct Settle (F8)' : 'Pay & Print (F8)'}</span>
           </button>
         </footer>
         </div>
@@ -5641,7 +5873,7 @@ export const RestaurantPOSModule = () => {
                   <h3 className="text-base font-bold text-slate-900">
                     {orderMode === 'room-service'
                       ? `Direct Settle · Room ${selectedRoom.id} (${selectedRoom.guest})`
-                      : `Settle Bill · Table ${selectedTable.id}`}
+                      : `Pay & Print Bill · Table ${selectedTable.id}`}
                   </h3>
                   <p className="text-xs text-slate-500">
                     Grand Total: ₹ {calculations.grandTotal} · {cartItems.length} items · Mode: {orderMode === 'room-service' ? 'In-Room Dining (Door Settle)' : 'Dine-In'}
@@ -5763,7 +5995,7 @@ export const RestaurantPOSModule = () => {
                 className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-2 shadow-xs cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                <span>Confirm Settle & Print</span>
+                <span>Confirm Pay & Print (Enter)</span>
               </button>
             </div>
           </div>
@@ -5914,227 +6146,9 @@ export const RestaurantPOSModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 3: HELD ORDERS QUEUE (F3)
+       * LEGACY MODALS 3 & 4 REPLACED BY UNIFIED RUNNING & HELD ORDERS DRAWER (Alt+O)
        * ========================================================================= */}
-      {showHeldOrdersModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                  <PauseCircle className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Held Orders Queue</h3>
-                  <p className="text-xs text-slate-500">{heldOrders.length} tickets parked</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowHeldOrdersModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-2 max-h-72 overflow-y-auto">
-              {heldOrders.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-6">No held orders in memory.</p>
-              ) : (
-                heldOrders.map((ticket) => (
-                  <div
-                    key={ticket.id}
-                    className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs text-slate-900">{ticket.id}</span>
-                        <span className="text-[10px] bg-slate-200 px-1.5 py-0.2 rounded font-medium">
-                          {ticket.targetName || `Table ${ticket.tableId}`}
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-mono">{ticket.time}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        {ticket.items.length} items · Total: ₹{ticket.total}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (ticket.orderMode === 'room-service') {
-                          setOrderMode('room-service');
-                          setSelectedRoomId(ticket.targetId);
-                          setCartItems(ticket.items);
-                          setHeldOrders(prev => prev.filter(t => t.id !== ticket.id));
-                          setShowHeldOrdersModal(false);
-                          notify?.(`Recalled order ${ticket.id} back to Room ${ticket.targetId}`, 'success');
-                        } else if (ticket.orderMode === 'takeaway' || ticket.orderMode === 'delivery') {
-                          setOrderMode('takeaway');
-                          setCustomerName(ticket.targetName.replace('Takeaway - ', ''));
-                          setCustomerPhone(ticket.targetId !== 'Walk-in' ? ticket.targetId : '');
-                          setCartItems(ticket.items);
-                          setHeldOrders(prev => prev.filter(t => t.id !== ticket.id));
-                          setShowHeldOrdersModal(false);
-                          notify?.(`Recalled order ${ticket.id} back to Takeaway (${ticket.targetName})`, 'success');
-                        } else {
-                          setOrderMode('dine-in');
-                          setSelectedTableId(ticket.targetId || ticket.tableId);
-                          setCartItems(ticket.items);
-                          setHeldOrders(prev => prev.filter(t => t.id !== ticket.id));
-                          setShowHeldOrdersModal(false);
-                          notify?.(`Recalled order ${ticket.id} back to Table ${ticket.targetId || ticket.tableId}`, 'success');
-                        }
-                      }}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1 rounded-lg cursor-pointer"
-                    >
-                      Recall
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setShowHeldOrdersModal(false)}
-                className="w-full py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
-              >
-                Close (Esc)
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-       * MODAL 4: ORDERS LIST OVERVIEW
-       * ========================================================================= */}
-      {showOrdersListModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <List className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Active Running Orders</h3>
-                  <p className="text-xs text-slate-500">Live floor overview across all occupied tables</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowOrdersListModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-              {orderMode === 'room-service' ? (
-                roomsList.filter(r => r.status === 'Occupied').map(r => {
-                  const currentItemsAmt = (r.items || []).reduce((s, i) => s + (i.qty * i.rate), 0);
-                  return (
-                    <div
-                      key={r.id}
-                      className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-slate-900">Room {r.id}</span>
-                          <span className="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded font-semibold">
-                            {r.type}
-                          </span>
-                          <span className="text-[11px] text-slate-700 font-medium">Guest: {r.guest}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{r.runner}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 mt-1">
-                          {(r.items || []).map(i => `${i.qty}x ${i.name}`).join(', ') || `Running Room Bill: ₹${r.runningBill}`}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold font-mono text-sm text-slate-900">
-                          ₹ {currentItemsAmt || r.runningBill}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedRoomId(r.id);
-                            setCartItems(r.items || []);
-                            setDeliveryInstructions(r.instructions || '');
-                            setShowOrdersListModal(false);
-                          }}
-                          className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
-                        >
-                          Switch Room
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                tables.filter(t => t.status === 'Occupied').map(t => {
-                  const totalAmt = t.items.reduce((s, i) => s + (i.qty * i.rate), 0);
-                  return (
-                    <div
-                      key={t.id}
-                      className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-slate-900">{t.id}</span>
-                          <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.2 rounded font-semibold">
-                            Occupied
-                          </span>
-                          <span className="text-[11px] text-slate-500">{t.steward}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{t.startedAt}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 mt-1">
-                          {t.items.map(i => `${i.qty}x ${i.name}`).join(', ') || 'No dishes recorded yet'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold font-mono text-sm text-slate-900">
-                          ₹ {totalAmt}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedTableId(t.id);
-                            setCartItems(t.items);
-                            setTableNotes(t.notes || '');
-                            setShowOrdersListModal(false);
-                          }}
-                          className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg cursor-pointer"
-                        >
-                          Switch Table
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setShowOrdersListModal(false)}
-                className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
-              >
-                Close (Esc)
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
+            {/* =========================================================================
        * MODAL 5: CUSTOMER SEARCH & SELECTION MODAL (F1 in Delivery Mode)
        * ========================================================================= */}
       {showCustomerSearchModal && (
@@ -6264,10 +6278,10 @@ export const RestaurantPOSModule = () => {
       )}
 
       {/* =========================================================================
-       * SLIDE-OVER DRAWER: ACTIVE ORDERS REGISTRY
+       * SLIDE-OVER DRAWER: RUNNING & HELD ORDERS QUEUE (Alt+O)
        * ========================================================================= */}
       {isOrdersDrawerOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
+        <div className="fixed inset-0 z-50 overflow-hidden select-none">
           {/* Backdrop */}
           <div
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
@@ -6275,21 +6289,21 @@ export const RestaurantPOSModule = () => {
           />
 
           <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-200">
+            <div className="w-screen max-w-md md:max-w-lg bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-200 h-full">
               {/* Drawer Header */}
-              <div className="px-5 py-4 border-b border-slate-200/90 flex items-center justify-between bg-slate-50/70">
+              <div className="px-5 py-3.5 border-b border-slate-200/90 flex items-center justify-between bg-slate-50/80">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs">
-                    <ListOrdered className="w-4 h-4" />
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs">
+                    <ListOrdered className="w-5 h-5" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-slate-900">Active Orders</h3>
-                      <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full">
-                        {sourceCounts.All || 11} Active
+                      <h3 className="text-sm font-bold text-slate-900">Running & Held Orders</h3>
+                      <span className="text-[10px] font-mono font-bold bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded">
+                        Alt+O
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500">Live floor overview across tables, rooms & takeaway</p>
+                    <p className="text-[11px] text-slate-500">Inspect live floor orders and resume parked held bills</p>
                   </div>
                 </div>
 
@@ -6300,7 +6314,7 @@ export const RestaurantPOSModule = () => {
                       setIsOrdersDrawerOpen(false);
                       handleSwitchOrderMode('orders');
                     }}
-                    className="px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 border border-blue-200 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 border border-blue-200 transition-colors cursor-pointer"
                     title="Switch to full 2-panel Live Orders Console"
                   >
                     Full Console
@@ -6309,91 +6323,237 @@ export const RestaurantPOSModule = () => {
                     type="button"
                     onClick={() => setIsOrdersDrawerOpen(false)}
                     className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                    title="Close Drawer (Esc)"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              {/* Drawer Orders List */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-2.5 divide-y-0">
-                {ordersList.slice(0, 10).map((order) => {
-                  const statusColors = {
-                    Preparing: 'bg-amber-50 text-amber-700 border-amber-200',
-                    Ready: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                    'Out for Delivery': 'bg-purple-50 text-purple-700 border-purple-200',
-                    Served: 'bg-blue-50 text-blue-700 border-blue-200',
-                    New: 'bg-sky-50 text-sky-700 border-sky-200'
-                  };
-                  return (
-                    <div
-                      key={order.id}
-                      className="p-3 bg-white hover:bg-slate-50/80 border border-slate-200 rounded-xl transition-all shadow-2xs hover:shadow-xs group space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-slate-900">{order.id}</span>
-                          <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.2 rounded">
-                            {order.target}
-                          </span>
-                        </div>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusColors[order.status] || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
-                          {order.status}
-                        </span>
-                      </div>
+              {/* Sub-Tab Selector: HELD vs RUNNING */}
+              <div className="p-3 bg-slate-100/70 border-b border-slate-200">
+                <div className="grid grid-cols-2 gap-2 bg-slate-200/60 p-1 rounded-xl">
+                  {/* Tab 1: Held Orders */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDrawerTab('HELD');
+                      setHighlightedOrderIndex(0);
+                    }}
+                    className={`py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      activeDrawerTab === 'HELD'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <PauseCircle className={`w-3.5 h-3.5 ${activeDrawerTab === 'HELD' ? 'text-amber-600' : 'text-slate-400'}`} />
+                    <span>Held Orders</span>
+                    <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
+                      activeDrawerTab === 'HELD' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {heldOrders.length}
+                    </span>
+                    <kbd className="hidden sm:inline font-mono text-[9px] text-slate-400 bg-slate-100 px-1 rounded">
+                      Tab
+                    </kbd>
+                  </button>
 
-                      <div className="text-[11px] text-slate-600 line-clamp-1">
-                        {order.itemsSummary || order.items?.map(i => `${i.qty}x ${i.name}`).join(', ') || 'Assorted meals'}
-                      </div>
-
-                      <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
-                        <div className="flex items-center gap-2 text-slate-400 text-[10px]">
-                          <Clock className="w-3 h-3" />
-                          <span>{order.time}</span>
-                          <span>•</span>
-                          <span className="font-medium text-slate-600">{order.guest || order.steward}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold font-mono text-slate-900">₹{order.total}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedOrderId(order.id);
-                              if (order.type === 'Room Service') {
-                                handleSwitchOrderMode('room-service');
-                              } else if (order.type === 'Takeaway') {
-                                handleSwitchOrderMode('takeaway');
-                              } else if (order.type === 'Delivery') {
-                                handleSwitchOrderMode('delivery');
-                              } else {
-                                handleSwitchOrderMode('dine-in');
-                              }
-                              setIsOrdersDrawerOpen(false);
-                              notify?.(`Switched to ${order.target} (${order.id})`, 'info');
-                            }}
-                            className="px-2 py-0.8 bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 font-semibold text-[10px] rounded-lg transition-all border border-blue-200 cursor-pointer"
-                          >
-                            Open
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                  {/* Tab 2: Running Orders */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDrawerTab('RUNNING');
+                      setHighlightedOrderIndex(0);
+                    }}
+                    className={`py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      activeDrawerTab === 'RUNNING'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Clock className={`w-3.5 h-3.5 ${activeDrawerTab === 'RUNNING' ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <span>Running Orders</span>
+                    <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
+                      activeDrawerTab === 'RUNNING' ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {ordersList.length}
+                    </span>
+                  </button>
+                </div>
               </div>
 
-              {/* Drawer Footer */}
-              <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-medium text-slate-400 block uppercase tracking-wider">Active Pipeline</span>
-                  <span className="text-xs font-bold text-slate-800">
-                    {sourceCounts.All || 11} Running Tickets
-                  </span>
+              {/* Drawer Content Area with Internal Scroll */}
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+                {activeDrawerTab === 'HELD' ? (
+                  // HELD ORDERS TAB CONTENT
+                  heldOrders.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+                      <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3 border border-amber-200">
+                        <PauseCircle className="w-6 h-6" />
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-800">No Held Orders in Memory</h4>
+                      <p className="text-xs text-slate-500 mt-1 max-w-xs">
+                        Press <kbd className="font-mono bg-slate-100 border border-slate-200 px-1 py-0.5 rounded font-bold text-slate-700">F3</kbd> in active cart to temporarily park an order and serve another customer.
+                      </p>
+                    </div>
+                  ) : (
+                    heldOrders.map((order, idx) => {
+                      const isHighlighted = idx === highlightedOrderIndex;
+                      const itemsPreview = (order.items || [])
+                        .map(i => `${i.qty}x ${i.name}`)
+                        .join(', ') || 'Assorted meals';
+
+                      return (
+                        <div
+                          key={order.id}
+                          id={`drawer-order-item-${idx}`}
+                          onClick={() => setHighlightedOrderIndex(idx)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                            isHighlighted
+                              ? 'bg-blue-50/50 border-blue-400 ring-2 ring-blue-500/20 shadow-xs'
+                              : 'bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-xs text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                {order.id}
+                              </span>
+                              <span className="text-xs font-bold text-slate-800">
+                                {order.table || order.targetName || 'Counter / Takeaway'}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-slate-400" />
+                              {order.timestamp || order.time || 'Recent'}
+                            </span>
+                          </div>
+
+                          <div className="text-[11px] text-slate-600 line-clamp-2 bg-slate-50/70 p-2 rounded-lg border border-slate-100">
+                            <span className="font-semibold text-slate-700">Items: </span>
+                            {itemsPreview}
+                          </div>
+
+                          <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+                            <div className="flex items-center gap-2 text-slate-500 text-[11px]">
+                              <span>Steward: <strong className="text-slate-700">{order.steward || 'Staff'}</strong></span>
+                              <span>•</span>
+                              <span>{order.items?.length || 0} items</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-black font-mono text-sm text-slate-900">
+                                ₹ {order.grandTotal || order.total || order.subtotal || 0}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDiscardHeldOrder(order.id, e);
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                title="Discard held order"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleResumeOrder(order);
+                                }}
+                                className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+                              >
+                                <span>Resume</span>
+                                <kbd className="hidden sm:inline font-mono text-[9px] bg-blue-700 px-1 py-0.2 rounded text-blue-100">
+                                  Enter
+                                </kbd>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )
+                ) : (
+                  // RUNNING ORDERS TAB CONTENT
+                  ordersList.slice(0, 15).map((order, idx) => {
+                    const isHighlighted = idx === highlightedOrderIndex;
+                    const statusColors = {
+                      Preparing: 'bg-amber-50 text-amber-700 border-amber-200',
+                      Ready: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                      'Out for Delivery': 'bg-purple-50 text-purple-700 border-purple-200',
+                      Served: 'bg-blue-50 text-blue-700 border-blue-200',
+                      New: 'bg-sky-50 text-sky-700 border-sky-200'
+                    };
+
+                    return (
+                      <div
+                        key={order.id}
+                        id={`drawer-order-item-${idx}`}
+                        onClick={() => setHighlightedOrderIndex(idx)}
+                        className={`p-3 rounded-xl border transition-all cursor-pointer space-y-2 ${
+                          isHighlighted
+                            ? 'bg-blue-50/50 border-blue-400 ring-2 ring-blue-500/20 shadow-xs'
+                            : 'bg-white hover:bg-slate-50/80 border-slate-200 shadow-2xs'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-xs text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                              {order.id}
+                            </span>
+                            <span className="text-xs font-bold text-slate-800">
+                              {order.target}
+                            </span>
+                          </div>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusColors[order.status] || 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                            {order.status}
+                          </span>
+                        </div>
+
+                        <div className="text-[11px] text-slate-600 line-clamp-1 bg-slate-50/70 p-1.5 rounded-lg border border-slate-100">
+                          {order.itemsSummary || order.items?.map(i => `${i.qty}x ${i.name}`).join(', ') || 'Assorted meals'}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
+                          <div className="flex items-center gap-2 text-slate-400 text-[10px]">
+                            <Clock className="w-3 h-3" />
+                            <span>{order.time}</span>
+                            <span>•</span>
+                            <span className="font-medium text-slate-600">{order.guest || order.steward}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold font-mono text-slate-900">₹ {order.total}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleResumeRunningOrder(order);
+                              }}
+                              className="px-2.5 py-1 bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 font-semibold text-xs rounded-lg transition-all border border-blue-200 cursor-pointer"
+                            >
+                              Open in POS
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Drawer Footer with Keyboard Navigation Hints */}
+              <div className="p-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between select-none">
+                <div className="flex items-center gap-2 text-[10px] text-slate-500 font-mono">
+                  <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-bold text-slate-700">↑↓</kbd> Move</span>
+                  <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-bold text-slate-700">Tab</kbd> Tab</span>
+                  <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-bold text-slate-700">Enter</kbd> Resume</span>
+                  <span><kbd className="bg-white border border-slate-300 px-1 py-0.2 rounded font-bold text-slate-700">Esc</kbd> Close</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsOrdersDrawerOpen(false)}
-                  className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                  className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-2xs"
                 >
                   Close (Esc)
                 </button>
@@ -6402,7 +6562,6 @@ export const RestaurantPOSModule = () => {
           </div>
         </div>
       )}
-
       {/* =========================================================================
        * MODAL: LIVE KITCHEN ORDER TICKETS (KOT)
        * ========================================================================= */}

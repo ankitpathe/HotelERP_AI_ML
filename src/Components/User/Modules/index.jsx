@@ -87,31 +87,7 @@ export { FrontDeskPage };
 export const FrontDeskModule = (props) => <FrontDeskPage {...props} />;
 
 // 3. Central Reservations Module
-export const ReservationsModule = () => {
-  const { setActiveModal } = useHotelContext();
-  return (
-    <div className="space-y-5">
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-bold text-slate-700 uppercase">Filter Channels:</span>
-          <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 cursor-pointer">All (28)</span>
-          <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Direct Walk-in (12)</span>
-          <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">MakeMyTrip (8)</span>
-          <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Booking.com (5)</span>
-          <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Corporate (3)</span>
-        </div>
-        <button
-          onClick={() => setActiveModal('NEW_BOOKING')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Booking (F2)</span>
-        </button>
-      </div>
-      <RecentBookings />
-    </div>
-  );
-};
+export { default as ReservationsModule } from './ReservationsModule';
 
 export { default as RoomRackModule } from './RoomRackModule';
 export { default as RoomAvailabilityModule } from './RoomAvailabilityModule';

@@ -596,7 +596,16 @@ const INITIAL_DEPARTURES = [
 // Unified High-Contrast Focus Ring Token
 const FOCUS_TOKEN = 'ring-2 ring-blue-500 ring-offset-1 border-blue-500 outline-none transition-all';
 
-export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded = false, onClose = null, ...props } = {}) => {
+export const FrontDeskPage = ({
+  isModal = false,
+  isModalView = false,
+  isEmbedded = false,
+  onClose = null,
+  searchQuery: propSearchQuery = null,
+  onSearchQueryChange = null,
+  onFocusSearch = null,
+  ...props
+} = {}) => {
   const isEmbeddedMode = Boolean(isEmbedded || props.isEmbedded);
   const isModalMode = Boolean(!isEmbeddedMode && (isModal || isModalView || props.isModal || props.isModalView));
   const navigate = useNavigate();
@@ -605,15 +614,21 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
   // Active Workspace Tab: 'arrivals' | 'inhouse' | 'departures' | 'unassigned'
   const [activeTab, setActiveTab] = useState('arrivals');
 
-  // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [quickFilter, setQuickFilter] = useState('All'); // 'All' | 'Corporate' | 'VIP' | 'Due'
+  // Search & Filter State (Unified with Top Hero Search)
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const searchQuery = propSearchQuery !== null && propSearchQuery !== undefined ? propSearchQuery : localSearchQuery;
+  const setSearchQuery = onSearchQueryChange || setLocalSearchQuery;
+  const [quickFilter, setQuickFilter] = useState('ALL'); // 'ALL' | 'DIRECT' | 'CORP' | 'OTA' | 'VIP' | 'Due'
+  const arrivalsBookingTypeFilter = quickFilter;
+  const setArrivalsBookingTypeFilter = setQuickFilter;
   const [showMoreActions, setShowMoreActions] = useState(false);
 
   const FILTER_TYPE_OPTIONS = useMemo(() => [
-    { value: 'All', label: 'All Bookings' },
+    { value: 'ALL', label: 'All Bookings' },
+    { value: 'DIRECT', label: 'Direct Walk-In' },
+    { value: 'CORP', label: 'Corporate Accounts' },
+    { value: 'OTA', label: 'Online Channels (OTAs)' },
     { value: 'VIP', label: 'VIP Only' },
-    { value: 'Corporate', label: 'Corporate Only' },
     { value: 'Due', label: 'Pending Balance Due' }
   ], []);
 
@@ -707,69 +722,94 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
   }, []);
 
   // -------------------------------------------------------------------------
-  // FILTERED TAB DATA PIPELINES
+  // FILTERED TAB DATA PIPELINES (Bound to Unified Search & Category Filter)
   // -------------------------------------------------------------------------
+  const matchFilter = useCallback((item) => {
+    if (quickFilter === 'ALL' || quickFilter === 'All') return true;
+    if (quickFilter === 'CORP' || quickFilter === 'Corporate') return Boolean(item.corporate);
+    if (quickFilter === 'DIRECT') return !item.corporate && item.bookingSource !== 'OTA' && item.source !== 'OTA';
+    if (quickFilter === 'OTA') return item.bookingSource === 'OTA' || item.source === 'OTA' || item.channel === 'OTA';
+    if (quickFilter === 'VIP') return Boolean(item.vip);
+    if (quickFilter === 'Due') {
+      const bal = item.balanceDue ?? item.folioBalance ?? item.outstandingBalance ?? 0;
+      return typeof bal === 'string' ? bal.toLowerCase().includes('due') || bal.toLowerCase().includes('bill') : bal > 0;
+    }
+    return true;
+  }, [quickFilter]);
+
   const filteredArrivals = useMemo(() => {
     return arrivalsList.filter((item) => {
-      if (quickFilter === 'Corporate' && !item.corporate) return false;
-      if (quickFilter === 'VIP' && !item.vip) return false;
-      if (quickFilter === 'Zero' && item.balanceDue !== 0) return false;
-      if (quickFilter === 'Due' && item.balanceDue === 0) return false;
+      if (!matchFilter(item)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
           item.guestName.toLowerCase().includes(q) ||
           item.id.toLowerCase().includes(q) ||
-          item.phone.toLowerCase().includes(q) ||
-          item.roomAssigned.toLowerCase().includes(q) ||
-          item.roomType.toLowerCase().includes(q)
+          (item.phone && item.phone.toLowerCase().includes(q)) ||
+          (item.roomAssigned && item.roomAssigned.toLowerCase().includes(q)) ||
+          (item.roomType && item.roomType.toLowerCase().includes(q)) ||
+          (item.email && item.email.toLowerCase().includes(q))
         );
       }
       return true;
     });
-  }, [arrivalsList, quickFilter, searchQuery]);
+  }, [arrivalsList, matchFilter, searchQuery]);
 
   const filteredInHouse = useMemo(() => {
     return inHouseList.filter((item) => {
-      if (quickFilter === 'Corporate' && !item.corporate) return false;
-      if (quickFilter === 'VIP' && !item.vip) return false;
-      if (quickFilter === 'Zero' && item.folioBalance !== 0) return false;
-      if (quickFilter === 'Due' && item.folioBalance === 0) return false;
+      if (!matchFilter(item)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
           item.guestName.toLowerCase().includes(q) ||
-          item.roomNumber.toLowerCase().includes(q) ||
-          item.phone.toLowerCase().includes(q) ||
-          item.roomType.toLowerCase().includes(q)
+          (item.roomNumber && item.roomNumber.toLowerCase().includes(q)) ||
+          (item.phone && item.phone.toLowerCase().includes(q)) ||
+          (item.id && item.id.toLowerCase().includes(q)) ||
+          (item.roomType && item.roomType.toLowerCase().includes(q)) ||
+          (item.email && item.email.toLowerCase().includes(q))
         );
       }
       return true;
     });
-  }, [inHouseList, quickFilter, searchQuery]);
+  }, [inHouseList, matchFilter, searchQuery]);
 
   const filteredDepartures = useMemo(() => {
     return departuresList.filter((item) => {
-      if (quickFilter === 'Corporate' && !item.corporate) return false;
-      if (quickFilter === 'VIP' && !item.vip) return false;
-      if (quickFilter === 'Zero' && item.outstandingBalance !== 0) return false;
-      if (quickFilter === 'Due' && item.outstandingBalance === 0) return false;
+      if (!matchFilter(item)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return (
           item.guestName.toLowerCase().includes(q) ||
-          item.roomNumber.toLowerCase().includes(q) ||
-          item.phone.toLowerCase().includes(q) ||
-          item.id.toLowerCase().includes(q)
+          (item.roomNumber && item.roomNumber.toLowerCase().includes(q)) ||
+          (item.phone && item.phone.toLowerCase().includes(q)) ||
+          (item.id && item.id.toLowerCase().includes(q)) ||
+          (item.roomType && item.roomType.toLowerCase().includes(q)) ||
+          (item.email && item.email.toLowerCase().includes(q))
         );
       }
       return true;
     });
-  }, [departuresList, quickFilter, searchQuery]);
+  }, [departuresList, matchFilter, searchQuery]);
 
   const unassignedList = useMemo(() => {
-    return arrivalsList.filter((item) => item.roomAssigned === 'Unassigned' || item.status === 'Needs Room');
-  }, [arrivalsList]);
+    return arrivalsList.filter((item) => {
+      const isUnassigned = item.roomAssigned === 'Unassigned' || item.status === 'Needs Room';
+      if (!isUnassigned) return false;
+      if (!matchFilter(item)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          item.guestName.toLowerCase().includes(q) ||
+          item.id.toLowerCase().includes(q) ||
+          (item.phone && item.phone.toLowerCase().includes(q)) ||
+          (item.roomAssigned && item.roomAssigned.toLowerCase().includes(q)) ||
+          (item.roomType && item.roomType.toLowerCase().includes(q)) ||
+          (item.email && item.email.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    });
+  }, [arrivalsList, matchFilter, searchQuery]);
 
   // Current active list depending on selected tab
   const currentActiveList = useMemo(() => {
@@ -1084,10 +1124,9 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
 
       if (e.key === 'F5') {
         e.preventDefault();
-        setActiveLevel(2);
-        setLevel2Idx(4); // Search input
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
+        if (onFocusSearch) {
+          onFocusSearch();
+        }
         return;
       }
 
@@ -1211,14 +1250,10 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
         const delta = e.key === 'ArrowRight' ? 1 : -1;
 
         if (activeLevel === 2) {
-          const next = (level2Idx + delta + 5) % 5;
+          const next = (level2Idx + delta + 4) % 4;
           setLevel2Idx(next);
-          if (next === 4) {
-            searchInputRef.current?.focus();
-          } else {
-            const tabs = ['arrivals', 'inhouse', 'departures', 'unassigned'];
-            setActiveTab(tabs[next]);
-          }
+          const tabs = ['arrivals', 'inhouse', 'departures', 'unassigned'];
+          setActiveTab(tabs[next]);
           autoScrollActiveElement(2, next);
         }
         return;
@@ -1229,12 +1264,8 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
         e.preventDefault();
 
         if (activeLevel === 2) {
-          if (level2Idx < 4) {
-            const tabs = ['arrivals', 'inhouse', 'departures', 'unassigned'];
-            setActiveTab(tabs[level2Idx]);
-          } else {
-            searchInputRef.current?.focus();
-          }
+          const tabs = ['arrivals', 'inhouse', 'departures', 'unassigned'];
+          setActiveTab(tabs[level2Idx]);
         } else if (activeLevel === 3) {
           // Trigger primary action on the active table row
           if (!selectedGuestItem) return;
@@ -1365,15 +1396,15 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
       )}
 
       {/* =========================================================================
-       * 2. QUEUE TABS & FAST SEARCH (LEVEL 2)
+       * 2. QUEUE TABS & FILTER STRIP (LEVEL 2)
        * ========================================================================= */}
       <div className="bg-white border border-slate-200/90 rounded-xl px-3 py-1.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
         {/* Left: 4 Segmented Capsule Tabs (Alt+1 to Alt+4) */}
         <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 overflow-x-auto no-scrollbar">
           {[
-            { id: 'arrivals', label: 'Expected Arrivals', count: arrivalsList.length, icon: LogIn, alt: 'Alt+1' },
-            { id: 'inhouse', label: 'In-House Stays', count: inHouseList.length, icon: BedDouble, alt: 'Alt+2' },
-            { id: 'departures', label: 'Expected Departures', count: departuresList.length, icon: LogOut, alt: 'Alt+3' },
+            { id: 'arrivals', label: 'Expected Arrivals', count: filteredArrivals.length, icon: LogIn, alt: 'Alt+1' },
+            { id: 'inhouse', label: 'In-House Stays', count: filteredInHouse.length, icon: BedDouble, alt: 'Alt+2' },
+            { id: 'departures', label: 'Expected Departures', count: filteredDepartures.length, icon: LogOut, alt: 'Alt+3' },
             { id: 'unassigned', label: 'Unassigned Rooms', count: unassignedList.length, icon: AlertCircle, alt: 'Alt+4' }
           ].map((tab, idx) => {
             const isActive = activeTab === tab.id;
@@ -1412,41 +1443,14 @@ export const FrontDeskPage = ({ isModal = false, isModalView = false, isEmbedded
           })}
         </div>
 
-        {/* Right: Fast Search + Filter Type MoliaanSelect */}
-        <div className="flex items-center gap-2 flex-1 md:max-w-md justify-end">
-          {/* Search Input (Level 2 Item 4) */}
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search Guest, Room... (F5)"
-              value={searchQuery}
-              onFocus={() => {
-                setActiveLevel(2);
-                setLevel2Idx(4);
-              }}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pl-8 pr-12 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all ${
-                activeLevel === 2 && level2Idx === 4 ? FOCUS_TOKEN : 'focus:bg-white focus:ring-2 focus:ring-blue-500'
-              }`}
-            />
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">
-              <ShortcutBadge size="xs" variant="default">
-                F5
-              </ShortcutBadge>
-            </div>
-          </div>
-
-          {/* Filter Type Custom MoliaanSelect */}
-          <div className="w-44 shrink-0">
-            <MoliaanSelect
-              value={quickFilter}
-              onChange={(val) => setQuickFilter(val)}
-              options={FILTER_TYPE_OPTIONS}
-              size="sm"
-            />
-          </div>
+        {/* Right: Filter Type Custom MoliaanSelect (Without Duplicate Search Bar) */}
+        <div className="w-40 shrink-0">
+          <MoliaanSelect
+            value={arrivalsBookingTypeFilter}
+            onChange={setArrivalsBookingTypeFilter}
+            options={FILTER_TYPE_OPTIONS}
+            size="sm"
+          />
         </div>
       </div>
 

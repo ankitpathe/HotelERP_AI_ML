@@ -41,7 +41,10 @@ import {
   CheckCheck,
   RefreshCw,
   PauseCircle,
-  HelpCircle
+  HelpCircle,
+  MapPin,
+  Phone,
+  Plus
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
@@ -60,6 +63,16 @@ const DISH_IMAGES = {
   biryani: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=300&q=80',
   coffee: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=300&q=80'
 };
+
+/* =========================================================================
+ * AVAILABLE DELIVERY RIDERS
+ * ========================================================================= */
+const AVAILABLE_RIDERS = [
+  { value: 'Sonu Kumar', label: 'Sonu Kumar (Bike #04 • +91 98110 88776)', phone: '+91 98110 88776', vehicle: 'Bike #04' },
+  { value: 'Deepak Verma', label: 'Deepak Verma (Scooter #02 • +91 98223 44556)', phone: '+91 98223 44556', vehicle: 'Scooter #02' },
+  { value: 'Rahul Yadav', label: 'Rahul Yadav (Bike #07 • +91 98771 22334)', phone: '+91 98771 22334', vehicle: 'Bike #07' },
+  { value: 'Amit Singh', label: 'Amit Singh (Scooter #05 • +91 98190 33445)', phone: '+91 98190 33445', vehicle: 'Scooter #05' }
+];
 
 /* =========================================================================
  * WEB AUDIO API KITCHEN ALERT SOUND SYNTHESIZER
@@ -108,11 +121,11 @@ const playReadyChime = () => {
 };
 
 /* =========================================================================
- * INITIAL 8 PRODUCTION KOT TICKETS
- * Standardized Outlets: 'Main Kitchen' | 'Banquet Pantry' | 'Beverage Bar'
+ * INITIAL PRODUCTION KOT TICKETS WITH FULL HOME DELIVERY SUPPORT
+ * Outlets: 'Main Kitchen' | 'Bakery & Dessert' | 'Bar Drinks'
  * ========================================================================= */
 const INITIAL_KOT_TICKETS = [
-  // Lane 1: New Orders (2 Incoming)
+  // Lane 1: New Orders (3 Incoming, including Home Delivery)
   {
     id: 'KOT-00235',
     orderNo: 'ORD-00124',
@@ -135,6 +148,33 @@ const INITIAL_KOT_TICKETS = [
     instructions: 'Butter Naan should be crisp. Medium spicy.'
   },
   {
+    id: 'KOT-00236',
+    orderNo: 'ORD-00125',
+    orderType: 'Delivery',
+    table: 'Delivery #05',
+    destination: 'Delivery #05',
+    orderTime: '04:28 PM',
+    expectedTime: '04:55 PM',
+    createdAt: Date.now() - 6 * 60 * 1000, // 6 mins (Green <15m)
+    status: 'New',
+    station: 'Main Hot Kitchen',
+    outlet: 'Main Kitchen',
+    guestName: 'Kavita Chawla',
+    customerPhone: '+91 98334 11223',
+    deliveryAddress: 'Tower 3, Apt 804, Green Meadows, Civil Lines',
+    deliveryNotes: 'Leave with security if not answering door bell',
+    riderName: '',
+    riderPhone: '',
+    riderStatus: 'Unassigned',
+    steward: 'Phone Desk',
+    onHold: false,
+    items: [
+      { id: 'item-23', name: 'Paneer Butter Masala', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.paneer, status: 'New', done: false },
+      { id: 'item-24', name: 'Butter Naan', portion: 'Regular', qty: 2, isVeg: true, image: DISH_IMAGES.naan, status: 'New', done: false }
+    ],
+    instructions: 'Pack extra pickled onions and mint chutney.'
+  },
+  {
     id: 'KOT-00233',
     orderNo: 'ORD-00123',
     orderType: 'Takeaway',
@@ -144,7 +184,7 @@ const INITIAL_KOT_TICKETS = [
     expectedTime: '04:35 PM',
     createdAt: Date.now() - 19 * 60 * 1000, // 19 mins (Amber 15-30m)
     status: 'New',
-    station: 'Tandoor & Breads',
+    station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Rahul Mehra',
     steward: 'Cashier Vikas',
@@ -213,8 +253,8 @@ const INITIAL_KOT_TICKETS = [
     expectedTime: '04:28 PM',
     createdAt: Date.now() - 23 * 60 * 1000, // 23 mins (Amber 15-30m)
     status: 'Preparing',
-    station: 'Bakery & Pantry',
-    outlet: 'Banquet Pantry',
+    station: 'Bakery & Dessert',
+    outlet: 'Bakery & Dessert',
     guestName: 'Karan Johar',
     steward: 'Cashier Manoj',
     onHold: false,
@@ -225,7 +265,7 @@ const INITIAL_KOT_TICKETS = [
     instructions: 'Extra peri-peri seasoning and ketchup sachets.'
   },
 
-  // Lane 3: Partial Ready (1 In-Progress)
+  // Lane 3: Partial Ready (1 Active Home Delivery)
   {
     id: 'KOT-00232',
     orderNo: 'ORD-00117',
@@ -239,6 +279,12 @@ const INITIAL_KOT_TICKETS = [
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Pooja Sharma',
+    customerPhone: '+91 98201 55412',
+    deliveryAddress: 'Flat 402, Sunshine Heights, Civil Lines',
+    deliveryNotes: 'Hot foil packaging. Include mint chutney bottles.',
+    riderName: 'Sonu Kumar',
+    riderPhone: '+91 98110 88776',
+    riderStatus: 'Assigned',
     steward: 'Rider Sonu',
     onHold: false,
     items: [
@@ -247,10 +293,10 @@ const INITIAL_KOT_TICKETS = [
       { id: 'item-16', name: 'Butter Naan', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.naan, status: 'Preparing', done: false },
       { id: 'item-17', name: 'French Fries', portion: 'Standard', qty: 1, isVeg: true, image: DISH_IMAGES.fries, status: 'New', done: false }
     ],
-    instructions: 'Hot foil packaging. Include mint chutney bottles.'
+    instructions: 'Hot foil packaging. Call customer upon reaching building gate.'
   },
 
-  // Lane 4: Ready for Pickup (2 Ready)
+  // Lane 4: Ready for Pickup / Dispatch (2 Ready, including Home Delivery)
   {
     id: 'KOT-00231',
     orderNo: 'ORD-00116',
@@ -261,8 +307,8 @@ const INITIAL_KOT_TICKETS = [
     expectedTime: '04:10 PM',
     createdAt: Date.now() - 45 * 60 * 1000, // 45 mins (Red >30m)
     status: 'Ready',
-    station: 'Bar & Mocktails',
-    outlet: 'Beverage Bar',
+    station: 'Bar Drinks',
+    outlet: 'Bar Drinks',
     guestName: 'Rajesh Singhania',
     steward: 'Capt. Vikram',
     onHold: false,
@@ -283,16 +329,22 @@ const INITIAL_KOT_TICKETS = [
     expectedTime: '03:55 PM',
     createdAt: Date.now() - 70 * 60 * 1000, // 70 mins (Red >30m)
     status: 'Ready',
-    station: 'Tandoor & Breads',
+    station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Ananya Deshmukh',
+    customerPhone: '+91 98765 43210',
+    deliveryAddress: 'Bungalow 14, Lake View Enclave, Ring Road',
+    deliveryNotes: 'Contactless delivery at security gate.',
+    riderName: 'Deepak Verma',
+    riderPhone: '+91 98223 44556',
+    riderStatus: 'Assigned',
     steward: 'Rider Deepak',
     onHold: false,
     items: [
       { id: 'item-21', name: 'Kadai Paneer', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.paneer, status: 'Ready', done: true },
       { id: 'item-22', name: 'Tandoori Roti', portion: 'Regular', qty: 6, isVeg: true, image: DISH_IMAGES.roti, status: 'Ready', done: true }
     ],
-    instructions: 'Contactless delivery at gate guard.'
+    instructions: 'Contactless delivery. Call guard upon arrival.'
   }
 ];
 
@@ -302,15 +354,15 @@ export const KitchenKOTModule = () => {
   // Core State
   const [tickets, setTickets] = useState(INITIAL_KOT_TICKETS);
   const [selectedKotId, setSelectedKotId] = useState('KOT-00234');
-  const [outletFilter, setOutletFilter] = useState('All Outlets');
+  const [selectedOutlet, setSelectedOutlet] = useState('ALL');
+  const [kotSearch, setKotSearch] = useState('');
+  const [isSoundEnabled, setIsSoundEnabled] = useState(true);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [metricFilter, setMetricFilter] = useState('All'); // 'All' | 'New' | 'In Kitchen' | 'Ready'
-  const [searchQuery, setSearchQuery] = useState('');
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [inspectorTab, setInspectorTab] = useState('details'); // 'details' | 'items' | 'notes'
   const [isKitchenDisplayMode, setIsKitchenDisplayMode] = useState(false);
 
   // Dropdown Popovers
-  const [isHeaderMoreOpen, setIsHeaderMoreOpen] = useState(false);
   const [isDrawerMoreOpen, setIsDrawerMoreOpen] = useState(false);
   const [openCardMenuId, setOpenCardMenuId] = useState(null);
 
@@ -322,6 +374,19 @@ export const KitchenKOTModule = () => {
   const [chefNoteText, setChefNoteText] = useState('');
   const [chefNoteTargetId, setChefNoteTargetId] = useState(null);
   const [showShiftSummaryModal, setShowShiftSummaryModal] = useState(false);
+  const [showPhoneOrderModal, setShowPhoneOrderModal] = useState(false);
+
+  // New Phone Order State
+  const [newOrderForm, setNewOrderForm] = useState({
+    guestName: '',
+    customerPhone: '',
+    deliveryAddress: '',
+    deliveryNotes: '',
+    riderName: 'Sonu Kumar',
+    outlet: 'Main Kitchen',
+    dish: 'Paneer Butter Masala',
+    qty: 2
+  });
 
   // Keyboard 2D Navigation Engine (0: New, 1: Prep, 2: Partial, 3: Ready, 4: Drawer)
   const [activeLaneIdx, setActiveLaneIdx] = useState(1);
@@ -341,7 +406,7 @@ export const KitchenKOTModule = () => {
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (headerMoreRef.current && !headerMoreRef.current.contains(e.target)) {
-        setIsHeaderMoreOpen(false);
+        setIsMoreOpen(false);
       }
       if (drawerMoreRef.current && !drawerMoreRef.current.contains(e.target)) {
         setIsDrawerMoreOpen(false);
@@ -373,7 +438,11 @@ export const KitchenKOTModule = () => {
     };
   }, [currentTime]);
 
-  // Derived Metrics
+  // Derived Metrics & Active Pipeline Count
+  const activeOrdersCount = useMemo(() => {
+    return tickets.filter(t => t.status !== 'Delivered').length;
+  }, [tickets]);
+
   const metrics = useMemo(() => {
     const all = tickets.length;
     const newCount = tickets.filter(t => t.status === 'New').length;
@@ -387,30 +456,35 @@ export const KitchenKOTModule = () => {
   const filteredTickets = useMemo(() => {
     return tickets.filter(ticket => {
       // Outlet Filter
-      if (outletFilter !== 'All Outlets' && ticket.outlet !== outletFilter) {
-        return false;
+      if (selectedOutlet !== 'ALL') {
+        if (selectedOutlet === 'MAIN' && ticket.outlet !== 'Main Kitchen') return false;
+        if (selectedOutlet === 'BAKERY' && ticket.outlet !== 'Bakery & Dessert') return false;
+        if (selectedOutlet === 'BAR' && ticket.outlet !== 'Bar Drinks') return false;
       }
       // Status Filter
       if (metricFilter === 'New' && ticket.status !== 'New') return false;
       if (metricFilter === 'In Kitchen' && ticket.status !== 'Preparing') return false;
       if (metricFilter === 'Ready' && ticket.status !== 'Ready' && ticket.status !== 'Partial Ready') return false;
 
-      // Search Query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      // Live Live Search Query
+      if (kotSearch.trim()) {
+        const q = kotSearch.toLowerCase().trim();
         const matchId = ticket.id.toLowerCase().includes(q);
         const matchOrder = ticket.orderNo.toLowerCase().includes(q);
         const matchTable = (ticket.table || '').toLowerCase().includes(q);
         const matchGuest = (ticket.guestName || '').toLowerCase().includes(q);
         const matchDest = (ticket.destination || '').toLowerCase().includes(q);
+        const matchPhone = (ticket.customerPhone || '').toLowerCase().includes(q);
+        const matchAddress = (ticket.deliveryAddress || '').toLowerCase().includes(q);
+        const matchRider = (ticket.riderName || '').toLowerCase().includes(q);
         const matchItem = ticket.items.some(i => i.name.toLowerCase().includes(q));
-        if (!matchId && !matchOrder && !matchTable && !matchGuest && !matchDest && !matchItem) {
+        if (!matchId && !matchOrder && !matchTable && !matchGuest && !matchDest && !matchPhone && !matchAddress && !matchRider && !matchItem) {
           return false;
         }
       }
       return true;
     });
-  }, [tickets, outletFilter, metricFilter, searchQuery]);
+  }, [tickets, selectedOutlet, metricFilter, kotSearch]);
 
   // Group tickets into 4 Kanban swimlanes
   const laneTickets = useMemo(() => {
@@ -429,7 +503,7 @@ export const KitchenKOTModule = () => {
 
   // Handlers for Stage Progressions
   const handleStartPreparing = useCallback((kotId) => {
-    if (soundEnabled) playKitchenChime();
+    if (isSoundEnabled) playKitchenChime();
     setTickets(prev =>
       prev.map(t => {
         if (t.id === kotId) {
@@ -443,18 +517,18 @@ export const KitchenKOTModule = () => {
       })
     );
     notify?.(`KOT #${kotId} started cooking in kitchen 🍳`, 'info');
-  }, [soundEnabled, notify]);
+  }, [isSoundEnabled, notify]);
 
   const handleMarkPartialReady = useCallback((kotId) => {
-    if (soundEnabled) playKitchenChime();
+    if (isSoundEnabled) playKitchenChime();
     setTickets(prev =>
       prev.map(t => (t.id === kotId ? { ...t, status: 'Partial Ready' } : t))
     );
     notify?.(`KOT #${kotId} marked as Partial Ready`, 'info');
-  }, [soundEnabled, notify]);
+  }, [isSoundEnabled, notify]);
 
   const handleMarkReady = useCallback((kotId) => {
-    if (soundEnabled) playReadyChime();
+    if (isSoundEnabled) playReadyChime();
     setTickets(prev =>
       prev.map(t => {
         if (t.id === kotId) {
@@ -468,10 +542,10 @@ export const KitchenKOTModule = () => {
       })
     );
     notify?.(`KOT #${kotId} marked as All Ready! 🔔`, 'success');
-  }, [soundEnabled, notify]);
+  }, [isSoundEnabled, notify]);
 
   const handleSendToService = useCallback((kotId, isDelivery) => {
-    if (soundEnabled) playReadyChime();
+    if (isSoundEnabled) playReadyChime();
     const target = tickets.find(t => t.id === kotId);
     setTickets(prev => prev.filter(t => t.id !== kotId));
     notify?.(
@@ -486,10 +560,108 @@ export const KitchenKOTModule = () => {
         setSelectedKotId(remaining[0].id);
       }
     }
-  }, [soundEnabled, tickets, selectedKotId, notify]);
+  }, [isSoundEnabled, tickets, selectedKotId, notify]);
+
+  // Delivery Rider Assignment & Status Handlers
+  const handleAssignRider = useCallback((kotId, riderName, riderPhone) => {
+    setTickets(prev =>
+      prev.map(t => {
+        if (t.id === kotId) {
+          const selected = AVAILABLE_RIDERS.find(r => r.value === riderName);
+          return {
+            ...t,
+            riderName,
+            riderPhone: riderPhone || selected?.phone || t.riderPhone,
+            riderStatus: riderName ? 'Assigned' : 'Unassigned'
+          };
+        }
+        return t;
+      })
+    );
+    if (riderName) {
+      notify?.(`Rider ${riderName} assigned to Order #${kotId} 🛵`, 'success');
+    } else {
+      notify?.(`Rider unassigned from Order #${kotId}`, 'info');
+    }
+  }, [notify]);
+
+  const handleUpdateRiderStatus = useCallback((kotId, status) => {
+    setTickets(prev =>
+      prev.map(t => {
+        if (t.id === kotId) {
+          return { ...t, riderStatus: status };
+        }
+        return t;
+      })
+    );
+    notify?.(`Order #${kotId} status updated: ${status} 🛵`, 'info');
+  }, [notify]);
+
+  const handleCreatePhoneOrder = useCallback((e) => {
+    e.preventDefault();
+    if (!newOrderForm.guestName.trim() || !newOrderForm.customerPhone.trim()) {
+      notify?.('Please enter guest name and phone number.', 'error');
+      return;
+    }
+    const newKotId = `KOT-${Math.floor(10000 + Math.random() * 90000)}`;
+    const newOrderNo = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const selectedRider = AVAILABLE_RIDERS.find(r => r.value === newOrderForm.riderName);
+
+    const newTicket = {
+      id: newKotId,
+      orderNo: newOrderNo,
+      orderType: 'Delivery',
+      table: 'Phone Order',
+      destination: 'Home Delivery',
+      orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      expectedTime: new Date(Date.now() + 30 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      createdAt: Date.now(),
+      status: 'New',
+      station: 'Main Hot Kitchen',
+      outlet: newOrderForm.outlet || 'Main Kitchen',
+      guestName: newOrderForm.guestName,
+      customerPhone: newOrderForm.customerPhone,
+      deliveryAddress: newOrderForm.deliveryAddress || 'Address on file',
+      deliveryNotes: newOrderForm.deliveryNotes || '',
+      riderName: newOrderForm.riderName,
+      riderPhone: selectedRider?.phone || '',
+      riderStatus: newOrderForm.riderName ? 'Assigned' : 'Unassigned',
+      steward: 'Phone Desk',
+      onHold: false,
+      items: [
+        {
+          id: `item-${Date.now()}-1`,
+          name: newOrderForm.dish,
+          portion: 'Full',
+          qty: Number(newOrderForm.qty) || 1,
+          isVeg: true,
+          image: DISH_IMAGES.paneer,
+          status: 'New',
+          done: false
+        }
+      ],
+      instructions: newOrderForm.deliveryNotes || 'Home Delivery parcel'
+    };
+
+    setTickets(prev => [newTicket, ...prev]);
+    setSelectedKotId(newKotId);
+    setShowPhoneOrderModal(false);
+    setNewOrderForm({
+      guestName: '',
+      customerPhone: '',
+      deliveryAddress: '',
+      deliveryNotes: '',
+      riderName: 'Sonu Kumar',
+      outlet: 'Main Kitchen',
+      dish: 'Paneer Butter Masala',
+      qty: 2
+    });
+    if (isSoundEnabled) playKitchenChime();
+    notify?.(`New Home Delivery Order #${newKotId} fired to Kitchen! 🛵`, 'success');
+  }, [newOrderForm, isSoundEnabled, notify]);
 
   const handleToggleItemDone = useCallback((kotId, itemId) => {
-    if (soundEnabled) playKitchenChime();
+    if (isSoundEnabled) playKitchenChime();
     setTickets(prev =>
       prev.map(t => {
         if (t.id === kotId) {
@@ -526,7 +698,7 @@ export const KitchenKOTModule = () => {
         return t;
       })
     );
-  }, [soundEnabled]);
+  }, [isSoundEnabled]);
 
   const handleToggleHold = useCallback((kotId) => {
     setTickets(prev =>
@@ -578,19 +750,19 @@ export const KitchenKOTModule = () => {
   const handleClearCompletedTickets = useCallback(() => {
     const readyTickets = tickets.filter(t => t.status === 'Ready');
     if (readyTickets.length === 0) {
-      notify?.('No completed ready tickets to clear.', 'info');
+      notify?.('No delivered or completed tickets to clear.', 'info');
       return;
     }
     setTickets(prev => prev.filter(t => t.status !== 'Ready'));
-    notify?.(`Cleared ${readyTickets.length} completed tickets from bay 🧹`, 'success');
-    setIsHeaderMoreOpen(false);
+    notify?.(`Cleared ${readyTickets.length} delivered/completed tickets from bay 🧹`, 'success');
+    setIsMoreOpen(false);
   }, [tickets, notify]);
 
   const handleCallWaiter = useCallback((kotId) => {
-    if (soundEnabled) playReadyChime();
-    notify?.(`🔔 Table Steward notified for KOT #${kotId}! Bell alert dispatched.`, 'info');
+    if (isSoundEnabled) playReadyChime();
+    notify?.(`🔔 Steward notified for KOT #${kotId}! Bell alert dispatched.`, 'info');
     setIsDrawerMoreOpen(false);
-  }, [soundEnabled, notify]);
+  }, [isSoundEnabled, notify]);
 
   const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -602,7 +774,7 @@ export const KitchenKOTModule = () => {
       setIsKitchenDisplayMode(false);
       notify?.('Exited Fullscreen Kitchen Display Mode', 'info');
     }
-    setIsHeaderMoreOpen(false);
+    setIsMoreOpen(false);
   }, [notify]);
 
   /* =========================================================================
@@ -610,14 +782,15 @@ export const KitchenKOTModule = () => {
    * ========================================================================= */
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Escape: Close active overlays / menus
+      // Escape: Close active overlays / modals / menus
       if (e.key === 'Escape') {
-        if (showReprintModal || showCancelModal || showChefNoteModal || showShiftSummaryModal) {
+        if (showReprintModal || showCancelModal || showChefNoteModal || showShiftSummaryModal || showPhoneOrderModal) {
           e.preventDefault();
           setShowReprintModal(false);
           setShowCancelModal(false);
           setShowChefNoteModal(false);
           setShowShiftSummaryModal(false);
+          setShowPhoneOrderModal(false);
           return;
         }
         if (openCardMenuId) {
@@ -625,64 +798,20 @@ export const KitchenKOTModule = () => {
           setOpenCardMenuId(null);
           return;
         }
-        if (isHeaderMoreOpen || isDrawerMoreOpen) {
+        if (isMoreOpen || isDrawerMoreOpen) {
           e.preventDefault();
-          setIsHeaderMoreOpen(false);
+          setIsMoreOpen(false);
           setIsDrawerMoreOpen(false);
           return;
         }
-        if (searchQuery) {
+        if (kotSearch) {
           e.preventDefault();
-          setSearchQuery('');
+          setKotSearch('');
           return;
         }
       }
 
-      if (showReprintModal || showCancelModal || showChefNoteModal || showShiftSummaryModal) return;
-
-      // Hotkey Alt+A: All Orders
-      if (e.altKey && (e.key === 'a' || e.key === 'A')) {
-        e.preventDefault();
-        setMetricFilter('All');
-        notify?.('Filter: All Orders [Alt+A]', 'info');
-        return;
-      }
-
-      // Hotkey Alt+N: New Orders
-      if (e.altKey && (e.key === 'n' || e.key === 'N')) {
-        e.preventDefault();
-        setMetricFilter('New');
-        setActiveLaneIdx(0);
-        if (laneTickets.newOrders.length > 0) {
-          setSelectedKotId(laneTickets.newOrders[0].id);
-        }
-        notify?.('Filter: New Orders [Alt+N]', 'info');
-        return;
-      }
-
-      // Hotkey Alt+P: In Kitchen
-      if (e.altKey && (e.key === 'p' || e.key === 'P')) {
-        e.preventDefault();
-        setMetricFilter('In Kitchen');
-        setActiveLaneIdx(1);
-        if (laneTickets.preparing.length > 0) {
-          setSelectedKotId(laneTickets.preparing[0].id);
-        }
-        notify?.('Filter: In Kitchen [Alt+P]', 'info');
-        return;
-      }
-
-      // Hotkey Alt+R: Ready for Pickup
-      if (e.altKey && (e.key === 'r' || e.key === 'R')) {
-        e.preventDefault();
-        setMetricFilter('Ready');
-        setActiveLaneIdx(3);
-        if (laneTickets.ready.length > 0) {
-          setSelectedKotId(laneTickets.ready[0].id);
-        }
-        notify?.('Filter: Ready for Pickup [Alt+R]', 'info');
-        return;
-      }
+      if (showReprintModal || showCancelModal || showChefNoteModal || showShiftSummaryModal || showPhoneOrderModal) return;
 
       // F3: Focus Search Bar
       if (e.key === 'F3') {
@@ -705,7 +834,7 @@ export const KitchenKOTModule = () => {
       // F8: Toggle Sound Alerts
       if (e.key === 'F8') {
         e.preventDefault();
-        setSoundEnabled(prev => {
+        setIsSoundEnabled(prev => {
           const next = !prev;
           notify?.(`Kitchen sound alerts ${next ? 'enabled (F8) 🔔' : 'muted (F8) 🔕'}`, 'info');
           return next;
@@ -720,7 +849,7 @@ export const KitchenKOTModule = () => {
         return;
       }
 
-      // Ignore arrow & Enter traversal if user is actively in text inputs
+      // Ignore arrow & Enter traversal if user is actively typing in text inputs
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
         return;
       }
@@ -816,10 +945,11 @@ export const KitchenKOTModule = () => {
     showCancelModal,
     showChefNoteModal,
     showShiftSummaryModal,
+    showPhoneOrderModal,
     openCardMenuId,
-    isHeaderMoreOpen,
+    isMoreOpen,
     isDrawerMoreOpen,
-    searchQuery,
+    kotSearch,
     activeLaneIdx,
     laneTickets,
     inspectorTicket,
@@ -833,228 +963,169 @@ export const KitchenKOTModule = () => {
 
   return (
     <div
-      className={`-m-5 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[#f8fafc] text-slate-800 select-none antialiased ${
+      className={`-m-5 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[#f8fafc] text-slate-800 select-none antialiased p-3 gap-3 ${
         isKitchenDisplayMode ? 'ring-8 ring-slate-900' : ''
       }`}
     >
       {/* =========================================================================
-       * TASK 1: CLEAN HERO SECTION & TOP ACTION STRIP (Height: 52px)
+       * TASK 1: ENCLOSE HERO SECTION HEADER IN A DEDICATED POLISHED BOX
+       * Unified non-clipping executive container matching strict specifications
        * ========================================================================= */}
-      <header className="h-[52px] bg-white border-b border-slate-200/90 px-4 py-2 flex items-center justify-between flex-shrink-0 z-20 shadow-2xs">
-        {/* Left Zone: Module Icon + Title + Subtitle + Outlet Selector */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs flex-shrink-0">
-              <ChefHat className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-none">
-                  Kitchen Orders (KOT)
-                </h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                  <span>{metrics.all} Active</span>
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5 leading-none truncate hidden sm:block">
-                Live kitchen pipeline and order status
-              </p>
-            </div>
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs flex items-center justify-between gap-3 shrink-0 select-none">
+        {/* Left: Module Title & Live Pipeline Status */}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
+            <UtensilsCrossed className="w-5 h-5"/>
           </div>
-
-          <div className="h-5 w-px bg-slate-200 hidden md:block" />
-
-          {/* Outlet Selector Dropdown (STRICT MoliaanSelect) */}
-          <div className="hidden md:block">
-            <MoliaanSelect
-              value={outletFilter}
-              onChange={(val) => setOutletFilter(val)}
-              options={[
-                'All Outlets',
-                'Main Kitchen',
-                'Banquet Pantry',
-                'Beverage Bar'
-              ]}
-              size="sm"
-              className="w-38 font-medium"
-            />
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900 leading-tight">Kitchen Orders (KOT)</h2>
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1 shadow-2xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                {activeOrdersCount} ACTIVE KITCHEN PIPELINE
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium">
+              Live kitchen dispatch, prep timers, and delivery tracking
+            </p>
           </div>
         </div>
 
-        {/* Center Zone: Unified Segmented Control Bar */}
-        <div className="hidden lg:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shadow-inner flex-shrink-0 gap-1">
-          <button
-            type="button"
-            onClick={() => setMetricFilter('All')}
-            className={`text-xs px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              metricFilter === 'All'
-                ? 'bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 font-medium'
-            }`}
-          >
-            <span>All Orders ({metrics.all})</span>
-            <kbd className="text-[9px] bg-slate-200/70 px-1 py-0.2 rounded font-mono text-slate-500">Alt+A</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMetricFilter('New');
-              setActiveLaneIdx(0);
-              if (laneTickets.newOrders.length > 0) setSelectedKotId(laneTickets.newOrders[0].id);
-            }}
-            className={`text-xs px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              metricFilter === 'New'
-                ? 'bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 font-medium'
-            }`}
-          >
-            <span>New Orders ({metrics.newCount})</span>
-            <kbd className="text-[9px] bg-slate-200/70 px-1 py-0.2 rounded font-mono text-slate-500">Alt+N</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMetricFilter('In Kitchen');
-              setActiveLaneIdx(1);
-              if (laneTickets.preparing.length > 0) setSelectedKotId(laneTickets.preparing[0].id);
-            }}
-            className={`text-xs px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              metricFilter === 'In Kitchen'
-                ? 'bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 font-medium'
-            }`}
-          >
-            <span>In Kitchen ({metrics.preparingCount})</span>
-            <kbd className="text-[9px] bg-slate-200/70 px-1 py-0.2 rounded font-mono text-slate-500">Alt+P</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMetricFilter('Ready');
-              setActiveLaneIdx(3);
-              if (laneTickets.ready.length > 0) setSelectedKotId(laneTickets.ready[0].id);
-            }}
-            className={`text-xs px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              metricFilter === 'Ready'
-                ? 'bg-white text-slate-900 shadow-2xs font-bold border border-slate-200/80'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50 font-medium'
-            }`}
-          >
-            <span>Ready for Pickup ({metrics.readyCount + metrics.partialCount})</span>
-            <kbd className="text-[9px] bg-slate-200/70 px-1 py-0.2 rounded font-mono text-slate-500">Alt+R</kbd>
-          </button>
+        {/* Center: Outlet Filter (MoliaanSelect) */}
+        <div className="w-40 shrink-0">
+          <MoliaanSelect
+            value={selectedOutlet}
+            onChange={setSelectedOutlet}
+            options={[
+              { value: 'ALL', label: 'All Kitchens' },
+              { value: 'MAIN', label: 'Main Kitchen' },
+              { value: 'BAKERY', label: 'Bakery & Dessert' },
+              { value: 'BAR', label: 'Bar Drinks' }
+            ]}
+            size="sm"
+          />
         </div>
 
-        {/* Right Zone: Search Bar + Audio Alert Toggle + Single More Actions Dropdown */}
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {/* Search Box */}
-          <div className="relative w-40 sm:w-60">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+        {/* Right: Search and Action Buttons Strip */}
+        <div className="flex items-center gap-2 select-none shrink-0">
+          {/* Unified Search Input */}
+          <div className="relative flex items-center w-64 h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:bg-white focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all">
+            <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2"/>
             <input
               ref={searchInputRef}
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search KOT, Table, Item... F3"
-              className="w-full bg-slate-50 hover:bg-white text-xs pl-8 pr-7 py-1.5 rounded-lg border border-slate-200 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-800 placeholder-slate-400 transition-all shadow-inner"
+              value={kotSearch}
+              onChange={(e) => setKotSearch(e.target.value)}
+              placeholder="Search KOT, Table, Item..."
+              className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none font-medium"
             />
-            {searchQuery && (
+            {kotSearch ? (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 p-0.5"
+                onClick={() => {
+                  setKotSearch('');
+                  searchInputRef.current?.focus();
+                }}
+                className="shrink-0 ml-1 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
                 title="Clear Search"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5"/>
               </button>
+            ) : (
+              <kbd className="shrink-0 ml-1.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white text-slate-500 border border-slate-200 rounded shadow-2xs">
+                F3
+              </kbd>
             )}
           </div>
 
-          {/* Soft Audio Alert Toggle Button */}
+          {/* Alerts Button */}
           <button
             type="button"
             onClick={() => {
-              setSoundEnabled(prev => !prev);
-              notify?.(`Sound alerts ${!soundEnabled ? 'enabled 🔔' : 'muted 🔕'}`, 'info');
+              setIsSoundEnabled(!isSoundEnabled);
+              notify?.(`Sound alerts ${!isSoundEnabled ? 'enabled 🔔' : 'muted 🔕'}`, 'info');
             }}
-            className={`text-xs font-semibold px-3 py-1.5 rounded-lg border flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs ${
-              soundEnabled
-                ? 'bg-blue-50/80 border-blue-200 text-blue-700 hover:bg-blue-100/60'
-                : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              isSoundEnabled
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs hover:bg-emerald-100'
+                : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'
             }`}
-            title="Toggle Sound Alerts (F8)"
           >
-            {soundEnabled ? (
-              <>
-                <Bell className="w-3.5 h-3.5 text-blue-600" />
-                <span>Sound Alerts: ON</span>
-              </>
-            ) : (
-              <>
-                <VolumeX className="w-3.5 h-3.5 text-slate-400" />
-                <span>Sound Alerts: OFF</span>
-              </>
-            )}
+            {isSoundEnabled ? <Volume2 className="w-4 h-4 text-emerald-600"/> : <VolumeX className="w-4 h-4 text-slate-400"/>}
+            <span>{isSoundEnabled ? 'Alerts ON' : 'Muted'}</span>
           </button>
 
-          {/* Single More Actions ⌵ Dropdown */}
+          {/* Display Options Dropdown */}
           <div className="relative" ref={headerMoreRef}>
             <button
               type="button"
-              onClick={() => setIsHeaderMoreOpen(prev => !prev)}
-              className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs"
+              onClick={() => setIsMoreOpen(!isMoreOpen)}
+              className="h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
             >
-              <span>More Actions</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+              <span>Display Options</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400"/>
             </button>
 
-            {isHeaderMoreOpen && (
-              <div className="absolute right-0 top-9 z-30 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 text-xs text-slate-700">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsHeaderMoreOpen(false);
-                    setShowShiftSummaryModal(true);
-                  }}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5 text-blue-600" />
-                  <span>🖨️ Summary KOT Print</span>
-                </button>
+            {isMoreOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setIsMoreOpen(false)}/>
+                <div className="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      setShowPhoneOrderModal(true);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-blue-700 cursor-pointer"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5 text-blue-600"/> Take Phone Order (Delivery)
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleClearCompletedTickets}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-amber-600" />
-                  <span>🧹 Clear Finished Orders</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      setShowShiftSummaryModal(true);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-amber-600"/> Shift KOT Summary
+                  </button>
 
-                <div className="h-px bg-slate-100 my-1" />
+                  <div className="h-px bg-slate-100 my-1" />
 
-                <button
-                  type="button"
-                  onClick={handleToggleFullscreen}
-                  className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
-                >
-                  <Maximize2 className="w-3.5 h-3.5 text-purple-600" />
-                  <span>⚡ Fullscreen Kitchen View (F11)</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      handleToggleFullscreen();
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700 cursor-pointer"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5 text-purple-600"/> Kitchen Fullscreen Mode (F11)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMoreOpen(false);
+                      handleClearCompletedTickets();
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-rose-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-500"/> Clear Delivered KOTs
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
-      </header>
+      </div>
 
       {/* =========================================================================
-       * TASK 2 & 3: 4 KANBAN COLUMNS WITH 1:1 HEIGHT ALIGNMENT + RIGHT DRAWER
+       * TASK 2 & 3: 4 KANBAN COLUMNS WITH RESOLVED BADGES + RIGHT DRAWER
        * ========================================================================= */}
-      <div className="flex-1 flex overflow-hidden p-3 gap-3 min-h-0">
+      <div className="flex-1 flex overflow-hidden gap-3 min-h-0">
         {/* Kanban Main Columns Container */}
         <main className="flex-1 h-full min-h-0 overflow-hidden flex flex-col min-w-0">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 h-full min-h-0 overflow-hidden">
@@ -1104,21 +1175,27 @@ export const KitchenKOTModule = () => {
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu */}
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
+                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                             <span className="font-mono font-bold text-sm text-rose-600 tracking-tight">
                               {ticket.id}
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 ${elapsed.badgeClass}`}>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
                               <Clock className="w-2.5 h-2.5" />
                               {elapsed.text}
                             </span>
+                            {ticket.onHold && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                                On Hold
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex items-center gap-1 flex-shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1 ${
+                              title={ticket.destination || ticket.orderType}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
                                 ticket.orderType === 'Room Service'
                                   ? 'bg-purple-50 text-purple-700 border border-purple-200'
                                   : ticket.orderType === 'Takeaway'
@@ -1128,7 +1205,8 @@ export const KitchenKOTModule = () => {
                                   : 'bg-blue-50 text-blue-700 border border-blue-200'
                               }`}
                             >
-                              {ticket.destination}
+                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
+                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
                             </span>
 
                             {/* Contextual More Options Popover */}
@@ -1139,7 +1217,7 @@ export const KitchenKOTModule = () => {
                                   e.stopPropagation();
                                   setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
                                 }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100"
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
                                 title="Contextual Options"
                               >
                                 <MoreHorizontal className="w-3.5 h-3.5" />
@@ -1210,8 +1288,35 @@ export const KitchenKOTModule = () => {
                         {/* Row 2: Linked Order No + Steward/Table */}
                         <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
                           <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
-                          <span>{ticket.steward}</span>
+                          <span className="truncate">{ticket.steward}</span>
                         </div>
+
+                        {/* Home Delivery Rider & Address Strip */}
+                        {ticket.orderType === 'Delivery' && (
+                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
+                            <div className="flex items-center justify-between text-amber-900 font-bold">
+                              <span className="flex items-center gap-1 truncate">
+                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
+                              </span>
+                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                                ticket.riderStatus === 'Out for Delivery'
+                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                  : ticket.riderName
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
+                              }`}>
+                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
+                              </span>
+                            </div>
+                            {ticket.deliveryAddress && (
+                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
+                                <span className="text-amber-600 shrink-0">📍</span>
+                                <span className="truncate">{ticket.deliveryAddress}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         {/* Dish List with Bold Quantities & Food Type Badges */}
                         <div className="space-y-1.5 my-2">
@@ -1313,21 +1418,27 @@ export const KitchenKOTModule = () => {
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu */}
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
+                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                             <span className="font-mono font-bold text-sm text-amber-600 tracking-tight">
                               {ticket.id}
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 ${elapsed.badgeClass}`}>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
                               <Clock className="w-2.5 h-2.5" />
                               {elapsed.text}
                             </span>
+                            {ticket.onHold && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                                On Hold
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex items-center gap-1 flex-shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1 ${
+                              title={ticket.destination || ticket.orderType}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
                                 ticket.orderType === 'Room Service'
                                   ? 'bg-purple-50 text-purple-700 border border-purple-200'
                                   : ticket.orderType === 'Takeaway'
@@ -1337,7 +1448,8 @@ export const KitchenKOTModule = () => {
                                   : 'bg-blue-50 text-blue-700 border border-blue-200'
                               }`}
                             >
-                              {ticket.destination}
+                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
+                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
                             </span>
 
                             {/* Contextual More Options Popover */}
@@ -1348,7 +1460,7 @@ export const KitchenKOTModule = () => {
                                   e.stopPropagation();
                                   setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
                                 }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100"
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
                                 title="Contextual Options"
                               >
                                 <MoreHorizontal className="w-3.5 h-3.5" />
@@ -1431,8 +1543,35 @@ export const KitchenKOTModule = () => {
                         {/* Row 2: Linked Order No + Steward/Table */}
                         <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
                           <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
-                          <span>{ticket.steward}</span>
+                          <span className="truncate">{ticket.steward}</span>
                         </div>
+
+                        {/* Home Delivery Rider & Address Strip */}
+                        {ticket.orderType === 'Delivery' && (
+                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
+                            <div className="flex items-center justify-between text-amber-900 font-bold">
+                              <span className="flex items-center gap-1 truncate">
+                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
+                              </span>
+                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                                ticket.riderStatus === 'Out for Delivery'
+                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                  : ticket.riderName
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
+                              }`}>
+                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
+                              </span>
+                            </div>
+                            {ticket.deliveryAddress && (
+                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
+                                <span className="text-amber-600 shrink-0">📍</span>
+                                <span className="truncate">{ticket.deliveryAddress}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         {/* Dish List with Bold Quantities & Food Type Badges */}
                         <div className="space-y-1.5 my-2">
@@ -1534,27 +1673,34 @@ export const KitchenKOTModule = () => {
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu */}
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
+                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                             <span className="font-mono font-bold text-sm text-blue-600 tracking-tight">
                               {ticket.id}
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 ${elapsed.badgeClass}`}>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
                               <Clock className="w-2.5 h-2.5" />
                               {elapsed.text}
                             </span>
+                            {ticket.onHold && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                                On Hold
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex items-center gap-1 flex-shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1 ${
+                              title={ticket.destination || ticket.orderType}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
                                 ticket.orderType === 'Delivery'
                                   ? 'bg-amber-50 text-amber-700 border border-amber-200'
                                   : 'bg-blue-50 text-blue-700 border border-blue-200'
                               }`}
                             >
-                              {ticket.destination}
+                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
+                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
                             </span>
 
                             {/* Contextual More Options Popover */}
@@ -1565,7 +1711,7 @@ export const KitchenKOTModule = () => {
                                   e.stopPropagation();
                                   setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
                                 }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100"
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
                                 title="Contextual Options"
                               >
                                 <MoreHorizontal className="w-3.5 h-3.5" />
@@ -1632,6 +1778,39 @@ export const KitchenKOTModule = () => {
                             </div>
                           </div>
                         </div>
+
+                        {/* Row 2: Linked Order No + Steward/Table */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
+                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
+                          <span className="truncate">{ticket.steward}</span>
+                        </div>
+
+                        {/* Home Delivery Rider & Address Strip */}
+                        {ticket.orderType === 'Delivery' && (
+                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
+                            <div className="flex items-center justify-between text-amber-900 font-bold">
+                              <span className="flex items-center gap-1 truncate">
+                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
+                              </span>
+                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                                ticket.riderStatus === 'Out for Delivery'
+                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                  : ticket.riderName
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
+                              }`}>
+                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
+                              </span>
+                            </div>
+                            {ticket.deliveryAddress && (
+                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
+                                <span className="text-amber-600 shrink-0">📍</span>
+                                <span className="truncate">{ticket.deliveryAddress}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         {/* Interactive Item Checklist */}
                         <div className="space-y-1.5 my-2">
@@ -1701,7 +1880,7 @@ export const KitchenKOTModule = () => {
             </div>
 
             {/* -------------------------------------------------------------------
-             * COLUMN 4: READY FOR SERVICE
+             * COLUMN 4: READY FOR SERVICE / DISPATCH
              * ------------------------------------------------------------------- */}
             <div
               className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
@@ -1747,21 +1926,27 @@ export const KitchenKOTModule = () => {
                             : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu */}
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
+                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
                             <span className="font-mono font-bold text-sm text-emerald-700 tracking-tight">
                               {ticket.id}
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 ${elapsed.badgeClass}`}>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
                               <Clock className="w-2.5 h-2.5" />
                               {elapsed.text}
                             </span>
+                            {ticket.onHold && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+                                On Hold
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex items-center gap-1 flex-shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             <span
-                              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-1 ${
+                              title={ticket.destination || ticket.orderType}
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
                                 ticket.orderType === 'Room Service'
                                   ? 'bg-purple-50 text-purple-700 border border-purple-200'
                                   : ticket.orderType === 'Delivery'
@@ -1769,7 +1954,8 @@ export const KitchenKOTModule = () => {
                                   : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               }`}
                             >
-                              {ticket.destination}
+                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
+                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
                             </span>
 
                             {/* Contextual More Options Popover */}
@@ -1780,7 +1966,7 @@ export const KitchenKOTModule = () => {
                                   e.stopPropagation();
                                   setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
                                 }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100"
+                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
                                 title="Contextual Options"
                               >
                                 <MoreHorizontal className="w-3.5 h-3.5" />
@@ -1848,6 +2034,39 @@ export const KitchenKOTModule = () => {
                           </div>
                         </div>
 
+                        {/* Row 2: Linked Order No + Steward/Table */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
+                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
+                          <span className="truncate">{ticket.steward}</span>
+                        </div>
+
+                        {/* Home Delivery Rider & Address Strip */}
+                        {ticket.orderType === 'Delivery' && (
+                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
+                            <div className="flex items-center justify-between text-amber-900 font-bold">
+                              <span className="flex items-center gap-1 truncate">
+                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
+                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
+                              </span>
+                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                                ticket.riderStatus === 'Out for Delivery'
+                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                  : ticket.riderName
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
+                              }`}>
+                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
+                              </span>
+                            </div>
+                            {ticket.deliveryAddress && (
+                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
+                                <span className="text-amber-600 shrink-0">📍</span>
+                                <span className="truncate">{ticket.deliveryAddress}</span>
+                              </p>
+                            )}
+                          </div>
+                        )}
+
                         {/* All items completed list */}
                         <div className="space-y-1.5 my-2">
                           {ticket.items.map((item) => (
@@ -1884,9 +2103,15 @@ export const KitchenKOTModule = () => {
                         >
                           <div className="flex items-center gap-2">
                             <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                              <Bell className="w-3.5 h-3.5 text-white" />
+                              {isDelivery ? (
+                                <Bike className="w-3.5 h-3.5 text-white" />
+                              ) : (
+                                <Bell className="w-3.5 h-3.5 text-white" />
+                              )}
                             </div>
-                            <span className="tracking-tight font-medium">Dispatch & Serve</span>
+                            <span className="tracking-tight font-medium">
+                              {isDelivery ? 'Dispatch Rider' : 'Dispatch & Serve'}
+                            </span>
                           </div>
                           <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-700/80 text-blue-100 font-bold border border-blue-400/30">
                             Enter
@@ -1903,6 +2128,7 @@ export const KitchenKOTModule = () => {
 
         {/* =======================================================================
          * TASK 3: STREAMLINED RIGHT-SIDE INSPECTION DRAWER (~25% Width)
+         * Full support for Home Delivery orders, customer phone, rider dispatch
          * ======================================================================= */}
         <aside
           className={`w-80 xl:w-96 flex-shrink-0 bg-white rounded-xl border flex flex-col h-full min-h-0 overflow-hidden shadow-xs transition-all ${
@@ -2061,6 +2287,107 @@ export const KitchenKOTModule = () => {
                   </div>
                 </div>
 
+                {/* SPECIAL: HOME DELIVERY & RIDER DISPATCH SECTION */}
+                {inspectorTicket.orderType === 'Delivery' && (
+                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                        <Bike className="w-4 h-4 text-amber-600" />
+                        <span>Home Delivery Dispatch</span>
+                      </div>
+                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                        inspectorTicket.riderStatus === 'Out for Delivery'
+                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                          : inspectorTicket.riderName
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-rose-100 text-rose-800 border border-rose-200'
+                      }`}>
+                        {inspectorTicket.riderStatus || (inspectorTicket.riderName ? 'Assigned' : 'Unassigned Rider')}
+                      </span>
+                    </div>
+
+                    {/* Customer Phone & Address Card */}
+                    <div className="bg-white rounded-lg p-2.5 border border-amber-200/80 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-400" />
+                          {inspectorTicket.guestName}
+                        </span>
+                        {inspectorTicket.customerPhone && (
+                          <a
+                            href={`tel:${inspectorTicket.customerPhone}`}
+                            className="text-blue-600 hover:text-blue-800 font-mono font-bold text-[11px] flex items-center gap-1"
+                            title="Call Customer"
+                          >
+                            <PhoneCall className="w-3 h-3" />
+                            {inspectorTicket.customerPhone}
+                          </a>
+                        )}
+                      </div>
+                      {inspectorTicket.deliveryAddress && (
+                        <p className="text-[11px] text-slate-600 flex items-start gap-1.5 leading-snug">
+                          <span className="text-amber-600 mt-0.5">📍</span>
+                          <span>{inspectorTicket.deliveryAddress}</span>
+                        </p>
+                      )}
+                      {inspectorTicket.deliveryNotes && (
+                        <p className="text-[10px] text-amber-800 italic bg-amber-50/60 p-1 rounded border border-amber-100">
+                          Note: {inspectorTicket.deliveryNotes}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Assign Delivery Rider (MoliaanSelect) */}
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-700 block">
+                        Assign Delivery Rider
+                      </label>
+                      <MoliaanSelect
+                        value={inspectorTicket.riderName || ''}
+                        onChange={(val) => {
+                          const selected = AVAILABLE_RIDERS.find(r => r.value === val);
+                          handleAssignRider(inspectorTicket.id, val, selected?.phone);
+                        }}
+                        options={[
+                          { value: '', label: 'Unassigned (Select Rider)' },
+                          ...AVAILABLE_RIDERS
+                        ]}
+                        size="sm"
+                      />
+                    </div>
+
+                    {/* Rider Quick Status Actions */}
+                    {inspectorTicket.riderName && (
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Out for Delivery')}
+                          className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                            inspectorTicket.riderStatus === 'Out for Delivery'
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Bike className="w-3 h-3" />
+                          <span>Out for Delivery</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Delivered')}
+                          className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                            inspectorTicket.riderStatus === 'Delivered'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Delivered</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Items Checklist with Individual Click-to-Check */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between pb-1 border-b border-slate-200">
@@ -2197,9 +2524,15 @@ export const KitchenKOTModule = () => {
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Bell className="w-3.5 h-3.5 text-white" />
+                        {inspectorTicket.orderType === 'Delivery' ? (
+                          <Bike className="w-4 h-4 text-white" />
+                        ) : (
+                          <Bell className="w-3.5 h-3.5 text-white" />
+                        )}
                       </div>
-                      <span className="text-xs sm:text-sm font-bold tracking-tight">Dispatch & Serve</span>
+                      <span className="text-xs sm:text-sm font-bold tracking-tight">
+                        {inspectorTicket.orderType === 'Delivery' ? 'Dispatch Rider 🛵' : 'Dispatch & Serve'}
+                      </span>
                     </div>
                     <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-700/80 text-white font-bold border border-blue-400/30">
                       Enter
@@ -2329,7 +2662,7 @@ export const KitchenKOTModule = () => {
               <button
                 type="button"
                 onClick={() => setShowReprintModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2351,6 +2684,14 @@ export const KitchenKOTModule = () => {
                 <span>ORDER: <b>{inspectorTicket.orderNo}</b></span>
                 <span>DEST: <b>{inspectorTicket.destination}</b></span>
               </div>
+
+              {inspectorTicket.orderType === 'Delivery' && (
+                <div className="text-[11px] py-1 border-b border-dashed border-slate-300">
+                  <p>GUEST: <b>{inspectorTicket.guestName}</b> ({inspectorTicket.customerPhone})</p>
+                  <p className="truncate">ADDR: {inspectorTicket.deliveryAddress}</p>
+                  <p>RIDER: <b>{inspectorTicket.riderName || 'Unassigned'}</b></p>
+                </div>
+              )}
 
               <div className="space-y-1.5 py-1">
                 {inspectorTicket.items.map((it, i) => (
@@ -2472,7 +2813,7 @@ export const KitchenKOTModule = () => {
               <button
                 type="button"
                 onClick={() => setShowChefNoteModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2527,7 +2868,7 @@ export const KitchenKOTModule = () => {
               <button
                 type="button"
                 onClick={() => setShowShiftSummaryModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2563,12 +2904,12 @@ export const KitchenKOTModule = () => {
                   <b>{tickets.filter(t => t.outlet === 'Main Kitchen').length}</b>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                  <span>Banquet Pantry:</span>
-                  <b>{tickets.filter(t => t.outlet === 'Banquet Pantry').length}</b>
+                  <span>Bakery & Dessert:</span>
+                  <b>{tickets.filter(t => t.outlet === 'Bakery & Dessert').length}</b>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                  <span>Beverage Bar:</span>
-                  <b>{tickets.filter(t => t.outlet === 'Beverage Bar').length}</b>
+                  <span>Bar Drinks:</span>
+                  <b>{tickets.filter(t => t.outlet === 'Bar Drinks').length}</b>
                 </div>
               </div>
             </div>
@@ -2593,6 +2934,144 @@ export const KitchenKOTModule = () => {
                 <span>Print Report</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MODAL 5: TAKE NEW PHONE DELIVERY ORDER (HOME DELIVERY)
+       * ========================================================================= */}
+      {showPhoneOrderModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
+                  <PhoneCall className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">New Phone Delivery Order</h3>
+                  <p className="text-xs text-slate-500">Dispatch direct to kitchen KDS</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPhoneOrderModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePhoneOrder} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Customer Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newOrderForm.guestName}
+                    onChange={(e) => setNewOrderForm({ ...newOrderForm, guestName: e.target.value })}
+                    placeholder="e.g. Rahul Sharma"
+                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Phone Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newOrderForm.customerPhone}
+                    onChange={(e) => setNewOrderForm({ ...newOrderForm, customerPhone: e.target.value })}
+                    placeholder="e.g. +91 98200 12345"
+                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none font-mono text-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Delivery Address *</label>
+                <input
+                  type="text"
+                  required
+                  value={newOrderForm.deliveryAddress}
+                  onChange={(e) => setNewOrderForm({ ...newOrderForm, deliveryAddress: e.target.value })}
+                  placeholder="e.g. Flat 301, Lake View Apts, Civil Lines"
+                  className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Select Dish</label>
+                  <MoliaanSelect
+                    value={newOrderForm.dish}
+                    onChange={(val) => setNewOrderForm({ ...newOrderForm, dish: val })}
+                    options={[
+                      'Paneer Butter Masala',
+                      'Dal Tadka',
+                      'Kadai Paneer',
+                      'Chicken Biryani',
+                      'Tandoori Roti',
+                      'Butter Naan'
+                    ]}
+                    size="sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Quantity</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={newOrderForm.qty}
+                    onChange={(e) => setNewOrderForm({ ...newOrderForm, qty: e.target.value })}
+                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none font-mono text-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Assign Delivery Rider</label>
+                <MoliaanSelect
+                  value={newOrderForm.riderName}
+                  onChange={(val) => setNewOrderForm({ ...newOrderForm, riderName: val })}
+                  options={[
+                    { value: '', label: 'Unassigned (Assign Later)' },
+                    ...AVAILABLE_RIDERS
+                  ]}
+                  size="sm"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Delivery Notes</label>
+                <input
+                  type="text"
+                  value={newOrderForm.deliveryNotes}
+                  onChange={(e) => setNewOrderForm({ ...newOrderForm, deliveryNotes: e.target.value })}
+                  placeholder="e.g. Ring bell twice, contactless packaging"
+                  className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowPhoneOrderModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 flex-1 cursor-pointer"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Bike className="w-4 h-4" />
+                  <span>Send to Kitchen</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

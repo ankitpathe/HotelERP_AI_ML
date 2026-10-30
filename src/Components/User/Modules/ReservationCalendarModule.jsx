@@ -1223,11 +1223,29 @@ export default function ReservationCalendarModule() {
     return allBookingsMap.get(selectedBookingId) || null;
   }, [allBookingsMap, selectedBookingId]);
 
-  // Flattened reservations list for List View mode
+  // Context-aware Search Placeholder text
+  const searchPlaceholder = useMemo(() => {
+    if (viewMode === 'ARRIVALS') return 'Search arrivals / guests... (F5)';
+    if (viewMode === 'LIST') return 'Search bookings / guest... (F5)';
+    return 'Search guest / room... (F5)';
+  }, [viewMode]);
+
+  // Flattened reservations list for List View mode (Context-Aware Live Search)
   const filteredReservationsList = useMemo(() => {
     const list = [];
+    const q = searchQuery.trim().toLowerCase();
     visibleRooms.forEach((room) => {
       room.bookings.forEach((b) => {
+        if (q) {
+          const match =
+            (b.guestName && b.guestName.toLowerCase().includes(q)) ||
+            (b.id && b.id.toLowerCase().includes(q)) ||
+            (b.bookingNo && b.bookingNo.toLowerCase().includes(q)) ||
+            (b.phone && b.phone.toLowerCase().includes(q)) ||
+            (room.roomNo && room.roomNo.toLowerCase().includes(q)) ||
+            (room.type && room.type.toLowerCase().includes(q));
+          if (!match) return;
+        }
         list.push({
           ...b,
           roomNo: room.roomNo,
@@ -1237,7 +1255,7 @@ export default function ReservationCalendarModule() {
       });
     });
     return list;
-  }, [visibleRooms]);
+  }, [visibleRooms, searchQuery]);
 
   // Real-time Occupancy Stats for Hero Overview
   const occupancyStats = useMemo(() => {
@@ -1762,6 +1780,13 @@ export default function ReservationCalendarModule() {
           e.preventDefault();
           return;
         }
+        if (searchQuery) {
+          setSearchQuery('');
+          searchInputRef.current?.blur();
+          setCurrentLevel(LEVEL_2_GRID);
+          e.preventDefault();
+          return;
+        }
         if (document.activeElement === searchInputRef.current) {
           searchInputRef.current?.blur();
           setCurrentLevel(LEVEL_2_GRID);
@@ -1945,20 +1970,57 @@ export default function ReservationCalendarModule() {
 
           {/* Right: Operational Actions (Clean Executive Hero Action Strip) */}
           <div className="flex items-center gap-2.5 select-none shrink-0 overflow-visible">
-            {/* Global Search Input beside New Booking */}
-            <div className="relative w-56 shrink-0 flex items-center">
+            {/* Executive Search Button & Input beside New Booking */}
+            <div className="flex items-center h-9 bg-white hover:bg-slate-50/80 focus-within:bg-white border border-slate-200/90 hover:border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl shadow-2xs transition-all overflow-hidden w-64 lg:w-72 shrink-0">
+              <div className="pl-3 pr-2 text-blue-600 flex items-center justify-center pointer-events-none">
+                <Search className="w-4 h-4 shrink-0" />
+              </div>
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search guest / room... (F5)"
-                className="w-full h-9 bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-8 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all shadow-2xs"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (searchQuery.trim()) {
+                      triggerNotice(`Searching for: "${searchQuery.trim()}"`);
+                    }
+                  }
+                }}
+                placeholder={searchPlaceholder}
+                className="w-full h-full bg-transparent text-xs text-slate-800 placeholder-slate-400 outline-none font-medium pr-1"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
-              <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400 bg-slate-200/60 px-1 py-0.2 rounded border border-slate-300/50 pointer-events-none z-10">
-                F5
-              </kbd>
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer mr-1"
+                  title="Clear search (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  searchInputRef.current?.focus();
+                  if (searchQuery.trim()) {
+                    triggerNotice(`Searching for: "${searchQuery.trim()}"`);
+                  }
+                }}
+                className="h-full px-3 bg-slate-50 hover:bg-blue-600 hover:text-white border-l border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 group/sbtn"
+                title="Search Bookings (F5)"
+              >
+                <Search className="w-3.5 h-3.5 text-blue-600 group-hover/sbtn:text-white transition-colors" />
+                <span>Search</span>
+                <kbd className="text-[10px] font-mono bg-white group-hover/sbtn:bg-blue-700 group-hover/sbtn:text-white text-slate-600 px-1.5 py-0.2 rounded border border-slate-300/80 group-hover/sbtn:border-blue-500 font-bold transition-all shadow-2xs">
+                  F5
+                </kbd>
+              </button>
             </div>
 
             {/* Single Primary CTA */}
@@ -2301,6 +2363,10 @@ export default function ReservationCalendarModule() {
                 visibleRooms.map((room, roomIdx) => {
                   const isCurrentRow = currentLevel === LEVEL_2_GRID && roomRowIdx === roomIdx;
                   const isRowSelected = activeRowNo === room.roomNo;
+                  const q = searchQuery.trim().toLowerCase();
+                  const isRoomSearchMatch = Boolean(
+                    q && room.roomNo.toLowerCase().includes(q)
+                  );
 
                   return (
                     <div
@@ -2338,7 +2404,9 @@ export default function ReservationCalendarModule() {
                           />
                           <span
                             className={`font-black tracking-tight ${
-                              isCurrentRow
+                              isRoomSearchMatch
+                                ? 'text-amber-900 bg-amber-200 ring-2 ring-amber-400 px-1.5 py-0.5 rounded font-mono'
+                                : isCurrentRow
                                 ? 'text-blue-900 bg-blue-100/90 px-1.5 py-0.5 rounded font-mono'
                                 : 'text-slate-900'
                             }`}
@@ -2380,6 +2448,15 @@ export default function ReservationCalendarModule() {
                             const isSelectedInDeck = selectedBookingId === b.id;
                             const config = STATUS_CONFIG[b.status] || STATUS_CONFIG.Confirmed;
 
+                            const isBookingSearchMatch = Boolean(
+                              q &&
+                              ((b.guestName && b.guestName.toLowerCase().includes(q)) ||
+                               (b.id && b.id.toLowerCase().includes(q)) ||
+                               (b.bookingNo && b.bookingNo.toLowerCase().includes(q)) ||
+                               (b.phone && b.phone.toLowerCase().includes(q)) ||
+                               (room.roomNo && room.roomNo.toLowerCase().includes(q)))
+                            );
+
                             const colStart = Math.max(1, Math.min(DATES.length, (b.startDay ?? 0) + 1));
                             const colSpan = Math.max(1, Math.min(DATES.length - (b.startDay ?? 0), b.span ?? 2));
 
@@ -2417,10 +2494,14 @@ export default function ReservationCalendarModule() {
                                   gridColumnStart: colStart,
                                   gridColumnEnd: `span ${colSpan}`
                                 }}
-                                className={`pointer-events-auto h-7 rounded-md px-2 flex items-center justify-between text-xs font-semibold cursor-pointer select-none border ${
+                                className={`pointer-events-auto h-7 rounded-md px-2 flex items-center justify-between text-xs font-semibold cursor-pointer select-none border transition-all ${
                                   config.bg
                                 } ${config.text} ${config.border} ${config.hover} ${
-                                  isSelectedInDeck ? 'shadow-md ring-2 ring-slate-900/40' : 'shadow-2xs'
+                                  isBookingSearchMatch
+                                    ? 'ring-2 ring-amber-400 ring-offset-1 font-black shadow-md scale-[1.02] z-20'
+                                    : isSelectedInDeck
+                                    ? 'shadow-md ring-2 ring-slate-900/40'
+                                    : 'shadow-2xs'
                                 } ${isThisBookingActive ? FOCUS_CLASS : ''}`}
                               >
                                 <div className="flex items-center gap-1.5 truncate">
@@ -2543,7 +2624,12 @@ export default function ReservationCalendarModule() {
       ) : (
         /* In-Place Arrivals & In-House Guest Workstation */
         <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col">
-          <FrontDeskPage isEmbedded={true} />
+          <FrontDeskPage
+            isEmbedded={true}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            onFocusSearch={handleFocusSearch}
+          />
         </div>
       )}
 

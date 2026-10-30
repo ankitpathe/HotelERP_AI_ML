@@ -4778,16 +4778,32 @@ export const RestaurantPOSModule = () => {
                 ))}
               </div>
 
-              <div className="relative w-44 flex-shrink-0">
+              <div className="flex items-center h-7 bg-white border border-slate-200 rounded-lg shadow-2xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all overflow-hidden w-52 flex-shrink-0">
+                <div className="pl-2 pr-1.5 text-blue-600 flex items-center justify-center pointer-events-none">
+                  <Search className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                </div>
                 <input
                   id="pos-food-search"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search food item... (F3)"
-                  className="w-full h-7 text-[11px] pl-6 pr-2 bg-slate-100 rounded-lg border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 placeholder:text-slate-400"
+                  className="w-full h-full bg-transparent text-[11px] text-slate-800 placeholder:text-slate-400 outline-none font-medium pr-1"
                 />
-                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-2 pointer-events-none" />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer mr-1"
+                    title="Clear search"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                ) : (
+                  <kbd className="mr-1.5 text-[9px] font-mono text-slate-400 bg-slate-100 px-1 py-0.2 rounded border border-slate-200 pointer-events-none font-bold">
+                    F3
+                  </kbd>
+                )}
               </div>
             </div>
           )}

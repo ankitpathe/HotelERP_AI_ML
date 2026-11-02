@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
   ChefHat,
@@ -36,6 +37,7 @@ import {
   Info,
   Filter,
   ArrowRight,
+  ArrowLeft,
   RotateCcw,
   PhoneCall,
   CheckCheck,
@@ -349,6 +351,7 @@ const INITIAL_KOT_TICKETS = [
 ];
 
 export const KitchenKOTModule = () => {
+  const navigate = useNavigate();
   const { notify } = useHotelContext();
 
   // Core State
@@ -361,6 +364,10 @@ export const KitchenKOTModule = () => {
   const [metricFilter, setMetricFilter] = useState('All'); // 'All' | 'New' | 'In Kitchen' | 'Ready'
   const [inspectorTab, setInspectorTab] = useState('details'); // 'details' | 'items' | 'notes'
   const [isKitchenDisplayMode, setIsKitchenDisplayMode] = useState(false);
+
+  // Mobile KDS View State (< 1024px)
+  const [mobileKdsTab, setMobileKdsTab] = useState('NEW'); // 'NEW' | 'COOKING' | 'READY' | 'ALL'
+  const [showMobileDrawer, setShowMobileDrawer] = useState(false);
 
   // Dropdown Popovers
   const [isDrawerMoreOpen, setIsDrawerMoreOpen] = useState(false);
@@ -495,6 +502,14 @@ export const KitchenKOTModule = () => {
       ready: filteredTickets.filter(t => t.status === 'Ready')
     };
   }, [filteredTickets]);
+
+  // Mobile Pipeline display list (< 1024px)
+  const mobileDisplayTickets = useMemo(() => {
+    if (mobileKdsTab === 'NEW') return laneTickets.newOrders;
+    if (mobileKdsTab === 'COOKING') return [...laneTickets.preparing, ...laneTickets.partialReady];
+    if (mobileKdsTab === 'READY') return laneTickets.ready;
+    return filteredTickets;
+  }, [mobileKdsTab, laneTickets, filteredTickets]);
 
   // Currently focused Inspector ticket
   const inspectorTicket = useMemo(() => {
@@ -963,15 +978,227 @@ export const KitchenKOTModule = () => {
 
   return (
     <div
-      className={`-m-5 h-[calc(100vh-4rem)] flex flex-col overflow-hidden bg-[#f8fafc] text-slate-800 select-none antialiased p-3 gap-3 ${
+      className={`w-full max-w-full overflow-x-hidden min-h-screen pb-12 lg:pb-0 lg:h-[calc(100vh-4rem)] lg:overflow-hidden lg:-m-5 flex flex-col bg-[#f8fafc] text-slate-800 select-none antialiased p-0 lg:p-3 gap-0 lg:gap-3 ${
         isKitchenDisplayMode ? 'ring-8 ring-slate-900' : ''
       }`}
     >
       {/* =========================================================================
-       * TASK 1: ENCLOSE HERO SECTION HEADER IN A DEDICATED POLISHED BOX
-       * Unified non-clipping executive container matching strict specifications
+       * MOBILE HERO HEADER & PIPELINE SWITCHER (< 1024px) - Zero Gap
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs flex items-center justify-between gap-3 shrink-0 select-none">
+      <div className="lg:hidden bg-white border-b border-slate-200 px-3.5 py-2.5 flex flex-col gap-2.5 shrink-0 select-none">
+        {/* Row 1: Universal Back Button + Module Title, Active Counter, Sound Toggle, Options */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Back to Dashboard"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+              <UtensilsCrossed className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h2 className="text-sm font-bold text-slate-900 leading-tight">Kitchen KOT</h2>
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  {activeOrdersCount} ACTIVE
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Audio Chime Alert Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsSoundEnabled(!isSoundEnabled);
+                notify?.(`Sound alerts ${!isSoundEnabled ? 'enabled 🔔' : 'muted 🔕'}`, 'info');
+              }}
+              className={`h-8 px-2 rounded-lg border text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                isSoundEnabled
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : 'bg-slate-50 border-slate-200 text-slate-400'
+              }`}
+            >
+              {isSoundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+              <span className="text-[11px]">{isSoundEnabled ? 'ON' : 'Muted'}</span>
+            </button>
+
+            {/* Display Options Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsMoreOpen(!isMoreOpen)}
+                className="h-8 px-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-lg text-xs flex items-center gap-1 transition-all cursor-pointer"
+              >
+                <MoreHorizontal className="w-3.5 h-3.5" />
+              </button>
+
+              {isMoreOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setIsMoreOpen(false)} />
+                  <div className="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        setShowPhoneOrderModal(true);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-blue-700 cursor-pointer"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5 text-blue-600" /> Take Phone Order
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        setShowShiftSummaryModal(true);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-amber-600" /> Shift KOT Summary
+                    </button>
+                    <div className="h-px bg-slate-100 my-1" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        handleToggleFullscreen();
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700 cursor-pointer"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5 text-purple-600" /> Fullscreen Mode (F11)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMoreOpen(false);
+                        handleClearCompletedTickets();
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" /> Clear Delivered KOTs
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: Kitchen Outlet Select & + Phone Order CTA */}
+        <div className="grid grid-cols-2 gap-2 w-full">
+          <div>
+            <MoliaanSelect
+              value={selectedOutlet}
+              onChange={setSelectedOutlet}
+              options={[
+                { value: 'ALL', label: 'All Kitchens' },
+                { value: 'MAIN', label: 'Main Kitchen' },
+                { value: 'BAKERY', label: 'Bakery & Dessert' },
+                { value: 'BAR', label: 'Bar Drinks' }
+              ]}
+              size="sm"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPhoneOrderModal(true)}
+            className="h-8.5 px-2 bg-blue-50 border border-blue-200 text-blue-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 hover:bg-blue-100 transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Phone Order</span>
+          </button>
+        </div>
+
+        {/* Row 3: Instant Search Input */}
+        <div className="relative flex items-center w-full h-8.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 focus-within:bg-white focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all">
+          <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1.5" />
+          <input
+            type="text"
+            value={kotSearch}
+            onChange={(e) => setKotSearch(e.target.value)}
+            placeholder="Search KOT #, Table, Guest, Dish..."
+            className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none font-medium"
+          />
+          {kotSearch && (
+            <button
+              type="button"
+              onClick={() => setKotSearch('')}
+              className="text-slate-400 hover:text-slate-600 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Row 4: Mobile Segmented Pipeline Switcher (4 Contained Tabs, 0 X-overflow) */}
+        <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold text-center">
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('NEW')}
+            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
+              mobileKdsTab === 'NEW'
+                ? 'bg-white text-rose-700 shadow-xs border border-rose-200/50'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span className="text-[11px] leading-tight">Incoming</span>
+            <span className="text-[10px] font-mono font-bold opacity-80">({laneTickets.newOrders.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('COOKING')}
+            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
+              mobileKdsTab === 'COOKING'
+                ? 'bg-white text-amber-700 shadow-xs border border-amber-200/50'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span className="text-[11px] leading-tight">Cooking</span>
+            <span className="text-[10px] font-mono font-bold opacity-80">
+              ({laneTickets.preparing.length + laneTickets.partialReady.length})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('READY')}
+            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
+              mobileKdsTab === 'READY'
+                ? 'bg-white text-emerald-700 shadow-xs border border-emerald-200/50'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span className="text-[11px] leading-tight">Ready</span>
+            <span className="text-[10px] font-mono font-bold opacity-80">({laneTickets.ready.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('ALL')}
+            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
+              mobileKdsTab === 'ALL'
+                ? 'bg-white text-blue-700 shadow-xs border border-blue-200/50'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span className="text-[11px] leading-tight">All Orders</span>
+            <span className="text-[10px] font-mono font-bold opacity-80">({filteredTickets.length})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* =========================================================================
+       * DESKTOP HERO SECTION HEADER (>= 1024px)
+       * ========================================================================= */}
+      <div className="hidden lg:flex bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs items-center justify-between gap-3 shrink-0 select-none">
         {/* Left: Module Title & Live Pipeline Status */}
         <div className="flex items-center gap-3 shrink-0">
           <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
@@ -1123,9 +1350,9 @@ export const KitchenKOTModule = () => {
       </div>
 
       {/* =========================================================================
-       * TASK 2 & 3: 4 KANBAN COLUMNS WITH RESOLVED BADGES + RIGHT DRAWER
+       * DESKTOP WORKSTATION (>= 1024px): 4 KANBAN LANES + INSPECTION DRAWER
        * ========================================================================= */}
-      <div className="flex-1 flex overflow-hidden gap-3 min-h-0">
+      <div className="hidden lg:flex flex-1 overflow-hidden gap-3 min-h-0">
         {/* Kanban Main Columns Container */}
         <main className="flex-1 h-full min-h-0 overflow-hidden flex flex-col min-w-0">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 h-full min-h-0 overflow-hidden">
@@ -2642,6 +2869,708 @@ export const KitchenKOTModule = () => {
           )}
         </aside>
       </div>
+
+      {/* =========================================================================
+       * MOBILE KDS CARD FEED (< 1024px)
+       * Stacks vertically with zero horizontal scroll & direct action buttons
+       * ========================================================================= */}
+      <div className="lg:hidden flex flex-col space-y-3 w-full max-w-full overflow-x-hidden p-3">
+        {mobileDisplayTickets.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-8 text-center text-slate-400">
+            <ChefHat className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+            <p className="text-xs font-semibold">No orders in this queue</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Switch pipeline tabs or clear filters</p>
+          </div>
+        ) : (
+          mobileDisplayTickets.map((ticket) => {
+            const isSelected = ticket.id === selectedKotId;
+            const elapsed = getElapsedDisplay(ticket.createdAt);
+            const isDelivery = ticket.orderType === 'Delivery';
+
+            return (
+              <div
+                key={ticket.id}
+                onClick={() => {
+                  setSelectedKotId(ticket.id);
+                  setShowMobileDrawer(true);
+                }}
+                className={`bg-white rounded-2xl border p-3.5 shadow-2xs space-y-2.5 transition-all cursor-pointer ${
+                  isSelected ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                {/* Header Row: ID, Elapsed Time, Type badge, Context menu */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="font-mono font-bold text-sm text-slate-900">
+                      {ticket.id}
+                    </span>
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 ${elapsed.badgeClass}`}>
+                      <Clock className="w-2.5 h-2.5" />
+                      {elapsed.text}
+                    </span>
+                    {ticket.onHold && (
+                      <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        Hold
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                        ticket.orderType === 'Room Service'
+                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                          : ticket.orderType === 'Takeaway'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : ticket.orderType === 'Delivery'
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-blue-50 text-blue-700 border border-blue-200'
+                      }`}
+                    >
+                      {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
+                      <span>{ticket.destination || ticket.orderType}</span>
+                    </span>
+
+                    {/* Context menu button */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
+                        }}
+                        className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
+
+                      {openCardMenuId === ticket.id && (
+                        <div
+                          ref={cardMenuRef}
+                          className="absolute right-0 top-7 z-30 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 text-xs text-slate-700 animate-in fade-in zoom-in-95"
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenCardMenuId(null);
+                              setSelectedKotId(ticket.id);
+                              setShowReprintModal(true);
+                            }}
+                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Reprint Ticket</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenCardMenuId(null);
+                              handleToggleHold(ticket.id);
+                            }}
+                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                          >
+                            <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
+                            <span>{ticket.onHold ? 'Resume Order' : 'Hold Order'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenCardMenuId(null);
+                              handleAddChefNote(ticket.id);
+                            }}
+                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                          >
+                            <FileText className="w-3.5 h-3.5 text-blue-500" />
+                            <span>Add Chef Note</span>
+                          </button>
+                          <div className="h-px bg-slate-100 my-1" />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenCardMenuId(null);
+                              setSelectedKotId(ticket.id);
+                              setShowCancelModal(true);
+                            }}
+                            className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            <span>Cancel KOT</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sub-meta: Linked Order, Table, Guest, Steward */}
+                <div className="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100">
+                  <div className="flex items-center gap-1.5 text-slate-700">
+                    <span className="text-slate-400 font-medium">Order:</span>
+                    <span className="font-mono font-bold">{ticket.orderNo}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-slate-700 truncate">
+                    <span className="text-slate-400 font-medium">Guest:</span>
+                    <span className="font-semibold truncate">{ticket.guestName}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-slate-700">
+                    <span className="text-slate-400 font-medium">Dest:</span>
+                    <span className="font-semibold">{ticket.destination || ticket.table}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-slate-700 truncate">
+                    <span className="text-slate-400 font-medium">By:</span>
+                    <span className="truncate">{ticket.steward}</span>
+                  </div>
+                </div>
+
+                {/* Home Delivery Strip (if delivery) */}
+                {isDelivery && (
+                  <div className="p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900 text-[11px]">
+                        <Bike className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>Rider: {ticket.riderName || 'Unassigned'}</span>
+                      </div>
+                      <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
+                        ticket.riderStatus === 'Out for Delivery'
+                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                          : ticket.riderName
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : 'bg-rose-100 text-rose-800 border border-rose-200'
+                      }`}>
+                        {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-0.5 text-[11px]">
+                      {ticket.deliveryAddress && (
+                        <p className="text-slate-600 truncate flex items-center gap-1 max-w-[70%]">
+                          <span className="text-amber-600 shrink-0">📍</span>
+                          <span className="truncate">{ticket.deliveryAddress}</span>
+                        </p>
+                      )}
+                      {ticket.customerPhone && (
+                        <a
+                          href={`tel:${ticket.customerPhone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-blue-600 hover:text-blue-800 font-mono font-bold flex items-center gap-1 shrink-0 ml-1"
+                        >
+                          <PhoneCall className="w-3 h-3" />
+                          <span>Call</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Dish Items Checklist */}
+                <div className="space-y-1.5 pt-0.5">
+                  {ticket.items.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleItemDone(ticket.id, item.id);
+                      }}
+                      className={`p-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                        item.done
+                          ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                          : 'bg-slate-50/50 border-slate-200 hover:bg-slate-100/50 text-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        {item.done ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-300 shrink-0" />
+                        )}
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'
+                          }`}
+                        />
+                        <span
+                          className={`text-xs font-semibold leading-tight truncate ${
+                            item.done ? 'line-through text-slate-400 font-normal' : ''
+                          }`}
+                        >
+                          {item.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[10px] text-slate-500 font-medium">{item.portion}</span>
+                        <span className="font-mono text-xs font-bold text-slate-800 bg-white border border-slate-200 px-1.5 py-0.2 rounded">
+                          {item.qty}x
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Action Buttons Row */}
+                <div className="pt-1 flex items-center gap-2">
+                  {ticket.status === 'New' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleStartPreparing(ticket.id);
+                      }}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-white text-white" />
+                      <span>Start Cooking</span>
+                    </button>
+                  )}
+
+                  {(ticket.status === 'Preparing' || ticket.status === 'Partial Ready') && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMarkReady(ticket.id);
+                      }}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    >
+                      <Check className="w-4 h-4 stroke-[3]" />
+                      <span>Mark Ready</span>
+                    </button>
+                  )}
+
+                  {ticket.status === 'Ready' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSendToService(ticket.id, isDelivery);
+                      }}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    >
+                      {isDelivery ? <Bike className="w-4 h-4" /> : <Bell className="w-3.5 h-3.5" />}
+                      <span>{isDelivery ? 'Dispatch Rider' : 'Dispatch & Serve'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedKotId(ticket.id);
+                      setShowMobileDrawer(true);
+                    }}
+                    className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <span>Details</span>
+                    <ArrowRight className="w-3 h-3 text-slate-400" />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* =========================================================================
+       * MOBILE SLIDE-UP 92VH INSPECTOR BOTTOM SHEET (< 1024px)
+       * ========================================================================= */}
+      {showMobileDrawer && inspectorTicket && (
+        <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150">
+          <div
+            className="fixed inset-0"
+            onClick={() => setShowMobileDrawer(false)}
+          />
+          <div className="relative z-10 w-full max-h-[92vh] flex flex-col bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 overflow-hidden animate-in slide-in-from-bottom duration-200">
+            {/* Top Drag Handle Indicator */}
+            <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
+
+            {/* Header: KOT ID, Status, Timer, Close */}
+            <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-bold text-lg text-slate-900">
+                  {inspectorTicket.id}
+                </span>
+                <span className={`text-xs px-2 py-0.5 rounded-md font-mono font-semibold flex items-center gap-1 ${getElapsedDisplay(inspectorTicket.createdAt).badgeClass}`}>
+                  <Clock className="w-3 h-3" />
+                  {getElapsedDisplay(inspectorTicket.createdAt).text}
+                </span>
+                <span
+                  className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                    inspectorTicket.status === 'New'
+                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                      : inspectorTicket.status === 'Preparing'
+                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                      : inspectorTicket.status === 'Partial Ready'
+                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  }`}
+                >
+                  {inspectorTicket.status}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMobileDrawer(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Sub-tabs: Details | Checklist | Notes */}
+            <div className="px-4 py-2 border-b border-slate-100 shrink-0">
+              <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('details')}
+                  className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                    inspectorTab === 'details' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-600'
+                  }`}
+                >
+                  Order Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('items')}
+                  className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                    inspectorTab === 'items' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-600'
+                  }`}
+                >
+                  Checklist ({inspectorTicket.items.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('notes')}
+                  className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                    inspectorTab === 'notes' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-600'
+                  }`}
+                >
+                  Notes
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Content Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+              {inspectorTab === 'details' && (
+                <>
+                  {/* 6-box metadata grid */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                        <UtensilsCrossed className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">Order No</p>
+                        <p className="text-xs font-mono font-bold text-slate-800 truncate">{inspectorTicket.orderNo}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+                        <DoorOpen className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">Table / Dest</p>
+                        <p className="text-xs font-bold text-slate-800 truncate">{inspectorTicket.roomNo || inspectorTicket.table || 'N/A'}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                        {inspectorTicket.orderType === 'Delivery' ? <Bike className="w-3.5 h-3.5" /> : <Hotel className="w-3.5 h-3.5" />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">Type</p>
+                        <p className="text-xs font-bold text-slate-800 truncate">{inspectorTicket.orderType}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                        <User className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">Guest</p>
+                        <p className="text-xs font-bold text-slate-800 truncate">{inspectorTicket.guestName}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <Calendar className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">Fired</p>
+                        <p className="text-xs font-medium text-slate-800 truncate">{inspectorTicket.orderTime}</p>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <Hourglass className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">Expected</p>
+                        <p className="text-xs font-medium text-slate-800 truncate">{inspectorTicket.expectedTime}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Delivery section if Home Delivery */}
+                  {inspectorTicket.orderType === 'Delivery' && (
+                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                          <Bike className="w-4 h-4 text-amber-600" />
+                          <span>Delivery Dispatch</span>
+                        </span>
+                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                          inspectorTicket.riderStatus === 'Out for Delivery'
+                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                            : inspectorTicket.riderName
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            : 'bg-rose-100 text-rose-800 border border-rose-200'
+                        }`}>
+                          {inspectorTicket.riderStatus || (inspectorTicket.riderName ? 'Assigned' : 'Need Rider')}
+                        </span>
+                      </div>
+
+                      <div className="bg-white rounded-xl p-2.5 border border-amber-200/80 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-slate-800">{inspectorTicket.guestName}</span>
+                          {inspectorTicket.customerPhone && (
+                            <a
+                              href={`tel:${inspectorTicket.customerPhone}`}
+                              className="text-blue-600 hover:text-blue-800 font-mono font-bold text-xs flex items-center gap-1"
+                            >
+                              <PhoneCall className="w-3.5 h-3.5" />
+                              <span>{inspectorTicket.customerPhone}</span>
+                            </a>
+                          )}
+                        </div>
+                        {inspectorTicket.deliveryAddress && (
+                          <p className="text-[11px] text-slate-600 flex items-start gap-1">
+                            <span className="text-amber-600 shrink-0">📍</span>
+                            <span>{inspectorTicket.deliveryAddress}</span>
+                          </p>
+                        )}
+                        {inspectorTicket.deliveryNotes && (
+                          <p className="text-[10px] text-amber-800 italic bg-amber-50/60 p-1.5 rounded border border-amber-100">
+                            Note: {inspectorTicket.deliveryNotes}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Rider Select */}
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-700 block">Assign Rider</label>
+                        <MoliaanSelect
+                          value={inspectorTicket.riderName || ''}
+                          onChange={(val) => {
+                            const selected = AVAILABLE_RIDERS.find(r => r.value === val);
+                            handleAssignRider(inspectorTicket.id, val, selected?.phone);
+                          }}
+                          options={[
+                            { value: '', label: 'Unassigned (Select Rider)' },
+                            ...AVAILABLE_RIDERS
+                          ]}
+                          size="sm"
+                        />
+                      </div>
+
+                      {/* Rider Status actions */}
+                      {inspectorTicket.riderName && (
+                        <div className="grid grid-cols-2 gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Out for Delivery')}
+                            className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                              inspectorTicket.riderStatus === 'Out for Delivery'
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Bike className="w-3.5 h-3.5" />
+                            <span>Out for Delivery</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Delivered')}
+                            className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                              inspectorTicket.riderStatus === 'Delivered'
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Delivered</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {inspectorTab === 'items' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between pb-1 border-b border-slate-200 text-xs font-bold text-slate-700">
+                    <span>Dishes ({inspectorTicket.items.length})</span>
+                    <span>Tap to Toggle Done</span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {inspectorTicket.items.map((item) => (
+                      <div
+                        key={item.id}
+                        onClick={() => handleToggleItemDone(inspectorTicket.id, item.id)}
+                        className="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50 rounded-xl px-2 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {item.done ? (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                          ) : (
+                            <Circle className="w-5 h-5 text-slate-300 shrink-0" />
+                          )}
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200"
+                          />
+                          <div className="min-w-0">
+                            <p className={`text-xs font-bold text-slate-900 leading-tight truncate ${item.done ? 'line-through text-slate-400 font-normal' : ''}`}>
+                              {item.name}
+                            </p>
+                            <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 font-medium">
+                              <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                              <span>{item.isVeg ? 'Veg' : 'Non-Veg'}</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs text-slate-600 font-medium">{item.portion}</span>
+                          <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
+                            {item.qty}x
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {inspectorTab === 'notes' && (
+                <div className="space-y-3">
+                  <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-slate-700 text-xs">
+                    <div className="font-bold text-slate-800 flex items-center justify-between mb-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Info className="w-4 h-4 text-amber-600" />
+                        <span>Special Instructions</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleAddChefNote(inspectorTicket.id)}
+                        className="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                      >
+                        Edit Note
+                      </button>
+                    </div>
+                    <p className="italic text-slate-600">{inspectorTicket.instructions || 'No special instructions provided.'}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Pinned Bottom Action Sheet Actions */}
+            <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2 shrink-0 pb-6">
+              {/* Primary Progression CTA */}
+              {inspectorTicket.status === 'New' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleStartPreparing(inspectorTicket.id);
+                    setShowMobileDrawer(false);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-white text-white" />
+                  <span>Start Cooking Order</span>
+                </button>
+              )}
+
+              {(inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'Partial Ready') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleMarkReady(inspectorTicket.id);
+                    setShowMobileDrawer(false);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>Mark All Items Ready</span>
+                </button>
+              )}
+
+              {inspectorTicket.status === 'Ready' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSendToService(inspectorTicket.id, inspectorTicket.orderType === 'Delivery');
+                    setShowMobileDrawer(false);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  {inspectorTicket.orderType === 'Delivery' ? <Bike className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                  <span>{inspectorTicket.orderType === 'Delivery' ? 'Dispatch Rider 🛵' : 'Dispatch & Serve'}</span>
+                </button>
+              )}
+
+              {/* Secondary Actions 2x2 Grid */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReprintModal(true)}
+                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Print Ticket</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleCallWaiter(inspectorTicket.id)}
+                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                  <Bell className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Call Waiter</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleHold(inspectorTicket.id)}
+                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                  <PauseCircle className="w-3.5 h-3.5 text-purple-500" />
+                  <span>{inspectorTicket.onHold ? 'Resume' : 'Hold'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCancelModal(true)}
+                  className="py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Cancel KOT</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
        * MODAL 1: THERMAL DOCKET PRINT PREVIEW (F5)

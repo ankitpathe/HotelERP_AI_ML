@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import Dashboard from '../Pages/Dashboard';
+import DashboardModule from './DashboardModule';
 import FrontDeskPage from './FrontDeskPage';
 import RestaurantPOSModule from './RestaurantPOSModule';
 import KitchenKOTModule from './KitchenKOTModule';
@@ -10,6 +11,7 @@ import StockInventoryModule from './StockInventoryModule';
 import StockInModule from './StockInModule';
 import AddSupplierModule from './AddSupplierModule';
 import HousekeepingModule from './HousekeepingModule';
+import RoomCleaningModule from './RoomCleaningModule';
 import MaintenanceModule from './MaintenanceModule';
 import PaymentsModule from './PaymentsModule';
 import CashDrawerModule from './CashDrawerModule';
@@ -81,7 +83,8 @@ import {
  * ========================================================================= */
 
 // 1. DashboardHome (Index)
-export const DashboardHome = () => <Dashboard />;
+export { DashboardModule };
+export const DashboardHome = () => <DashboardModule />;
 
 export { FrontDeskPage };
 export const FrontDeskModule = (props) => <FrontDeskPage {...props} />;
@@ -108,6 +111,7 @@ export { InventoryModule };
 export { StockInventoryModule };
 export { StockInModule };
 export { AddSupplierModule };
+export { default as PurchaseSuppliersModule } from './PurchaseSuppliersModule';
 
 // 9. Purchase Orders Module
 export const PurchaseModule = () => {
@@ -159,6 +163,7 @@ export const PurchaseModule = () => {
 };
 
 // 10. Housekeeping Management Module
+export { RoomCleaningModule };
 export { HousekeepingModule };
 
 // 11. Maintenance & Repairs Module

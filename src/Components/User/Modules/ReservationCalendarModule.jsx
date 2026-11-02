@@ -47,6 +47,7 @@ import {
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import FrontDeskPage from './FrontDeskPage';
+import MobileReservationsApp from '../Mobile/MobileReservationsApp';
 
 // ============================================================================
 // CONSTANTS & CATALOG DATA
@@ -1935,10 +1936,12 @@ export default function ReservationCalendarModule() {
   };
 
   return (
-    <div
-      ref={containerRef}
-      className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f8fafc] p-3 gap-2 font-sans text-slate-800 select-none"
-    >
+    <>
+      {/* Desktop Workstation View (>= 1024px) */}
+      <div
+        ref={containerRef}
+        className="hidden lg:flex -m-5 h-[calc(100vh-4rem)] overflow-hidden flex-col justify-between bg-[#f8fafc] p-3 gap-2 font-sans text-slate-800 select-none"
+      >
       {/* Toast Notification Banner */}
       {actionNotice && (
         <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
@@ -3548,6 +3551,18 @@ export default function ReservationCalendarModule() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+
+      {/* 100% Feature-Complete Mobile App Shell (< 1024px) */}
+      <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-100 text-slate-900 select-none">
+        <MobileReservationsApp
+          reservationsData={reservationsData}
+          setReservationsData={setReservationsData}
+          selectedBookingId={selectedBookingId}
+          setSelectedBookingId={setSelectedBookingId}
+          notify={notify}
+        />
+      </div>
+    </>
   );
 }

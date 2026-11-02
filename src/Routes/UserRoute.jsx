@@ -10,7 +10,10 @@ import ShortcutFooter from '../Components/User/Pages/ShortcutFooter';
 import GlobalModals from '../Components/User/Components/Modals/GlobalModals';
 import useHotkeys from '../Utils/useHotkeys';
 import { useHotelContext } from '../Context/HotelContext';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { 
+  ArrowLeft, ShieldAlert, Building2, Users, UtensilsCrossed, 
+  Clock, Menu, X, Bell, LayoutDashboard, Receipt, Sparkles 
+} from 'lucide-react';
 import { useFormEnterNavigation } from '../Utils/formNavigation';
 
 // Extracted modules imported cleanly from User/Modules
@@ -28,7 +31,9 @@ import {
   KotKitchenModule,
   InventoryModule,
   AddSupplierModule,
+  PurchaseSuppliersModule,
   PurchaseModule,
+  RoomCleaningModule,
   HousekeepingModule,
   MaintenanceModule,
   PaymentsModule,
@@ -70,27 +75,31 @@ export const RouteWrapper = ({ Component, title, subtitle, fallbackBack = '/dash
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-150">
+    <div className="w-full max-w-full overflow-x-hidden animate-in fade-in duration-150">
       {title && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-2">
-          <div>
-            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-              {title}
-            </h1>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+        <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Back"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold text-slate-900 tracking-tight leading-none truncate flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
+                {title}
+              </h1>
+              {subtitle && <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">{subtitle}</p>}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleBack}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs self-start cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back</span>
-          </button>
         </div>
       )}
-      <Component {...outletContext} />
+      <div className={title ? "p-3 space-y-4" : ""}>
+        <Component {...outletContext} />
+      </div>
     </div>
   );
 };
@@ -111,60 +120,154 @@ export const DashboardLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { searchQuery, setSearchQuery, hotelInfo, notification } = useHotelContext();
+  const { user } = useAuthContext();
   const { lastKeyStroke } = useHotkeys();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Global Quality Gate: Universal Enter-to-Next Field navigation active on all routes
   useFormEnterNavigation();
 
-  // Show footer ONLY on the root dashboard page (/dashboard or /)
-  const isDashboardHome = location.pathname === '/dashboard' || location.pathname === '/';
+  // Helper to detect active route for bottom bar
+  const currentPath = location.pathname;
+  const isDashboardHome = currentPath === '/dashboard' || currentPath === '/';
 
   const onNavigate = (path) => navigate(path);
   const onBack = () => navigate(-1);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-100 text-[#0f172a]">
-      {/* Sidebar: Fixed left, z-40 */}
-      <Sidebar
-        isCollapsed={isSidebarCollapsed}
-        setIsCollapsed={setIsSidebarCollapsed}
-        className="flex-shrink-0 z-40 h-full"
-      />
-
-      {/* Main App Column */}
-      <div className="flex flex-col flex-1 h-full min-w-0 overflow-hidden">
-        {/* TopHeader: MUST have high z-index (z-50), solid background, and exact h-14 */}
-        <TopHeader
-          isSidebarCollapsed={isSidebarCollapsed}
-          setIsSidebarCollapsed={setIsSidebarCollapsed}
-          className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs h-14 flex-shrink-0"
+    <div className="flex h-screen w-full max-w-full overflow-hidden bg-[#f8fafc] text-[#0f172a]">
+      {/* 1. Desktop Persistent Sidebar (>= 1024px) */}
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col h-full bg-white border-r border-slate-200">
+        <Sidebar
+          isCollapsed={isSidebarCollapsed}
+          setIsCollapsed={setIsSidebarCollapsed}
+          className="w-full h-full border-r-0 shadow-none"
         />
+      </aside>
 
-        {/* Scrollable Main Workspace: ONLY this container should scroll */}
-        <main
-          id="main-scroll-container"
-          className="flex-1 overflow-y-auto overflow-x-hidden p-5 relative scroll-smooth"
-          style={{ scrollPaddingTop: '80px', scrollPaddingBottom: isDashboardHome ? '60px' : '24px' }}
-        >
-          <div className="max-w-[1680px] w-full mx-auto">
-            <Outlet
-              context={{
-                onNavigate,
-                onBack,
-                headerSearchQuery: searchQuery,
-                setSearchQuery,
-                hotelInfo,
-              }}
-            />
+      {/* 2. Global Mobile Slide-Over Sidebar Drawer (< 1024px) */}
+      {isMobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          {/* Backdrop */}
+          <div 
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+          {/* Drawer Panel */}
+          <div className="relative w-[85%] max-w-xs bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
+            <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-xs shadow-2xs">
+                  M
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-slate-900 leading-tight">Moliaan ERP</h3>
+                  <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Operations Active
+                  </span>
+                </div>
+              </div>
+              <button 
+                type="button"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 active:scale-95 transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4"/>
+              </button>
+            </div>
+
+            {/* Sidebar Module Navigation List */}
+            <div className="flex-1 overflow-y-auto">
+              <Sidebar
+                hideHeader={true}
+                className="w-full border-r-0 shadow-none h-full"
+                onClose={() => setIsMobileMenuOpen(false)}
+              />
+            </div>
           </div>
+        </div>
+      )}
+
+      {/* 3. Main Operational Viewport */}
+      <div className="flex-1 flex flex-col h-full min-w-0 w-full max-w-full overflow-hidden">
+        
+        {/* Desktop Header (>= 1024px) */}
+        <header className="hidden lg:block shrink-0">
+          <TopHeader
+            isSidebarCollapsed={isSidebarCollapsed}
+            setIsSidebarCollapsed={setIsSidebarCollapsed}
+          />
+        </header>
+
+        {/* Global Mobile Top App Bar */}
+        <header className="lg:hidden sticky top-0 z-40 w-full bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between shrink-0 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="w-8.5 h-8.5 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700 shrink-0 active:scale-95"
+            >
+              <Menu className="w-4.5 h-4.5"/>
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-xs font-bold text-slate-900 truncate">{hotelInfo?.name || 'ABC Grand Hotel'}</h1>
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              </div>
+              <p className="text-[10px] text-slate-500 font-medium">Shift Cash: ₹ 24,000</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button type="button" className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 active:scale-95">
+              <Bell className="w-3.5 h-3.5"/>
+            </button>
+            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+              {(user?.name || 'Rahul Sharma').split(' ').map(n => n[0]).join('').slice(0, 2) || 'RS'}
+            </div>
+          </div>
+        </header>
+
+        {/* Main Scroll Viewport without top gap */}
+        <main className="flex-1 overflow-y-auto overflow-x-hidden w-full p-0 m-0 pb-20">
+          <Outlet
+            context={{
+              onNavigate,
+              onBack,
+              headerSearchQuery: searchQuery,
+              setSearchQuery,
+              hotelInfo,
+              openMobileSidebar: () => setIsMobileMenuOpen(true),
+            }}
+          />
         </main>
 
-        {/* ShortcutFooter: Rendered ONLY on dashboard home */}
+        {/* Single Global Mobile Bottom Bar - Zero Bottom Padding */}
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1 flex items-center justify-around shadow-lg">
+          <button onClick={() => navigate('/dashboard')} className={`flex flex-col items-center gap-0.5 text-[10px] font-bold py-1 px-2 ${currentPath.includes('dashboard') || currentPath === '/' ? 'text-blue-600' : 'text-slate-500'}`}>
+            <LayoutDashboard className="w-5 h-5"/><span>Home</span>
+          </button>
+          <button onClick={() => navigate('/front-desk')} className={`flex flex-col items-center gap-0.5 text-[10px] font-bold py-1 px-2 ${currentPath.includes('front-desk') ? 'text-blue-600' : 'text-slate-500'}`}>
+            <Users className="w-5 h-5"/><span>Front Desk</span>
+          </button>
+          <button onClick={() => navigate('/restaurant-pos')} className={`flex flex-col items-center gap-0.5 text-[10px] font-bold py-1 px-2 ${currentPath.includes('restaurant-pos') ? 'text-blue-600' : 'text-slate-500'}`}>
+            <Receipt className="w-5 h-5"/><span>Billing</span>
+          </button>
+          <button onClick={() => navigate('/kitchen-orders')} className={`flex flex-col items-center gap-0.5 text-[10px] font-bold py-1 px-2 ${currentPath.includes('kitchen-orders') || currentPath.includes('kitchen-kot') ? 'text-blue-600' : 'text-slate-500'}`}>
+            <UtensilsCrossed className="w-5 h-5"/><span>KOT</span>
+          </button>
+          <button onClick={() => setIsMobileMenuOpen(true)} className="flex flex-col items-center gap-0.5 text-[10px] font-bold py-1 px-2 text-slate-500">
+            <Menu className="w-5 h-5"/><span>More</span>
+          </button>
+        </nav>
+
+        {/* ShortcutFooter: Rendered ONLY on desktop dashboard home */}
         {isDashboardHome && (
           <ShortcutFooter
             lastKeyStroke={lastKeyStroke}
-            className="sticky bottom-0 z-50 bg-slate-900 h-10 flex-shrink-0"
+            className="sticky bottom-0 z-50 bg-slate-900 h-10 flex-shrink-0 hidden lg:flex"
           />
         )}
       </div>
@@ -315,6 +418,8 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="restaurant" element={<Navigate to="/restaurant-pos" replace />} />
+    <Route path="pos" element={<Navigate to="/restaurant-pos" replace />} />
 
     {/* TIER 1: Kitchen (KOT) (Staff, Manager, Owner, Super Admin) */}
     <Route
@@ -329,6 +434,7 @@ export const UserRoute = [
       }
     />
     <Route path="kot-kitchen" element={<Navigate to="/kitchen-kot" replace />} />
+    <Route path="kitchen-orders" element={<Navigate to="/kitchen-kot" replace />} />
 
     {/* TIER 2: Stock & Inventory */}
     <Route
@@ -348,7 +454,7 @@ export const UserRoute = [
     />
     <Route path="stock-in" element={<Navigate to="/inventory?tab=stock-in" replace />} />
 
-    {/* TIER 2: Vendors & Suppliers (AddSupplierModule) */}
+    {/* TIER 2: Vendors & Suppliers (PurchaseSuppliersModule) */}
     <Route
       path="purchase"
       element={
@@ -357,7 +463,7 @@ export const UserRoute = [
           fallback="/front-desk"
         >
           <RouteWrapper
-            Component={AddSupplierModule}
+            Component={PurchaseSuppliersModule}
             fallbackBack="/dashboard"
             title={null}
           />
@@ -372,7 +478,7 @@ export const UserRoute = [
           fallback="/front-desk"
         >
           <RouteWrapper
-            Component={AddSupplierModule}
+            Component={PurchaseSuppliersModule}
             fallbackBack="/dashboard"
             title={null}
           />
@@ -394,7 +500,7 @@ export const UserRoute = [
     <Route path="add-supplier" element={<Navigate to="/purchase" replace />} />
     <Route path="inventory/add-supplier" element={<Navigate to="/purchase" replace />} />
 
-    {/* TIER 1: Housekeeping (Staff, Manager, Owner, Super Admin) */}
+    {/* TIER 1: Housekeeping & Room Turnaround (RoomCleaningModule) */}
     <Route
       path="housekeeping"
       element={
@@ -402,10 +508,12 @@ export const UserRoute = [
           allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
           fallback="/front-desk"
         >
-          <RouteWrapper Component={HousekeepingModule} fallbackBack="/front-desk" title={null} />
+          <RouteWrapper Component={RoomCleaningModule} fallbackBack="/front-desk" title={null} />
         </ProtectedRoute>
       }
     />
+    <Route path="room-cleaning" element={<Navigate to="/housekeeping" replace />} />
+    <Route path="cleaning" element={<Navigate to="/housekeeping" replace />} />
 
     {/* TIER 1: Maintenance & Repairs (Staff, Manager, Owner, Super Admin) */}
     <Route
@@ -562,6 +670,7 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="hotel-settings" element={<Navigate to="/settings" replace />} />
 
     {/* TIER 3: Hotel & Property Settings Suite (4 Tabs) */}
     <Route

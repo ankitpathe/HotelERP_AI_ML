@@ -30,9 +30,10 @@ import {
   Shield,
   Building,
   Printer,
+  X,
 } from 'lucide-react';
 
-export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = null }) => {
+export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = null, onClose = null, hideHeader = false }) => {
   const { hotelInfo, setActiveModal } = useHotelContext();
   const { user, logout } = useAuthContext();
   const navigate = useNavigate();
@@ -64,6 +65,9 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
     if (item.modal) {
       setActiveModal(item.modal);
     }
+    if (typeof onClose === 'function') {
+      onClose();
+    }
     navigate(item.path);
   };
 
@@ -72,24 +76,38 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   return (
     <aside className={`${isCollapsed ? 'w-16' : 'w-64'} bg-white text-slate-700 flex flex-col h-full z-40 border-r border-slate-200 select-none shadow-xs flex-shrink-0 transition-all duration-300 ${className}`}>
       {/* Brand Header: Flush with TopHeader (h-14 / 56px) */}
-      <div className={`h-14 border-b border-slate-200 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} bg-white flex-shrink-0`}>
-        {isCollapsed ? (
-          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
-            M
-          </div>
-        ) : (
-          <>
-            <img 
-              src="/Moliaanlogo.svg" 
-              alt="Moliaan Hotel & Restaurant ERP" 
-              className="h-7 w-auto object-contain max-w-[145px]" 
-            />
-            <span className="bg-blue-50 text-blue-700 text-[10px] font-mono px-2 py-0.5 rounded border border-blue-200 font-bold">
-              PRO
-            </span>
-          </>
-        )}
-      </div>
+      {!hideHeader && (
+        <div className={`h-14 border-b border-slate-200 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} bg-white flex-shrink-0`}>
+          {isCollapsed ? (
+            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
+              M
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <img 
+                  src="/Moliaanlogo.svg" 
+                  alt="Moliaan Hotel & Restaurant ERP" 
+                  className="h-7 w-auto object-contain max-w-[145px]" 
+                />
+                <span className="bg-blue-50 text-blue-700 text-[10px] font-mono px-2 py-0.5 rounded border border-blue-200 font-bold">
+                  PRO
+                </span>
+              </div>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 active:scale-95 transition-all cursor-pointer"
+                  title="Close Sidebar Menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Navigation List: Strictly filtered via RBAC */}
       <div className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-1.5' : 'px-3'} py-3 space-y-1`}>
@@ -118,13 +136,13 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               key={item.id}
               onClick={() => handleNavClick(item)}
               title={item.label}
-              className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2'} rounded-lg text-xs font-semibold transition-all group cursor-pointer ${
+              className={`w-full flex items-center ${isCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3.5 py-2.5'} rounded-xl text-xs font-semibold transition-all group cursor-pointer active:scale-98 ${
                 isActive
                   ? 'bg-blue-50 text-blue-700 border border-blue-200 border-r-4 border-r-blue-600 shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
               }`}
             >
-              <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-2.5 truncate'}`}>
+              <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'gap-3 truncate'}`}>
                 <Icon
                   className={`w-4 h-4 transition-colors shrink-0 ${
                     isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-700'
@@ -133,16 +151,25 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                 {!isCollapsed && <span className="truncate">{item.label}</span>}
               </div>
 
-              {!isCollapsed && item.shortcut && (
-                <kbd
-                  className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors select-none ${
-                    isActive
-                      ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
-                      : 'bg-slate-100 text-slate-500 border-slate-200/90 group-hover:bg-slate-200/70 group-hover:text-slate-800'
-                  }`}
-                >
-                  {item.shortcut}
-                </kbd>
+              {!isCollapsed && (
+                <>
+                  {item.shortcut && (
+                    <span
+                      className={`hidden lg:inline-flex text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors select-none ${
+                        isActive
+                          ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
+                          : 'bg-slate-100 text-slate-500 border-slate-200/90 group-hover:bg-slate-200/70 group-hover:text-slate-800'
+                      }`}
+                    >
+                      {item.shortcut}
+                    </span>
+                  )}
+                  <ChevronRight
+                    className={`lg:hidden w-3.5 h-3.5 shrink-0 transition-colors ${
+                      isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'
+                    }`}
+                  />
+                </>
               )}
             </button>
           );
@@ -177,7 +204,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                 </div>
               </div>
               <button
-                onClick={logout}
+                onClick={() => {
+                  if (typeof onClose === 'function') onClose();
+                  logout();
+                }}
                 title="Sign out (Desk Handover)"
                 className="p-1 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
               >
@@ -205,7 +235,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => navigate('/settings')}
+                onClick={() => {
+                  if (typeof onClose === 'function') onClose();
+                  navigate('/settings');
+                }}
                 title="System Settings"
                 className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-white transition-colors cursor-pointer"
               >
@@ -213,7 +246,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/settings/room-rates')}
+                onClick={() => {
+                  if (typeof onClose === 'function') onClose();
+                  navigate('/settings/room-rates');
+                }}
                 title="Room Rates & Tariff"
                 className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-white transition-colors cursor-pointer"
               >
@@ -221,7 +257,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/reports')}
+                onClick={() => {
+                  if (typeof onClose === 'function') onClose();
+                  navigate('/reports');
+                }}
                 title="Reports & Analytics"
                 className="p-1.5 rounded-lg text-slate-500 hover:text-purple-600 hover:bg-white transition-colors cursor-pointer"
               >
@@ -229,7 +268,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  if (typeof onClose === 'function') onClose();
+                  window.print();
+                }}
                 title="Print Workstation (Ctrl+P)"
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white transition-colors cursor-pointer"
               >
@@ -244,7 +286,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
         ) : (
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => {
+              if (typeof onClose === 'function') onClose();
+              navigate('/settings');
+            }}
             title="System Settings"
             className="w-full flex justify-center p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-white transition-colors cursor-pointer"
           >

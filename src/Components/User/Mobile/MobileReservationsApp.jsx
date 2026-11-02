@@ -550,34 +550,34 @@ export const MobileReservationsApp = ({
       {/* =========================================================================
        * 1. TOP HERO HEADER (2-ZONE BALANCED LAYOUT)
        * ========================================================================= */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3.5 h-14 flex items-center justify-between shadow-2xs w-full max-w-full overflow-hidden shrink-0">
-        {/* Zone 1 (Left): Universal Back Button + Module Icon + Title + Dynamic Counter Badge */}
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
-            title="Back to Dashboard"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
-            <CalendarRange className="w-4 h-4" />
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 py-2 shadow-2xs w-full max-w-full overflow-hidden shrink-0 select-none">
+        {/* Row 1: Back Button + Title + Counter Badge + Search & Filter Toggles */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Back to Dashboard"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <CalendarRange className="w-4 h-4" />
+            </div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="text-xs font-bold text-slate-900 tracking-tight truncate leading-tight">Reservations</h1>
+              <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold rounded-full bg-blue-100 text-blue-700 border border-blue-200 shrink-0">
+                {reservations.length}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h1 className="text-sm font-black text-slate-900 tracking-tight truncate">Reservations</h1>
-            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-full bg-blue-100 text-blue-700 border border-blue-200 shrink-0">
-              {reservations.length}
-            </span>
-          </div>
-        </div>
 
-          {/* Zone 2 (Right): Search Toggle, [Filters] and [+ New Booking (F2)] with identical height (h-9) */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsSearchOpen((prev) => !prev)}
-              className={`h-9 w-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+              className={`h-8 w-8 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
                 isSearchOpen || searchQuery ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
               }`}
               title="Search Bookings"
@@ -588,7 +588,7 @@ export const MobileReservationsApp = ({
             <button
               type="button"
               onClick={() => setIsFilterOpen((prev) => !prev)}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl border flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer ${
+              className={`h-8 px-2.5 rounded-xl border flex items-center gap-1 text-xs font-bold transition-all cursor-pointer ${
                 isFilterOpen || floorFilter !== 'All Floors' || roomTypeFilter !== 'All Types' || channelFilter !== 'All Channels'
                   ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -596,22 +596,26 @@ export const MobileReservationsApp = ({
               title="Master Filters"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">Filters</span>
+              <span>Filters</span>
               {(floorFilter !== 'All Floors' || roomTypeFilter !== 'All Types' || channelFilter !== 'All Channels') && (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
               )}
             </button>
-
-            <button
-              type="button"
-              onClick={() => setIsNewBookingSheetOpen(true)}
-              className="h-9 px-2.5 sm:px-3 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl flex items-center gap-1 shadow-sm transition-all cursor-pointer shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="whitespace-nowrap">+ New Booking (F2)</span>
-            </button>
           </div>
-        </header>
+        </div>
+
+        {/* Row 2: Action Button (Full Width - Zero Clipping) */}
+        <div className="mt-2 pt-2 border-t border-slate-100 w-full">
+          <button
+            type="button"
+            onClick={() => setIsNewBookingSheetOpen(true)}
+            className="w-full h-8 px-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-98 transition-all cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ New Reservation (F2)</span>
+          </button>
+        </div>
+      </header>
 
         {/* EXPANDABLE MASTER SEARCH BAR */}
         {isSearchOpen && (

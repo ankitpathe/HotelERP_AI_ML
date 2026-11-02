@@ -451,70 +451,83 @@ export const MobileFrontDeskApp = ({
     { label: 'Hotel Settings', icon: Settings, path: '/settings', color: 'bg-stone-50 text-stone-700 border-stone-200' }
   ];
 
+  const handleOpenNewBooking = () => {
+    const vacantRoom = rooms.find((r) => r.status === 'Available' || r.status === 'Clean') || rooms[0];
+    if (vacantRoom) {
+      setActiveRoom(vacantRoom);
+    } else {
+      navigate('/new-reservation');
+    }
+  };
+
   return (
     <div className="w-full max-w-full overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col relative pb-24">
       {/* =========================================================================
        * 1. TOP MODULE TOOLBAR (Title 'Front Desk', Status Pulse, Search, Filter Toggle, + Walk-In)
        * ========================================================================= */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3.5 h-13 flex items-center justify-between shadow-2xs w-full max-w-full overflow-hidden">
-        {/* Left: Universal Back Button + Module Icon + Title + Room Count */}
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
-            title="Back to Dashboard"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-            <BedDouble className="w-4 h-4" />
+      <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-3 py-2 shadow-2xs w-full max-w-full overflow-hidden shrink-0 select-none">
+        {/* Row 1: Back + Icon + Title + Room Count + Search & Filter Toggles */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Back to Dashboard"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+              <BedDouble className="w-4 h-4" />
+            </div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="text-xs font-bold text-slate-900 tracking-tight leading-tight truncate">Front Desk</h1>
+              <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                {rooms.length} Rooms
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h1 className="text-sm font-bold text-slate-900 tracking-tight leading-none truncate">Front Desk</h1>
-            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              {rooms.length} Rooms
-            </span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen((prev) => !prev)}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                isSearchOpen || searchQuery
+                  ? 'bg-blue-600 text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              title="Search Rooms"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsFilterBarOpen((prev) => !prev)}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                isFilterBarOpen || selectedStatusFilter !== 'ALL'
+                  ? 'bg-blue-600 text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              title="Filter by Status"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
-        {/* Right: Search & Filter Toggles */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setIsSearchOpen((prev) => !prev)}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-              isSearchOpen || searchQuery
-                ? 'bg-blue-600 text-white shadow-2xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-            title="Search Rooms"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsFilterBarOpen((prev) => !prev)}
-            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-              isFilterBarOpen || selectedStatusFilter !== 'ALL'
-                ? 'bg-blue-600 text-white shadow-2xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-            title="Filter by Status"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-          </button>
-
+        {/* Row 2: Action Button (Full Width - Zero Clipping) */}
+        <div className="mt-2 pt-2 border-t border-slate-100 w-full">
           <button
             type="button"
             onClick={() => handleOpenNewBooking()}
-            className="h-8 px-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-2xs flex items-center gap-1 cursor-pointer"
+            className="w-full h-8 px-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer"
             title="New Walk-In Guest"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">Walk-In</span>
+            <span>+ New Walk-In Check-In (F2)</span>
           </button>
         </div>
       </header>

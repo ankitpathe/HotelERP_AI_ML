@@ -18,7 +18,7 @@ export const DashboardModule = () => {
   return (
     <>
       {/* Desktop View (>= 1024px) - Unaltered Desktop Workstation */}
-      <div className="hidden lg:flex flex-col justify-between h-[calc(100vh-4rem)] overflow-hidden bg-[#f8fafc] -m-5">
+      <div className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc]">
         <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-6">
           <Dashboard />
         </div>

@@ -1,3 +1,4 @@
+import MobileHeroSection from '../../Common/MobileHeroSection';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
@@ -722,9 +723,9 @@ export const StockInventoryModule = () => {
        * 1. DESKTOP 11-COLUMN TABULAR WORKSTATION (>= 1024px)
        * Complete wide zero-scroll workstation preserved with zero omissions
        * ========================================================================= */}
-      <div className="hidden lg:flex flex-col justify-between h-[calc(100vh-4rem)] overflow-hidden bg-[#f8fafc] -m-5 select-none antialiased">
+      <div className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] select-none antialiased gap-2.5">
         {/* Top Header */}
-        <header className="h-[52px] bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between flex-shrink-0 z-20 shadow-2xs">
+        <header className="h-[52px] bg-white border border-slate-200/90 rounded-2xl px-4 py-2 flex items-center justify-between shrink-0 z-20 shadow-2xs">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs flex-shrink-0">
               <Package className="w-4 h-4" />
@@ -1179,51 +1180,35 @@ export const StockInventoryModule = () => {
        * Stacks vertically with zero horizontal scroll & direct action buttons
        * ========================================================================= */}
       <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-[#f8fafc] text-slate-900 select-none pb-20">
-        {/* Standardized Mobile Hero Section - Zero Top Gap */}
-        <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer shrink-0"
-              title="Back to Dashboard"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-              <Package className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold text-slate-900 leading-tight">Stock &amp; Items</h2>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-mono text-slate-500 font-semibold">
-                  {filteredItems.length} SKUs Listed
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
+        {/* Standardized Mobile Hero Section - 2-Tier Flexible Layout */}
+      <MobileHeroSection
+        title="Stock & Items"
+        subtitle={`${filteredItems.length} SKUs Listed • Total Items: ${metrics.totalItems}`}
+        badgeText={`${filteredItems.length} SKUs`}
+        badgeColor="bg-emerald-100 text-emerald-800"
+        icon={Package}
+        onBack={() => navigate('/dashboard')}
+        actions={
+          <div className="grid grid-cols-2 gap-1.5 w-full">
             <button
               type="button"
               onClick={() => setShowAddItemModal(true)}
-              className="h-8 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1 cursor-pointer transition-colors"
+              className="h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-slate-200/80 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Item</span>
+              <span>+ Add Item</span>
             </button>
-
             <button
               type="button"
               onClick={() => handleOpenStockInModal()}
-              className="h-8 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+              className="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98 transition-all"
             >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Stock In</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Stock In (GRN)</span>
             </button>
           </div>
-        </div>
+        }
+      />
 
         {/* Content Body */}
         <div className="p-3 space-y-3">

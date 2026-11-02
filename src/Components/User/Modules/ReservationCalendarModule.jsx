@@ -1940,7 +1940,7 @@ export default function ReservationCalendarModule() {
       {/* Desktop Workstation View (>= 1024px) */}
       <div
         ref={containerRef}
-        className="hidden lg:flex -m-5 h-[calc(100vh-4rem)] overflow-hidden flex-col justify-between bg-[#f8fafc] p-3 gap-2 font-sans text-slate-800 select-none"
+        className="hidden lg:flex h-full flex-1 overflow-hidden flex-col justify-between bg-[#f8fafc] p-0 gap-2 font-sans text-slate-800 select-none"
       >
       {/* Toast Notification Banner */}
       {actionNotice && (

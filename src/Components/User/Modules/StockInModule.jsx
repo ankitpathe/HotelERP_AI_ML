@@ -562,7 +562,7 @@ export const StockInModule = () => {
   ]);
 
   return (
-    <div className="-m-5 h-[calc(100vh-4rem)] flex flex-col bg-[#f1f5f9] antialiased overflow-hidden">
+    <div className="w-full h-full flex-1 flex flex-col bg-[#f1f5f9] antialiased overflow-hidden gap-2.5">
       {/* =========================================================================
        * 1. TOP RIBBON & ACTIONS (Height: 50px)
        * ========================================================================= */}

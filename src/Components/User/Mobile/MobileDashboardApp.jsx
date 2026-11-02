@@ -76,7 +76,7 @@ export function MobileDashboardApp() {
   return (
     <div className="w-full max-w-full overflow-x-hidden pb-20">
       {/* Standardized Mobile Hero Section - Zero Top Gap */}
-      <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div className="bg-white border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"

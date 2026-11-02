@@ -978,14 +978,14 @@ export const KitchenKOTModule = () => {
 
   return (
     <div
-      className={`w-full max-w-full overflow-x-hidden min-h-screen pb-12 lg:pb-0 lg:h-[calc(100vh-4rem)] lg:overflow-hidden lg:-m-5 flex flex-col bg-[#f8fafc] text-slate-800 select-none antialiased p-0 lg:p-3 gap-0 lg:gap-3 ${
+      className={`w-full max-w-full overflow-x-hidden min-h-screen pb-12 lg:pb-0 lg:h-full lg:flex-1 lg:overflow-hidden flex flex-col bg-[#f8fafc] text-slate-800 select-none antialiased p-0 lg:p-3 gap-0 lg:gap-3 ${
         isKitchenDisplayMode ? 'ring-8 ring-slate-900' : ''
       }`}
     >
       {/* =========================================================================
        * MOBILE HERO HEADER & PIPELINE SWITCHER (< 1024px) - Zero Gap
        * ========================================================================= */}
-      <div className="lg:hidden bg-white border-b border-slate-200 px-3.5 py-2.5 flex flex-col gap-2.5 shrink-0 select-none">
+      <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex flex-col gap-2 shrink-0 select-none">
         {/* Row 1: Universal Back Button + Module Title, Active Counter, Sound Toggle, Options */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">

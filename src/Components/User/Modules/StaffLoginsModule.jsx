@@ -1,3 +1,4 @@
+import MobileHeroSection from '../../Common/MobileHeroSection';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -754,7 +755,8 @@ export default function StaffLoginsModule() {
 
   // Mobile Metrics
   const onDutyCount = useMemo(() => {
-    return staffMembers.filter((m) => m.isOnDuty).length;
+    if (!Array.isArray(staffMembers)) return 0;
+    return staffMembers.filter((m) => Boolean(m?.isOnDuty)).length;
   }, [staffMembers]);
 
   const totalEnrolled = useMemo(() => {
@@ -1069,7 +1071,7 @@ export default function StaffLoginsModule() {
 
     // Custom window event dispatch
     window.dispatchEvent(
-      new CustomEvent('moliaan-rbac-updated', {
+      new (window.CustomEvent || CustomEvent)('moliaan-rbac-updated', {
         detail: { role: selectedRole, timestamp: Date.now() }
       })
     );
@@ -2345,40 +2347,25 @@ export default function StaffLoginsModule() {
      * NATIVE MOBILE APP STAFF VIEW (< 1024px) - 100% FLUTTER-READY & ZERO HORIZONTAL SCROLL
      * ========================================================================= */}
     <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 text-slate-900 select-none pb-20">
-      {/* Universal Standard Hero Header - Zero Top Gap */}
-      <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Universal Standard Hero Header - 2-Tier Flexible Layout */}
+      <MobileHeroSection
+        title="Staff & Logins"
+        subtitle={`Attendance & Operator Access • ${onDutyCount} On-Duty`}
+        badgeText={`${onDutyCount} On-Duty`}
+        badgeColor="bg-emerald-100 text-emerald-800"
+        icon={Users}
+        onBack={() => navigate('/dashboard')}
+        actions={
           <button
             type="button"
-            onClick={() => navigate('/dashboard')}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
-            title="Back to Dashboard"
+            onClick={() => setIsAddStaffSheetOpen(true)}
+            className="w-full h-8 px-3 bg-blue-600 active:bg-blue-700 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Enroll New Staff Member</span>
           </button>
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-            <Users className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-slate-900 leading-tight">Staff &amp; Logins</h2>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-mono text-slate-500 font-semibold truncate">
-                Attendance &amp; Operator Access • {onDutyCount} On-Duty
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsAddStaffSheetOpen(true)}
-          className="h-8 px-3 bg-blue-600 active:bg-blue-700 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>+ Staff</span>
-        </button>
-      </div>
+        }
+      />
 
       {/* Headcount Metrics (2x2 Balanced Grid - Zero Overflow) */}
       <div className="w-full px-3.5 py-2.5 bg-white border-b border-slate-200 shrink-0">

@@ -1345,7 +1345,7 @@ export const FrontDeskPage = ({
           ? 'h-full w-full bg-transparent p-0 gap-2'
           : isModalMode
           ? 'h-full w-full bg-[#f8fafc] p-3 gap-2'
-          : '-m-5 h-[calc(100vh-4rem)] bg-[#f8fafc] p-3 gap-2'
+          : 'h-full flex-1 w-full bg-[#f8fafc] p-0 gap-2'
       } overflow-hidden flex flex-col justify-between font-sans select-none`}
     >
       {/* =========================================================================

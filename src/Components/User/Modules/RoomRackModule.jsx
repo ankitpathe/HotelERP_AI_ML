@@ -1534,7 +1534,7 @@ export const RoomRackModule = () => {
       {/* Desktop View (>= 1024px) - Unaltered Desktop Workstation */}
       <div
         ref={containerRef}
-        className="hidden lg:flex flex-col justify-between h-[calc(100vh-4rem)] overflow-hidden bg-[#f8fafc] -m-5 p-3 gap-2 font-sans text-slate-800 select-none"
+        className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] p-0 gap-2 font-sans text-slate-800 select-none"
       >
       {/* =========================================================================
        * 1. EXECUTIVE HERO CARD (Balanced 3-Zone Flex Container)

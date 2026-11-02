@@ -314,7 +314,7 @@ export const AddSupplierModule = () => {
   }, [spatialRow, spatialCol, formData, focusElementAt, navigate]);
 
   return (
-    <div className="-m-5 h-[calc(100vh-4rem)] flex flex-col justify-between bg-[#f1f5f9] antialiased overflow-hidden p-3">
+    <div className="w-full h-full flex-1 flex flex-col justify-between bg-[#f1f5f9] antialiased overflow-hidden p-0 gap-2.5">
       {/* =========================================================================
        * 1. HEADER & SECTION TITLE (Height: 48px)
        * ========================================================================= */}

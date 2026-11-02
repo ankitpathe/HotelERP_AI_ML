@@ -1223,6 +1223,12 @@ export const RestaurantPOSModule = () => {
   const [activeOrderMode, setActiveOrderMode] = useState('DINE_IN');
   const moreMenuRef = useRef(null);
 
+  // Service Mode State: 'DINE_IN' | 'ROOM_SERVICE' | 'TAKEAWAY' | 'DELIVERY'
+  const [serviceMode, setServiceMode] = useState('DINE_IN');
+  const [isServiceChargeEnabled, setIsServiceChargeEnabled] = useState(true);
+  const [roomServiceSurchargePercent, setRoomServiceSurchargePercent] = useState(15);
+  const [takeawayPackagingCharge, setTakeawayPackagingCharge] = useState(30);
+
   // Mode Selection: 'dine-in' | 'room-service' | 'takeaway' | 'delivery' (default: 'dine-in')
   const [orderMode, setOrderMode] = useState('dine-in');
   const isDelivery = orderMode === 'delivery';
@@ -1578,35 +1584,82 @@ export const RestaurantPOSModule = () => {
     });
   }, [activeCategory, searchQuery]);
 
-  // Financial Calculations (with Room Service Tray Charge & Takeaway/Delivery Support)
-  const calculations = useMemo(() => {
-    const itemsTotal = cartItems.reduce((acc, it) => acc + (it.qty * it.rate), 0);
+  // Dynamic Billing Calculation Engine (Dine-In 5%, Room Service +15%, Takeaway ₹30, Delivery ₹30 + ₹40)
+  const billCalculations = useMemo(() => {
+    const itemsTotal = cartItems.reduce((acc, item) => {
+      const rate = Number(item.price ?? item.rate ?? 0);
+      return acc + (rate * (Number(item.qty) || 0));
+    }, 0);
+
     const discPct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
     const discountAmount = Math.round((itemsTotal * discPct) / 100);
     const discountedSubtotal = Math.max(0, itemsTotal - discountAmount);
 
-    const isRoomService = orderMode === 'room-service';
-    const isTakeawayMode = orderMode === 'takeaway';
-    const isDeliveryMode = orderMode === 'delivery';
+    // 1. Service Specific Adjustments
+    let roomServiceCharge = 0;
+    let packagingCharge = 0;
+    let deliveryFee = 0;
+    let serviceChargeAmount = 0;
 
-    const trayCharge = isRoomService ? (cartItems.length > 0 ? 50 : 0) : 0;
-    const serviceCharge = (!isRoomService && !isTakeawayMode && !isDeliveryMode) ? Math.round(discountedSubtotal * 0.05) : 0;
-    const delivCharge = isDeliveryMode ? (cartItems.length > 0 ? Number(deliveryCharge) || 0 : 0) : 0;
+    const currentMode = serviceMode || (
+      orderMode === 'room-service' ? 'ROOM_SERVICE' :
+      orderMode === 'takeaway' ? 'TAKEAWAY' :
+      orderMode === 'delivery' ? 'DELIVERY' : 'DINE_IN'
+    );
 
-    const taxableBase = discountedSubtotal + trayCharge + serviceCharge + delivCharge;
-    const taxes = Math.round(taxableBase * 0.05);
-    const grandTotal = taxableBase + taxes;
+    if (cartItems.length > 0) {
+      if (currentMode === 'DINE_IN') {
+        // 5% Dine-In Service Charge (default 5%, toggleable)
+        serviceChargeAmount = isServiceChargeEnabled ? Math.round(discountedSubtotal * 0.05) : 0;
+      } else if (currentMode === 'ROOM_SERVICE') {
+        // Automatic Room Delivery Surcharge: +15% on Food Total (configurable)
+        roomServiceCharge = Math.round(discountedSubtotal * (Number(roomServiceSurchargePercent || 15) / 100));
+      } else if (currentMode === 'TAKEAWAY') {
+        // Automatic Packaging / Container Charge: Flat ₹30
+        packagingCharge = Number(takeawayPackagingCharge || 30);
+      } else if (currentMode === 'DELIVERY') {
+        // Packaging Charge: Flat ₹30 + Distance Delivery Fee: Flat ₹40
+        packagingCharge = 30;
+        deliveryFee = typeof deliveryCharge === 'number' ? deliveryCharge : 40;
+      }
+    }
+
+    // 2. GST Calculation (5% on Food + Service Charges)
+    const taxableAmount = discountedSubtotal + roomServiceCharge + packagingCharge + serviceChargeAmount;
+    const gstAmount = Math.round(taxableAmount * 0.05);
+
+    // 3. Final Grand Total
+    const grandTotal = taxableAmount + gstAmount + deliveryFee;
 
     return {
       itemsTotal,
       discountAmount,
-      serviceCharge,
-      trayCharge,
-      deliveryCharge: delivCharge,
-      taxes,
-      grandTotal
+      discountedSubtotal,
+      taxableAmount,
+      serviceChargeAmount,
+      roomServiceCharge,
+      packagingCharge,
+      deliveryFee,
+      gstAmount,
+      grandTotal,
+      // Backward-compatible aliases for existing elements:
+      serviceCharge: serviceChargeAmount,
+      trayCharge: roomServiceCharge,
+      deliveryCharge: deliveryFee,
+      taxes: gstAmount
     };
-  }, [cartItems, discountPercent, orderMode, deliveryCharge]);
+  }, [
+    cartItems,
+    serviceMode,
+    orderMode,
+    discountPercent,
+    isServiceChargeEnabled,
+    roomServiceSurchargePercent,
+    takeawayPackagingCharge,
+    deliveryCharge
+  ]);
+
+  const calculations = billCalculations;
 
   // Tender Cash Change Math
   const cashChange = useMemo(() => {
@@ -1649,7 +1702,29 @@ export const RestaurantPOSModule = () => {
   }, [notify]);
 
   const handleSwitchOrderMode = useCallback((newMode) => {
-    setOrderMode(newMode);
+    const rawMode = String(newMode || '').trim();
+    let sMode = 'DINE_IN';
+    let lMode = 'dine-in';
+
+    if (rawMode === 'room-service' || rawMode === 'ROOM_SERVICE') {
+      sMode = 'ROOM_SERVICE';
+      lMode = 'room-service';
+    } else if (rawMode === 'takeaway' || rawMode === 'TAKEAWAY') {
+      sMode = 'TAKEAWAY';
+      lMode = 'takeaway';
+    } else if (rawMode === 'delivery' || rawMode === 'DELIVERY') {
+      sMode = 'DELIVERY';
+      lMode = 'delivery';
+    } else if (rawMode === 'orders') {
+      lMode = 'orders';
+    } else {
+      sMode = 'DINE_IN';
+      lMode = 'dine-in';
+    }
+
+    setServiceMode(sMode);
+    setActiveOrderMode(sMode);
+    setOrderMode(lMode);
     if (newMode === 'orders') {
       notify?.('📋 Switched to Live Orders Management Console', 'info');
       return;
@@ -2275,8 +2350,11 @@ export const RestaurantPOSModule = () => {
   }, [cartItems, selectedTableId, tableNotes, notify]);
 
   // Toolbar Action Aliases
+  const handleHoldBill = handleHoldOrder;
   const handleSendKOT = handleKOT;
+  const handleSendToKitchen = handleKOT;
   const handlePrintPreBill = handleBillPrint;
+  const handlePrintBill = handleBillPrint;
   const handleSaveRunningOrder = handleSaveOrder;
 
   // Helper to retrieve live outstanding folio balance for in-house rooms
@@ -2719,6 +2797,7 @@ export const RestaurantPOSModule = () => {
 
   // Toolbar Action Aliases (F7, F8)
   const handleOpenPostRoomModal = handleOpenPostToRoomModal;
+  const handlePostToRoom = handleOpenPostToRoomModal;
   const handleOpenSettleDrawer = handlePayAndPrint;
   const handleSettleAndPrint = handlePayAndPrint;
 
@@ -3426,7 +3505,7 @@ export const RestaurantPOSModule = () => {
       </div>
 
       {/* 2. Desktop Workstation (>= 1024px) - Unaltered Desktop Standard */}
-      <div className="hidden lg:flex w-full max-w-full overflow-x-hidden -m-5 h-[calc(100vh-4rem)] overflow-hidden flex-col justify-between bg-[#f8fafc] antialiased text-slate-800">
+      <div className="hidden lg:flex w-full max-w-full h-full flex-col justify-between bg-[#f8fafc] antialiased text-slate-800 overflow-hidden">
       {/* =========================================================================
        * 1. TOP HERO HEADER ROW (Unified Enterprise Segmented Toolbar - Responsive)
        * ========================================================================= */}
@@ -4631,11 +4710,48 @@ export const RestaurantPOSModule = () => {
                   </button>
                 </div>
 
-                <div className="space-y-1 text-[11px]">
+                <div className="space-y-1.5 text-[11px]">
+                  {/* Target Room Number Input & Dropdown Selector */}
+                  <div className="flex justify-between items-center text-slate-600 gap-1.5 p-1.5 bg-blue-50/70 border border-blue-200/80 rounded-xl">
+                    <span className="font-bold text-blue-900 whitespace-nowrap flex items-center gap-1">
+                      <BedDouble className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Target Room:</span>
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-1 max-w-[210px] justify-end">
+                      <input
+                        type="text"
+                        value={selectedRoomId}
+                        onChange={(e) => {
+                          const val = e.target.value.trim();
+                          setSelectedRoomId(val);
+                          const matched = roomsList.find(r => String(r.id) === val);
+                          if (matched) handleSelectRoom(matched);
+                        }}
+                        placeholder="e.g. 204"
+                        className="w-16 h-7 px-1.5 bg-white border border-blue-300 rounded-lg text-xs font-bold text-blue-700 text-center outline-none focus:ring-2 focus:ring-blue-500 font-mono shadow-2xs"
+                        title="Enter target room number"
+                      />
+                      <div className="w-32">
+                        <MoliaanSelect
+                          value={String(selectedRoomId)}
+                          onChange={(val) => {
+                            setSelectedRoomId(val);
+                            const matched = roomsList.find(r => String(r.id) === val);
+                            if (matched) handleSelectRoom(matched);
+                          }}
+                          options={roomsList.map(r => ({
+                            value: String(r.id),
+                            label: `Room ${r.id} (${r.status === 'Occupied' ? r.guest : 'Vacant'})`
+                          }))}
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
                   <div className="flex justify-between items-center text-slate-600">
-                    <span>Room:</span>
-                    <span className="font-bold text-slate-900">
-                      Room {selectedRoom.id} ({selectedRoom.type} - {selectedRoom.floor})
+                    <span>Room Delivery Surcharge:</span>
+                    <span className="font-bold text-blue-700 font-mono bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded text-[10px]">
+                      +15% on Food Total (Auto-Applied)
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-slate-600">
@@ -5360,6 +5476,15 @@ export const RestaurantPOSModule = () => {
                   <span className="font-mono font-semibold">₹ {calculations.itemsTotal}</span>
                 </div>
 
+                {/* Packaging Charge (Flat ₹30) */}
+                <div className="flex justify-between items-center text-slate-600">
+                  <span className="flex items-center gap-1">
+                    <Package className="w-3 h-3 text-amber-600" />
+                    <span>Packaging Charge:</span>
+                  </span>
+                  <span className="font-mono font-semibold">₹ {calculations.packagingCharge}</span>
+                </div>
+
                 {/* Delivery Charge Row with Edit & Presets */}
                 <div className="flex justify-between items-center text-slate-600">
                   <div className="flex items-center gap-1.5">
@@ -5432,6 +5557,386 @@ export const RestaurantPOSModule = () => {
                 </div>
 
                 {/* Taxes (GST 5%) */}
+                <div className="flex justify-between text-slate-600">
+                  <span>Taxes (GST 5%):</span>
+                  <span className="font-mono font-semibold">₹ {calculations.taxes}</span>
+                </div>
+
+                {/* Grand Total */}
+                <div className="pt-1 border-t border-slate-200 flex justify-between items-center">
+                  <span className="text-xs font-bold text-slate-800">Grand Total:</span>
+                  <span className="text-2xl font-black text-blue-900 tracking-tight">
+                    ₹ {calculations.grandTotal}
+                  </span>
+                </div>
+              </div>
+
+              {/* Bottom Action Buttons (Delivery Mode) */}
+              <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      notify?.(`✓ Delivery order for ${deliveryCustomerName} saved!`, 'success');
+                    }}
+                    className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-slate-400"
+                  >
+                    <Check className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Save Order (F6)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBillPrint}
+                    className="bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Print Bill (F5)</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleConfirmDelivery}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all active:scale-98 outline-none focus:ring-2 focus:ring-emerald-600"
+                >
+                  <Bike className="w-4 h-4" />
+                  <span>Confirm & Send Order (F8)</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            /* =========================================================================
+             * STANDARD ORDER PANEL (Takeaway, Room Service, Dine-in)
+             * ========================================================================= */
+            <>
+              {/* Header Strip */}
+              {isTakeaway ? (
+                <div className="pb-1.5 border-b border-slate-100 flex-shrink-0 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <ShoppingBag className="w-4 h-4 text-blue-600" />
+                    <h3 className="font-bold text-xs text-slate-900">
+                      Takeaway Order
+                    </h3>
+                    <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full">
+                      Parcel
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
+                      <Clock className="w-3 h-3" />
+                      <span>{formatTimer(takeawayTimer)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowMoreActions(!showMoreActions)}
+                      className="text-slate-500 hover:text-slate-800 p-0.5 cursor-pointer"
+                    >
+                      <MoreHorizontal className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : orderMode === 'room-service' ? (
+                <div className="pb-1.5 border-b border-slate-100 flex-shrink-0 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h3 className="font-bold text-xs text-slate-900 truncate">
+                      Order - Room {selectedRoom.id}
+                    </h3>
+                    <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full whitespace-nowrap">
+                      Room Service (IRD)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 whitespace-nowrap">
+                    <Bed className="w-3 h-3 text-blue-600" />
+                    <span>Guest: {selectedRoom.guest}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="pb-1.5 border-b border-slate-100 flex-shrink-0 flex items-center justify-between">
+                  <h3 className="font-bold text-xs text-slate-900">
+                    Order - {selectedTable.id}
+                  </h3>
+                  <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
+                    <Clock className="w-3 h-3" />
+                    <span>{formatTimer(elapsedSeconds)}</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Customer Details Card (Only in Takeaway Mode) */}
+              {isTakeaway && (
+                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2 space-y-1.5 flex-shrink-0 text-xs my-1">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-700">
+                      <label className="flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="customerType"
+                          value="walkin"
+                          checked={customerType === 'walkin'}
+                          onChange={() => setCustomerType('walkin')}
+                          className="text-blue-600 focus:ring-0"
+                        />
+                        <span>Walk-in Customer</span>
+                      </label>
+                      <label className="flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="customerType"
+                          value="member"
+                          checked={customerType === 'member'}
+                          onChange={() => setCustomerType('member')}
+                          className="text-blue-600 focus:ring-0"
+                        />
+                        <span>Existing Guest / Member</span>
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingCustomer(!isEditingCustomer)}
+                      className="text-blue-600 hover:text-blue-700 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit2 className="w-3 h-3" />
+                      <span>{isEditingCustomer ? 'Done' : 'Edit'}</span>
+                    </button>
+                  </div>
+
+                  {isEditingCustomer ? (
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Customer Name"
+                        className="w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                      />
+                      <input
+                        type="text"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="Phone Number"
+                        className="w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                      />
+                      <input
+                        type="text"
+                        value={customerAddress}
+                        onChange={(e) => setCustomerAddress(e.target.value)}
+                        placeholder="Address (Optional)"
+                        className="col-span-2 w-full text-[11px] px-2 py-1 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between text-[11px] pt-0.5">
+                      <div className="flex items-center gap-1.5 text-slate-800">
+                        <User className="w-3.5 h-3.5 text-slate-500" />
+                        <span className="font-bold">{customerName}</span>
+                      </div>
+                      <div className="flex items-center gap-1 text-slate-600">
+                        <Phone className="w-3 h-3 text-slate-400" />
+                        <span className="font-mono">{customerPhone}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Active Order Items Table */}
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-1 my-1 pr-1">
+                <div className="grid grid-cols-12 text-[10px] font-bold uppercase text-slate-400 pb-1 border-b border-slate-100 px-1">
+                  <span className={isTakeaway ? "col-span-4" : "col-span-5"}>Item</span>
+                  {isTakeaway && <span className="col-span-2 text-center">Portion</span>}
+                  <span className={isTakeaway ? "col-span-2 text-center" : "col-span-3 text-center"}>Qty</span>
+                  <span className="col-span-2 text-right">Rate</span>
+                  <span className="col-span-2 text-right">Amt</span>
+                </div>
+
+                {cartItems.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 text-center py-6">
+                    No items in order. Select from food catalog.
+                  </p>
+                ) : (
+                  cartItems.map((item, cIdx) => {
+                    const isFocused = activeZone === ZONE_CART && focusedCartIndex === cIdx;
+                    return (
+                      <div
+                        key={`${item.code}-${item.portion}`}
+                        id={`pos-cart-${cIdx}`}
+                        data-pos-zone="cart"
+                        data-pos-row={cIdx}
+                        tabIndex={0}
+                        onClick={() => {
+                          setActiveZone(ZONE_CART);
+                          setFocusedCartIndex(cIdx);
+                        }}
+                        className={`grid grid-cols-12 items-center p-1 rounded-lg text-xs ${
+                          isFocused
+                            ? 'ring-2 ring-blue-500 ring-offset-1 bg-blue-100/70 border-blue-400 font-semibold shadow-xs'
+                            : 'bg-slate-50/70 hover:bg-slate-100 border-transparent'
+                        } border outline-none focus:ring-2 focus:ring-blue-600 transition-all cursor-pointer`}
+                      >
+                      <div className={`${isTakeaway ? "col-span-4" : "col-span-5"} min-w-0 pr-1`}>
+                        <p className="font-semibold text-slate-800 truncate leading-tight text-[11px]">
+                          {item.name}
+                        </p>
+                        {!isTakeaway && item.portion !== 'Standard' && (
+                          <span className="text-[9px] text-blue-600 font-medium">
+                            ({item.portion})
+                          </span>
+                        )}
+                      </div>
+
+                      {isTakeaway && (
+                        <span className="col-span-2 text-center text-[10px] text-slate-600 font-medium">
+                          {item.portion}
+                        </span>
+                      )}
+
+                      {/* Stepper [- 2 +] */}
+                      <div className={`${isTakeaway ? "col-span-2" : "col-span-3"} flex items-center justify-center gap-0.5`}>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateQty(item.code, item.portion, -1)}
+                          className="w-4 h-4 bg-white border border-slate-200 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer"
+                        >
+                          <Minus className="w-2.5 h-2.5" />
+                        </button>
+                        <span className="w-4 text-center font-bold font-mono text-[11px] text-slate-800">
+                          {item.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateQty(item.code, item.portion, 1)}
+                          className="w-4 h-4 bg-white border border-slate-200 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer"
+                        >
+                          <Plus className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+
+                      <span className="col-span-2 text-right font-mono text-[11px] text-slate-600">
+                        ₹{item.rate}
+                      </span>
+
+                      <div className="col-span-2 flex items-center justify-end gap-1 text-right">
+                        <span className="font-bold font-mono text-[11px] text-slate-900">
+                          ₹{item.qty * item.rate}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(item.code, item.portion)}
+                          className="text-slate-400 hover:text-rose-600 cursor-pointer p-0.5"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Special Instructions Box */}
+              <div className="pt-1 border-t border-slate-100 flex-shrink-0">
+                <input
+                  type="text"
+                  value={orderMode === 'room-service' ? deliveryInstructions : specialInstructions}
+                  onChange={(e) => {
+                    if (orderMode === 'room-service') {
+                      setDeliveryInstructions(e.target.value);
+                    } else {
+                      setSpecialInstructions(e.target.value);
+                    }
+                  }}
+                  placeholder={isTakeaway ? "Kitchen notes / instructions..." : orderMode === 'room-service' ? "e.g. Ring bell, deliver on tray with warm water..." : "e.g. less spicy, no onion, extra chutney..."}
+                  className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700"
+                />
+              </div>
+
+              {/* Live Financial Calculations Ledger */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-1 text-[11px] flex-shrink-0">
+                <div className="flex justify-between text-slate-600">
+                  <span>Items Total:</span>
+                  <span className="font-mono font-semibold">₹ {calculations.itemsTotal}</span>
+                </div>
+
+                <div className="flex justify-between items-center text-slate-600">
+                  <div className="flex items-center gap-1">
+                    <span>Discount %:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={discountPercent}
+                      onChange={(e) => setDiscountPercent(e.target.value)}
+                      className="w-8 h-4 px-1 text-center font-mono font-bold bg-white border border-slate-200 rounded outline-none text-[10px]"
+                    />
+                  </div>
+                  <span className="font-mono font-semibold text-rose-600">
+                    ₹ {calculations.discountAmount}
+                  </span>
+                </div>
+
+                {/* 1. Dine-In 5% Service Charge (Toggleable) */}
+                {(serviceMode === 'DINE_IN' || orderMode === 'dine-in') && (
+                  <div className="flex justify-between items-center text-slate-600">
+                    <div className="flex items-center gap-1.5">
+                      <span>Service Charge (5%):</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsServiceChargeEnabled(!isServiceChargeEnabled)}
+                        className={`text-[9px] px-1.5 py-0.2 rounded font-bold transition-all cursor-pointer ${
+                          isServiceChargeEnabled
+                            ? 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                            : 'bg-slate-200 text-slate-500 line-through'
+                        }`}
+                        title="Toggle 5% Service Charge"
+                      >
+                        {isServiceChargeEnabled ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                    <span className="font-mono font-semibold">₹ {calculations.serviceChargeAmount}</span>
+                  </div>
+                )}
+
+                {/* 2. Room Service Surcharge (+15% on Food Total) */}
+                {(serviceMode === 'ROOM_SERVICE' || orderMode === 'room-service') && (
+                  <div className="flex justify-between items-center text-slate-600">
+                    <span className="flex items-center gap-1">
+                      <BedDouble className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Room Delivery Surcharge (+15%):</span>
+                    </span>
+                    <span className="font-mono font-semibold text-blue-700">₹ {calculations.roomServiceCharge}</span>
+                  </div>
+                )}
+
+                {/* 3. Takeaway Packaging Charge (Flat ₹30) */}
+                {(serviceMode === 'TAKEAWAY' || orderMode === 'takeaway') && (
+                  <div className="flex justify-between items-center text-slate-600">
+                    <span className="flex items-center gap-1">
+                      <Package className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Packaging / Container:</span>
+                    </span>
+                    <span className="font-mono font-semibold">₹ {calculations.packagingCharge}</span>
+                  </div>
+                )}
+
+                {/* 4. Home Delivery Packaging & Delivery Fee */}
+                {(serviceMode === 'DELIVERY' || orderMode === 'delivery') && (
+                  <>
+                    <div className="flex justify-between items-center text-slate-600">
+                      <span className="flex items-center gap-1">
+                        <Package className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Packaging Charge:</span>
+                      </span>
+                      <span className="font-mono font-semibold">₹ {calculations.packagingCharge}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-slate-600">
+                      <span className="flex items-center gap-1">
+                        <Bike className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Distance Delivery Fee:</span>
+                      </span>
+                      <span className="font-mono font-semibold">₹ {calculations.deliveryFee}</span>
+                    </div>
+                  </>
+                )}
+
                 <div className="flex justify-between text-slate-600">
                   <span>Taxes (GST 5%):</span>
                   <span className="font-mono font-semibold">₹ {calculations.taxes}</span>
@@ -5891,113 +6396,90 @@ export const RestaurantPOSModule = () => {
       )}
 
       {/* =========================================================================
-       * 3. BOTTOM STICKY ACTION RIBBON (Pinned 100% in Viewport, Hidden in Takeaway, Delivery & Orders)
+       * 3. BOTTOM ACTION DOCK (Pinned to absolute bottom, Zero Margin & Zero Dead Space)
        * ========================================================================= */}
       {!isParcelOrDelivery && orderMode !== 'orders' && (
-        <div className="flex flex-col gap-1.5 flex-shrink-0 px-2.5 md:px-3 pb-2.5">
-          {/* Spatial 3-Zone Indicator Strip */}
-          <div className="bg-white/90 border border-slate-200/80 rounded-xl px-3 py-1 flex items-center justify-between text-xs shadow-2xs select-none">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Spatial Active Zone:</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
-                activeZone === ZONE_TABLES
-                  ? 'bg-blue-50 text-blue-700 border-blue-200 ring-2 ring-blue-500/20'
-                  : activeZone === ZONE_MENU
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-2 ring-emerald-500/20'
-                  : 'bg-purple-50 text-purple-700 border-purple-200 ring-2 ring-purple-500/20'
-              }`}>
-                {activeZone === ZONE_TABLES ? '1. Tables (T1-T12)' : activeZone === ZONE_MENU ? '2. Food Menu Catalog' : '3. Cart / Billing'}
-              </span>
-            </div>
-            <div className="hidden md:flex items-center gap-3 text-slate-500 font-mono text-[10px]">
-              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">Tab</kbd> Cycle Zones</span>
-              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">↑↓←→</kbd> 2D Move</span>
-              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">Enter</kbd> Select / Add</span>
-              <span><kbd className="bg-slate-100 border border-slate-200 px-1 py-0.2 rounded font-bold text-slate-700">+/-</kbd> Qty</span>
-              <span><kbd className="bg-indigo-100 border border-indigo-200 px-1 py-0.2 rounded font-bold text-indigo-700">F7</kbd> Add Bill to Room</span>
-            </div>
+        <footer className="w-full bg-white border-t border-slate-200 px-4 py-2 shrink-0 mb-0 z-20 select-none">
+          <div className="grid grid-cols-6 gap-2 w-full">
+            {/* 1. Hold Bill (F3) */}
+            <button
+              type="button"
+              data-pos-zone="footer"
+              data-pos-col="0"
+              tabIndex={0}
+              onClick={handleHoldOrder}
+              className="h-11 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <PauseCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="truncate">Hold Bill (F3)</span>
+            </button>
+
+            {/* 2. Send to Kitchen (F4) */}
+            <button
+              type="button"
+              data-pos-zone="footer"
+              data-pos-col="1"
+              tabIndex={0}
+              onClick={handleSendKOT}
+              className="h-11 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <ChefHat className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="truncate">Send to Kitchen (F4)</span>
+            </button>
+
+            {/* 3. Print Bill (F5) */}
+            <button
+              type="button"
+              data-pos-zone="footer"
+              data-pos-col="2"
+              tabIndex={0}
+              onClick={handlePrintPreBill}
+              className="h-11 bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <Printer className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="truncate">Print Bill (F5)</span>
+            </button>
+
+            {/* 4. Save Order (F6) */}
+            <button
+              type="button"
+              data-pos-zone="footer"
+              data-pos-col="3"
+              tabIndex={0}
+              onClick={handleSaveRunningOrder}
+              className="h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
+            >
+              <Check className="w-4 h-4 shrink-0" />
+              <span className="truncate">Save Order (F6)</span>
+            </button>
+
+            {/* 5. Add Bill to Room (F7) */}
+            <button
+              type="button"
+              data-pos-zone="footer"
+              data-pos-col="4"
+              tabIndex={0}
+              onClick={handleOpenPostRoomModal}
+              className="h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap"
+            >
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span className="truncate">Add Bill to Room (F7)</span>
+            </button>
+
+            {/* 6. Pay & Print (F8) */}
+            <button
+              type="button"
+              data-pos-zone="footer"
+              data-pos-col="5"
+              tabIndex={0}
+              onClick={handleOpenSettleDrawer}
+              className="h-11 bg-rose-600 hover:bg-rose-700 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
+            >
+              <Receipt className="w-4 h-4 shrink-0" />
+              <span className="truncate">Pay & Print (F8)</span>
+            </button>
           </div>
-
-          <footer className="bg-white border border-slate-200/90 rounded-2xl p-1.5 shadow-xs grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-          {/* 1. Hold Bill (F3) */}
-          <button
-            type="button"
-            data-pos-zone="footer"
-            data-pos-col="0"
-            tabIndex={0}
-            onClick={handleHoldOrder}
-            className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
-          >
-            <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
-            <span className="truncate">Hold Bill (F3)</span>
-          </button>
-
-          {/* 2. Send to Kitchen (F4) */}
-          <button
-            type="button"
-            data-pos-zone="footer"
-            data-pos-col="1"
-            tabIndex={0}
-            onClick={handleSendKOT}
-            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
-          >
-            <ChefHat className="w-3.5 h-3.5 text-blue-600" />
-            <span className="truncate">Send to Kitchen (F4)</span>
-          </button>
-
-          {/* 3. Print Bill (F5) */}
-          <button
-            type="button"
-            data-pos-zone="footer"
-            data-pos-col="2"
-            tabIndex={0}
-            onClick={handlePrintPreBill}
-            className="bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold py-2 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
-          >
-            <Printer className="w-3.5 h-3.5 text-blue-600" />
-            <span className="truncate">Print Bill (F5)</span>
-          </button>
-
-          {/* 4. Action 4: Save Order (F6) */}
-          <button
-            type="button"
-            data-pos-zone="footer"
-            data-pos-col="3"
-            tabIndex={0}
-            onClick={handleSaveRunningOrder}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
-          >
-            <Check className="w-3.5 h-3.5" />
-            <span className="truncate">Save Order (F6)</span>
-          </button>
-
-          {/* 5. Action 5: Add Bill to Room (F7) */}
-          <button
-            type="button"
-            data-pos-zone="footer"
-            data-pos-col="4"
-            tabIndex={0}
-            onClick={handleOpenPostRoomModal}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap"
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span className="truncate">Add Bill to Room (F7)</span>
-          </button>
-
-          {/* 6. Action 6: Pay & Print (F8) */}
-          <button
-            type="button"
-            data-pos-zone="footer"
-            data-pos-col="5"
-            tabIndex={0}
-            onClick={handleOpenSettleDrawer}
-            className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
-          >
-            <Receipt className="w-3.5 h-3.5" />
-            <span className="truncate">Pay & Print (F8)</span>
-          </button>
         </footer>
-        </div>
       )}
       </div>
 
@@ -6044,8 +6526,12 @@ export const RestaurantPOSModule = () => {
                 <p>Items: ₹ {calculations.itemsTotal}</p>
                 <p>
                   {orderMode === 'room-service'
-                    ? `Tray & Tax: ₹ ${calculations.trayCharge + calculations.taxes}`
-                    : `Tax & Service: ₹ ${calculations.serviceCharge + calculations.taxes}`}
+                    ? `Surcharge (+15%) & Tax: ₹ ${calculations.roomServiceCharge + calculations.gstAmount}`
+                    : orderMode === 'delivery'
+                    ? `Packing, Delivery & Tax: ₹ ${calculations.packagingCharge + calculations.deliveryFee + calculations.gstAmount}`
+                    : orderMode === 'takeaway'
+                    ? `Packing & Tax: ₹ ${calculations.packagingCharge + calculations.gstAmount}`
+                    : `Tax & Service: ₹ ${calculations.serviceChargeAmount + calculations.gstAmount}`}
                 </p>
               </div>
             </div>
@@ -6228,22 +6714,30 @@ export const RestaurantPOSModule = () => {
                     <span>-₹{calculations.discountAmount}</span>
                   </div>
                 )}
-                {isDelivery ? (
-                  <div className="flex justify-between">
-                    <span>Delivery Charge:</span>
-                    <span>₹{calculations.deliveryCharge}</span>
-                  </div>
-                ) : orderMode === 'room-service' ? (
-                  <div className="flex justify-between">
-                    <span>Room Delivery / Tray:</span>
-                    <span>₹{calculations.trayCharge}</span>
-                  </div>
-                ) : !isTakeaway ? (
+                {calculations.serviceChargeAmount > 0 && (
                   <div className="flex justify-between">
                     <span>Service Charge (5%):</span>
-                    <span>₹{calculations.serviceCharge}</span>
+                    <span>₹{calculations.serviceChargeAmount}</span>
                   </div>
-                ) : null}
+                )}
+                {calculations.roomServiceCharge > 0 && (
+                  <div className="flex justify-between">
+                    <span>Room Delivery Surcharge (+15%):</span>
+                    <span>₹{calculations.roomServiceCharge}</span>
+                  </div>
+                )}
+                {calculations.packagingCharge > 0 && (
+                  <div className="flex justify-between">
+                    <span>Packaging Charge:</span>
+                    <span>₹{calculations.packagingCharge}</span>
+                  </div>
+                )}
+                {calculations.deliveryFee > 0 && (
+                  <div className="flex justify-between">
+                    <span>Delivery Fee:</span>
+                    <span>₹{calculations.deliveryFee}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>GST (5%):</span>
                   <span>₹{calculations.taxes}</span>

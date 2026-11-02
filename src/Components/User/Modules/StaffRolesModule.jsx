@@ -1110,7 +1110,7 @@ export default function StaffRolesModule() {
    * RENDER UI
    * ========================================================================= */
   return (
-    <div className="-m-5 h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f8fafc] p-3 gap-2.5 font-sans text-slate-800 select-none">
+    <div className="w-full h-full flex-1 overflow-hidden flex flex-col justify-between bg-[#f8fafc] p-0 gap-2.5 font-sans text-slate-800 select-none">
       {/* Toast Notification Banner */}
       {toastMessage && (
         <div className="fixed top-4 right-4 z-[99999] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">

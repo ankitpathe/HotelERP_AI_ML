@@ -1,3 +1,4 @@
+import MobileHeroSection from '../../Common/MobileHeroSection';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
@@ -1561,8 +1562,10 @@ const INITIAL_SETTINGS_STATE = {
 
 export default function HotelSettingsModule() {
   const navigate = useNavigate();
-  const { hotelInfo } = useHotelContext();
-  const { user } = useAuthContext();
+  const hotelContext = useHotelContext() || {};
+  const hotelInfo = hotelContext.hotelInfo || {};
+  const authContext = useAuthContext() || {};
+  const user = authContext.user || null;
 
   // Active Role State (Defaults to logged-in user role or OWNER)
   const [activeRole, setActiveRole] = useState(() => {
@@ -4723,50 +4726,34 @@ export default function HotelSettingsModule() {
      * ========================================================================= */}
     <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 text-slate-900 select-none pb-20">
       
-      {/* Universal Standard Mobile Hero Header */}
-      <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard')}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
-            title="Back to Dashboard"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-            <Settings className="w-4 h-4" />
+      {/* Universal Standard Mobile Hero Header - 2-Tier Flexible Layout */}
+      <MobileHeroSection
+        title="Hotel Settings"
+        subtitle="System Rules, Policies & Tariffs • 165 Options"
+        badgeText="165 Active"
+        icon={Settings}
+        onBack={() => navigate('/dashboard')}
+        actions={
+          <div className="grid grid-cols-2 gap-1.5 w-full">
+            <button
+              type="button"
+              onClick={handleResetMobileDefaults}
+              className="h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center gap-1.5 text-slate-700 font-bold text-xs transition-all cursor-pointer border border-slate-200/80"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Defaults</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveAllMobile}
+              className="h-8 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Save All</span>
+            </button>
           </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-slate-900 leading-tight">Hotel Settings</h2>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-mono text-slate-500 font-semibold truncate">
-                System Rules, Policies &amp; Tariffs • 165 Options
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleResetMobileDefaults}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-600 transition-all cursor-pointer"
-            title="Reset Defaults"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleSaveAllMobile}
-            className="h-8 px-3 bg-blue-600 active:bg-blue-700 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save All</span>
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Global Instant Search Strip (Across all 165 Settings) */}
       <div className="w-full px-3.5 py-2.5 bg-white border-b border-slate-200 shrink-0">

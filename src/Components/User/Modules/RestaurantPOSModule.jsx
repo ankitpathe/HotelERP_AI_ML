@@ -2514,8 +2514,8 @@ export const RestaurantPOSModule = () => {
     }));
 
     // Clear saved table order (if supported)
-    if (typeof setTableOrders === 'function') {
-      setTableOrders(prev => {
+    if (typeof window.setTableOrders === 'function') {
+      window.setTableOrders(prev => {
         const updated = { ...prev };
         delete updated[currentTable];
         return updated;

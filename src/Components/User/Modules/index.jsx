@@ -21,7 +21,9 @@ import DailyExpensesModule from './DailyExpensesModule';
 import ReportsModule from './ReportsModule';
 import StaffUsersModule from './StaffUsersModule';
 import StaffRolesModule from './StaffRolesModule';
-import SettingsModule from './SettingsModule';
+import StaffLoginsModule from './StaffLoginsModule';
+import LegacySettingsModule from './SettingsModule';
+import HotelSettingsModule from './HotelSettingsModule';
 import HotelPropertySettingsModule from './Settings/HotelPropertySettingsModule';
 import RoomSettingsModule from './Settings/RoomSettingsModule';
 import RoomRatesModule from './Settings/RoomRatesModule';
@@ -181,11 +183,12 @@ export { ExpensesModule, DailyExpensesModule };
 export { ReportsModule };
 
 // 15. Staff & Roles Module
-export { StaffUsersModule, StaffRolesModule };
-export const StaffModule = (props) => <StaffRolesModule {...props} />;
+export { StaffUsersModule, StaffRolesModule, StaffLoginsModule };
+export const StaffModule = (props) => <StaffLoginsModule {...props} />;
 
 // 16. Hotel Settings & Configuration Module
-export { SettingsModule };
+export { LegacySettingsModule, HotelSettingsModule };
+export const SettingsModule = (props) => <HotelSettingsModule {...props} />;
 
 // 17. Dashboard Fallback 404
 export const DashNotFound = () => (

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
@@ -37,7 +38,19 @@ import {
   Filter,
   Check,
   Building,
-  Coins
+  Coins,
+  ArrowLeft,
+  ChevronDown,
+  Percent,
+  Search,
+  SlidersHorizontal,
+  FileBarChart,
+  BadgePercent,
+  FileCheck2,
+  Landmark,
+  Wallet,
+  Building2,
+  Briefcase
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
@@ -279,12 +292,37 @@ const REPORT_FORMAT_OPTIONS = [
  * Enterprise-Grade Reports & Analytics Module
  * Mapped to route /reports
  */
+const REPORT_SCOPE_OPTIONS = [
+  { value: 'Consolidated (Rooms + Restaurant POS)', label: 'Consolidated (Rooms + Restaurant POS)' },
+  { value: 'Rooms & Accommodation Only', label: 'Rooms & Accommodation Only' },
+  { value: 'Restaurant & F&B Only', label: 'Restaurant & F&B Only' },
+];
+
+const DATE_PRESETS = [
+  { id: 'today', label: 'Today (18 Sep)', range: 'Today: 18 Sep 2026', start: '2026-09-18', end: '2026-09-18' },
+  { id: 'yesterday', label: 'Yesterday (17 Sep)', range: 'Yesterday: 17 Sep 2026', start: '2026-09-17', end: '2026-09-17' },
+  { id: 'this_week', label: 'This Week (Last 7 Days)', range: 'Last 7 Days (12 - 18 Sep)', start: '2026-09-12', end: '2026-09-18' },
+  { id: 'this_month', label: 'This Month (Sep 2026)', range: 'Month: Sep 2026', start: '2026-09-01', end: '2026-09-30' },
+  { id: 'custom', label: 'Custom Date Range', range: 'Custom Range', start: '2026-09-01', end: '2026-09-18' },
+];
+
 export default function ReportsModule() {
   const { hotelInfo } = useHotelContext();
 
   /* -------------------------------------------------------------------------
    * STATE CONTROLLERS & NAVIGATION
    * ------------------------------------------------------------------------- */
+  const navigate = useNavigate();
+
+  // Mobile navigation and view controllers
+  const [reportTab, setReportTab] = useState('REVENUE'); // 'REVENUE' | 'OCCUPANCY' | 'TAX' | 'SHIFT'
+  const [selectedDateRangeLabel, setSelectedDateRangeLabel] = useState('Today: 18 Sep 2026');
+  const [isDateRangeSheetOpen, setIsDateRangeSheetOpen] = useState(false);
+  const [isMobileDetailSheetOpen, setIsMobileDetailSheetOpen] = useState(false);
+  const [customStartDate, setCustomStartDate] = useState('2026-09-18');
+  const [customEndDate, setCustomEndDate] = useState('2026-09-18');
+  const [reportScope, setReportScope] = useState('Consolidated (Rooms + Restaurant POS)');
+
   const [selectedDateRange, setSelectedDateRange] = useState('18 Sep 2026 - 18 Sep 2026');
   const [trendPeriod, setTrendPeriod] = useState('LAST_7_DAYS');
   const [selectedCategoryIdx, setSelectedCategoryIdx] = useState(0); // 0 to 11
@@ -315,6 +353,18 @@ export default function ReportsModule() {
   /* -------------------------------------------------------------------------
    * ISOLATED IFRAME PRINT SERVICE
    * ------------------------------------------------------------------------- */
+  const handleMobilePrint = (title, amount) => {
+    printReportDocument({
+      id: Date.now(),
+      name: title || 'Executive Business Summary',
+      dateRange: selectedDateRangeLabel,
+      generatedOn: new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      generatedBy: 'Rahul Sharma (Front Desk)',
+      totalAmount: amount || '₹ 82,400.00',
+      records: 48,
+    });
+  };
+
   const printReportDocument = (report) => {
     if (!report) return;
 
@@ -630,13 +680,28 @@ export default function ReportsModule() {
    * ------------------------------------------------------------------------- */
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Escape to close active modal
+      // Escape to close active modal or bottom sheets
       if (e.key === 'Escape') {
+        if (isDateRangeSheetOpen) {
+          setIsDateRangeSheetOpen(false);
+          return;
+        }
+        if (isMobileDetailSheetOpen) {
+          setIsMobileDetailSheetOpen(false);
+          return;
+        }
         if (activeModal) {
           e.preventDefault();
           setActiveModal(null);
           return;
         }
+      }
+
+      // F5 Hotkey: Print thermal executive summary
+      if (e.key === 'F5') {
+        e.preventDefault();
+        handleMobilePrint('Daily Business Audit & Thermal Summary', '₹ 82,400.00');
+        return;
       }
 
       // Hotkey F9 or Ctrl + P: Print active report or summary
@@ -689,7 +754,11 @@ export default function ReportsModule() {
    * RENDER WORKSPACE (LOCKED TO h-[calc(100vh-4rem)] WITH ZERO PAGE SCROLL)
    * ========================================================================= */
   return (
-    <div className="h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-between bg-[#f1f5f9] p-2.5 text-slate-800">
+    <div className="w-full max-w-full overflow-x-hidden">
+      {/* =========================================================================
+       * DESKTOP WORKSPACE (>= 1024px) - FULL WORKSTATION LAYOUT UNTOUCHED
+       * ========================================================================= */}
+      <div className="hidden lg:flex h-[calc(100vh-4rem)] overflow-hidden flex-col justify-between bg-[#f1f5f9] p-2.5 text-slate-800">
       {/* Toast Notification Feedback */}
       {toastMessage && (
         <div className="fixed top-4 right-4 z-[99999] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
@@ -1294,6 +1363,914 @@ export default function ReportsModule() {
           Moliaan Hotel ERP v2.4 • Reporting Engine
         </div>
       </div>
+    </div>
+    {/* End Desktop Workstation */}
+
+      {/* =========================================================================
+       * MOBILE APP INTERFACE (< 1024px) - 100% FLUTTER-READY & ZERO HORIZONTAL SCROLL
+       * ========================================================================= */}
+      <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 text-slate-900 select-none pb-20">
+        {/* Universal Standard Hero Header - Zero Top Gap */}
+        <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
+              title="Back to Dashboard"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+              <BarChart3 className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-slate-900 leading-tight">Business Reports</h2>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] font-mono text-slate-500 font-semibold truncate">
+                  Audit, Revenue &amp; Tax Analytics • Live Sync
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsDateRangeSheetOpen(true)}
+            className="h-8 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-[11px] font-semibold flex items-center gap-1.5 border border-slate-200/80 transition-all shrink-0 cursor-pointer"
+          >
+            <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <span className="max-w-[110px] truncate">{selectedDateRangeLabel}</span>
+            <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+          </button>
+        </div>
+
+        {/* Summary Financial KPIs Grid (2x2) */}
+        <div className="p-3 grid grid-cols-2 gap-2 shrink-0">
+          {/* Card 1: Gross Revenue */}
+          <div className="p-2.5 bg-emerald-50/70 border border-emerald-200/90 rounded-xl shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Gross Revenue</span>
+              <div className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <TrendingUp className="w-3 h-3" />
+              </div>
+            </div>
+            <div className="text-base font-extrabold text-emerald-950 font-mono mt-1">₹ 82,400</div>
+            <div className="text-[10px] text-emerald-700 flex items-center gap-1 mt-0.5 font-medium">
+              <span>↑ 12% vs yesterday</span>
+            </div>
+          </div>
+
+          {/* Card 2: Net Operating Profit */}
+          <div className="p-2.5 bg-blue-50/70 border border-blue-200/90 rounded-xl shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-blue-800 uppercase tracking-wider">Net Profit</span>
+              <div className="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
+                <ShieldCheck className="w-3 h-3" />
+              </div>
+            </div>
+            <div className="text-base font-extrabold text-blue-950 font-mono mt-1">₹ 58,150</div>
+            <div className="text-[10px] text-blue-700 flex items-center gap-1 mt-0.5 font-medium">
+              <span>Rev - Expenses</span>
+            </div>
+          </div>
+
+          {/* Card 3: Room Sale */}
+          <div className="p-2.5 bg-amber-50/70 border border-amber-200/90 rounded-xl shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider">Room Sales</span>
+              <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                <BedDouble className="w-3 h-3" />
+              </div>
+            </div>
+            <div className="text-base font-extrabold text-amber-950 font-mono mt-1">₹ 54,200</div>
+            <div className="text-[10px] text-amber-700 flex items-center gap-1 mt-0.5 font-medium">
+              <span>26 rooms occupied</span>
+            </div>
+          </div>
+
+          {/* Card 4: Restaurant POS */}
+          <div className="p-2.5 bg-purple-50/70 border border-purple-200/90 rounded-xl shadow-2xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-purple-800 uppercase tracking-wider">Restaurant POS</span>
+              <div className="w-6 h-6 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
+                <Utensils className="w-3 h-3" />
+              </div>
+            </div>
+            <div className="text-base font-extrabold text-purple-950 font-mono mt-1">₹ 22,400</div>
+            <div className="text-[10px] text-purple-700 flex items-center gap-1 mt-0.5 font-medium">
+              <span>142 KOT orders</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Item Segmented Report Switcher (2x2 Contained Grid - Zero Horizontal Overflow) */}
+        <div className="px-3 pb-2 shrink-0">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-200/80 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setReportTab('REVENUE')}
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                reportTab === 'REVENUE'
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Revenue &amp; Sales</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReportTab('OCCUPANCY')}
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                reportTab === 'OCCUPANCY'
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <BedDouble className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Occupancy &amp; ADR</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReportTab('TAX')}
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                reportTab === 'TAX'
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Receipt className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Tax &amp; GST Audit</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReportTab('SHIFT')}
+              className={`py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                reportTab === 'SHIFT'
+                  ? 'bg-white text-blue-600 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Cash Shifts</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Dynamic Tab Body */}
+        <div className="px-3 flex-1 space-y-3 pb-6">
+          {/* TAB 1: REVENUE & SALES */}
+          {reportTab === 'REVENUE' && (
+            <div className="space-y-3 animate-in fade-in duration-150">
+              {/* Daily Manager Flash Report Card */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                      <FileBarChart className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-900">Daily Manager Flash Report</h3>
+                      <p className="text-[10px] text-slate-500">{selectedDateRangeLabel}</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Audit Certified
+                  </span>
+                </div>
+
+                {/* Line Items Breakdown */}
+                <div className="divide-y divide-slate-100 my-2 text-xs">
+                  <div className="py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-blue-500" />
+                      <span className="font-semibold text-slate-700">Room Rack Tariff</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 font-mono">₹ 54,200</div>
+                      <div className="text-[9px] text-slate-400">65.8% of Gross</div>
+                    </div>
+                  </div>
+
+                  <div className="py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span className="font-semibold text-slate-700">Restaurant &amp; Bar POS</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 font-mono">₹ 22,400</div>
+                      <div className="text-[9px] text-slate-400">27.2% of Gross</div>
+                    </div>
+                  </div>
+
+                  <div className="py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-purple-500" />
+                      <span className="font-semibold text-slate-700">Laundry &amp; Valet Services</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 font-mono">₹ 3,600</div>
+                      <div className="text-[9px] text-slate-400">4.4% of Gross</div>
+                    </div>
+                  </div>
+
+                  <div className="py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-amber-500" />
+                      <span className="font-semibold text-slate-700">Mini-Bar &amp; Express</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 font-mono">₹ 2,200</div>
+                      <div className="text-[9px] text-slate-400">2.6% of Gross</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Subtotal Banner */}
+                <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-800">
+                  <span>Gross Operating Turnover</span>
+                  <span className="text-blue-700 font-mono text-sm">₹ 82,400</span>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => handleMobilePrint('Daily Manager Flash Revenue Report', '₹ 82,400.00')}
+                    className="h-8.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMobilePrint('Thermal Executive Summary', '₹ 82,400.00')}
+                    className="h-8.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Slip (F5)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Sales by Booking Channel Card */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                      <PieChart className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-900">Sales by Booking Channel</h3>
+                      <p className="text-[10px] text-slate-500">Front Desk vs Online vs Corporate</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span className="text-slate-700">Direct Front Desk Walk-In</span>
+                      <span className="font-mono text-slate-900">₹ 47,800 (58%)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-blue-600 rounded-full" style={{ width: '58%' }} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span className="text-slate-700">MakeMyTrip / OTAs Online</span>
+                      <span className="font-mono text-slate-900">₹ 23,100 (28%)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: '28%' }} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span className="text-slate-700">Corporate Desk &amp; B2B Stays</span>
+                      <span className="font-mono text-slate-900">₹ 11,500 (14%)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-purple-500 rounded-full" style={{ width: '14%' }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportRecentReportsCSV}
+                    className="flex-1 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileDetailSheetOpen(true)}
+                    className="flex-1 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-blue-600" />
+                    <span>View Audit Breakdown</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: OCCUPANCY & ADR */}
+          {reportTab === 'OCCUPANCY' && (
+            <div className="space-y-3 animate-in fade-in duration-150">
+              {/* Primary 2x2 Occupancy Metric Matrix */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-3 bg-white border border-slate-200/90 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Occupancy Rate</span>
+                  <div className="text-lg font-extrabold text-blue-700 font-mono mt-0.5">86.6%</div>
+                  <span className="text-[10px] text-slate-500">26 of 30 Rooms Sold</span>
+                </div>
+
+                <div className="p-3 bg-white border border-slate-200/90 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Average Daily Rate</span>
+                  <div className="text-lg font-extrabold text-emerald-700 font-mono mt-0.5">₹ 2,450</div>
+                  <span className="text-[10px] text-slate-500">Per Sold Room</span>
+                </div>
+
+                <div className="p-3 bg-white border border-slate-200/90 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">RevPAR</span>
+                  <div className="text-lg font-extrabold text-purple-700 font-mono mt-0.5">₹ 2,122</div>
+                  <span className="text-[10px] text-slate-500">Per Available Room</span>
+                </div>
+
+                <div className="p-3 bg-white border border-slate-200/90 rounded-2xl shadow-2xs">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Room Nights Sold</span>
+                  <div className="text-lg font-extrabold text-amber-700 font-mono mt-0.5">26 Nights</div>
+                  <span className="text-[10px] text-slate-500">4 Rooms Available</span>
+                </div>
+              </div>
+
+              {/* Category-wise Breakdown */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
+                  <h3 className="text-xs font-bold text-slate-900">Room Category Performance</h3>
+                  <span className="text-[10px] font-semibold text-slate-500">Live Rack Status</span>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span className="text-slate-800">Standard Deluxe (14 Rooms)</span>
+                      <span className="font-mono text-emerald-700">14/14 (100% Sold)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: '100%' }} />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                      <span>Rate: ₹ 2,000 / night</span>
+                      <span className="font-mono font-semibold text-slate-600">Turnover: ₹ 28,000</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span className="text-slate-800">Super Deluxe Balcony (10 Rooms)</span>
+                      <span className="font-mono text-blue-700">8/10 (80% Sold)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-blue-500 rounded-full" style={{ width: '80%' }} />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                      <span>Rate: ₹ 2,400 / night</span>
+                      <span className="font-mono font-semibold text-slate-600">Turnover: ₹ 19,200</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs font-semibold mb-1">
+                      <span className="text-slate-800">Executive Luxury Suite (6 Rooms)</span>
+                      <span className="font-mono text-amber-700">4/6 (66.7% Sold)</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-amber-500 rounded-full" style={{ width: '66.7%' }} />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                      <span>Rate: ₹ 3,500 / night</span>
+                      <span className="font-mono font-semibold text-slate-600">Turnover: ₹ 14,000</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => handleMobilePrint('Occupancy & ADR Audit Report', '86.6% Occ / ₹ 54,200')}
+                    className="h-8.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Report</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMobilePrint('Occupancy Summary Slip', '86.6% Occ / ₹ 54,200')}
+                    className="h-8.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Summary (F5)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: TAX & GST AUDIT */}
+          {reportTab === 'TAX' && (
+            <div className="space-y-3 animate-in fade-in duration-150">
+              {/* GST Outward Tax Summary Card */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                      <Receipt className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-900">GST Outward Tax Audit</h3>
+                      <p className="text-[10px] text-slate-500">GSTR-1 Reconciled Summary</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                    GST Ready
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100 my-2 text-xs">
+                  {/* Head 1: Room Tariff 12% GST */}
+                  <div className="py-2.5">
+                    <div className="flex items-center justify-between font-bold text-slate-800 mb-1">
+                      <span>Room Stays (12% GST Slab)</span>
+                      <span className="font-mono text-emerald-700">₹ 6,504</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-slate-500">
+                      <span>Taxable Value: ₹ 54,200</span>
+                      <span className="font-mono">CGST 6% (₹ 3,252) + SGST 6% (₹ 3,252)</span>
+                    </div>
+                  </div>
+
+                  {/* Head 2: Restaurant Food 5% GST */}
+                  <div className="py-2.5">
+                    <div className="flex items-center justify-between font-bold text-slate-800 mb-1">
+                      <span>Restaurant &amp; Dining (5% GST Slab)</span>
+                      <span className="font-mono text-emerald-700">₹ 1,120</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-slate-500">
+                      <span>Taxable Value: ₹ 22,400</span>
+                      <span className="font-mono">CGST 2.5% (₹ 560) + SGST 2.5% (₹ 560)</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Total GST Banner */}
+                <div className="p-2.5 bg-emerald-50/70 rounded-xl border border-emerald-200/80 flex items-center justify-between text-xs font-bold text-emerald-950">
+                  <span>Total GST Collected / Payable</span>
+                  <span className="text-emerald-800 font-mono text-sm font-extrabold">₹ 7,624</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleExportRecentReportsCSV();
+                      showToast('GSTR-1 Excel Outward Ledger Exported!');
+                    }}
+                    className="h-8.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Export GSTR-1</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMobilePrint('GST Tax Audit Report', '₹ 7,624.00')}
+                    className="h-8.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Tax Slip (F5)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* B2B vs B2C Split Card */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <h3 className="text-xs font-bold text-slate-900 mb-2">B2B vs B2C Invoicing Classification</h3>
+                <div className="space-y-2 text-xs">
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-slate-800 block">B2B Corporate Invoices</span>
+                      <span className="text-[10px] text-slate-500">6 Tax Invoices with GSTIN</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 font-mono">₹ 18,500</div>
+                      <div className="text-[10px] text-blue-600 font-mono">Tax: ₹ 2,220</div>
+                    </div>
+                  </div>
+
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-slate-800 block">B2C Retail Walk-In Bills</span>
+                      <span className="text-[10px] text-slate-500">42 Consumer Folios</span>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-slate-900 font-mono">₹ 58,100</div>
+                      <div className="text-[10px] text-emerald-600 font-mono">Tax: ₹ 5,404</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: CASH SHIFTS */}
+          {reportTab === 'SHIFT' && (
+            <div className="space-y-3 animate-in fade-in duration-150">
+              {/* Shift 1 Card: Settled & Closed */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">
+                      S1
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-900">Shift #1 (Morning 07:00 - 15:00)</h3>
+                      <p className="text-[10px] text-slate-500">Cashier: Rahul Sharma</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Settled Clean
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 my-2.5 text-xs">
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Opening Drawer</span>
+                    <span className="font-mono font-bold text-slate-800">₹ 5,000</span>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Collections</span>
+                    <span className="font-mono font-bold text-emerald-700">₹ 38,200</span>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Expenses Out</span>
+                    <span className="font-mono font-bold text-rose-700">₹ 4,500</span>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Handover In-Hand</span>
+                    <span className="font-mono font-bold text-blue-700">₹ 38,700</span>
+                  </div>
+                </div>
+
+                <div className="p-2 bg-emerald-50/60 rounded-xl border border-emerald-200/80 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-emerald-900">Discrepancy (Physical vs System):</span>
+                  <span className="font-mono font-bold text-emerald-800">₹ 0.00 (Balanced)</span>
+                </div>
+
+                <div className="mt-3 pt-2 border-t border-slate-100 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleMobilePrint('Shift Handover Voucher #1', '₹ 38,700.00')}
+                    className="flex-1 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Print Shift Slip</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Shift 2 Card: Active In-Progress */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-xs">
+                      S2
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-900">Shift #2 (Evening 15:00 - 23:00)</h3>
+                      <p className="text-[10px] text-slate-500">Cashier: Priya Patel</p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
+                    Active Shift
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 my-2.5 text-xs">
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Opening Drawer</span>
+                    <span className="font-mono font-bold text-slate-800">₹ 38,700</span>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Collections</span>
+                    <span className="font-mono font-bold text-emerald-700">₹ 24,600</span>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Expenses Out</span>
+                    <span className="font-mono font-bold text-rose-700">₹ 1,200</span>
+                  </div>
+                  <div className="p-2 bg-slate-50 rounded-xl border border-slate-100">
+                    <span className="text-[10px] text-slate-400 font-semibold block">Current Drawer</span>
+                    <span className="font-mono font-bold text-blue-700">₹ 62,100</span>
+                  </div>
+                </div>
+
+                <div className="mt-3 pt-2 border-t border-slate-100 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenNightAudit}
+                    className="w-full h-8.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-blue-200" />
+                    <span>Run Night Audit Reconciliation (Alt+N)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ---------------------------------------------------------------------
+         * BOTTOM SHEET 1: DATE RANGE & SCOPE FILTER (92vh Max Height)
+         * --------------------------------------------------------------------- */}
+        {isDateRangeSheetOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+            <div
+              className="w-full max-h-[92vh] bg-white rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Sheet Drag Handle */}
+              <div className="pt-3 pb-1 flex justify-center">
+                <div className="w-12 h-1.5 bg-slate-300 rounded-full" />
+              </div>
+
+              {/* Sheet Header */}
+              <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Report Date Range &amp; Scope</h3>
+                  <p className="text-[11px] text-slate-500">Select date period and business division</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDateRangeSheetOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Sheet Content Body */}
+              <div className="p-4 space-y-4 overflow-y-auto max-h-[calc(92vh-130px)] text-xs">
+                {/* Preset Chips */}
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-2">
+                    Quick Preset Range
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {DATE_PRESETS.map((preset) => {
+                      const isSelected = selectedDateRangeLabel === preset.range;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedDateRangeLabel(preset.range);
+                            setCustomStartDate(preset.start);
+                            setCustomEndDate(preset.end);
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-blue-50/80 border-blue-500 text-blue-900 font-bold shadow-2xs'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="text-xs">{preset.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Custom Dates Inputs */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={customStartDate}
+                      onChange={(e) => {
+                        setCustomStartDate(e.target.value);
+                        setSelectedDateRangeLabel(`Custom: ${e.target.value} to ${customEndDate}`);
+                      }}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-mono text-xs focus:bg-white focus:border-blue-500 focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-700 block mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={customEndDate}
+                      onChange={(e) => {
+                        setCustomEndDate(e.target.value);
+                        setSelectedDateRangeLabel(`Custom: ${customStartDate} to ${e.target.value}`);
+                      }}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 font-mono text-xs focus:bg-white focus:border-blue-500 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+
+                {/* Scope Filter with MoliaanSelect (Zero Native Selects) */}
+                <div>
+                  <label className="text-[11px] font-bold text-slate-700 block mb-1">Business Division Scope</label>
+                  <MoliaanSelect
+                    value={reportScope}
+                    onChange={(val) => setReportScope(val)}
+                    options={REPORT_SCOPE_OPTIONS}
+                    size="md"
+                  />
+                </div>
+              </div>
+
+              {/* Sheet Actions Footer */}
+              <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDateRangeLabel('Today: 18 Sep 2026');
+                    setCustomStartDate('2026-09-18');
+                    setCustomEndDate('2026-09-18');
+                    setReportScope('Consolidated (Rooms + Restaurant POS)');
+                    setIsDateRangeSheetOpen(false);
+                    showToast('Date range reset to Today');
+                  }}
+                  className="flex-1 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs"
+                >
+                  Reset to Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDateRangeSheetOpen(false);
+                    showToast(`Active period: ${selectedDateRangeLabel}`);
+                  }}
+                  className="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs"
+                >
+                  Apply Filter
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ---------------------------------------------------------------------
+         * BOTTOM SHEET 2: AUDIT BREAKDOWN MODAL SHEET (92vh Max Height)
+         * --------------------------------------------------------------------- */}
+        {isMobileDetailSheetOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+            <div
+              className="w-full max-h-[92vh] bg-white rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Sheet Drag Handle */}
+              <div className="pt-3 pb-1 flex justify-center">
+                <div className="w-12 h-1.5 bg-slate-300 rounded-full" />
+              </div>
+
+              {/* Sheet Header */}
+              <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Consolidated Audit Breakdown</h3>
+                  <p className="text-[11px] text-slate-500">Itemized revenue, discounts, and cancellations</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileDetailSheetOpen(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Sheet Content Body */}
+              <div className="p-4 space-y-3.5 overflow-y-auto max-h-[calc(92vh-130px)] text-xs">
+                {/* 1. Itemized Revenue Streams */}
+                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
+                  <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[10px] mb-2 flex items-center justify-between">
+                    <span>Itemized Revenue Streams</span>
+                    <span className="text-blue-600 font-mono">₹ 82,400</span>
+                  </h4>
+                  <div className="space-y-1.5 text-xs text-slate-700">
+                    <div className="flex justify-between">
+                      <span>Room Rack &amp; Suite Bookings (28 bills):</span>
+                      <strong className="text-slate-900 font-mono">₹ 54,200</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Restaurant &amp; Dining KOTs (142 bills):</span>
+                      <strong className="text-slate-900 font-mono">₹ 22,400</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Laundry &amp; Pressing Service (18 bills):</span>
+                      <strong className="text-slate-900 font-mono">₹ 3,600</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Mini-Bar &amp; Express In-Room (12 bills):</span>
+                      <strong className="text-slate-900 font-mono">₹ 2,200</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Discounts & Waived Charges */}
+                <div className="p-3 bg-amber-50/60 rounded-2xl border border-amber-200/80">
+                  <h4 className="font-bold text-amber-900 uppercase tracking-wider text-[10px] mb-2 flex items-center justify-between">
+                    <span>Discounts &amp; Waived Charges</span>
+                    <span className="text-amber-800 font-mono">-₹ 1,800</span>
+                  </h4>
+                  <div className="space-y-1.5 text-xs text-amber-950">
+                    <div className="flex justify-between">
+                      <span>Corporate Partner Volume Rebate (10%):</span>
+                      <strong className="font-mono">-₹ 1,200</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Front Desk Manager Discretionary Waiver:</span>
+                      <strong className="font-mono">-₹ 600</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Complimentary & House Stays */}
+                <div className="p-3 bg-purple-50/60 rounded-2xl border border-purple-200/80">
+                  <h4 className="font-bold text-purple-900 uppercase tracking-wider text-[10px] mb-2 flex items-center justify-between">
+                    <span>Complimentary &amp; House Stays</span>
+                    <span className="text-purple-700">2 Rooms</span>
+                  </h4>
+                  <div className="space-y-1 text-xs text-purple-950">
+                    <div className="flex justify-between">
+                      <span>Room 204: Managing Director / VIP Suite</span>
+                      <span className="text-purple-700 font-semibold">Complimentary</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Room 102: Resident Chief Engineer</span>
+                      <span className="text-purple-700 font-semibold">Duty Room</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Cancelled Bookings Impact */}
+                <div className="p-3 bg-rose-50/60 rounded-2xl border border-rose-200/80">
+                  <h4 className="font-bold text-rose-900 uppercase tracking-wider text-[10px] mb-2 flex items-center justify-between">
+                    <span>Cancelled Bookings &amp; Refund Impact</span>
+                    <span className="text-rose-700 font-mono">-₹ 2,800</span>
+                  </h4>
+                  <div className="space-y-1.5 text-xs text-rose-950">
+                    <div className="flex justify-between">
+                      <span>BK-8821 (Late Cancellation Fee Retained):</span>
+                      <strong className="font-mono">-₹ 1,400 (Net Refunded)</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>BK-8845 (Medical Cancellation 100% Refund):</span>
+                      <strong className="font-mono">-₹ 1,400 (Net Refunded)</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sheet Actions Footer */}
+              <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleMobilePrint('Consolidated Audit Breakdown', '₹ 82,400.00');
+                    setIsMobileDetailSheetOpen(false);
+                  }}
+                  className="h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileDetailSheetOpen(false)}
+                  className="h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs"
+                >
+                  Close Sheet
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {/* End Mobile App Interface */}
 
       {/* =====================================================================
        * MODAL: REPORT GENERATOR & VIEWER - PORTALED

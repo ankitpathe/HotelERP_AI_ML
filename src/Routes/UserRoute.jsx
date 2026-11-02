@@ -38,7 +38,9 @@ import {
   MaintenanceModule,
   PaymentsModule,
   CashDrawerModule,
+  CashRegisterModule,
   ExpensesModule,
+  DailyExpensesModule,
   ReportsModule,
   StaffModule,
   SettingsModule,
@@ -533,10 +535,10 @@ export const UserRoute = [
       path="payments"
       element={
         <ProtectedRoute
-          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
           fallback="/front-desk"
         >
-          <RouteWrapper Component={PaymentsModule} fallbackBack="/front-desk" title={null} />
+          <RouteWrapper Component={CashRegisterModule} fallbackBack="/front-desk" title={null} />
         </ProtectedRoute>
       }
     />
@@ -547,23 +549,25 @@ export const UserRoute = [
           allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
           fallback="/front-desk"
         >
-          <RouteWrapper Component={CashDrawerModule} fallbackBack="/front-desk" title={null} />
+          <RouteWrapper Component={CashRegisterModule} fallbackBack="/front-desk" title={null} />
         </ProtectedRoute>
       }
     />
+    <Route path="cash-register" element={<Navigate to="/payments" replace />} />
 
     {/* TIER 3: Operating Expenses & Outflow (Hotel Owner & Super Admin only) */}
     <Route
       path="expenses"
       element={
         <ProtectedRoute
-          allowedRoles={[USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          allowedRoles={[USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN, USER_ROLES.MANAGER, USER_ROLES.STAFF]}
           fallback="/dashboard"
         >
-          <RouteWrapper Component={ExpensesModule} fallbackBack="/dashboard" title={null} />
+          <RouteWrapper Component={DailyExpensesModule} fallbackBack="/dashboard" title={null} />
         </ProtectedRoute>
       }
     />
+    <Route path="daily-expenses" element={<Navigate to="/expenses" replace />} />
 
     {/* TIER 3: Reports & Analytics (Hotel Owner & Super Admin only) */}
     <Route

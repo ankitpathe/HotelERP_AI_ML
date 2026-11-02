@@ -15,7 +15,9 @@ import RoomCleaningModule from './RoomCleaningModule';
 import MaintenanceModule from './MaintenanceModule';
 import PaymentsModule from './PaymentsModule';
 import CashDrawerModule from './CashDrawerModule';
+import CashRegisterModule from './CashRegisterModule';
 import ExpensesModule from './ExpensesModule';
+import DailyExpensesModule from './DailyExpensesModule';
 import ReportsModule from './ReportsModule';
 import StaffUsersModule from './StaffUsersModule';
 import StaffRolesModule from './StaffRolesModule';
@@ -170,10 +172,10 @@ export { HousekeepingModule };
 export { MaintenanceModule };
 
 // 12. Payments & Cash Register Module
-export { PaymentsModule, CashDrawerModule };
+export { PaymentsModule, CashDrawerModule, CashRegisterModule };
 
 // 13. Operating Expenses Module
-export { ExpensesModule };
+export { ExpensesModule, DailyExpensesModule };
 
 // 14. Reports & Analytics Module
 export { ReportsModule };

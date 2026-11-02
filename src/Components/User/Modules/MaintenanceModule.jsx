@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
+import { useNavigate } from 'react-router-dom';
 import {
   Wrench,
   AlertTriangle,
@@ -39,7 +40,13 @@ import {
   Paperclip,
   CheckSquare,
   Square,
-  Maximize2
+  Maximize2,
+  ArrowLeft,
+  ShieldAlert,
+  Package,
+  PhoneCall,
+  DollarSign,
+  User
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
@@ -693,7 +700,8 @@ const PRINT_SORT_OPTIONS = [
  * MAIN MAINTENANCE MODULE COMPONENT
  * ========================================================================= */
 export default function MaintenanceModule() {
-  const { hotelInfo } = useHotelContext();
+  const { hotelInfo, rooms, setRooms } = useHotelContext();
+  const navigate = useNavigate();
 
   // Primary dataset state
   const [requests, setRequests] = useState(INITIAL_MAINTENANCE_REQUESTS);
@@ -726,6 +734,359 @@ export default function MaintenanceModule() {
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  /* -------------------------------------------------------------------------
+   * MOBILE WORKFLOW & BOTTOM SHEET STATES (< 1024px)
+   * ------------------------------------------------------------------------- */
+  const [isNewTicketSheetOpen, setIsNewTicketSheetOpen] = useState(false);
+  const [isAssignCostSheetOpen, setIsAssignCostSheetOpen] = useState(false);
+  const [mobileActionType, setMobileActionType] = useState('ASSIGN'); // 'ASSIGN' | 'COST'
+  const [selectedMobileTicket, setSelectedMobileTicket] = useState(null);
+  const [mobileStageFilter, setMobileStageFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'AWAITING_PARTS' | 'RESOLVED'
+  const [mobileCategoryFilter, setMobileCategoryFilter] = useState('All Categories');
+  const [mobileSearchQuery, setMobileSearchQuery] = useState('');
+
+  // Mobile New Ticket Form State
+  const [mobileTicketForm, setMobileTicketForm] = useState({
+    room: 'Room 101 (Deluxe Room)',
+    category: 'AC / Cooling',
+    priority: 'High',
+    title: '',
+    description: '',
+    assignedTo: 'Amit Kumar (AC & HVAC Specialist)',
+    outOfOrder: true,
+    estimatedCost: ''
+  });
+
+  // Mobile Assign & Spare Parts Cost Form State
+  const [mobileAssignCostForm, setMobileAssignCostForm] = useState({
+    technician: 'Amit Kumar (AC & HVAC Specialist)',
+    turnaroundTime: '2 Hours (Standard Fix)',
+    partName: '',
+    partQty: '1',
+    partCost: '',
+    notes: '',
+    partsList: []
+  });
+
+  // Select Options for MoliaanSelect on Mobile
+  const MOBILE_ROOM_OPTIONS = useMemo(() => {
+    const list = rooms && rooms.length > 0
+      ? rooms.map((r) => `Room ${r.roomNo} (${r.roomType || 'Room'})`)
+      : [
+          'Room 101 (Deluxe Room)',
+          'Room 102 (Deluxe Room)',
+          'Room 103 (Super Deluxe)',
+          'Room 104 (Executive Suite)',
+          'Room 105 (Deluxe Room)',
+          'Room 201 (Deluxe Room)',
+          'Room 202 (Super Deluxe)',
+          'Room 203 (Executive Suite)',
+          'Room 204 (Presidential Suite)',
+          'Room 205 (Deluxe Room)',
+          'Room 301 (Deluxe Room)',
+          'Room 302 (Super Deluxe)',
+          'Room 305 (Executive Suite)'
+        ];
+    return [
+      ...list,
+      'Lobby (Ground Floor)',
+      'Restaurant (Ground Floor)',
+      'Kitchen (Ground Floor)',
+      'Parking (Basement B1)'
+    ];
+  }, [rooms]);
+
+  const MOBILE_CATEGORIES = [
+    'All Categories',
+    'AC & HVAC',
+    'Plumbing',
+    'Electrical',
+    'Carpentry',
+    'TV & Network',
+    'Painting'
+  ];
+
+  const MOBILE_CATEGORY_OPTIONS = [
+    'AC / Cooling',
+    'Plumbing',
+    'Electrical',
+    'Carpentry',
+    'TV & Network',
+    'Painting & Finish',
+    'General Maintenance'
+  ];
+
+  const MOBILE_TECHNICIANS = [
+    'Amit Kumar (AC & HVAC Specialist)',
+    'Rajesh Sharma (Senior Electrician)',
+    'Vikram Singh (Plumbing Engineer)',
+    'Ramesh Patel (Carpentry & Hardware)',
+    'Suresh Verma (TV & Networking)',
+    'Dinesh Kumar (Painter & Finisher)',
+    'External Contractor (HVAC Daikin)'
+  ];
+
+  const MOBILE_TURNAROUND_OPTIONS = [
+    '30 min (Express Quick Fix)',
+    '1 Hour (Standard Repair)',
+    '2 Hours (Major Fix / Overhaul)',
+    '4+ Hours (Awaiting Parts)'
+  ];
+
+  // Mobile KPIs & Filtered List
+  const mobileMetrics = useMemo(() => {
+    const activeRepairs = requests.filter((r) => r.status === 'Pending' || r.status === 'In Progress').length;
+    const urgentCritical = requests.filter(
+      (r) => (r.priority === 'High' || r.priority === 'Critical') && r.status !== 'Completed'
+    ).length;
+    const inProgress = requests.filter((r) => r.status === 'In Progress').length;
+    const resolvedToday = requests.filter((r) => r.status === 'Completed').length;
+    return { activeRepairs, urgentCritical, inProgress, resolvedToday };
+  }, [requests]);
+
+  const mobileFilteredRequests = useMemo(() => {
+    return requests.filter((req) => {
+      // Stage Filter
+      if (mobileStageFilter === 'PENDING' && req.status !== 'Pending') return false;
+      if (mobileStageFilter === 'IN_PROGRESS' && req.status !== 'In Progress') return false;
+      if (mobileStageFilter === 'AWAITING_PARTS' && req.status !== 'Awaiting Parts') return false;
+      if (mobileStageFilter === 'RESOLVED' && req.status !== 'Completed') return false;
+
+      // Category Filter
+      if (mobileCategoryFilter !== 'All Categories' && mobileCategoryFilter !== 'All') {
+        const cat = mobileCategoryFilter.toLowerCase();
+        const reqCat = (req.requestType || req.assetType || '').toLowerCase();
+        if (!reqCat.includes(cat) && !cat.includes(reqCat)) return false;
+      }
+
+      // Search Query
+      if (mobileSearchQuery.trim()) {
+        const q = mobileSearchQuery.toLowerCase();
+        const match =
+          req.code?.toLowerCase().includes(q) ||
+          req.room?.toLowerCase().includes(q) ||
+          req.title?.toLowerCase().includes(q) ||
+          req.description?.toLowerCase().includes(q) ||
+          req.assignedTo?.toLowerCase().includes(q) ||
+          req.requestType?.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+
+      return true;
+    });
+  }, [requests, mobileStageFilter, mobileCategoryFilter, mobileSearchQuery]);
+
+  // Mobile Action Handlers
+  const handleOpenMobileNewTicket = () => {
+    setMobileTicketForm({
+      room: 'Room 101 (Deluxe Room)',
+      category: 'AC / Cooling',
+      priority: 'High',
+      title: '',
+      description: '',
+      assignedTo: 'Amit Kumar (AC & HVAC Specialist)',
+      outOfOrder: true,
+      estimatedCost: ''
+    });
+    setIsNewTicketSheetOpen(true);
+  };
+
+  const handleSaveMobileNewTicket = (e) => {
+    if (e) e.preventDefault();
+    if (!mobileTicketForm.title.trim()) {
+      showToast('Please enter an issue title or subject');
+      return;
+    }
+    const newId = requests.length ? Math.max(...requests.map((r) => r.id)) + 1 : 1;
+    const formattedCode = `#MR-20260918-${String(newId).padStart(3, '0')}`;
+    
+    // Extract room number
+    let roomStr = mobileTicketForm.room;
+    let roomTypeStr = 'Guest Room';
+    const roomMatch = mobileTicketForm.room.match(/Room\s*([0-9]+)/i);
+    if (roomMatch) {
+      roomStr = roomMatch[1];
+    } else if (mobileTicketForm.room.includes('Lobby')) {
+      roomStr = 'Lobby';
+    } else if (mobileTicketForm.room.includes('Restaurant')) {
+      roomStr = 'Restaurant';
+    } else if (mobileTicketForm.room.includes('Kitchen')) {
+      roomStr = 'Kitchen';
+    } else if (mobileTicketForm.room.includes('Parking')) {
+      roomStr = 'Parking';
+    }
+
+    const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    const newReq = {
+      id: newId,
+      code: formattedCode,
+      date: todayStr,
+      time: timeStr,
+      area: mobileTicketForm.room.includes('Room') ? 'Guest Rooms' : 'Public Area',
+      room: roomStr,
+      roomType: roomTypeStr,
+      floor: roomStr.startsWith('2') ? '2nd Floor' : roomStr.startsWith('3') ? '3rd Floor' : '1st Floor',
+      requestType: mobileTicketForm.category,
+      assetType: mobileTicketForm.category,
+      brand: 'Standard',
+      model: 'OEM-2026',
+      serialNo: `SN-${newId}099`,
+      title: mobileTicketForm.title.trim(),
+      description: mobileTicketForm.description.trim() || 'Reported via mobile maintenance quick ticket',
+      priority: mobileTicketForm.priority,
+      status: 'Pending',
+      assignedTo: mobileTicketForm.assignedTo.split('(')[0].trim(),
+      assignedRole: 'Technician',
+      avatar: mobileTicketForm.assignedTo.slice(0, 2).toUpperCase(),
+      expectedDate: todayStr,
+      expectedTime: '02:00 PM',
+      photos: [],
+      outOfOrder: mobileTicketForm.outOfOrder,
+      progressNotes: '',
+      completionNotes: '',
+      resolutionDetails: '',
+      timeTaken: '',
+      partsUsed: []
+    };
+
+    // If outOfOrder is true and room belongs to hotel rooms, mark room as Out of Order
+    if (mobileTicketForm.outOfOrder && setRooms && roomStr) {
+      setRooms((prevRooms) =>
+        prevRooms.map((r) =>
+          r.roomNo === roomStr
+            ? { ...r, status: 'Out of Order', maintenanceReason: `${mobileTicketForm.category}: ${mobileTicketForm.title.trim()}` }
+            : r
+        )
+      );
+    }
+
+    setRequests((prev) => [newReq, ...prev]);
+    setIsNewTicketSheetOpen(false);
+    showToast(`Repair ticket ${formattedCode} created for Room ${roomStr}!`);
+  };
+
+  const handleMobileStartWork = (ticket) => {
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === ticket.id
+          ? {
+              ...r,
+              status: 'In Progress',
+              progressNotes: r.progressNotes || 'Work started on-site by technician.'
+            }
+          : r
+      )
+    );
+    showToast(`Work started on ticket ${ticket.code}!`);
+  };
+
+  const handleMobileCompleteAndRelease = (ticket) => {
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === ticket.id
+          ? {
+              ...r,
+              status: 'Completed',
+              outOfOrder: false,
+              resolutionDetails: r.resolutionDetails || 'Repairs completed and tested operational.'
+            }
+          : r
+      )
+    );
+
+    // Release Out of Order room if applicable
+    if (setRooms && ticket.room) {
+      setRooms((prevRooms) =>
+        prevRooms.map((r) =>
+          r.roomNo === ticket.room
+            ? { ...r, status: 'Clean', maintenanceReason: '' }
+            : r
+        )
+      );
+    }
+
+    showToast(`Room ${ticket.room} fixed & released back to Front Desk inventory! ✨`);
+  };
+
+  const handleMobileOpenAssign = (ticket) => {
+    setSelectedMobileTicket(ticket);
+    setMobileActionType('ASSIGN');
+    setMobileAssignCostForm({
+      technician: ticket.assignedTo
+        ? MOBILE_TECHNICIANS.find((t) => t.toLowerCase().includes(ticket.assignedTo.toLowerCase())) || ticket.assignedTo
+        : 'Amit Kumar (AC & HVAC Specialist)',
+      turnaroundTime: '2 Hours (Standard Fix)',
+      partName: '',
+      partQty: '1',
+      partCost: '',
+      notes: ticket.progressNotes || '',
+      partsList: ticket.partsUsed && ticket.partsUsed.length > 0 ? [...ticket.partsUsed] : []
+    });
+    setIsAssignCostSheetOpen(true);
+  };
+
+  const handleMobileOpenCost = (ticket) => {
+    setSelectedMobileTicket(ticket);
+    setMobileActionType('COST');
+    setMobileAssignCostForm({
+      technician: ticket.assignedTo || 'Amit Kumar (AC & HVAC Specialist)',
+      turnaroundTime: '2 Hours (Standard Fix)',
+      partName: '',
+      partQty: '1',
+      partCost: '',
+      notes: ticket.progressNotes || '',
+      partsList: ticket.partsUsed && ticket.partsUsed.length > 0 ? [...ticket.partsUsed] : []
+    });
+    setIsAssignCostSheetOpen(true);
+  };
+
+  const handleAddMobilePart = () => {
+    if (!mobileAssignCostForm.partName.trim()) return;
+    const newPart = {
+      id: Date.now(),
+      name: mobileAssignCostForm.partName.trim(),
+      qty: mobileAssignCostForm.partQty || '1',
+      cost: mobileAssignCostForm.partCost ? Number(mobileAssignCostForm.partCost) : 0,
+      action: 'Replaced'
+    };
+    setMobileAssignCostForm((prev) => ({
+      ...prev,
+      partsList: [...prev.partsList, newPart],
+      partName: '',
+      partQty: '1',
+      partCost: ''
+    }));
+  };
+
+  const handleRemoveMobilePart = (id) => {
+    setMobileAssignCostForm((prev) => ({
+      ...prev,
+      partsList: prev.partsList.filter((p) => p.id !== id)
+    }));
+  };
+
+  const handleSaveMobileAssignCost = (e) => {
+    if (e) e.preventDefault();
+    if (!selectedMobileTicket) return;
+    const techName = mobileAssignCostForm.technician.split('(')[0].trim();
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === selectedMobileTicket.id
+          ? {
+              ...r,
+              assignedTo: techName,
+              progressNotes: mobileAssignCostForm.notes || r.progressNotes,
+              partsUsed: mobileAssignCostForm.partsList
+            }
+          : r
+      )
+    );
+    setIsAssignCostSheetOpen(false);
+    showToast(`Updated technician and spare parts for ${selectedMobileTicket.code}!`);
   };
 
   /* -------------------------------------------------------------------------
@@ -1194,8 +1555,25 @@ export default function MaintenanceModule() {
         return;
       }
 
-      // Escape to close active modal
+      // F2 to New Ticket
+      if (e.key === 'F2') {
+        e.preventDefault();
+        handleOpenMobileNewTicket();
+        return;
+      }
+
+      // Escape to close active modal or mobile bottom sheets
       if (e.key === 'Escape') {
+        if (isNewTicketSheetOpen) {
+          e.preventDefault();
+          setIsNewTicketSheetOpen(false);
+          return;
+        }
+        if (isAssignCostSheetOpen) {
+          e.preventDefault();
+          setIsAssignCostSheetOpen(false);
+          return;
+        }
         if (activeModal) {
           e.preventDefault();
           setActiveModal(null);
@@ -1256,14 +1634,20 @@ export default function MaintenanceModule() {
    * RENDER: MAIN MAINTENANCE WORKSTATION (Screen 1)
    * ========================================================================= */
   return (
-    <div className="h-[calc(100vh-4.25rem)] overflow-hidden flex flex-col justify-between bg-slate-50/70 p-3">
-      {/* Toast Notification */}
+    <div className="w-full max-w-full overflow-x-hidden">
+      {/* Universal Toast Notification */}
       {toastMessage && (
         <div className="fixed top-4 right-4 z-[99999] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* =========================================================================
+       * 1. DESKTOP WORKSTATION VIEW (>= 1024px)
+       * Complete zero-scroll executive grid workstation preserved untouched
+       * ========================================================================= */}
+      <div className="hidden lg:flex h-[calc(100vh-4.25rem)] overflow-hidden flex-col justify-between bg-slate-50/70 p-3">
 
       {/* TOP HEADER & NAVIGATION (Height: 48px) */}
       <div className="h-12 flex items-center justify-between px-1 mb-2">
@@ -1947,8 +2331,717 @@ export default function MaintenanceModule() {
           </div>
         </div>
       </div>
+    </div>
+
+    {/* =========================================================================
+     * 2. NATIVE MOBILE APP WORKFLOW (< 1024px)
+     * Stacks vertically with zero horizontal scroll, status KPIs & 4 direct card actions
+     * ========================================================================= */}
+    <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-[#f8fafc] text-slate-900 select-none pb-20">
+      {/* Standardized Mobile Hero Section - Zero Top Gap */}
+      <div className="bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 flex items-center justify-center text-slate-700 transition-all cursor-pointer shrink-0"
+            title="Back to Dashboard"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
+            <Wrench className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-slate-900 leading-tight">Repairs &amp; Fixes</h2>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+              <span className="text-[10px] font-mono text-slate-500 font-semibold truncate">
+                {mobileMetrics.activeRepairs} Active • {mobileMetrics.urgentCritical} Urgent
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleOpenMobileNewTicket}
+            className="h-8 px-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ New Ticket (F2)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content Body */}
+      <div className="p-3 space-y-3">
+        {/* 4 Status KPI Summary Cards (2x2 Grid) */}
+        <div className="grid grid-cols-2 gap-2">
+          {/* Card 1: Active Repairs */}
+          <button
+            type="button"
+            onClick={() => { setMobileStageFilter('ALL'); setMobileCategoryFilter('All Categories'); }}
+            className="bg-blue-50/70 p-2.5 rounded-xl border border-blue-200 text-left transition-all active:scale-98"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Active Repairs</span>
+              <Wrench className="w-3.5 h-3.5 text-blue-600" />
+            </div>
+            <p className="text-base font-bold text-blue-950 font-mono mt-1">{mobileMetrics.activeRepairs} Tickets</p>
+            <p className="text-[10px] text-blue-600 font-medium">Pending &amp; working</p>
+          </button>
+
+          {/* Card 2: Urgent / Critical */}
+          <button
+            type="button"
+            onClick={() => setMobileStageFilter('PENDING')}
+            className="bg-rose-50/70 p-2.5 rounded-xl border border-rose-200 text-left transition-all active:scale-98"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Urgent / Critical</span>
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+            </div>
+            <p className="text-base font-bold text-rose-950 font-mono mt-1">{mobileMetrics.urgentCritical} Critical</p>
+            <p className="text-[10px] text-rose-600 font-medium">High priority fixes</p>
+          </button>
+
+          {/* Card 3: In-Progress */}
+          <button
+            type="button"
+            onClick={() => setMobileStageFilter('IN_PROGRESS')}
+            className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200 text-left transition-all active:scale-98"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">In-Progress</span>
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+            </div>
+            <p className="text-base font-bold text-amber-950 font-mono mt-1">{mobileMetrics.inProgress} Working</p>
+            <p className="text-[10px] text-amber-600 font-medium">Technicians on-site</p>
+          </button>
+
+          {/* Card 4: Resolved Today */}
+          <button
+            type="button"
+            onClick={() => setMobileStageFilter('RESOLVED')}
+            className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200 text-left transition-all active:scale-98"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Resolved Today</span>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            </div>
+            <p className="text-base font-bold text-emerald-950 font-mono mt-1">{mobileMetrics.resolvedToday} Fixed</p>
+            <p className="text-[10px] text-emerald-600 font-medium">Released to Front Desk</p>
+          </button>
+        </div>
+
+        {/* Quick Search Bar */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={mobileSearchQuery}
+            onChange={(e) => setMobileSearchQuery(e.target.value)}
+            placeholder="Search room, ticket #, equipment or issue..."
+            className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
+          />
+          {mobileSearchQuery && (
+            <button
+              type="button"
+              onClick={() => setMobileSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Pipeline Stage Filters */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          {[
+            { id: 'ALL', label: `All (${requests.length})` },
+            { id: 'PENDING', label: `Pending (${kpiMetrics.pending})` },
+            { id: 'IN_PROGRESS', label: `In Progress (${kpiMetrics.inProgress})` },
+            { id: 'AWAITING_PARTS', label: `Awaiting Parts (${requests.filter((r) => r.status === 'Awaiting Parts').length})` },
+            { id: 'RESOLVED', label: `Resolved (${kpiMetrics.completed})` }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobileStageFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                mobileStageFilter === tab.id
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Category Horizontal Pill Strip */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          {MOBILE_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setMobileCategoryFilter(cat)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                mobileCategoryFilter === cat
+                  ? 'bg-slate-900 text-white shadow-2xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Repair Tickets List */}
+        <div className="space-y-3 pt-1">
+          {mobileFilteredRequests.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                <Wrench className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-800">No repair tickets found</p>
+                <p className="text-xs text-slate-500 mt-0.5">Try clearing filters or search term</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenMobileNewTicket}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Create New Ticket</span>
+              </button>
+            </div>
+          ) : (
+            mobileFilteredRequests.map((ticket) => (
+              <div
+                key={ticket.id}
+                className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-3.5 space-y-2.5 transition-all"
+              >
+                {/* Card Header */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono font-bold text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 shrink-0">
+                      {ticket.code}
+                    </span>
+                    <span className="text-[11px] text-slate-400 truncate">
+                      {ticket.date} • {ticket.time}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        ticket.priority === 'Critical' || ticket.priority === 'High'
+                          ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                          : ticket.priority === 'Medium'
+                          ? 'bg-amber-100 text-amber-700 border border-amber-200'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {ticket.priority}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+                        ticket.status === 'Completed'
+                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          : ticket.status === 'In Progress'
+                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                          : ticket.status === 'Awaiting Parts'
+                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                          : 'bg-amber-100 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          ticket.status === 'Completed'
+                            ? 'bg-emerald-600'
+                            : ticket.status === 'In Progress'
+                            ? 'bg-blue-600 animate-pulse'
+                            : 'bg-amber-600'
+                        }`}
+                      />
+                      <span>{ticket.status}</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Title & Room Badge */}
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm leading-snug">
+                    {ticket.title}
+                  </h3>
+                  <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 flex-wrap">
+                    <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                      Room {ticket.room}
+                    </span>
+                    <span>•</span>
+                    <span>{ticket.floor || ticket.area}</span>
+                    <span>•</span>
+                    <span className="text-blue-600 font-medium">{ticket.requestType}</span>
+                  </div>
+                </div>
+
+                {/* Out of Order Room Block Banner (if ticket is active and marked OOO) */}
+                {(ticket.outOfOrder !== false && ticket.status !== 'Completed' && (ticket.area === 'Guest Rooms' || /^\d+$/.test(ticket.room))) && (
+                  <div className="p-2 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span className="truncate">Out-of-Order: Room locked from Front Desk</span>
+                    </div>
+                    <span className="text-[10px] font-mono uppercase bg-rose-200/80 px-1.5 py-0.5 rounded font-bold text-rose-900 shrink-0 ml-1">
+                      OOO Active
+                    </span>
+                  </div>
+                )}
+
+                {/* Description */}
+                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed bg-slate-50 p-2 rounded-xl border border-slate-100">
+                  {ticket.description}
+                </p>
+
+                {/* Technician & Parts Information Strip */}
+                <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center">
+                      {ticket.avatar || 'TC'}
+                    </div>
+                    <span className="font-medium text-slate-800 truncate max-w-[140px]">
+                      {ticket.assignedTo || 'Unassigned'}
+                    </span>
+                  </div>
+
+                  {ticket.partsUsed && ticket.partsUsed.length > 0 ? (
+                    <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-semibold border border-amber-200 flex items-center gap-1">
+                      <Package className="w-3 h-3" />
+                      <span>{ticket.partsUsed.length} parts logged</span>
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      {ticket.timeTaken || 'Estimated 1-2h'}
+                    </span>
+                  )}
+                </div>
+
+                {/* 4 Card Action Buttons */}
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                  {/* 1. Assign Technician */}
+                  <button
+                    type="button"
+                    onClick={() => handleMobileOpenAssign(ticket)}
+                    className="py-2 px-2 bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Assign Tech</span>
+                  </button>
+
+                  {/* 2. Start Work or In Progress */}
+                  {ticket.status === 'In Progress' ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="py-2 px-2 bg-blue-50 text-blue-700 border border-blue-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 opacity-90"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+                      <span>In Progress</span>
+                    </button>
+                  ) : ticket.status === 'Completed' ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="py-2 px-2 bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 opacity-90"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Completed</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleMobileStartWork(ticket)}
+                      className="py-2 px-2 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <span>Start Work</span>
+                    </button>
+                  )}
+
+                  {/* 3. Complete & Release Room */}
+                  <button
+                    type="button"
+                    onClick={() => handleMobileCompleteAndRelease(ticket)}
+                    disabled={ticket.status === 'Completed'}
+                    className={`py-2 px-2 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      ticket.status === 'Completed'
+                        ? 'bg-slate-50 text-slate-400 border border-slate-200 cursor-not-allowed'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs active:scale-98'
+                    }`}
+                  >
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                    <span>{ticket.status === 'Completed' ? 'Released' : 'Release Room'}</span>
+                  </button>
+
+                  {/* 4. Spare Parts Cost */}
+                  <button
+                    type="button"
+                    onClick={() => handleMobileOpenCost(ticket)}
+                    className="py-2 px-2 bg-amber-50 hover:bg-amber-100 active:scale-98 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Package className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Parts &amp; Cost</span>
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
 
       {/* =========================================================================
+       * MOBILE BOTTOM SHEET 1: 92VH NEW REPAIR TICKET
+       * ========================================================================= */}
+      {isNewTicketSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setIsNewTicketSheetOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
+            {/* Drag Handle for mobile */}
+            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
+
+            {/* Header */}
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold flex-shrink-0">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
+                    + New Repair Ticket
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Log maintenance issue, assign staff &amp; block room if needed
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewTicketSheetOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSaveMobileNewTicket} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              {/* Room / Area Selector */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">
+                  Select Room or Area <span className="text-rose-500">*</span>
+                </label>
+                <MoliaanSelect
+                  value={mobileTicketForm.room}
+                  onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, room: val })}
+                  options={MOBILE_ROOM_OPTIONS}
+                  size="md"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Category & Urgency */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">Issue Category</label>
+                  <MoliaanSelect
+                    value={mobileTicketForm.category}
+                    onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, category: val })}
+                    options={MOBILE_CATEGORY_OPTIONS}
+                    size="md"
+                    className="w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">Urgency Priority</label>
+                  <MoliaanSelect
+                    value={mobileTicketForm.priority}
+                    onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, priority: val })}
+                    options={['Critical', 'High', 'Medium', 'Low']}
+                    size="md"
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Issue Title */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">
+                  Issue Title <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={mobileTicketForm.title}
+                  onChange={(e) => setMobileTicketForm({ ...mobileTicketForm, title: e.target.value })}
+                  placeholder="e.g. AC compressor tripping breaker, water leak under sink"
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                />
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">Description / Notes</label>
+                <textarea
+                  rows={2}
+                  value={mobileTicketForm.description}
+                  onChange={(e) => setMobileTicketForm({ ...mobileTicketForm, description: e.target.value })}
+                  placeholder="Provide detailed symptoms or guest remarks..."
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 resize-none"
+                />
+              </div>
+
+              {/* Out-of-Order (OOO) Room Blocker Toggle */}
+              <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-2xl flex items-center justify-between gap-3">
+                <div className="min-w-0 pr-2">
+                  <div className="flex items-center gap-1.5">
+                    <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span className="text-xs font-bold text-amber-950 block">Out-of-Order (OOO) Room Block</span>
+                  </div>
+                  <span className="text-[11px] text-amber-800 leading-tight block mt-0.5">
+                    Block room from Front Desk booking while under repair
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileTicketForm((prev) => ({ ...prev, outOfOrder: !prev.outOfOrder }))}
+                  className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 cursor-pointer shrink-0 ${
+                    mobileTicketForm.outOfOrder ? 'bg-rose-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <div
+                    className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform ${
+                      mobileTicketForm.outOfOrder ? 'translate-x-6' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Assigned Technician */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">Assign Technician (Optional)</label>
+                <MoliaanSelect
+                  value={mobileTicketForm.assignedTo}
+                  onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, assignedTo: val })}
+                  options={MOBILE_TECHNICIANS}
+                  size="md"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Actions Footer */}
+              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsNewTicketSheetOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Create Ticket (F2)</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MOBILE BOTTOM SHEET 2: 92VH TECHNICIAN ASSIGNMENT & SPARE PARTS COST
+       * ========================================================================= */}
+      {isAssignCostSheetOpen && selectedMobileTicket && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setIsAssignCostSheetOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
+            {/* Drag Handle for mobile */}
+            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
+
+            {/* Header */}
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center font-bold flex-shrink-0">
+                  <Package className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
+                    Technician &amp; Spare Parts • {selectedMobileTicket.code}
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-0.5 truncate max-w-[240px]">
+                    Room {selectedMobileTicket.room} • {selectedMobileTicket.title}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAssignCostSheetOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSaveMobileAssignCost} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              {/* Select Technician */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">
+                  Assigned Technician <span className="text-rose-500">*</span>
+                </label>
+                <MoliaanSelect
+                  value={mobileAssignCostForm.technician}
+                  onChange={(val) => setMobileAssignCostForm({ ...mobileAssignCostForm, technician: val })}
+                  options={MOBILE_TECHNICIANS}
+                  size="md"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Turnaround Time Estimate */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">Turnaround Time Estimate</label>
+                <MoliaanSelect
+                  value={mobileAssignCostForm.turnaroundTime}
+                  onChange={(val) => setMobileAssignCostForm({ ...mobileAssignCostForm, turnaroundTime: val })}
+                  options={MOBILE_TURNAROUND_OPTIONS}
+                  size="md"
+                  className="w-full"
+                />
+              </div>
+
+              {/* Spare Parts Entry */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
+                <span className="font-bold text-slate-800 block text-xs">
+                  Log Spare Parts &amp; Material Expense
+                </span>
+                <div className="grid grid-cols-12 gap-2">
+                  <div className="col-span-6">
+                    <input
+                      type="text"
+                      value={mobileAssignCostForm.partName}
+                      onChange={(e) => setMobileAssignCostForm({ ...mobileAssignCostForm, partName: e.target.value })}
+                      placeholder="Part (e.g. Copper Pipe, Valve)"
+                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <input
+                      type="number"
+                      value={mobileAssignCostForm.partCost}
+                      onChange={(e) => setMobileAssignCostForm({ ...mobileAssignCostForm, partCost: e.target.value })}
+                      placeholder="Cost (₹)"
+                      className="w-full text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+                  <div className="col-span-3">
+                    <button
+                      type="button"
+                      onClick={handleAddMobilePart}
+                      className="w-full h-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs flex items-center justify-center cursor-pointer shadow-2xs"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+
+                {/* List of Added Parts */}
+                {mobileAssignCostForm.partsList.length > 0 && (
+                  <div className="space-y-1.5 pt-1.5 border-t border-slate-200">
+                    {mobileAssignCostForm.partsList.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-slate-200 text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <Package className="w-3.5 h-3.5 text-amber-600" />
+                          <span className="font-semibold text-slate-800">{p.name}</span>
+                          <span className="text-[10px] text-slate-500 font-mono">({p.qty}x)</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900 font-mono">₹{p.cost || 0}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMobilePart(p.id)}
+                            className="text-rose-500 hover:text-rose-700 p-0.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 px-1 pt-1">
+                      <span>Total Material Expense:</span>
+                      <span className="text-emerald-700 font-mono text-sm">
+                        ₹{mobileAssignCostForm.partsList.reduce((acc, curr) => acc + (curr.cost || 0), 0)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Technician Notes */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">Technician Notes &amp; Observations</label>
+                <textarea
+                  rows={2}
+                  value={mobileAssignCostForm.notes}
+                  onChange={(e) => setMobileAssignCostForm({ ...mobileAssignCostForm, notes: e.target.value })}
+                  placeholder="Notes on equipment status, warranty, or required follow-ups..."
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 resize-none"
+                />
+              </div>
+
+              {/* Actions Footer */}
+              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsAssignCostSheetOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Save Assignment</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+
+    {/* =========================================================================
+     * 3. PORTALED MODAL DIALOGS (SHARED / DESKTOP)
+     * ========================================================================= */}
+    {/* =========================================================================
+     * MODAL 1: "+ Add Maintenance Request" (Screen 2) - Portaled
        * MODAL 1: "+ Add Maintenance Request" (Screen 2) - Portaled
        * ========================================================================= */}
       {activeModal === 'ADD' &&

@@ -910,10 +910,201 @@ const INITIAL_RESERVATIONS_DATA = [
     source: 'Direct Web',
     startDay: 3,
     span: 5
+  },
+
+  // Active November 2026 Reservations (Aligned with current real-time system clock)
+  {
+    id: 'BK-2001',
+    bookingNo: 'BK-2001',
+    guestName: 'Vikram Singhania',
+    phone: '+91 98220 11990',
+    email: 'vikram.s@example.com',
+    roomNo: '101',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-11-02',
+    checkOutDate: '2026-11-06',
+    checkIn: '02 Nov 2026 (Mon)',
+    checkOut: '06 Nov 2026 (Fri)',
+    nights: 4,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 3500,
+    totalTariff: 14000,
+    totalAmount: 14000,
+    advancePaid: 7000,
+    balanceDue: 7000,
+    balance: 7000,
+    status: 'Checked-in',
+    bookingSource: 'Direct Desk',
+    source: 'Direct Desk'
+  },
+  {
+    id: 'BK-2002',
+    bookingNo: 'BK-2002',
+    guestName: 'Ananya Roy',
+    phone: '+91 97110 55432',
+    email: 'ananya.roy@example.com',
+    roomNo: '102',
+    roomType: 'Deluxe',
+    floor: 'Ground Floor',
+    checkInDate: '2026-11-03',
+    checkOutDate: '2026-11-07',
+    checkIn: '03 Nov 2026 (Tue)',
+    checkOut: '07 Nov 2026 (Sat)',
+    nights: 4,
+    pax: { adults: 2, children: 1 },
+    adults: 2,
+    children: 1,
+    tariffPerNight: 3500,
+    totalTariff: 14000,
+    totalAmount: 14000,
+    advancePaid: 5000,
+    balanceDue: 9000,
+    balance: 9000,
+    status: 'Confirmed',
+    bookingSource: 'MakeMyTrip',
+    source: 'MakeMyTrip'
+  },
+  {
+    id: 'BK-2003',
+    bookingNo: 'BK-2003',
+    guestName: 'Dr. Ramesh Gupta',
+    phone: '+91 94112 88765',
+    email: 'dr.gupta@example.com',
+    roomNo: '103',
+    roomType: 'Executive',
+    floor: 'Ground Floor',
+    checkInDate: '2026-11-01',
+    checkOutDate: '2026-11-05',
+    checkIn: '01 Nov 2026 (Sun)',
+    checkOut: '05 Nov 2026 (Thu)',
+    nights: 4,
+    pax: { adults: 1, children: 0 },
+    adults: 1,
+    children: 0,
+    tariffPerNight: 4500,
+    totalTariff: 18000,
+    totalAmount: 18000,
+    advancePaid: 18000,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Checked-in',
+    bookingSource: 'Corporate BTC',
+    source: 'Corporate BTC'
+  },
+  {
+    id: 'BK-2004',
+    bookingNo: 'BK-2004',
+    guestName: 'Sunita Patel',
+    phone: '+91 98990 44321',
+    email: 'sunita.patel@example.com',
+    roomNo: '105',
+    roomType: 'Suite',
+    floor: 'Ground Floor',
+    checkInDate: '2026-11-03',
+    checkOutDate: '2026-11-08',
+    checkIn: '03 Nov 2026 (Tue)',
+    checkOut: '08 Nov 2026 (Sun)',
+    nights: 5,
+    pax: { adults: 3, children: 1 },
+    adults: 3,
+    children: 1,
+    tariffPerNight: 6500,
+    totalTariff: 32500,
+    totalAmount: 32500,
+    advancePaid: 15000,
+    balanceDue: 17500,
+    balance: 17500,
+    status: 'Confirmed',
+    bookingSource: 'Booking.com',
+    source: 'Booking.com'
+  },
+  {
+    id: 'BK-2005',
+    bookingNo: 'BK-2005',
+    guestName: 'Arvind Kejriwal',
+    phone: '+91 98110 00112',
+    email: 'arvind.k@example.com',
+    roomNo: '202',
+    roomType: 'Suite',
+    floor: 'First Floor',
+    checkInDate: '2026-11-04',
+    checkOutDate: '2026-11-07',
+    checkIn: '04 Nov 2026 (Wed)',
+    checkOut: '07 Nov 2026 (Sat)',
+    nights: 3,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
+    children: 0,
+    tariffPerNight: 6500,
+    totalTariff: 19500,
+    totalAmount: 19500,
+    advancePaid: 5000,
+    balanceDue: 14500,
+    balance: 14500,
+    status: 'Reserved',
+    bookingSource: 'Direct Phone',
+    source: 'Direct Phone'
+  },
+  {
+    id: 'BK-2006',
+    bookingNo: 'BK-2006',
+    guestName: 'Mehta Family',
+    phone: '+91 99201 33445',
+    email: 'mehta.family@example.com',
+    roomNo: '204',
+    roomType: 'Family Room',
+    floor: 'First Floor',
+    checkInDate: '2026-11-03',
+    checkOutDate: '2026-11-08',
+    checkIn: '03 Nov 2026 (Tue)',
+    checkOut: '08 Nov 2026 (Sun)',
+    nights: 5,
+    pax: { adults: 4, children: 2 },
+    adults: 4,
+    children: 2,
+    tariffPerNight: 5500,
+    totalTariff: 27500,
+    totalAmount: 27500,
+    advancePaid: 15000,
+    balanceDue: 12500,
+    balance: 12500,
+    status: 'Confirmed',
+    bookingSource: 'MakeMyTrip',
+    source: 'MakeMyTrip'
+  },
+  {
+    id: 'BK-2007',
+    bookingNo: 'BK-2007',
+    guestName: 'TechCorp Summit',
+    phone: '+91 98101 22334',
+    email: 'events@techcorp.example.com',
+    roomNo: '201',
+    roomType: 'Executive',
+    floor: 'First Floor',
+    checkInDate: '2026-11-02',
+    checkOutDate: '2026-11-06',
+    checkIn: '02 Nov 2026 (Mon)',
+    checkOut: '06 Nov 2026 (Fri)',
+    nights: 4,
+    pax: { adults: 1, children: 0 },
+    adults: 1,
+    children: 0,
+    tariffPerNight: 4500,
+    totalTariff: 18000,
+    totalAmount: 18000,
+    advancePaid: 18000,
+    balanceDue: 0,
+    balance: 0,
+    status: 'Blocked',
+    bookingSource: 'Corporate Delegation',
+    source: 'Corporate Delegation'
   }
 ];
 
-const LOCAL_STORAGE_KEY = 'moliaan_reservations_data_v2';
+const LOCAL_STORAGE_KEY = 'moliaan_reservations_data_v3';
 
 // Navigation Levels State (Ordered Vertical Linear Map)
 const LEVEL_0_ACTIONS = 0;
@@ -990,7 +1181,28 @@ export default function ReservationCalendarModule() {
   const [selectedBookingId, setSelectedBookingId] = useState('BK-1051');
   const [activeRowNo, setActiveRowNo] = useState('101');
 
-  // Filter States
+  // Filter & Timeline Date States
+  const [timelineStartDate, setTimelineStartDate] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const [selectedFocusDate, setSelectedFocusDate] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const selectedDate = selectedFocusDate;
+  const setSelectedDate = setSelectedFocusDate;
+  const currentDate = timelineStartDate;
+  const setCurrentDate = setTimelineStartDate;
+
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [pickerDateValue, setPickerDateValue] = useState(() => {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
   const [dateRange, setDateRange] = useState({ start: '18-09-2026 Thu', end: '01-10-2026 Wed' });
   const [viewBy, setViewBy] = useState('Room Wise');
   const [floorFilter, setFloorFilter] = useState('All Floors');
@@ -1056,6 +1268,7 @@ export default function ReservationCalendarModule() {
   const containerRef = useRef(null);
   const moreActionsRef = useRef(null);
   const gridScrollRef = useRef(null);
+  const tapeChartScrollRef = useRef(null);
 
   // Ensure initial scroll position defaults to scrollTop = 0 so Room 101 is clearly visible at top upon loading
   useEffect(() => {
@@ -1073,7 +1286,8 @@ export default function ReservationCalendarModule() {
     showBlockRoomModal ||
     showRoomSwapModal ||
     showLegendModal ||
-    showNightAuditModal;
+    showNightAuditModal ||
+    showDatePicker;
 
   // Spatial Navigation Hook for DOM-driven Arrow Key navigation
   useSpatialNavigation(containerRef, !isAnyModalOpen && viewMode !== 'ARRIVALS');
@@ -1105,24 +1319,94 @@ export default function ReservationCalendarModule() {
     [notify]
   );
 
-  // Calculate dynamic startDay & span relative to '2026-09-18'
-  const computeBookingTimeline = useCallback((b) => {
-    if (typeof b.startDay === 'number' && typeof b.span === 'number') {
-      return { startDay: b.startDay, span: b.span };
-    }
-    const baseDate = new Date('2026-09-18T00:00:00');
-    const inDate = b.checkInDate ? new Date(`${b.checkInDate}T00:00:00`) : baseDate;
-    const outDate = b.checkOutDate
-      ? new Date(`${b.checkOutDate}T00:00:00`)
-      : new Date(inDate.getTime() + (b.nights || 1) * 86400000);
+  // 3. Dynamic 14-Day Timeline Generator (Real Date Calculations)
+  const visibleDates = useMemo(() => {
+    const dates = [];
+    const start = new Date(timelineStartDate);
+    start.setHours(0, 0, 0, 0);
+    const todayStr = new Date().toDateString();
 
-    const diffDaysIn = Math.floor((inDate - baseDate) / 86400000);
-    const diffDaysSpan = Math.max(1, Math.round((outDate - inDate) / 86400000));
-    return {
-      startDay: Math.max(0, Math.min(DATES.length - 1, diffDaysIn)),
-      span: Math.max(1, Math.min(DATES.length, diffDaysSpan + 1))
-    };
-  }, []);
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const id = `${year}-${month}-${day}`;
+      const isToday = d.toDateString() === todayStr;
+
+      dates.push({
+        id,
+        date: d,
+        day: d.toLocaleDateString('en-US', { day: '2-digit' }),
+        month: d.toLocaleDateString('en-US', { month: 'short' }),
+        weekday: d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
+        label: `${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'short' })} ${d.toLocaleDateString('en-US', { weekday: 'short' })}`,
+        isToday
+      });
+    }
+    return dates;
+  }, [timelineStartDate]);
+
+  const DATES = visibleDates;
+
+  const selectedFocusDateId = useMemo(() => {
+    if (!selectedFocusDate) return '';
+    const d = new Date(selectedFocusDate);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }, [selectedFocusDate]);
+
+  // Calculate dynamic startDay & span relative to current timelineStartDate
+  const computeBookingTimeline = useCallback(
+    (b) => {
+      const windowStart = new Date(timelineStartDate);
+      windowStart.setHours(0, 0, 0, 0);
+      const windowEnd = new Date(windowStart);
+      windowEnd.setDate(windowStart.getDate() + 14);
+
+      let inDate;
+      let outDate;
+
+      if (b.checkInDate) {
+        inDate = new Date(`${b.checkInDate}T00:00:00`);
+      } else if (typeof b.startDay === 'number') {
+        inDate = new Date(new Date('2026-09-18T00:00:00').getTime() + b.startDay * 86400000);
+      } else {
+        inDate = new Date(windowStart);
+      }
+
+      if (b.checkOutDate) {
+        outDate = new Date(`${b.checkOutDate}T00:00:00`);
+      } else {
+        const nights = b.nights || b.span || 1;
+        outDate = new Date(inDate.getTime() + nights * 86400000);
+      }
+
+      // Check if booking overlaps visible 14-day window
+      if (outDate <= windowStart || inDate >= windowEnd) {
+        return null;
+      }
+
+      const diffDaysIn = Math.floor((inDate.getTime() - windowStart.getTime()) / 86400000);
+      const diffDaysOut = Math.round((outDate.getTime() - windowStart.getTime()) / 86400000);
+
+      const colStart = Math.max(1, diffDaysIn + 1);
+      const colEnd = Math.min(15, Math.max(colStart + 1, diffDaysOut + 1));
+      const colSpan = Math.max(1, colEnd - colStart);
+
+      return {
+        colStart,
+        colSpan,
+        startDay: colStart - 1,
+        span: colSpan,
+        isVisible: true
+      };
+    },
+    [timelineStartDate]
+  );
 
   // Dynamic floors grouping from HOTEL_ROOMS_CATALOG + live reservationsData
   const floorsWithRooms = useMemo(() => {
@@ -1136,7 +1420,8 @@ export default function ReservationCalendarModule() {
       const roomBookings = reservationsData
         .filter((b) => String(b.roomNo) === String(room.roomNo))
         .map((b) => {
-          const { startDay, span } = computeBookingTimeline(b);
+          const timeline = computeBookingTimeline(b);
+          if (!timeline) return null;
           return {
             ...b,
             bookingNo: b.bookingNo || b.id,
@@ -1145,10 +1430,13 @@ export default function ReservationCalendarModule() {
             balance: b.balanceDue ?? b.balance ?? 0,
             adults: b.pax?.adults ?? b.adults ?? 1,
             children: b.pax?.children ?? b.children ?? 0,
-            startDay,
-            span
+            startDay: timeline.startDay,
+            span: timeline.span,
+            colStart: timeline.colStart,
+            colSpan: timeline.colSpan
           };
-        });
+        })
+        .filter(Boolean);
 
       if (floorGroups[room.floorId]) {
         floorGroups[room.floorId].rooms.push({
@@ -1205,7 +1493,7 @@ export default function ReservationCalendarModule() {
   const allBookingsMap = useMemo(() => {
     const map = new Map();
     reservationsData.forEach((b) => {
-      const { startDay, span } = computeBookingTimeline(b);
+      const timeline = computeBookingTimeline(b);
       map.set(b.id, {
         ...b,
         bookingNo: b.bookingNo || b.id,
@@ -1214,8 +1502,11 @@ export default function ReservationCalendarModule() {
         balance: b.balanceDue ?? b.balance ?? 0,
         adults: b.pax?.adults ?? b.adults ?? 1,
         children: b.pax?.children ?? b.children ?? 0,
-        startDay,
-        span
+        startDay: timeline?.startDay ?? 0,
+        span: timeline?.span ?? 1,
+        colStart: timeline?.colStart ?? 1,
+        colSpan: timeline?.colSpan ?? 1,
+        isVisible: Boolean(timeline?.isVisible)
       });
     });
     return map;
@@ -1270,24 +1561,113 @@ export default function ReservationCalendarModule() {
     return { occupied, total, pct };
   }, [reservationsData]);
 
-  // Shift Timeline Navigation
-  const handleShiftTimeline = useCallback(
-    (days) => {
-      triggerNotice(`Shifted calendar timeline by ${days > 0 ? '+' : ''}${days} days`);
+  // 2. Navigation Actions & Date Handlers
+  const handleJumpToToday = useCallback(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    setTimelineStartDate(today);
+    setSelectedFocusDate(today);
+    setRoomRowIdx(0);
+    setActiveRowNo('101');
+
+    // Smooth scroll timeline grid to today's column
+    setTimeout(() => {
+      const todayElement =
+        document.getElementById('tape-chart-today-col') ||
+        document.getElementById('tape-col-today');
+      if (todayElement) {
+        todayElement.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      } else if (tapeChartScrollRef.current) {
+        tapeChartScrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+      } else if (gridScrollRef.current) {
+        gridScrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+      }
+    }, 60);
+
+    triggerNotice('Calendar reset to Today');
+  }, [triggerNotice]);
+
+  const handleShiftDates = useCallback(
+    (direction) => {
+      setTimelineStartDate((prev) => {
+        const next = new Date(prev);
+        next.setDate(next.getDate() + direction * 7); // Shift by 7 days
+        return next;
+      });
+      triggerNotice(
+        `Shifted timeline ${direction > 0 ? '+7 days forward' : '-7 days backward'}`
+      );
     },
     [triggerNotice]
   );
 
-  const handleResetToToday = useCallback(() => {
-    setDateRange({ start: '18-09-2026 Thu', end: '01-10-2026 Wed' });
-    setRoomRowIdx(0);
-    setActiveRowNo('101');
-    if (gridScrollRef.current) {
-      gridScrollRef.current.scrollTop = 0;
-      gridScrollRef.current.scrollLeft = 0;
-    }
-    triggerNotice('Reset calendar view to Today (18 Sep 2026)');
-  }, [triggerNotice]);
+  const handlePrevDate = useCallback(() => {
+    handleShiftDates(-1);
+  }, [handleShiftDates]);
+
+  const handleNextDate = useCallback(() => {
+    handleShiftDates(1);
+  }, [handleShiftDates]);
+
+  const handleResetToToday = handleJumpToToday;
+
+  const handleShiftTimeline = useCallback(
+    (days) => {
+      if (days < 0) {
+        handleShiftDates(-1);
+      } else {
+        handleShiftDates(1);
+      }
+    },
+    [handleShiftDates]
+  );
+
+  const handleSelectSpecificDate = useCallback(
+    (customDate) => {
+      const target = new Date(customDate);
+      target.setHours(0, 0, 0, 0);
+      setTimelineStartDate(target);
+      setSelectedFocusDate(target);
+      setShowDatePicker(false);
+      triggerNotice(
+        `Calendar jumped to ${target.toLocaleDateString('en-US', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        })}`
+      );
+    },
+    [triggerNotice]
+  );
+
+  const handleOpenSlotBooking = useCallback(
+    (roomNo, dateStr) => {
+      navigate('/new-reservation', {
+        state: {
+          prefilledRoomNo: roomNo,
+          checkInDate: dateStr,
+          bookingCategory: 'WALK_IN'
+        }
+      });
+      triggerNotice(`Opening reservation for Room ${roomNo} on ${dateStr}`);
+    },
+    [navigate, triggerNotice]
+  );
+
+  // Global Key Listener for 'T' (Jump to Today)
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+      if (e.key === 't' || e.key === 'T') {
+        if (!e.altKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          handleJumpToToday();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [handleJumpToToday]);
 
   const floorOptions = useMemo(
     () => [
@@ -1329,6 +1709,7 @@ export default function ReservationCalendarModule() {
   const handleNewBooking = useCallback(() => {
     setShowBookingTypeModal(true);
   }, []);
+  const handleOpenNewBooking = handleNewBooking;
 
   const handleCorporateBooking = useCallback(() => {
     navigate('/corporate-booking');
@@ -1816,6 +2197,11 @@ export default function ReservationCalendarModule() {
           e.preventDefault();
           return;
         }
+        if (showDatePicker) {
+          setShowDatePicker(false);
+          e.preventDefault();
+          return;
+        }
         if (showNightAuditModal) {
           setShowNightAuditModal(false);
           e.preventDefault();
@@ -2001,31 +2387,33 @@ export default function ReservationCalendarModule() {
        * ========================================================================= */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs mb-2.5 select-none shrink-0 overflow-visible">
         {/* Top Row: Navigation Controls & Quick Stats */}
-        <div className="flex items-center justify-between gap-4 pb-2.5 border-b border-slate-100 overflow-visible">
-          {/* Left: Module Title & Tape Matrix Pill */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
-              <CalendarRange className="w-4 h-4" />
+        <div className="flex items-center justify-between gap-4 pb-2.5 border-b border-slate-100 overflow-visible select-none">
+          {/* Left: Module Title & Workstation Tag */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shadow-2xs border border-blue-100">
+              <Calendar className="w-4 h-4"/>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-slate-900 tracking-tight">Bookings</h1>
-                <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.2 rounded-full">
-                  BOOKINGS WORKSTATION
+                <h1 className="text-sm font-black text-slate-900 tracking-tight leading-tight">Bookings</h1>
+                <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md border border-blue-200/80 uppercase">
+                  Workstation
                 </span>
               </div>
+              <p className="text-[10px] text-slate-400 font-medium leading-none mt-0.5">
+                Live Tape Chart, Reservations & Rooming List
+              </p>
             </div>
           </div>
 
-          {/* Center: Executive Search Bar (Expanded to Fill Empty Space) */}
-          <div className="flex-1 min-w-[280px] max-w-xl">
-            <div className="flex items-center h-9 bg-white hover:bg-slate-50/80 focus-within:bg-white border border-slate-200/90 hover:border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl shadow-2xs transition-all overflow-hidden w-full">
-              <div className="pl-3 pr-2 text-blue-600 flex items-center justify-center pointer-events-none">
-                <Search className="w-4 h-4 shrink-0" />
-              </div>
+          {/* Center: Full-Width Expanding Enterprise Search Bar (No Dead Space) */}
+          <div className="flex-1 mx-4 min-w-[240px]">
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/>
               <input
                 ref={searchInputRef}
                 type="text"
+                id="bookings-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -2036,8 +2424,8 @@ export default function ReservationCalendarModule() {
                     }
                   }
                 }}
-                placeholder={searchPlaceholder}
-                className="w-full h-full bg-transparent text-xs text-slate-800 placeholder-slate-400 outline-none font-medium pr-1"
+                placeholder="Search by guest name, booking ID, phone number, room no... (Press F5)"
+                className="w-full h-10 pl-9 pr-14 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200/90 focus:border-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
               />
               {searchQuery ? (
                 <button
@@ -2046,49 +2434,37 @@ export default function ReservationCalendarModule() {
                     setSearchQuery('');
                     searchInputRef.current?.focus();
                   }}
-                  className="p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer mr-1"
+                  className="absolute right-12 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer transition-colors"
                   title="Clear search (Esc)"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  searchInputRef.current?.focus();
-                  if (searchQuery.trim()) {
-                    triggerNotice(`Searching for: "${searchQuery.trim()}"`);
-                  }
-                }}
-                className="h-full px-3 bg-slate-50 hover:bg-blue-600 hover:text-white border-l border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 group/sbtn"
-                title="Search Bookings (F5)"
-              >
-                <Search className="w-3.5 h-3.5 text-blue-600 group-hover/sbtn:text-white transition-colors" />
-                <span>Search</span>
-                <kbd className="text-[10px] font-mono bg-white group-hover/sbtn:bg-blue-700 group-hover/sbtn:text-white text-slate-600 px-1.5 py-0.2 rounded border border-slate-300/80 group-hover/sbtn:border-blue-500 font-bold transition-all shadow-2xs">
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+                <span className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono font-bold text-slate-500 shadow-2xs">
                   F5
-                </kbd>
-              </button>
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Right: Operational Actions (Clean Single Primary CTA without More Actions Dropdown) */}
-          <div className="flex items-center gap-2.5 select-none shrink-0 overflow-visible">
+          {/* Right: Primary Action Button Flush Right */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               data-nav-id="top-action-new-booking"
               tabIndex={0}
               onClick={() => handleNewBooking()}
-              className={`h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap ${getFocusRing(
+              className={`h-10 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs transition-all active:scale-95 whitespace-nowrap cursor-pointer ${getFocusRing(
                 LEVEL_0_ACTIONS,
                 'new-booking'
               )}`}
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4"/>
               <span>New Booking</span>
-              <kbd className="bg-blue-700/80 border border-blue-400/50 text-[10px] font-mono text-white px-1.5 py-0.2 rounded shadow-2xs">
+              <span className="text-[10px] font-mono bg-blue-700/60 border border-blue-400/30 px-1.5 py-0.5 rounded text-blue-100">
                 F2
-              </kbd>
+              </span>
               {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
             </button>
           </div>
@@ -2179,9 +2555,17 @@ export default function ReservationCalendarModule() {
           </div>
 
           {/* ZONE 3 (RIGHT): Occupancy Capacity Badge & Date Navigator */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Active Window Date Range Pill */}
+            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 whitespace-nowrap shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 text-blue-600" />
+              <span>
+                {visibleDates[0]?.day} {visibleDates[0]?.month} – {visibleDates[13]?.day} {visibleDates[13]?.month}
+              </span>
+            </div>
+
             {/* Mini Capacity Badge */}
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs whitespace-nowrap">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs whitespace-nowrap shadow-2xs">
               <span className="text-slate-500 font-medium">Occupancy:</span>
               <span className="font-bold text-slate-800">
                 {occupancyStats.occupied}/{occupancyStats.total}
@@ -2192,29 +2576,51 @@ export default function ReservationCalendarModule() {
             </div>
 
             {/* Date Range Jump Navigator */}
-            <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5 text-xs shrink-0">
+            <div className="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5 text-xs shrink-0 shadow-2xs">
               <button
                 type="button"
-                onClick={() => handleShiftTimeline(-7)}
-                className="p-1 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-all cursor-pointer"
-                title="Previous 7 Days"
+                onClick={() => handleShiftDates(-1)}
+                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-all cursor-pointer active:scale-95"
+                title="Previous 7 Days (Shift backward)"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={handleResetToToday}
-                className="px-2 py-0.5 font-bold text-slate-700 hover:text-blue-600 transition-all text-[11px] cursor-pointer whitespace-nowrap"
+                onClick={handleJumpToToday}
+                className="px-2.5 py-1 font-bold text-slate-700 hover:text-blue-600 hover:bg-white rounded-lg transition-all text-[11px] cursor-pointer whitespace-nowrap flex items-center gap-1 active:scale-95"
+                title="Jump to Today (Press T)"
               >
-                Today
+                <span>Today</span>
+                <kbd className="text-[9px] font-mono font-bold bg-slate-200/80 text-slate-600 px-1 py-0.2 rounded shadow-2xs">
+                  T
+                </kbd>
               </button>
               <button
                 type="button"
-                onClick={() => handleShiftTimeline(7)}
-                className="p-1 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-all cursor-pointer"
-                title="Next 7 Days"
+                onClick={() => handleShiftDates(1)}
+                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-all cursor-pointer active:scale-95"
+                title="Next 7 Days (Shift forward)"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+
+              <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+              {/* Pick Date Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  const pad = (n) => String(n).padStart(2, '0');
+                  const d = timelineStartDate;
+                  setPickerDateValue(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+                  setShowDatePicker(true);
+                }}
+                className="px-2.5 py-1 text-slate-700 hover:text-blue-700 hover:bg-white rounded-lg transition-all text-[11px] font-semibold cursor-pointer flex items-center gap-1.5 active:scale-95"
+                title="Jump to Specific Date / Month"
+              >
+                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <span>Pick Date</span>
               </button>
             </div>
           </div>
@@ -2280,8 +2686,12 @@ export default function ReservationCalendarModule() {
         /* Full-Width 14-Day Tape Chart Gantt Matrix */
         <div className="flex-1 min-h-0 w-full bg-white border border-slate-200/90 rounded-xl shadow-2xs overflow-hidden flex flex-col">
           <div
-            ref={gridScrollRef}
-            className="flex-1 overflow-x-auto overflow-y-auto min-w-[960px] relative"
+            ref={(el) => {
+              gridScrollRef.current = el;
+              tapeChartScrollRef.current = el;
+            }}
+            id="tape-chart-scroll-container"
+            className="flex-1 overflow-x-auto overflow-y-auto min-w-[960px] relative scroll-smooth"
           >
             {/* Grid Header Row (Sticky Top) */}
             <div className="flex bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
@@ -2297,27 +2707,57 @@ export default function ReservationCalendarModule() {
                 className="flex-1 grid divide-x divide-slate-200 min-w-0"
                 style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
               >
-                {DATES.map((d) => (
-                  <div
-                    key={d.id}
-                    className={`py-2 text-center transition-colors ${
-                      d.isToday
-                        ? 'bg-blue-600 text-white font-bold shadow-xs'
-                        : 'text-slate-700 font-medium hover:bg-slate-100/70'
-                    }`}
-                  >
-                    <div className="text-[11px] leading-tight font-extrabold">
-                      {d.day} {d.month}
-                    </div>
-                    <div
-                      className={`text-[10px] uppercase tracking-wider ${
-                        d.isToday ? 'text-blue-100' : 'text-slate-500'
+                {DATES.map((d) => {
+                  const isFocused = d.id === selectedFocusDateId;
+                  return (
+                    <button
+                      type="button"
+                      key={d.id}
+                      id={d.isToday ? 'tape-chart-today-col' : `tape-col-${d.id}`}
+                      onClick={() => {
+                        setSelectedFocusDate(d.date);
+                        triggerNotice(`Selected timeline date: ${d.day} ${d.month} (${d.weekday})`);
+                      }}
+                      onDoubleClick={() => {
+                        setPickerDateValue(d.id);
+                        setShowDatePicker(true);
+                      }}
+                      title={`${d.day} ${d.month} (${d.weekday}) — Click to focus | Double-click for Date Picker`}
+                      className={`py-2 px-1 text-center transition-all relative group/dcol cursor-pointer select-none outline-none ${
+                        d.isToday
+                          ? 'bg-blue-600 text-white font-bold shadow-xs ring-2 ring-blue-400 ring-inset'
+                          : isFocused
+                          ? 'bg-blue-50 text-blue-900 font-bold ring-2 ring-blue-500 ring-inset'
+                          : 'text-slate-700 font-medium hover:bg-slate-200/80 hover:text-slate-900'
                       }`}
                     >
-                      {d.weekday}
-                    </div>
-                  </div>
-                ))}
+                      {d.isToday && (
+                        <>
+                          <span id="tape-col-today" className="sr-only">Today Column</span>
+                          <span className="absolute -top-1 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-900 text-[8px] font-black uppercase px-1.5 py-0.2 rounded-full shadow-2xs tracking-tight">
+                            Today
+                          </span>
+                        </>
+                      )}
+                      {isFocused && !d.isToday && (
+                        <span className="absolute -top-1 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[8px] font-bold uppercase px-1.5 py-0.2 rounded-full shadow-2xs">
+                          Active
+                        </span>
+                      )}
+                      <div className="text-[11px] leading-tight font-extrabold flex items-center justify-center gap-1">
+                        <span>{d.day} {d.month}</span>
+                        <Calendar className="w-2.5 h-2.5 opacity-0 group-hover/dcol:opacity-70 transition-opacity text-current" />
+                      </div>
+                      <div
+                        className={`text-[10px] uppercase tracking-wider ${
+                          d.isToday ? 'text-blue-100' : isFocused ? 'text-blue-700 font-bold' : 'text-slate-500'
+                        }`}
+                      >
+                        {d.weekday}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -2399,12 +2839,26 @@ export default function ReservationCalendarModule() {
                         className="flex-1 relative grid divide-x divide-slate-100 items-center p-1 overflow-visible min-w-0"
                         style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
                       >
-                        {DATES.map((d) => (
-                          <div
-                            key={d.id}
-                            className={`h-full min-h-[38px] ${d.isToday ? 'bg-blue-50/20' : ''}`}
-                          />
-                        ))}
+                        {DATES.map((d) => {
+                          const isFocused = d.id === selectedFocusDateId;
+                          return (
+                            <div
+                              key={d.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenSlotBooking(room.roomNo, d.id);
+                              }}
+                              title={`Click to book Room ${room.roomNo} on ${d.day} ${d.month} (${d.weekday})`}
+                              className={`h-full min-h-[38px] cursor-pointer transition-colors relative group/slot hover:bg-blue-100/50 ${
+                                d.isToday ? 'bg-blue-50/40 border-x border-blue-200/50' : ''
+                              } ${isFocused ? 'bg-blue-50/30' : ''}`}
+                            >
+                              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/slot:opacity-100 transition-opacity pointer-events-none">
+                                <Plus className="w-3.5 h-3.5 text-blue-600 bg-white/95 rounded-full shadow-2xs p-0.5" />
+                              </div>
+                            </div>
+                          );
+                        })}
 
                         {/* Booking Bars */}
                         <div
@@ -2425,8 +2879,8 @@ export default function ReservationCalendarModule() {
                                (room.roomNo && room.roomNo.toLowerCase().includes(q)))
                             );
 
-                            const colStart = Math.max(1, Math.min(DATES.length, (b.startDay ?? 0) + 1));
-                            const colSpan = Math.max(1, Math.min(DATES.length - (b.startDay ?? 0), b.span ?? 2));
+                            const colStart = b.colStart || Math.max(1, Math.min(DATES.length, (b.startDay ?? 0) + 1));
+                            const colSpan = b.colSpan || Math.max(1, Math.min(DATES.length - (b.startDay ?? 0), b.span ?? 2));
 
                             return (
                               <div
@@ -3652,6 +4106,123 @@ export default function ReservationCalendarModule() {
                   Execute Night Audit
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 12. ADVANCE / PAST CALENDAR DATE PICKER MODAL
+       * ========================================================================= */}
+      {showDatePicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-md w-full p-5 space-y-4">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Jump to Calendar Date</h3>
+                  <p className="text-[11px] text-slate-400 font-medium">Select any past or advance booking date</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDatePicker(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                title="Close (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Direct Input */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Timeline Starting Date:</label>
+              <input
+                type="date"
+                value={pickerDateValue}
+                onChange={(e) => setPickerDateValue(e.target.value)}
+                className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition-all cursor-pointer"
+              />
+            </div>
+
+            {/* Quick Presets */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Quick Presets</span>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const today = new Date();
+                    handleSelectSpecificDate(today);
+                  }}
+                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-left font-semibold text-slate-700 transition-all cursor-pointer"
+                >
+                  <div className="font-bold">Today</div>
+                  <div className="text-[10px] text-slate-400">Current active date</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const d = new Date();
+                    d.setDate(d.getDate() + 7);
+                    handleSelectSpecificDate(d);
+                  }}
+                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-left font-semibold text-slate-700 transition-all cursor-pointer"
+                >
+                  <div className="font-bold">+7 Days</div>
+                  <div className="text-[10px] text-slate-400">Next week view</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const d = new Date();
+                    d.setMonth(d.getMonth() + 1);
+                    d.setDate(1);
+                    handleSelectSpecificDate(d);
+                  }}
+                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-left font-semibold text-slate-700 transition-all cursor-pointer"
+                >
+                  <div className="font-bold">Next Month</div>
+                  <div className="text-[10px] text-slate-400">Advance bookings</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSelectSpecificDate(new Date('2026-09-18T00:00:00'));
+                  }}
+                  className="p-2.5 rounded-xl border border-amber-200 bg-amber-50/60 hover:bg-amber-100/80 hover:border-amber-300 text-left font-semibold text-amber-900 transition-all cursor-pointer"
+                >
+                  <div className="font-bold">18 Sep 2026</div>
+                  <div className="text-[10px] text-amber-700">Sample Reservations</div>
+                </button>
+              </div>
+            </div>
+
+            {/* Footer Buttons */}
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowDatePicker(false)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+              >
+                Cancel (Esc)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pickerDateValue) {
+                    handleSelectSpecificDate(new Date(`${pickerDateValue}T00:00:00`));
+                  }
+                }}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Jump to Date</span>
+              </button>
             </div>
           </div>
         </div>

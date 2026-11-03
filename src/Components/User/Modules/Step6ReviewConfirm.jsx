@@ -71,21 +71,19 @@ export const Step6ReviewConfirm = ({
 
   // Spatial Navigation Map Definition
   const SPATIAL_MAP = {
-    'top-back': { down: 'stay-edit', right: 'stay-edit', left: 'stay-edit', up: 'top-back' },
-
     // Column 1
-    'stay-edit': { right: 'room-edit', down: 'guest-edit', up: 'top-back', left: 'top-back' },
+    'stay-edit': { right: 'room-edit', down: 'guest-edit', up: 'stay-edit', left: 'stay-edit' },
     'guest-edit': { right: 'addons-edit', down: 'payment-edit', up: 'stay-edit', left: 'stay-edit' },
     'payment-edit': { right: 'special-edit', down: 'btn-previous', up: 'guest-edit', left: 'guest-edit' },
 
     // Column 2
-    'room-edit': { left: 'stay-edit', right: 'summary-edit', down: 'addons-edit', up: 'top-back' },
+    'room-edit': { left: 'stay-edit', right: 'summary-edit', down: 'addons-edit', up: 'room-edit' },
     'addons-edit': { left: 'guest-edit', right: 'payment-rec-edit', down: 'special-edit', up: 'room-edit' },
     'special-edit': { left: 'payment-edit', right: 'payment-rec-edit', down: 'terms-check', up: 'addons-edit' },
     'terms-check': { left: 'payment-edit', right: 'payment-rec-edit', down: 'btn-print', up: 'special-edit' },
 
     // Column 3
-    'summary-edit': { left: 'room-edit', right: 'summary-edit', down: 'payment-rec-edit', up: 'top-back' },
+    'summary-edit': { left: 'room-edit', right: 'summary-edit', down: 'payment-rec-edit', up: 'summary-edit' },
     'payment-rec-edit': { left: 'addons-edit', right: 'payment-rec-edit', down: 'btn-confirm', up: 'summary-edit' },
 
     // Bottom Action Bar
@@ -172,6 +170,11 @@ export const Step6ReviewConfirm = ({
 
       // Spatial Arrow Navigation
       if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+        if (e.key === 'ArrowRight' && focusedKey === 'btn-confirm') {
+          e.preventDefault();
+          handleExecuteConfirm();
+          return;
+        }
         e.preventDefault();
         const map = SPATIAL_MAP[focusedKey];
         if (!map) return;
@@ -199,7 +202,6 @@ export const Step6ReviewConfirm = ({
       if (e.key === 'Enter') {
         e.preventDefault();
         switch (focusedKey) {
-          case 'top-back':
           case 'btn-previous':
             onNavigateStep(5);
             break;
@@ -257,25 +259,17 @@ export const Step6ReviewConfirm = ({
 
   return (
     <div className="w-full space-y-5 antialiased pb-4">
-      {/* Top Bar with Step Subtitle & Top Right Back Navigation */}
-      <div className="flex items-center justify-between pb-1">
+      {/* Top Bar with Step Subtitle & Verification Progress Indicator */}
+      <div className="flex items-center justify-between pb-1 select-none">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Step 6 of 6</span>
           <span className="text-slate-300">•</span>
           <span className="text-xs font-semibold text-slate-700">Review & Confirm (Complete booking)</span>
         </div>
-        <button
-          ref={(el) => (elementRefs.current['top-back'] = el)}
-          type="button"
-          onClick={() => onNavigateStep(5)}
-          onFocus={() => setFocusedKey('top-back')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-xs transition-all cursor-pointer ${
-            focusedKey === 'top-back' ? FOCUS_TOKEN : ''
-          }`}
-        >
-          <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
-          <span>← Back [Esc]</span>
-        </button>
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg shadow-2xs">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+          <span>All 5 steps verified</span>
+        </div>
       </div>
 
       {/* =========================================================================
@@ -775,7 +769,7 @@ export const Step6ReviewConfirm = ({
           >
             <ArrowLeft className="w-4 h-4 text-slate-500" />
             <span>← Previous</span>
-            <ShortcutBadge variant="default" size="xs">F3 / Esc</ShortcutBadge>
+            <ShortcutBadge variant="default" size="xs">F3</ShortcutBadge>
           </button>
         </div>
 
@@ -823,7 +817,7 @@ export const Step6ReviewConfirm = ({
             <CheckCircle2 className="w-4 h-4" />
             <span>✓ Confirm Booking</span>
             <ShortcutBadge variant="outline" size="xs" className="bg-emerald-700 text-white border-emerald-500">
-              F6 / Enter
+              Enter / →
             </ShortcutBadge>
             <ArrowRight className="w-4 h-4 ml-0.5" />
           </button>

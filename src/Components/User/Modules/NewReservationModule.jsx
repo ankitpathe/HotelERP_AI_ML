@@ -501,9 +501,31 @@ export const NewReservationModule = () => {
   // STEP 1 & 2 STATE: Dates, Rooms, Rates
   // -------------------------------------------------------------------------
   const [checkInDate, setCheckInDate] = useState(() => {
+    if (location.state?.checkInDate) {
+      try {
+        const d = new Date(`${location.state.checkInDate}T00:00:00`);
+        if (!isNaN(d.getTime())) {
+          const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${days[d.getDay()]}`;
+        }
+      } catch (err) {}
+      return location.state.checkInDate;
+    }
     return initialCategory === 'WALK_IN' ? getTodayFormatted() : '18-09-2026 Thu';
   });
   const [checkOutDate, setCheckOutDate] = useState(() => {
+    if (location.state?.checkInDate) {
+      try {
+        const d = new Date(`${location.state.checkInDate}T00:00:00`);
+        if (!isNaN(d.getTime())) {
+          d.setDate(d.getDate() + 1);
+          const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${days[d.getDay()]}`;
+        }
+      } catch (err) {}
+    }
     return initialCategory === 'WALK_IN' ? getTomorrowFormatted(1) : '20-09-2026 Sat';
   });
   const [nights, setNights] = useState(initialCategory === 'WALK_IN' ? 1 : 2);
@@ -520,6 +542,10 @@ export const NewReservationModule = () => {
     'Accessible Room': false
   });
   const [selectedRooms, setSelectedRooms] = useState(() => {
+    if (location.state?.prefilledRoomNo) {
+      const match = INITIAL_ROOMS.find((r) => String(r.number) === String(location.state.prefilledRoomNo));
+      if (match) return [match];
+    }
     if (initialCategory === 'GROUP') {
       return INITIAL_ROOMS.slice(0, 3);
     }

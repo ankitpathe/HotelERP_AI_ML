@@ -1000,6 +1000,7 @@ export default function ReservationCalendarModule() {
 
   // Dropdowns & Modals State
   const [showMoreActions, setShowMoreActions] = useState(false);
+  const [showBookingTypeModal, setShowBookingTypeModal] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [showWalkInModal, setShowWalkInModal] = useState(false);
   const [showGroupModal, setShowGroupModal] = useState(false);
@@ -1065,6 +1066,7 @@ export default function ReservationCalendarModule() {
   }, []);
 
   const isAnyModalOpen =
+    showBookingTypeModal ||
     detailsModalOpen ||
     showWalkInModal ||
     showGroupModal ||
@@ -1325,8 +1327,8 @@ export default function ReservationCalendarModule() {
 
   // Top Action Handlers
   const handleNewBooking = useCallback(() => {
-    navigate('/new-reservation');
-  }, [navigate]);
+    setShowBookingTypeModal(true);
+  }, []);
 
   const handleCorporateBooking = useCallback(() => {
     navigate('/corporate-booking');
@@ -1682,6 +1684,33 @@ export default function ReservationCalendarModule() {
   // ============================================================================
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // 0. Active Modal Hotkeys: Booking Type Selector
+      if (showBookingTypeModal) {
+        if (e.key === '1' || e.key === 'F4') {
+          e.preventDefault();
+          setShowBookingTypeModal(false);
+          navigate('/new-reservation', { state: { bookingCategory: 'WALK_IN' } });
+          return;
+        }
+        if (e.key === '2' || (e.altKey && (e.key === 'c' || e.key === 'C'))) {
+          e.preventDefault();
+          setShowBookingTypeModal(false);
+          navigate('/new-reservation', { state: { bookingCategory: 'CORPORATE' } });
+          return;
+        }
+        if (e.key === '3' || e.key === 'F6') {
+          e.preventDefault();
+          setShowBookingTypeModal(false);
+          navigate('/new-reservation', { state: { bookingCategory: 'GROUP' } });
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowBookingTypeModal(false);
+          return;
+        }
+      }
+
       // 1. Global Function Keys
       if (e.key === 'F2') {
         e.preventDefault();
@@ -1733,14 +1762,30 @@ export default function ReservationCalendarModule() {
         setShowNightAuditModal(true);
         return;
       }
-      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+      // Tab View Shortcuts: Tape Chart (Alt+T), List View (Alt+L), Arrivals (Alt+Q / Alt+O)
+      if (e.altKey && (e.key === 't' || e.key === 'T')) {
         e.preventDefault();
-        setViewMode((prev) => (prev === 'ARRIVALS' ? 'TAPE' : 'ARRIVALS'));
+        setActiveView('TAPE_CHART');
+        return;
+      }
+      if (e.altKey && (e.key === 'l' || e.key === 'L')) {
+        e.preventDefault();
+        setActiveView('LIST_VIEW');
+        return;
+      }
+      if (e.altKey && (e.key === 'q' || e.key === 'Q' || e.key === 'o' || e.key === 'O')) {
+        e.preventDefault();
+        setActiveView('ARRIVALS');
         return;
       }
 
       // Close open modals / dropdowns on Escape
       if (e.key === 'Escape') {
+        if (showBookingTypeModal) {
+          setShowBookingTypeModal(false);
+          e.preventDefault();
+          return;
+        }
         if (detailsModalOpen) {
           setDetailsModalOpen(false);
           e.preventDefault();
@@ -1903,6 +1948,7 @@ export default function ReservationCalendarModule() {
     roomBookingIdx,
     visibleRooms,
     isAnyModalOpen,
+    showBookingTypeModal,
     detailsModalOpen,
     showWalkInModal,
     showGroupModal,
@@ -1957,7 +2003,7 @@ export default function ReservationCalendarModule() {
         {/* Top Row: Navigation Controls & Quick Stats */}
         <div className="flex items-center justify-between gap-4 pb-2.5 border-b border-slate-100 overflow-visible">
           {/* Left: Module Title & Tape Matrix Pill */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
               <CalendarRange className="w-4 h-4" />
             </div>
@@ -1971,10 +2017,9 @@ export default function ReservationCalendarModule() {
             </div>
           </div>
 
-          {/* Right: Operational Actions (Clean Executive Hero Action Strip) */}
-          <div className="flex items-center gap-2.5 select-none shrink-0 overflow-visible">
-            {/* Executive Search Button & Input beside New Booking */}
-            <div className="flex items-center h-9 bg-white hover:bg-slate-50/80 focus-within:bg-white border border-slate-200/90 hover:border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl shadow-2xs transition-all overflow-hidden w-64 lg:w-72 shrink-0">
+          {/* Center: Executive Search Bar (Expanded to Fill Empty Space) */}
+          <div className="flex-1 min-w-[280px] max-w-xl">
+            <div className="flex items-center h-9 bg-white hover:bg-slate-50/80 focus-within:bg-white border border-slate-200/90 hover:border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl shadow-2xs transition-all overflow-hidden w-full">
               <div className="pl-3 pr-2 text-blue-600 flex items-center justify-center pointer-events-none">
                 <Search className="w-4 h-4 shrink-0" />
               </div>
@@ -2025,8 +2070,10 @@ export default function ReservationCalendarModule() {
                 </kbd>
               </button>
             </div>
+          </div>
 
-            {/* Single Primary CTA */}
+          {/* Right: Operational Actions (Clean Single Primary CTA without More Actions Dropdown) */}
+          <div className="flex items-center gap-2.5 select-none shrink-0 overflow-visible">
             <button
               type="button"
               data-nav-id="top-action-new-booking"
@@ -2044,94 +2091,6 @@ export default function ReservationCalendarModule() {
               </kbd>
               {isItemFocused(LEVEL_0_ACTIONS, 'new-booking') && <FocusBadge />}
             </button>
-
-            {/* Consolidated More Actions Dropdown */}
-            <div ref={moreActionsRef} className="relative overflow-visible">
-              <button
-                type="button"
-                data-nav-id="top-action-more-actions"
-                tabIndex={0}
-                onClick={() => setShowMoreActions((prev) => !prev)}
-                className={`h-9 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap ${getFocusRing(
-                  LEVEL_0_ACTIONS,
-                  'more-actions'
-                )}`}
-              >
-                <span>More Actions</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
-                    showMoreActions ? 'rotate-180' : ''
-                  }`}
-                />
-                {isItemFocused(LEVEL_0_ACTIONS, 'more-actions') && <FocusBadge label="OPEN ▾" />}
-              </button>
-
-              {showMoreActions && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setShowMoreActions(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 animate-in fade-in duration-100">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        handleWalkIn();
-                      }}
-                      className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer font-medium"
-                    >
-                      <span className="flex items-center gap-2">
-                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" /> Walk-In Guest
-                      </span>
-                      <kbd className="text-[10px] text-slate-400 font-mono">F4</kbd>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        handleCorporateBooking();
-                      }}
-                      className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer font-medium"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Building2 className="w-3.5 h-3.5 text-blue-600" /> Corporate Booking
-                      </span>
-                      <kbd className="text-[10px] text-slate-400 font-mono">Alt+C</kbd>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        handleGroupBooking();
-                      }}
-                      className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer font-medium"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Users className="w-3.5 h-3.5 text-amber-600" /> Group Booking
-                      </span>
-                      <kbd className="text-[10px] text-slate-400 font-mono">F6</kbd>
-                    </button>
-
-                    <div className="my-1 border-t border-slate-100" />
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreActions(false);
-                        handleBlockMaintenance();
-                      }}
-                      className="w-full text-left px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer font-medium"
-                    >
-                      <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-                      <span>Block Room (Maintenance)</span>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
           </div>
         </div>
 
@@ -2151,6 +2110,9 @@ export default function ReservationCalendarModule() {
             >
               <Calendar className="w-3.5 h-3.5"/>
               <span>Tape Chart</span>
+              <kbd className="text-[9px] font-mono font-bold bg-slate-200/80 text-slate-600 px-1 py-0.2 rounded shadow-2xs">
+                Alt+T
+              </kbd>
             </button>
             <button
               type="button"
@@ -2163,6 +2125,9 @@ export default function ReservationCalendarModule() {
             >
               <List className="w-3.5 h-3.5"/>
               <span>List View</span>
+              <kbd className="text-[9px] font-mono font-bold bg-slate-200/80 text-slate-600 px-1 py-0.2 rounded shadow-2xs">
+                Alt+L
+              </kbd>
             </button>
             <button
               type="button"
@@ -2176,7 +2141,7 @@ export default function ReservationCalendarModule() {
               <UserCheck className="w-3.5 h-3.5"/>
               <span>Arrivals &amp; Bookings</span>
               <kbd className="text-[9px] font-mono font-bold bg-slate-200/80 text-slate-600 px-1 py-0.2 rounded shadow-2xs">
-                Alt+O
+                Alt+Q
               </kbd>
             </button>
           </div>
@@ -2909,6 +2874,146 @@ export default function ReservationCalendarModule() {
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 5B. INITIAL BOOKING TYPE SELECTOR MODAL (Triggered by F2 / New Booking)
+       * ========================================================================= */}
+      {showBookingTypeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div 
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Select Booking Type</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Choose reservation workflow for streamlined registration &amp; accurate billing
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBookingTypeModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 3 Booking Type Cards */}
+            <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Card 1: Walk-In Guest */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBookingTypeModal(false);
+                  navigate('/new-reservation', { state: { bookingCategory: 'WALK_IN' } });
+                }}
+                className="group relative text-left p-4 rounded-xl border-2 border-emerald-200 hover:border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50/70 transition-all cursor-pointer flex flex-col justify-between h-full hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:scale-105 transition-transform shadow-2xs">
+                      <UserCheck className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      1 / F4
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-emerald-800 transition-colors">
+                    Walk-In Guest
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Instant desk check-in, immediate room allocation &amp; fast-track verification.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-emerald-200/60 flex items-center justify-between text-xs font-bold text-emerald-700">
+                  <span>Start Walk-In</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </button>
+
+              {/* Card 2: Corporate Booking */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBookingTypeModal(false);
+                  navigate('/new-reservation', { state: { bookingCategory: 'CORPORATE' } });
+                }}
+                className="group relative text-left p-4 rounded-xl border-2 border-blue-200 hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50/70 transition-all cursor-pointer flex flex-col justify-between h-full hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center group-hover:scale-105 transition-transform shadow-2xs">
+                      <Building2 className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-300">
+                      2 / Alt+C
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-800 transition-colors">
+                    Corporate Booking
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Company billing, GSTIN invoice, negotiated rate contract &amp; BTC routing.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-blue-200/60 flex items-center justify-between text-xs font-bold text-blue-700">
+                  <span>Start Corporate</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </button>
+
+              {/* Card 3: Group Booking */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBookingTypeModal(false);
+                  navigate('/new-reservation', { state: { bookingCategory: 'GROUP' } });
+                }}
+                className="group relative text-left p-4 rounded-xl border-2 border-amber-200 hover:border-amber-500 bg-amber-50/30 hover:bg-amber-50/70 transition-all cursor-pointer flex flex-col justify-between h-full hover:shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center group-hover:scale-105 transition-transform shadow-2xs">
+                      <Users className="w-5 h-5" />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+                      3 / F6
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-amber-800 transition-colors">
+                    Group Booking
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Multiple rooms, tour/event delegation, master folio &amp; rooming list.
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-amber-200/60 flex items-center justify-between text-xs font-bold text-amber-700">
+                  <span>Start Group</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </button>
+            </div>
+
+            {/* Modal Footer Hotkeys Hint */}
+            <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span>Quick select using keys:</span>
+                <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold text-slate-700 shadow-2xs">1</kbd>
+                <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold text-slate-700 shadow-2xs">2</kbd>
+                <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold text-slate-700 shadow-2xs">3</kbd>
+              </span>
+              <span className="flex items-center gap-1">
+                <span>Press</span>
+                <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono font-bold text-slate-700 shadow-2xs">Esc</kbd>
+                <span>to close</span>
+              </span>
             </div>
           </div>
         </div>

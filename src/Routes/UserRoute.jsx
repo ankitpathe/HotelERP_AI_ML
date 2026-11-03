@@ -402,6 +402,7 @@ export const UserRoute = [
     <Route path="reservation-calendar" element={<Navigate to="/reservations" replace />} />
     <Route path="tape-chart" element={<Navigate to="/reservations" replace />} />
     <Route path="calendar" element={<Navigate to="/reservations" replace />} />
+    <Route path="bookings" element={<Navigate to="/reservations" replace />} />
 
     {/* TIER 2: New Reservation Entry */}
     <Route

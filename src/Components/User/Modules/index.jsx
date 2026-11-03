@@ -95,11 +95,14 @@ export { FrontDeskPage };
 
 // 3. Central Reservations Module
 export { default as ReservationsModule } from './ReservationsModule';
+export { default as BookingsModule } from './BookingsModule';
 
 export { default as RoomRackModule } from './RoomRackModule';
 export { default as RoomAvailabilityModule } from './RoomAvailabilityModule';
 export { default as ReservationCalendarModule } from './ReservationCalendarModule';
 export { default as NewReservationModule } from './NewReservationModule';
+export { default as NewReservationWizard } from './NewReservationWizard';
+export { default as ReservationWizardHero } from './ReservationWizardHero';
 export { default as CorporateBookingModule } from './CorporateBookingModule';
 
 // 6. Restaurant POS Module

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useHotel } from '../../../Context/HotelContext';
 import ShortcutBadge from '../../../Utils/ShortcutBadge';
 import {
@@ -53,13 +53,17 @@ import {
   User,
   Layers,
   Info,
-  Bookmark
+  Bookmark,
+  Camera,
+  UserCheck,
+  Briefcase
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import { handleFormKeyDown, scrollElementIntoSafeView, useFormEnterNavigation } from '../../../Utils/formNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import Step6ReviewConfirm from './Step6ReviewConfirm';
 import BookingConfirmedSuccessView from './BookingConfirmedSuccessView';
+import ReservationWizardHero from './ReservationWizardHero';
 
 
 
@@ -175,6 +179,86 @@ const RATE_PLANS = [
     desc: 'Front desk direct walk-in concession applied for instant check-in.'
   }
 ];
+
+const CORPORATE_COMPANIES = [
+  {
+    id: 'CORP-01',
+    name: 'Moliaan Techno Services Pvt. Ltd.',
+    gst: '23AAMCM1234K1Z6',
+    pan: 'AAMCM1234K',
+    address: '123, IT Park, Chhindwara, Madhya Pradesh - 480001',
+    contactPerson: 'Sonu Pal',
+    mobile: '+91 97558 99499',
+    email: 'accounts@moliaan.com',
+    status: 'Active',
+    creditLimit: 100000,
+    outstanding: 32500,
+    paymentTerms: '30 Days Net'
+  },
+  {
+    id: 'CORP-02',
+    name: 'Tata Consultancy Services Ltd.',
+    gst: '27AABCT2042K1Z9',
+    pan: 'AABCT2042K',
+    address: 'TCS Infopark, Hinjewadi Phase 3, Pune, MH - 411057',
+    contactPerson: 'Priya Nambiar',
+    mobile: '+91 98221 55600',
+    email: 'travel.desk@tcs.com',
+    status: 'Active',
+    creditLimit: 250000,
+    outstanding: 84000,
+    paymentTerms: '45 Days Net'
+  },
+  {
+    id: 'CORP-03',
+    name: 'Reliance Industries Limited',
+    gst: '24AAACR5055K1Z1',
+    pan: 'AAACR5055K',
+    address: 'Maker Chambers IV, Nariman Point, Mumbai, MH - 400021',
+    contactPerson: 'Aditya Singhania',
+    mobile: '+91 91672 33410',
+    email: 'hospitality.desk@ril.com',
+    status: 'Active',
+    creditLimit: 500000,
+    outstanding: 112000,
+    paymentTerms: '30 Days Net'
+  },
+  {
+    id: 'CORP-04',
+    name: 'Infosys Limited',
+    gst: '29AAACI4398K1ZT',
+    pan: 'AAACI4398K',
+    address: 'Electronics City, Hosur Road, Bengaluru, KA - 560100',
+    contactPerson: 'Kavita Rao',
+    mobile: '+91 98450 12345',
+    email: 'travel@infosys.com',
+    status: 'Active',
+    creditLimit: 400000,
+    outstanding: 65000,
+    paymentTerms: '30 Days Net'
+  }
+];
+
+const getGstinState = (gstin = '') => {
+  if (!gstin || gstin.length < 2) return null;
+  const code = gstin.substring(0, 2);
+  const stateMap = {
+    '01': 'Jammu & Kashmir',
+    '02': 'Himachal Pradesh',
+    '03': 'Punjab',
+    '07': 'Delhi',
+    '08': 'Rajasthan',
+    '09': 'Uttar Pradesh',
+    '19': 'West Bengal',
+    '23': 'Madhya Pradesh',
+    '24': 'Gujarat',
+    '27': 'Maharashtra',
+    '29': 'Karnataka',
+    '33': 'Tamil Nadu',
+    '36': 'Telangana'
+  };
+  return stateMap[code] ? `State Code: ${code} (${stateMap[code]})` : `State Code: ${code}`;
+};
 
 const QUICK_FILTER_KEYS = ['Deluxe', 'Executive', 'Suite', 'Family Room', 'Smoking', 'Accessible Room'];
 
@@ -384,24 +468,48 @@ const ADDONS_CATALOG = [
 
 export const NewReservationModule = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { addNewBooking, notify, updateRoomStatus, hotelInfo } = useHotel();
   const containerRef = useRef(null);
+
+  // Read initial category from location state or default to WALK_IN
+  const initialCategory = location.state?.bookingCategory || 'WALK_IN';
+  const [bookingCategory, setBookingCategory] = useState(initialCategory);
+
+  // Helper date generators for default walk-in dates
+  const getTodayFormatted = () => {
+    const d = new Date();
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${days[d.getDay()]}`;
+  };
+
+  const getTomorrowFormatted = (addDays = 1) => {
+    const d = new Date();
+    d.setDate(d.getDate() + addDays);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${days[d.getDay()]}`;
+  };
 
   // Wizard active step (1 to 6)
   const [currentStep, setCurrentStep] = useState(1);
   const [isBookingSuccess, setIsBookingSuccess] = useState(false);
   const [confirmedBookingData, setConfirmedBookingData] = useState(null);
 
-
   // -------------------------------------------------------------------------
   // STEP 1 & 2 STATE: Dates, Rooms, Rates
   // -------------------------------------------------------------------------
-  const [checkInDate, setCheckInDate] = useState('18-09-2026 Thu');
-  const [checkOutDate, setCheckOutDate] = useState('20-09-2026 Sat');
-  const [nights, setNights] = useState(2);
+  const [checkInDate, setCheckInDate] = useState(() => {
+    return initialCategory === 'WALK_IN' ? getTodayFormatted() : '18-09-2026 Thu';
+  });
+  const [checkOutDate, setCheckOutDate] = useState(() => {
+    return initialCategory === 'WALK_IN' ? getTomorrowFormatted(1) : '20-09-2026 Sat';
+  });
+  const [nights, setNights] = useState(initialCategory === 'WALK_IN' ? 1 : 2);
   const [adults, setAdults] = useState(2);
   const [childrenCount, setChildrenCount] = useState(0);
-  const [roomCount, setRoomCount] = useState(1);
+  const [roomCount, setRoomCount] = useState(initialCategory === 'GROUP' ? 3 : 1);
   const [specialRequest, setSpecialRequest] = useState('All Types');
   const [activePills, setActivePills] = useState({
     Deluxe: false,
@@ -411,10 +519,123 @@ export const NewReservationModule = () => {
     Smoking: false,
     'Accessible Room': false
   });
-  const [selectedRooms, setSelectedRooms] = useState([INITIAL_ROOMS[0]]);
-  const [selectedRatePlanId, setSelectedRatePlanId] = useState('bar');
+  const [selectedRooms, setSelectedRooms] = useState(() => {
+    if (initialCategory === 'GROUP') {
+      return INITIAL_ROOMS.slice(0, 3);
+    }
+    return [INITIAL_ROOMS[0]];
+  });
+  const [selectedRatePlanId, setSelectedRatePlanId] = useState(() => {
+    if (initialCategory === 'WALK_IN') return 'walkin';
+    if (initialCategory === 'CORPORATE') return 'corporate';
+    return 'bar';
+  });
   const [bedConfig, setBedConfig] = useState('King Size Bed (Default)');
   const [mealPlanChoice, setMealPlanChoice] = useState('European Plan (EP - Room Only)');
+
+  // -------------------------------------------------------------------------
+  // CORPORATE BOOKING STATE (Flow B)
+  // -------------------------------------------------------------------------
+  const [selectedCorporateCompany, setSelectedCorporateCompany] = useState(CORPORATE_COMPANIES[0]);
+  const [corporateData, setCorporateData] = useState({
+    companyName: CORPORATE_COMPANIES[0].name,
+    gstin: CORPORATE_COMPANIES[0].gst,
+    pan: CORPORATE_COMPANIES[0].pan,
+    address: CORPORATE_COMPANIES[0].address,
+    contactPerson: CORPORATE_COMPANIES[0].contactPerson,
+    officialEmail: CORPORATE_COMPANIES[0].email,
+    contactMobile: CORPORATE_COMPANIES[0].mobile,
+    employeeId: 'EMP-4482',
+    designation: 'Senior Consultant',
+    billingRouting: 'BTC' // 'BTC' (Bill to Company) | 'DESK' (Guest Pays at Desk)
+  });
+
+  // -------------------------------------------------------------------------
+  // GROUP BOOKING STATE (Flow C)
+  // -------------------------------------------------------------------------
+  const [groupData, setGroupData] = useState({
+    delegationName: 'Apex Technology Summit 2026',
+    leaderTitle: 'Mr.',
+    leaderFirstName: 'Priya',
+    leaderLastName: 'Sharma',
+    leaderMobile: '98112 99880',
+    leaderEmail: 'priya.sharma@apexsummit.org',
+    organizationName: 'Apex Tech Global',
+    idProofType: 'Aadhaar Card',
+    idProofNumber: '5541 8892 0019',
+    isMasterFolio: true
+  });
+  const [roomingList, setRoomingList] = useState({});
+
+  const handleSelectCategory = (cat) => {
+    setBookingCategory(cat);
+    setBookingType(cat);
+    if (cat === 'WALK_IN') {
+      setSelectedRatePlanId('walkin');
+      setCheckInDate(getTodayFormatted());
+      setCheckOutDate(getTomorrowFormatted(1));
+      setNights(1);
+      notify?.('Switched to Walk-In Guest mode (Desk Special Rate)', 'info');
+    } else if (cat === 'CORPORATE') {
+      setSelectedRatePlanId('corporate');
+      notify?.('Switched to Corporate Booking mode (GSTIN & Negotiated Rate)', 'info');
+    } else if (cat === 'GROUP') {
+      setSelectedRatePlanId('bar');
+      if (selectedRooms.length < 2) {
+        setSelectedRooms(INITIAL_ROOMS.slice(0, 3));
+        setRoomCount(3);
+      }
+      notify?.('Switched to Group Booking mode (Multi-Room & Master Folio)', 'info');
+    }
+  };
+
+  const getRoomGuest = useCallback((roomNumber) => {
+    return (
+      roomingList[roomNumber] || {
+        guestName: '',
+        mobile: '',
+        idProofType: 'Aadhaar Card',
+        idProofNumber: ''
+      }
+    );
+  }, [roomingList]);
+
+  const updateRoomGuest = useCallback((roomNumber, field, value) => {
+    setRoomingList((prev) => ({
+      ...prev,
+      [roomNumber]: {
+        ...(prev[roomNumber] || {
+          guestName: '',
+          mobile: '',
+          idProofType: 'Aadhaar Card',
+          idProofNumber: ''
+        }),
+        [field]: value
+      }
+    }));
+  }, []);
+
+  const handleDuplicateLeader = useCallback(() => {
+    const updated = {};
+    selectedRooms.forEach((r, idx) => {
+      updated[r.number] = {
+        guestName:
+          idx === 0
+            ? `${groupData.leaderFirstName} ${groupData.leaderLastName}`.trim()
+            : `${groupData.leaderLastName} Group Guest ${idx + 1}`,
+        mobile: groupData.leaderMobile,
+        idProofType: groupData.idProofType,
+        idProofNumber: groupData.idProofNumber
+      };
+    });
+    setRoomingList(updated);
+    notify?.(`Duplicated Group Leader details across ${selectedRooms.length} room(s)`, 'success');
+  }, [selectedRooms, groupData, notify]);
+
+  const handleClearRoomingList = useCallback(() => {
+    setRoomingList({});
+    notify?.('Cleared rooming list entries', 'info');
+  }, [notify]);
 
   // Filtered rooms list for Step 1
   const filteredRooms = useMemo(() => {
@@ -436,7 +657,7 @@ export const NewReservationModule = () => {
   // -------------------------------------------------------------------------
   // STEP 3 STATE: Primary Guest & Additional Guests
   // -------------------------------------------------------------------------
-  const [bookingType, setBookingType] = useState('individual'); // 'individual' | 'corporate'
+  const [bookingType, setBookingType] = useState(initialCategory);
   const [primaryGuest, setPrimaryGuest] = useState({
     title: 'Mr.',
     firstName: 'Ramesh',
@@ -761,13 +982,37 @@ export const NewReservationModule = () => {
   // -------------------------------------------------------------------------
   const handleConfirmReservation = useCallback(() => {
     const assignedRoomNumber = selectedRooms[0]?.number || '101';
+    const computedGuestName =
+      bookingCategory === 'GROUP'
+        ? `${groupData.leaderTitle} ${groupData.leaderFirstName} ${groupData.leaderLastName} (${groupData.delegationName})`
+        : `${primaryGuest.title} ${primaryGuest.firstName} ${primaryGuest.lastName}`;
+    const computedPhone =
+      bookingCategory === 'GROUP'
+        ? groupData.leaderMobile
+        : `${primaryGuest.mobileCode} ${primaryGuest.mobile}`;
+    const computedEmail =
+      bookingCategory === 'GROUP' ? groupData.leaderEmail : primaryGuest.email;
+    const computedAddress =
+      bookingCategory === 'CORPORATE'
+        ? corporateData.address
+        : primaryGuest.address || 'Indore, Madhya Pradesh';
+    const computedSource =
+      bookingCategory === 'CORPORATE'
+        ? `Corporate: ${corporateData.companyName} (GST: ${corporateData.gstin})`
+        : bookingCategory === 'GROUP'
+        ? `Group: ${groupData.delegationName}`
+        : 'Front Desk Walk-in';
+
     const bookingPayload = {
       bookingNumber: 'BKG-20260918-0042',
       bookingTimestamp: '18 Sep 2026 04:28 PM',
-      guestName: `${primaryGuest.title} ${primaryGuest.firstName} ${primaryGuest.lastName}`,
-      phone: `${primaryGuest.mobileCode} ${primaryGuest.mobile}`,
-      email: primaryGuest.email,
-      address: primaryGuest.address || 'Indore, Madhya Pradesh',
+      bookingCategory,
+      corporateData: bookingCategory === 'CORPORATE' ? corporateData : null,
+      groupData: bookingCategory === 'GROUP' ? { ...groupData, roomingList } : null,
+      guestName: computedGuestName,
+      phone: computedPhone,
+      email: computedEmail,
+      address: computedAddress,
       idProof: `${primaryGuest.idProofType || 'Aadhar Card'} (${primaryGuest.idProofNumber ? primaryGuest.idProofNumber.slice(-4) : 'XXXX-1234'})`,
       additionalGuestsCount: `${additionalGuests.length || 1} Guest`,
       roomType: selectedRooms[0]?.type || 'Deluxe',
@@ -779,7 +1024,10 @@ export const NewReservationModule = () => {
       children: childrenCount,
       ratePlan: currentRatePlan.name,
       amountPaid: '5,000',
-      paymentMethod: paymentTab.toUpperCase(),
+      paymentMethod:
+        bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
+          ? 'Bill to Company (BTC)'
+          : paymentTab.toUpperCase(),
       transactionId: 'UPI1234567890',
       paymentDate: '18 Sep 2026 04:20 PM',
       remarks: 'Advance for booking',
@@ -789,18 +1037,24 @@ export const NewReservationModule = () => {
       taxes: '2,000',
       totalBookingAmount: '12,620',
       balance: '7,620',
-      source: bookingType === 'corporate' ? `Corporate: ${primaryGuest.company}` : 'Front Desk Walk-in',
+      source: computedSource,
       amount: grandTotal,
-      advancePaid: totalSettlementNow,
-      balanceDue: balanceDueAtCheckout,
+      advancePaid:
+        bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
+          ? 0
+          : totalSettlementNow,
+      balanceDue:
+        bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
+          ? grandTotal
+          : balanceDueAtCheckout,
       status: 'Confirmed'
     };
 
     addNewBooking(bookingPayload);
     if (updateRoomStatus) {
       updateRoomStatus(assignedRoomNumber, 'Reserved', {
-        guest: `${primaryGuest.title} ${primaryGuest.firstName} ${primaryGuest.lastName}`,
-        phone: `${primaryGuest.mobileCode} ${primaryGuest.mobile}`,
+        guest: computedGuestName,
+        phone: computedPhone,
         checkIn: checkInDate,
         checkOut: checkOutDate,
         amount: grandTotal
@@ -811,6 +1065,10 @@ export const NewReservationModule = () => {
     setIsBookingSuccess(true);
     notify?.('Booking Confirmed! Reservation BKG-20260918-0042 created and room blocked.', 'success');
   }, [
+    bookingCategory,
+    corporateData,
+    groupData,
+    roomingList,
     primaryGuest,
     additionalGuests,
     selectedRooms,
@@ -908,7 +1166,7 @@ export const NewReservationModule = () => {
         if (currentStep > 1) {
           setCurrentStep((prev) => prev - 1);
         } else {
-          navigate('/reservations');
+          navigate('/bookings');
         }
         return;
       }
@@ -1100,58 +1358,16 @@ export const NewReservationModule = () => {
   return (
     <div ref={containerRef} className="space-y-5 pb-12">
       {/* =====================================================================
-       * 1. TOP HEADER & BREADCRUMBS
+       * 1. TOP HEADER HERO (Clean, Perfectly Aligned Single-Row Header)
        * ===================================================================== */}
-      <div className="flex items-center justify-between px-6 py-3 bg-white border-b border-slate-200/90 select-none">
-        {/* Left: Single Primary Navigation Link + Wizard Title */}
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('/reservations')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs active:scale-95"
-            title="Return to Reservation Calendar (Esc)"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
-            <span>Back to Calendar</span>
-            <kbd className="bg-white border border-slate-200 text-[10px] font-bold text-slate-500 px-1.5 py-0.2 rounded shadow-2xs">
-              Esc
-            </kbd>
-          </button>
-
-          <div className="h-5 w-[1px] bg-slate-200" />
-
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold text-slate-900 tracking-tight">
-                {isBookingSuccess ? 'Reservation Success' : 'New Reservation Wizard'}
-              </h1>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase ${
-                isBookingSuccess
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
-                  : 'bg-blue-50 text-blue-700 border border-blue-200/70'
-              }`}>
-                {isBookingSuccess ? 'Booking Confirmed • Room 101 Blocked' : `Step ${currentStep} of 6: ${getStepTitle(currentStep)}`}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 font-medium">
-              {isBookingSuccess
-                ? 'Reservation has been successfully created and room has been blocked'
-                : 'Live room inventory allocation, dynamic rate plans, and automated guest folio'}
-            </p>
-          </div>
-        </div>
-
-        {/* Right: Keyboard Command Navigation Pill (NO duplicate back button) */}
-        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-[11px] font-medium text-slate-500 shadow-2xs">
-          <span><strong className="font-semibold text-slate-700">Tab</strong> Zones</span>
-          <span className="text-slate-300">•</span>
-          <span><strong className="font-semibold text-slate-700">↑↓</strong> Navigate</span>
-          <span className="text-slate-300">•</span>
-          <span className="text-blue-600 font-semibold flex items-center gap-1">
-            <strong>Enter ↵</strong> Continue
-          </span>
-        </div>
-      </div>
+      <ReservationWizardHero
+        bookingCategory={bookingCategory}
+        onSelectCategory={handleSelectCategory}
+        currentStep={currentStep}
+        getStepTitle={getStepTitle}
+        isBookingSuccess={isBookingSuccess}
+        onBack={() => navigate('/bookings')}
+      />
 
       {/* =====================================================================
        * STEPPER WIZARD BREADCRUMB (6 STEPS)
@@ -1249,14 +1465,42 @@ export const NewReservationModule = () => {
           checkInDate={checkInDate}
           checkOutDate={checkOutDate}
           nights={nights}
-          primaryGuest={primaryGuest}
+          primaryGuest={
+            bookingCategory === 'GROUP'
+              ? {
+                  ...primaryGuest,
+                  title: groupData.leaderTitle,
+                  firstName: groupData.leaderFirstName,
+                  lastName: groupData.leaderLastName,
+                  mobile: groupData.leaderMobile,
+                  email: groupData.leaderEmail,
+                  company: groupData.delegationName,
+                  idProofType: groupData.idProofType,
+                  idProofNumber: groupData.idProofNumber
+                }
+              : bookingCategory === 'CORPORATE'
+              ? {
+                  ...primaryGuest,
+                  company: corporateData.companyName,
+                  address: corporateData.address
+                }
+              : primaryGuest
+          }
           additionalGuests={additionalGuests}
           selectedRooms={selectedRooms}
           currentRatePlan={currentRatePlan}
           selectedAddonsCart={selectedAddonsCart}
           grandTotal={grandTotal}
-          totalSettlementNow={totalSettlementNow}
-          paymentTab={paymentTab}
+          totalSettlementNow={
+            bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
+              ? 0
+              : totalSettlementNow
+          }
+          paymentTab={
+            bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
+              ? 'btc'
+              : paymentTab
+          }
           upiUtr="UPI1234567890"
           specialPreferences={specialPreferences}
           onNavigateStep={(stepNum) => {
@@ -1281,11 +1525,89 @@ export const NewReservationModule = () => {
               <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-blue-600" />
-                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Stay Details & Criteria</h2>
+                    {bookingCategory === 'GROUP' ? (
+                      <>
+                        <Users className="w-4 h-4 text-amber-600" />
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                          Group Delegation &amp; Multi-Room Allocation
+                        </h2>
+                      </>
+                    ) : bookingCategory === 'CORPORATE' ? (
+                      <>
+                        <Building2 className="w-4 h-4 text-blue-600" />
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                          Corporate Stay Criteria &amp; Room Selection
+                        </h2>
+                      </>
+                    ) : (
+                      <>
+                        <UserCheck className="w-4 h-4 text-emerald-600" />
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                          Walk-In Stay Details &amp; Criteria
+                        </h2>
+                      </>
+                    )}
                   </div>
                   <span className="text-[11px] text-slate-500 font-mono">Real-Time Central Inventory</span>
                 </div>
+
+                {/* Group Delegation Banner & Batch Multi-Room Selectors */}
+                {bookingCategory === 'GROUP' && (
+                  <div className="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex-1">
+                        <label className="block text-[11px] font-bold text-amber-900 uppercase mb-1">
+                          Delegation / Group Name *
+                        </label>
+                        <input
+                          type="text"
+                          value={groupData.delegationName}
+                          onChange={(e) => setGroupData((prev) => ({ ...prev, delegationName: e.target.value }))}
+                          placeholder="e.g. Apex Tech Summit 2026 / Sharma Wedding Delegation"
+                          className="w-full p-2.5 bg-white rounded-xl border border-amber-300 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 self-start sm:self-end pt-1">
+                        <span className="text-[11px] font-bold text-amber-900">Batch Rooms:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const roomsToSelect = filteredRooms.slice(0, 3);
+                            setSelectedRooms(roomsToSelect);
+                            setRoomCount(roomsToSelect.length);
+                            notify?.(`Selected 3 rooms across available inventory`, 'info');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold shadow-2xs cursor-pointer transition-all"
+                        >
+                          Select 3 Rooms
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const roomsToSelect = filteredRooms.slice(0, 5);
+                            setSelectedRooms(roomsToSelect);
+                            setRoomCount(roomsToSelect.length);
+                            notify?.(`Selected 5 rooms across available inventory`, 'info');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold shadow-2xs cursor-pointer transition-all"
+                        >
+                          Select 5 Rooms
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedRooms(filteredRooms);
+                            setRoomCount(filteredRooms.length);
+                            notify?.(`Selected all ${filteredRooms.length} available rooms`, 'info');
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-2xs cursor-pointer transition-all"
+                        >
+                          Select All ({filteredRooms.length})
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3 items-end">
                   <div className="col-span-2">
@@ -1529,268 +1851,985 @@ export const NewReservationModule = () => {
            * ----------------------------------------------------------------- */}
           {currentStep === 3 && (
             <div data-form-container="true" onKeyDown={handleFormKeyDown} className="space-y-5">
-              {/* Primary Guest Details Card */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                      <Users className="w-4 h-4 text-blue-600" />
-                      Primary Guest Details <span className="text-rose-500">*</span>
-                    </h2>
-                    <p className="text-xs text-slate-500">Government identity verification and guest CRM information</p>
+              {/* =============================================================
+               * FLOW A: WALK-IN GUEST MODE (Desk Special Express Check-in)
+               * ============================================================= */}
+              {bookingCategory === 'WALK_IN' && (
+                <>
+                  {/* Walk-In Primary Guest Card */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-2xs">
+                          <UserCheck className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                            Walk-In Guest Quick Registration
+                            <span className="text-emerald-700 font-mono text-[10px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
+                              EXPRESS DESK CHECK-IN
+                            </span>
+                          </h2>
+                          <p className="text-xs text-slate-500">Fast-track front desk guest check-in &amp; instant ID verification</p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowSearchGuestModal(true)}
+                        className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        <span>Search CRM Profile</span>
+                        <kbd className="text-[10px] bg-white text-blue-800 px-1.5 py-0.2 rounded border border-blue-200 font-mono font-bold">F5</kbd>
+                      </button>
+                    </div>
+
+                    {/* Mobile Number with CRM Auto-Lookup */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block font-bold text-slate-700 text-[11px] uppercase">
+                            Mobile Number *
+                          </label>
+                          <span 
+                            className="text-[10px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer flex items-center gap-1"
+                            onClick={() => setShowSearchGuestModal(true)}
+                          >
+                            <Sparkles className="w-3 h-3 text-amber-500" />
+                            Auto CRM Lookup [F5]
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <MoliaanSelect
+                            value={primaryGuest.mobileCode}
+                            onChange={(val) => setPrimaryGuest({ ...primaryGuest, mobileCode: val })}
+                            options={['+91', '+1', '+44', '+971']}
+                            size="md"
+                            className="w-24 shrink-0"
+                          />
+                          <input
+                            type="tel"
+                            required
+                            placeholder="98231 44510"
+                            value={primaryGuest.mobile}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPrimaryGuest((prev) => ({ ...prev, mobile: val }));
+                              const match = MOCK_GUEST_DATABASE.find((g) => g.mobile.includes(val.trim()));
+                              if (match && val.trim().length >= 6) {
+                                setPrimaryGuest((prev) => ({
+                                  ...prev,
+                                  title: match.title,
+                                  firstName: match.firstName,
+                                  lastName: match.lastName,
+                                  email: match.email,
+                                  idProofType: match.idType,
+                                  idProofNumber: match.idNumber,
+                                  address: match.address,
+                                  nationality: match.nationality
+                                }));
+                                notify?.(`CRM Profile loaded for ${match.firstName} ${match.lastName}`, 'success');
+                              }
+                            }}
+                            className="flex-1 p-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Email ID</label>
+                        <input
+                          type="email"
+                          placeholder="guest@example.com"
+                          value={primaryGuest.email}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, email: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 font-medium text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Name: Title, First Name, Last Name */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                      <div className="sm:col-span-2">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
+                        <MoliaanSelect
+                          value={primaryGuest.title}
+                          onChange={(val) => setPrimaryGuest({ ...primaryGuest, title: val })}
+                          options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
+                          size="md"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">First Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Ramesh"
+                          value={primaryGuest.firstName}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, firstName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Last Name *</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Verma"
+                          value={primaryGuest.lastName}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, lastName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* ID Proof Type, Number, Camera/Upload Scan */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs items-end">
+                      <div className="md:col-span-4">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Govt ID Proof Type *</label>
+                        <MoliaanSelect
+                          value={primaryGuest.idProofType}
+                          onChange={(val) => setPrimaryGuest({ ...primaryGuest, idProofType: val })}
+                          options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
+                          size="md"
+                        />
+                      </div>
+
+                      <div className="md:col-span-4">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">ID Proof Number *</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 4821 9920 1142"
+                          value={primaryGuest.idProofNumber}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, idProofNumber: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="md:col-span-4">
+                        <button
+                          type="button"
+                          onClick={() => notify('Document camera scanner & uploader activated (Max 2MB)', 'info')}
+                          className="w-full p-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+                        >
+                          <Camera className="w-4 h-4 text-emerald-700" />
+                          <span>Photo / ID Camera Scan</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Address Textarea */}
+                    <div className="text-xs">
+                      <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Residential Address</label>
+                      <textarea
+                        rows={2}
+                        value={primaryGuest.address}
+                        onChange={(e) => setPrimaryGuest({ ...primaryGuest, address: e.target.value })}
+                        placeholder="Street address, City, State & PIN code..."
+                        className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 font-medium text-xs resize-none outline-none focus:border-blue-500"
+                      />
+                    </div>
+
+                    {/* Nationality, DOB, Gender */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Nationality</label>
+                        <MoliaanSelect
+                          value={primaryGuest.nationality}
+                          onChange={(val) => setPrimaryGuest({ ...primaryGuest, nationality: val })}
+                          options={['Indian', 'American', 'British', 'Other']}
+                          size="md"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Date of Birth</label>
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 bg-white">
+                          <Calendar className="w-4 h-4 text-slate-400" />
+                          <input
+                            type="date"
+                            value={primaryGuest.dob}
+                            onChange={(e) => setPrimaryGuest({ ...primaryGuest, dob: e.target.value })}
+                            className="w-full text-xs font-semibold text-slate-800 bg-transparent outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Gender</label>
+                        <MoliaanSelect
+                          value={primaryGuest.gender}
+                          onChange={(val) => setPrimaryGuest({ ...primaryGuest, gender: val })}
+                          options={['Male', 'Female', 'Other']}
+                          size="md"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Toggle: Individual Guest vs Corporate Booking */}
-                  <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-                    <button
-                      type="button"
-                      onClick={() => setBookingType('individual')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                        bookingType === 'individual' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Individual Guest
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBookingType('corporate')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                        bookingType === 'corporate' ? 'bg-blue-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Corporate Booking
-                    </button>
-                  </div>
-                </div>
+                  {/* Additional Guests (Optional) */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                          <Users className="w-4 h-4 text-blue-600" />
+                          Additional Guests (Optional)
+                        </h3>
+                        <p className="text-xs text-slate-500">Record co-occupants and companions for this room booking</p>
+                      </div>
 
-                {/* Form Fields: Row 1 (Title, First Name, Last Name) */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
-                  <div className="sm:col-span-2">
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
-                    <MoliaanSelect
-                      value={primaryGuest.title}
-                      onChange={(val) => setPrimaryGuest({ ...primaryGuest, title: val })}
-                      options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
-                      size="md"
-                    />
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddGuestModal(true)}
+                        className="border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>+ Add Guest</span>
+                        <ShortcutBadge variant="primary" size="xs">F3</ShortcutBadge>
+                      </button>
+                    </div>
 
-                  <div className="sm:col-span-5">
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">First Name *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Ramesh"
-                      value={primaryGuest.firstName}
-                      onChange={(e) => setPrimaryGuest({ ...primaryGuest, firstName: e.target.value })}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900"
-                    />
+                    {additionalGuests.length === 0 ? (
+                      <div className="p-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+                        No additional guests registered yet. Press <strong className="text-slate-700 font-bold">F3</strong> or click <strong className="text-blue-600">+ Add Guest</strong>.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto rounded-xl border border-slate-200">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
+                            <tr>
+                              <th className="py-2.5 px-3 text-center w-10">#</th>
+                              <th className="py-2.5 px-3">Title</th>
+                              <th className="py-2.5 px-3">First Name</th>
+                              <th className="py-2.5 px-3">Last Name</th>
+                              <th className="py-2.5 px-3">Mobile Number</th>
+                              <th className="py-2.5 px-3">ID Proof</th>
+                              <th className="py-2.5 px-3">ID Number</th>
+                              <th className="py-2.5 px-3 text-center w-12">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {additionalGuests.map((g, idx) => (
+                              <tr key={g.id} className="hover:bg-slate-50/70">
+                                <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
+                                <td className="py-2.5 px-3 font-semibold text-slate-700">{g.title}</td>
+                                <td className="py-2.5 px-3 font-bold text-slate-900">{g.firstName}</td>
+                                <td className="py-2.5 px-3 font-bold text-slate-900">{g.lastName}</td>
+                                <td className="py-2.5 px-3 font-mono text-slate-700">{g.mobile}</td>
+                                <td className="py-2.5 px-3 text-slate-600">{g.idProof}</td>
+                                <td className="py-2.5 px-3 font-mono text-slate-800">{g.idNumber}</td>
+                                <td className="py-2.5 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => setAdditionalGuests((prev) => prev.filter((item) => item.id !== g.id))}
+                                    className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    title="Remove Guest"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
+                </>
+              )}
 
-                  <div className="sm:col-span-5">
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Last Name *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Verma"
-                      value={primaryGuest.lastName}
-                      onChange={(e) => setPrimaryGuest({ ...primaryGuest, lastName: e.target.value })}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900"
-                    />
-                  </div>
-                </div>
+              {/* =============================================================
+               * FLOW B: CORPORATE BOOKING MODE (GSTIN & Company Ledger)
+               * ============================================================= */}
+              {bookingCategory === 'CORPORATE' && (
+                <>
+                  {/* Card 1: Mandatory Company & GST Details */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs">
+                          <Building2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                            Company &amp; GSTIN Profile
+                            <span className="text-blue-700 font-mono text-[10px] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full font-bold">
+                              MANDATORY FOR CORPORATE BILLING
+                            </span>
+                          </h2>
+                          <p className="text-xs text-slate-500">B2B Tax invoice details, verified company GSTIN &amp; corporate ledger</p>
+                        </div>
+                      </div>
 
-                {/* Row 2: Mobile Number & Email ID */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Mobile Number *</label>
-                    <div className="flex items-center gap-2">
+                      {/* Verified Contract Pill */}
+                      <div className="px-3 py-1 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span>Corporate Tariff Contract Verified (10% Off)</span>
+                      </div>
+                    </div>
+
+                    {/* Company Preset Selector */}
+                    <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 space-y-2">
+                      <label className="block font-bold text-blue-900 text-[11px] uppercase">
+                        Select Registered Corporate Client Account
+                      </label>
                       <MoliaanSelect
-                        value={primaryGuest.mobileCode}
-                        onChange={(val) => setPrimaryGuest({ ...primaryGuest, mobileCode: val })}
-                        options={['+91', '+1', '+44', '+971']}
+                        value={corporateData.companyName}
+                        onChange={(val) => {
+                          const found = CORPORATE_COMPANIES.find((c) => c.name === val);
+                          if (found) {
+                            setSelectedCorporateCompany(found);
+                            setCorporateData((prev) => ({
+                              ...prev,
+                              companyName: found.name,
+                              gstin: found.gst,
+                              pan: found.pan,
+                              address: found.address,
+                              contactPerson: found.contactPerson,
+                              officialEmail: found.email,
+                              contactMobile: found.mobile
+                            }));
+                            notify?.(`Loaded corporate profile for ${found.name}`, 'info');
+                          } else {
+                            setCorporateData((prev) => ({ ...prev, companyName: val }));
+                          }
+                        }}
+                        options={[
+                          ...CORPORATE_COMPANIES.map((c) => c.name),
+                          'Custom Corporate Client'
+                        ]}
                         size="md"
-                        className="w-24 shrink-0"
                       />
-                      <input
-                        type="tel"
+                    </div>
+
+                    {/* Company Name & GSTIN Number */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+                      <div className="md:col-span-6">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Registered Company Legal Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={corporateData.companyName}
+                          onChange={(e) => setCorporateData({ ...corporateData, companyName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="md:col-span-6">
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="font-bold text-slate-700 text-[11px] uppercase">
+                            Company GSTIN Number *
+                          </label>
+                          {getGstinState(corporateData.gstin) && (
+                            <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded">
+                              {getGstinState(corporateData.gstin)}
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          maxLength={15}
+                          required
+                          placeholder="e.g. 27AABCT2042K1Z9"
+                          value={corporateData.gstin}
+                          onChange={(e) => setCorporateData({ ...corporateData, gstin: e.target.value.toUpperCase() })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs uppercase outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Billing Address */}
+                    <div className="text-xs">
+                      <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                        Corporate Billing Registered Address *
+                      </label>
+                      <textarea
+                        rows={2}
                         required
-                        placeholder="98231 44510"
-                        value={primaryGuest.mobile}
-                        onChange={(e) => setPrimaryGuest({ ...primaryGuest, mobile: e.target.value })}
-                        className="flex-1 p-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 outline-none"
+                        value={corporateData.address}
+                        onChange={(e) => setCorporateData({ ...corporateData, address: e.target.value })}
+                        className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 font-medium text-xs resize-none outline-none focus:border-blue-500"
                       />
+                    </div>
+
+                    {/* Contact Person Name, Official Email, Phone */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Accounts Contact Person
+                        </label>
+                        <input
+                          type="text"
+                          value={corporateData.contactPerson}
+                          onChange={(e) => setCorporateData({ ...corporateData, contactPerson: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Official Billing Email *
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={corporateData.officialEmail}
+                          onChange={(e) => setCorporateData({ ...corporateData, officialEmail: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-medium text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Contact Phone / Mobile
+                        </label>
+                        <input
+                          type="tel"
+                          value={corporateData.contactMobile}
+                          onChange={(e) => setCorporateData({ ...corporateData, contactMobile: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Credit Limit & Terms Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs bg-slate-50/70 p-3 rounded-xl border border-slate-200">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="w-4 h-4 text-blue-600" />
+                        <span className="font-bold text-slate-800">Approved Credit Terms:</span>
+                        <span className="font-mono font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded">
+                          {selectedCorporateCompany.paymentTerms || '30 Days Net'}
+                        </span>
+                      </div>
+                      <div className="text-slate-600">
+                        Sanctioned Credit Limit: <strong className="text-slate-900 font-mono font-bold">₹{(selectedCorporateCompany.creditLimit || 250000).toLocaleString('en-IN')}</strong>
+                      </div>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Email ID</label>
-                    <input
-                      type="email"
-                      placeholder="guest@example.com"
-                      value={primaryGuest.email}
-                      onChange={(e) => setPrimaryGuest({ ...primaryGuest, email: e.target.value })}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 font-medium"
-                    />
-                  </div>
-                </div>
+                  {/* Card 2: Primary Guest (Employee Details) */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="pb-3 border-b border-slate-100">
+                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-blue-600" />
+                        Primary Guest (Employee Details)
+                      </h3>
+                      <p className="text-xs text-slate-500">Corporate traveler employee identification &amp; stay credentials</p>
+                    </div>
 
-                {/* Row 3: ID Proof Type, Number, and Scan/Upload */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs items-end">
-                  <div className="md:col-span-4">
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">ID Proof Type</label>
-                    <MoliaanSelect
-                      value={primaryGuest.idProofType}
-                      onChange={(val) => setPrimaryGuest({ ...primaryGuest, idProofType: val })}
-                      options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
-                      size="md"
-                    />
-                  </div>
+                    {/* Employee Name, Employee ID, Designation */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                      <div className="sm:col-span-2">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
+                        <MoliaanSelect
+                          value={primaryGuest.title}
+                          onChange={(val) => setPrimaryGuest({ ...primaryGuest, title: val })}
+                          options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
+                          size="md"
+                        />
+                      </div>
 
-                  <div className="md:col-span-4">
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">ID Proof Number</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 4821 9920 1142"
-                      value={primaryGuest.idProofNumber}
-                      onChange={(e) => setPrimaryGuest({ ...primaryGuest, idProofNumber: e.target.value })}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900"
-                    />
-                  </div>
+                      <div className="sm:col-span-5">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Employee First Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={primaryGuest.firstName}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, firstName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
 
-                  <div className="md:col-span-4">
-                    <button
-                      type="button"
-                      onClick={() => notify('Document scanner / file uploader opened (Max 2MB)', 'info')}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold flex items-center justify-center gap-2 shadow-2xs transition-all"
-                    >
-                      <Upload className="w-4 h-4 text-blue-600" />
-                      <span>Scan / Upload (Max 2 MB)</span>
-                    </button>
-                  </div>
-                </div>
+                      <div className="sm:col-span-5">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Employee Last Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={primaryGuest.lastName}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, lastName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
 
-                {/* Row 4: Address Textarea */}
-                <div className="text-xs">
-                  <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Address</label>
-                  <textarea
-                    rows={2}
-                    value={primaryGuest.address}
-                    onChange={(e) => setPrimaryGuest({ ...primaryGuest, address: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 font-medium resize-none"
-                  />
-                </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Employee ID / Staff Code *
+                        </label>
+                        <input
+                          type="text"
+                          value={corporateData.employeeId}
+                          onChange={(e) => setCorporateData({ ...corporateData, employeeId: e.target.value })}
+                          placeholder="e.g. EMP-9082"
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
 
-                {/* Row 5: Nationality, DOB, Gender */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Nationality</label>
-                    <MoliaanSelect
-                      value={primaryGuest.nationality}
-                      onChange={(val) => setPrimaryGuest({ ...primaryGuest, nationality: val })}
-                      options={['Indian', 'American', 'British', 'Other']}
-                      size="md"
-                    />
-                  </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Designation / Role
+                        </label>
+                        <input
+                          type="text"
+                          value={corporateData.designation}
+                          onChange={(e) => setCorporateData({ ...corporateData, designation: e.target.value })}
+                          placeholder="e.g. Senior Project Manager"
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Date of Birth</label>
-                    <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 bg-white">
-                      <Calendar className="w-4 h-4 text-slate-400" />
-                      <input
-                        type="date"
-                        value={primaryGuest.dob}
-                        onChange={(e) => setPrimaryGuest({ ...primaryGuest, dob: e.target.value })}
-                        className="w-full text-xs font-semibold text-slate-800 bg-transparent outline-none"
-                      />
+                    {/* Mobile & Email */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Employee Mobile *</label>
+                        <div className="flex items-center gap-2">
+                          <MoliaanSelect
+                            value={primaryGuest.mobileCode}
+                            onChange={(val) => setPrimaryGuest({ ...primaryGuest, mobileCode: val })}
+                            options={['+91', '+1', '+44', '+971']}
+                            size="md"
+                            className="w-24 shrink-0"
+                          />
+                          <input
+                            type="tel"
+                            required
+                            value={primaryGuest.mobile}
+                            onChange={(e) => setPrimaryGuest({ ...primaryGuest, mobile: e.target.value })}
+                            className="flex-1 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Employee Official Email</label>
+                        <input
+                          type="email"
+                          value={primaryGuest.email}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, email: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-medium text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* ID Proof Type & Number */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs items-end">
+                      <div className="md:col-span-4">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Govt ID Proof Type</label>
+                        <MoliaanSelect
+                          value={primaryGuest.idProofType}
+                          onChange={(val) => setPrimaryGuest({ ...primaryGuest, idProofType: val })}
+                          options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
+                          size="md"
+                        />
+                      </div>
+
+                      <div className="md:col-span-4">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">ID Proof Number</label>
+                        <input
+                          type="text"
+                          value={primaryGuest.idProofNumber}
+                          onChange={(e) => setPrimaryGuest({ ...primaryGuest, idProofNumber: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div className="md:col-span-4">
+                        <button
+                          type="button"
+                          onClick={() => notify('Document camera scanner & uploader activated (Max 2MB)', 'info')}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+                        >
+                          <Camera className="w-4 h-4 text-blue-600" />
+                          <span>Scan / Upload ID</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Gender</label>
-                    <MoliaanSelect
-                      value={primaryGuest.gender}
-                      onChange={(val) => setPrimaryGuest({ ...primaryGuest, gender: val })}
-                      options={['Male', 'Female', 'Other']}
-                      size="md"
-                    />
-                  </div>
-                </div>
-              </div>
+                  {/* Card 3: Billing Routing & Settlement Mode */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="pb-3 border-b border-slate-100">
+                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                        <CreditCard className="w-4 h-4 text-blue-600" />
+                        Billing Routing &amp; Settlement Mode
+                      </h3>
+                      <p className="text-xs text-slate-500">Choose invoice posting destination and payment liability</p>
+                    </div>
 
-              {/* Additional Guests (Optional) Section */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                      <Users className="w-4 h-4 text-blue-600" />
-                      Additional Guests (Optional)
-                    </h3>
-                    <p className="text-xs text-slate-500">Record co-occupants and companions for this room booking</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Option 1: BTC */}
+                      <div
+                        onClick={() => setCorporateData({ ...corporateData, billingRouting: 'BTC' })}
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          corporateData.billingRouting === 'BTC'
+                            ? 'bg-blue-50/70 border-blue-600 shadow-xs'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              checked={corporateData.billingRouting === 'BTC'}
+                              readOnly
+                              className="w-4 h-4 text-blue-600"
+                            />
+                            <span className="font-bold text-xs text-slate-900">
+                              Direct Bill to Company (BTC)
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                            ACCOUNTS LEDGER
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 pl-6 leading-relaxed">
+                          Room tariff and standard tax charges route directly to <strong>{corporateData.companyName}</strong> ledger. Billed on monthly cycle with 30/45-day credit term.
+                        </p>
+                      </div>
+
+                      {/* Option 2: Guest Direct Settlement */}
+                      <div
+                        onClick={() => setCorporateData({ ...corporateData, billingRouting: 'DESK' })}
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          corporateData.billingRouting === 'DESK'
+                            ? 'bg-blue-50/70 border-blue-600 shadow-xs'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              checked={corporateData.billingRouting === 'DESK'}
+                              readOnly
+                              className="w-4 h-4 text-blue-600"
+                            />
+                            <span className="font-bold text-xs text-slate-900">
+                              Guest Pays at Desk (Direct)
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800">
+                            DIRECT SETTLEMENT
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 pl-6 leading-relaxed">
+                          Corporate negotiated discount applies, but the traveler personally settles the folio bill at checkout via Credit Card, Cash, or UPI.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* =============================================================
+               * FLOW C: GROUP BOOKING MODE (Rooming List & Master Folio)
+               * ============================================================= */}
+              {bookingCategory === 'GROUP' && (
+                <>
+                  {/* Card 1: Group Coordinator & Leader Profile */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-2xs">
+                          <Users className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                            Group Coordinator &amp; Leader Profile
+                            <span className="text-amber-700 font-mono text-[10px] bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
+                              MASTER DELEGATION
+                            </span>
+                          </h2>
+                          <p className="text-xs text-slate-500">Contact information of primary group tour lead / event organizer</p>
+                        </div>
+                      </div>
+
+                      <div className="px-3 py-1 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-bold shadow-2xs">
+                        Total Allocated: {selectedRooms.length} Room(s)
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Delegation / Group Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={groupData.delegationName}
+                          onChange={(e) => setGroupData({ ...groupData, delegationName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-bold text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">
+                          Organization / Family Sponsoring
+                        </label>
+                        <input
+                          type="text"
+                          value={groupData.organizationName}
+                          onChange={(e) => setGroupData({ ...groupData, organizationName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Leader Name */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                      <div className="sm:col-span-2">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
+                        <MoliaanSelect
+                          value={groupData.leaderTitle}
+                          onChange={(val) => setGroupData({ ...groupData, leaderTitle: val })}
+                          options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
+                          size="md"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Leader First Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={groupData.leaderFirstName}
+                          onChange={(e) => setGroupData({ ...groupData, leaderFirstName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Leader Last Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={groupData.leaderLastName}
+                          onChange={(e) => setGroupData({ ...groupData, leaderLastName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Leader Mobile, Email & ID */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Leader Mobile *</label>
+                        <input
+                          type="tel"
+                          required
+                          value={groupData.leaderMobile}
+                          onChange={(e) => setGroupData({ ...groupData, leaderMobile: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Leader Official Email</label>
+                        <input
+                          type="email"
+                          value={groupData.leaderEmail}
+                          onChange={(e) => setGroupData({ ...groupData, leaderEmail: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-medium text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Leader Govt ID Proof</label>
+                        <input
+                          type="text"
+                          placeholder="Aadhaar 5541 8892 0019"
+                          value={groupData.idProofNumber}
+                          onChange={(e) => setGroupData({ ...groupData, idProofNumber: e.target.value })}
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-amber-500"
+                        />
+                      </div>
+                    </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowAddGuestModal(true)}
-                    className="border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ Add Guest</span>
-                    <ShortcutBadge variant="primary" size="xs">F3</ShortcutBadge>
-                  </button>
-                </div>
+                  {/* Card 2: Master Folio Billing Structure */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="pb-3 border-b border-slate-100">
+                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                        <CreditCard className="w-4 h-4 text-amber-600" />
+                        Master Folio Billing Structure
+                      </h3>
+                      <p className="text-xs text-slate-500">Configure how room tariffs and incidental orders across all rooms are invoiced</p>
+                    </div>
 
-                {additionalGuests.length === 0 ? (
-                  <div className="p-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
-                    No additional guests registered yet. Press <strong className="text-slate-700 font-bold">F3</strong> or click <strong className="text-blue-600">+ Add Guest</strong>.
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Option 1: Master Folio */}
+                      <div
+                        onClick={() => setGroupData({ ...groupData, isMasterFolio: true })}
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          groupData.isMasterFolio
+                            ? 'bg-amber-50/70 border-amber-600 shadow-xs'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              checked={groupData.isMasterFolio}
+                              readOnly
+                              className="w-4 h-4 text-amber-600"
+                            />
+                            <span className="font-bold text-xs text-slate-900">
+                              Consolidate into Single Master Bill (Master Folio)
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                            RECOMMENDED
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 pl-6 leading-relaxed">
+                          All {selectedRooms.length} rooms, dining charges, and add-on services are merged into a single Master Folio settled by the Group Coordinator.
+                        </p>
+                      </div>
+
+                      {/* Option 2: Split Individual Folios */}
+                      <div
+                        onClick={() => setGroupData({ ...groupData, isMasterFolio: false })}
+                        className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          !groupData.isMasterFolio
+                            ? 'bg-amber-50/70 border-amber-600 shadow-xs'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              checked={!groupData.isMasterFolio}
+                              readOnly
+                              className="w-4 h-4 text-amber-600"
+                            />
+                            <span className="font-bold text-xs text-slate-900">
+                              Individual Room Bills (Split Billing)
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            SPLIT FOLIO
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 pl-6 leading-relaxed">
+                          Each room maintains an independent folio. Room occupants settle their respective tariff and dining orders independently upon checkout.
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
-                        <tr>
-                          <th className="py-2.5 px-3 text-center w-10">#</th>
-                          <th className="py-2.5 px-3">Title</th>
-                          <th className="py-2.5 px-3">First Name</th>
-                          <th className="py-2.5 px-3">Last Name</th>
-                          <th className="py-2.5 px-3">Mobile Number</th>
-                          <th className="py-2.5 px-3">ID Proof</th>
-                          <th className="py-2.5 px-3">ID Number</th>
-                          <th className="py-2.5 px-3 text-center w-12">Action</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {additionalGuests.map((g, idx) => (
-                          <tr key={g.id} className="hover:bg-slate-50/70">
-                            <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                            <td className="py-2.5 px-3 font-semibold text-slate-700">{g.title}</td>
-                            <td className="py-2.5 px-3 font-bold text-slate-900">{g.firstName}</td>
-                            <td className="py-2.5 px-3 font-bold text-slate-900">{g.lastName}</td>
-                            <td className="py-2.5 px-3 font-mono text-slate-700">{g.mobile}</td>
-                            <td className="py-2.5 px-3 text-slate-600">{g.idProof}</td>
-                            <td className="py-2.5 px-3 font-mono text-slate-800">{g.idNumber}</td>
-                            <td className="py-2.5 px-3 text-center">
-                              <button
-                                type="button"
-                                onClick={() => setAdditionalGuests((prev) => prev.filter((item) => item.id !== g.id))}
-                                className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                title="Remove Guest"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </td>
+
+                  {/* Card 3: Rooming List Allocation Table */}
+                  <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                          <BedDouble className="w-4 h-4 text-amber-600" />
+                          Rooming List Allocation Details ({selectedRooms.length} Rooms)
+                        </h3>
+                        <p className="text-xs text-slate-500">Assign individual occupant names and ID proofs per allocated room</p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleDuplicateLeader}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Duplicate Group Leader Details to All Rooms</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleClearRoomingList}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition-all"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-xl border border-slate-200">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200">
+                          <tr>
+                            <th className="py-2.5 px-3 text-center w-12">#</th>
+                            <th className="py-2.5 px-3 w-40">Allocated Room</th>
+                            <th className="py-2.5 px-3">Occupant Full Name *</th>
+                            <th className="py-2.5 px-3 w-44">Mobile Number</th>
+                            <th className="py-2.5 px-3 w-40">ID Proof Type</th>
+                            <th className="py-2.5 px-3 w-48">ID Proof Number</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {selectedRooms.map((room, idx) => {
+                            const guest = getRoomGuest(room.number);
+                            return (
+                              <tr key={room.number} className="hover:bg-slate-50/70">
+                                <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-400">
+                                  {idx + 1}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <div className="font-bold text-slate-900 font-mono">Room {room.number}</div>
+                                  <div className="text-[10px] text-slate-500">{room.type}</div>
+                                </td>
+                                <td className="py-2 px-3">
+                                  <input
+                                    type="text"
+                                    placeholder={`Guest name for Room ${room.number}`}
+                                    value={guest.guestName}
+                                    onChange={(e) => updateRoomGuest(room.number, 'guestName', e.target.value)}
+                                    className="w-full p-2 rounded-lg border border-slate-200 font-semibold text-slate-900 text-xs outline-none focus:border-amber-500"
+                                  />
+                                </td>
+                                <td className="py-2 px-3">
+                                  <input
+                                    type="tel"
+                                    placeholder="Mobile number"
+                                    value={guest.mobile}
+                                    onChange={(e) => updateRoomGuest(room.number, 'mobile', e.target.value)}
+                                    className="w-full p-2 rounded-lg border border-slate-200 font-mono font-semibold text-slate-800 text-xs outline-none focus:border-amber-500"
+                                  />
+                                </td>
+                                <td className="py-2 px-3">
+                                  <MoliaanSelect
+                                    value={guest.idProofType}
+                                    onChange={(val) => updateRoomGuest(room.number, 'idProofType', val)}
+                                    options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
+                                    size="sm"
+                                  />
+                                </td>
+                                <td className="py-2 px-3">
+                                  <input
+                                    type="text"
+                                    placeholder="ID Number"
+                                    value={guest.idProofNumber}
+                                    onChange={(e) => updateRoomGuest(room.number, 'idProofNumber', e.target.value)}
+                                    className="w-full p-2 rounded-lg border border-slate-200 font-mono text-slate-800 text-xs outline-none focus:border-amber-500"
+                                  />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                )}
-              </div>
+                </>
+              )}
 
-              {/* Special Requests (Optional) */}
+              {/* Special Requests (Shared for All Flows) */}
               <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <label className="font-bold text-slate-800 uppercase text-[11px]">Special Requests (Optional)</label>
+                  <label className="font-bold text-slate-800 uppercase text-[11px]">Special Requests &amp; Guest Notes</label>
                   <span className="text-[10px] font-mono text-slate-400">{primaryGuest.specialRequests.length}/500</span>
                 </div>
                 <textarea
@@ -1798,8 +2837,8 @@ export const NewReservationModule = () => {
                   maxLength={500}
                   value={primaryGuest.specialRequests}
                   onChange={(e) => setPrimaryGuest({ ...primaryGuest, specialRequests: e.target.value })}
-                  placeholder="e.g. Quiet room away from elevator, extra pillows, early check-in preference..."
-                  className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 resize-none outline-none focus:border-blue-500"
+                  placeholder="e.g. Quiet room away from elevator, extra towels, early check-in preference, corporate billing note..."
+                  className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 resize-none outline-none focus:border-blue-500 text-xs"
                 />
               </div>
 

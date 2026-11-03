@@ -1,1 +1,1 @@
-export { TopHeader, default } from '../Modules/TopHeader';
+export { default, default as TopHeader } from '../../Layout/TopHeader';

@@ -74,7 +74,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   const roleInfo = getRoleDisplayInfo(user?.role);
 
   return (
-    <aside className={`${isCollapsed ? 'w-16' : 'w-64'} bg-white text-slate-700 flex flex-col h-full z-40 border-r border-slate-200 select-none shadow-xs flex-shrink-0 transition-all duration-300 ${className}`}>
+    <aside className={`${isCollapsed ? 'w-16' : 'w-60'} bg-white text-slate-700 flex flex-col h-full z-40 border-r border-slate-200 select-none shadow-xs flex-shrink-0 transition-all duration-300 ${className}`}>
       {/* Brand Header: Flush with TopHeader (h-14 / 56px) */}
       {!hideHeader && (
         <div className={`h-14 border-b border-slate-200 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'} bg-white flex-shrink-0`}>

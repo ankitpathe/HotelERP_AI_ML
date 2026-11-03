@@ -5,7 +5,7 @@ import ProtectedRoute from './ProtectedRoute';
 import { USER_ROLES } from '../Config/rbacConfig';
 import { useAuthContext } from '../Context/AuthProvider';
 import Sidebar from '../Components/User/Pages/Sidebar';
-import TopHeader from '../Components/User/Pages/TopHeader';
+import TopHeader from '../Components/Layout/TopHeader';
 import ShortcutFooter from '../Components/User/Pages/ShortcutFooter';
 import GlobalModals from '../Components/User/Components/Modals/GlobalModals';
 import useHotkeys from '../Utils/useHotkeys';
@@ -140,7 +140,7 @@ export const DashboardLayout = () => {
   return (
     <div className="flex h-screen w-full max-w-full overflow-hidden bg-[#f8fafc] text-[#0f172a]">
       {/* 1. Desktop Persistent Sidebar (>= 1024px) */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col h-full bg-white border-r border-slate-200">
+      <aside className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-full bg-white border-r border-slate-200 transition-all duration-300`}>
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
@@ -199,7 +199,8 @@ export const DashboardLayout = () => {
         <header className="hidden lg:block shrink-0">
           <TopHeader
             isSidebarCollapsed={isSidebarCollapsed}
-            setIsSidebarCollapsed={setIsSidebarCollapsed}
+            toggleSidebar={() => setIsSidebarCollapsed(prev => !prev)}
+            propertyName={hotelInfo?.name || "ABC Grand Hotel"}
           />
         </header>
 
@@ -233,7 +234,7 @@ export const DashboardLayout = () => {
         </header>
 
         {/* Main Scroll Viewport without top gap */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 pt-3 bg-[#f8fafc] flex flex-col gap-2.5 pb-20 lg:pb-3">
+        <main className={`flex-1 flex flex-col ${location.pathname.includes("restaurant-pos") ? "overflow-hidden p-0 m-0 bg-[#f8fafc]" : "overflow-y-auto overflow-x-hidden p-3 pt-3 bg-[#f8fafc] gap-2.5 pb-20 lg:pb-3"}`}>
           <Outlet
             context={{
               onNavigate,

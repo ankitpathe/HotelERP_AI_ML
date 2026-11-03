@@ -90,8 +90,8 @@ import {
 export { DashboardModule };
 export const DashboardHome = () => <DashboardModule />;
 
+export { default as FrontDeskModule } from './RoomRackModule';
 export { FrontDeskPage };
-export const FrontDeskModule = (props) => <FrontDeskPage {...props} />;
 
 // 3. Central Reservations Module
 export { default as ReservationsModule } from './ReservationsModule';

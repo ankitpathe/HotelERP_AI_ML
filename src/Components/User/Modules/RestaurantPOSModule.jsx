@@ -56,11 +56,33 @@ import {
   Building2,
   KeyRound,
   ArrowRightLeft,
-  Package
+  Package,
+  Navigation,
+  Loader2,
+  RefreshCw
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import MobileRestaurantPOSApp from '../Mobile/MobileRestaurantPOSApp';
 import SmartMenuOCRModal from '../../Common/SmartMenuOCRModal';
+
+// Default Hotel Origin Coordinates (Chhindwara Railway Station / Center)
+const HOTEL_ORIGIN = {
+  name: 'ABC Grand Hotel',
+  lat: 22.0574,
+  lon: 78.9382,
+  address: 'Main Road, Chhindwara, MP'
+};
+const HOTEL_LOCATION = HOTEL_ORIGIN;
+
+// Mock Saved Customer Database (with Real Road Coordinates & Distances)
+const SAVED_CUSTOMERS = [
+  { id: 'C1', name: 'Priya Sharma', phone: '9876543210', address: 'Bus Stand, Chhindwara', landmark: 'Near Bus Stand', lat: 22.0520, lon: 78.9410 }, // ~1.2 km (₹20)
+  { id: 'C2', name: 'Rajesh Agrawal', phone: '9827011223', address: 'Parasia Road, Near VIP Gate, Chhindwara', landmark: 'VIP Gate', lat: 22.0780, lon: 78.9240 }, // ~4.6 km (₹50)
+  { id: 'C3', name: 'Sunil Verma', phone: '9425188990', address: 'Chandan Nagar, Ring Road, Chhindwara', landmark: 'Ring Road', lat: 22.0310, lon: 78.9610 }, // ~6.8 km (₹75)
+  { id: 'C4', name: 'Amit Jain', phone: '9179044556', address: 'Khajri Chowk, Chhindwara', landmark: 'Khajri Chowk', lat: 22.0620, lon: 78.9550 } // ~2.4 km (₹35)
+];
+const MOCK_DELIVERY_CUSTOMERS = SAVED_CUSTOMERS;
+
 
 /* =========================================================================
  * 1. 12 RESTAURANT TABLES (T1 to T12)
@@ -75,6 +97,7 @@ const INITIAL_TABLES = [
     startedAt: '18 Sep 2026 03:45 PM',
     steward: 'Ramesh',
     notes: 'Near garden window, requested prompt water refill',
+    linkedGuestRoom: '101',
     items: [
       { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
       { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
@@ -679,12 +702,7 @@ const DELIVERY_INITIAL_CART = [
   { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 3 }
 ];
 
-const MOCK_DELIVERY_CUSTOMERS = [
-  { name: 'Priya Sharma', phone: '9876543210', address: '12, New Colony, Near Bus Stand, Chhindwara - 480001', landmark: 'Near SBI Bank' },
-  { name: 'Rajesh Agrawal', phone: '9823012345', address: '45, Civil Lines, Behind Collectorate, Chhindwara - 480001', landmark: 'Behind Collectorate' },
-  { name: 'Vikramaditya Roy', phone: '9898981122', address: 'Shop 4, Gandhi Chowk, Main Market, Chhindwara - 480002', landmark: 'Opposite Clock Tower' },
-  { name: 'Dr. Sunita Deshmukh', phone: '9425167890', address: '108, VIP Road, Near District Hospital, Chhindwara - 480001', landmark: 'Near District Hospital' }
-];
+// Using SAVED_CUSTOMERS database above
 
 /* =========================================================================
  * WEB AUDIO API ENTERPRISE ALERT SYNTHESIZER
@@ -1268,15 +1286,137 @@ export const RestaurantPOSModule = () => {
   const [customerAddress, setCustomerAddress] = useState('');
   const [isEditingCustomer, setIsEditingCustomer] = useState(false);
   const [takeawayTimer, setTakeawayTimer] = useState(12 * 60 + 35);
+  const [takeawayToken, setTakeawayToken] = useState('TK-104');
 
-  // Customer Details & Route for Delivery Mode
-  const [deliveryCustomerName, setDeliveryCustomerName] = useState('Priya Sharma');
-  const [deliveryCustomerPhone, setDeliveryCustomerPhone] = useState('9876543210');
-  const [deliveryAddress, setDeliveryAddress] = useState('12, New Colony, Near Bus Stand, Chhindwara - 480001');
-  const [deliveryLandmark, setDeliveryLandmark] = useState('Near SBI Bank');
+  // Customer Details & Route for Delivery Mode (Zomato-Style Live Dispatch)
+  const [deliveryCustomerName, setDeliveryCustomerName] = useState(SAVED_CUSTOMERS[0].name);
+  const [deliveryCustomerPhone, setDeliveryCustomerPhone] = useState(SAVED_CUSTOMERS[0].phone);
+  const [deliveryAddress, setDeliveryAddress] = useState(SAVED_CUSTOMERS[0].address);
+  const [deliveryLandmark, setDeliveryLandmark] = useState(SAVED_CUSTOMERS[0].landmark);
   const [deliveryType, setDeliveryType] = useState('home'); // 'home' | 'pickup'
   const [deliveryTiming, setDeliveryTiming] = useState('asap'); // 'asap' | 'schedule'
-  const [deliveryCharge, setDeliveryCharge] = useState(40);
+  const [deliveryDistanceKm, setDeliveryDistanceKm] = useState(1.2); // Initial distance for Priya Sharma
+  const [deliveryCharge, setDeliveryCharge] = useState(20);
+  const [deliveryEstimatedMins, setDeliveryEstimatedMins] = useState(12);
+  const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
+  const [routeResolved, setRouteResolved] = useState(true);
+  const routeDebounceRef = useRef(null);
+  const [deliveryOrderId, setDeliveryOrderId] = useState('DEL-104');
+  const [deliveryPaymentStatus, setDeliveryPaymentStatus] = useState('ONLINE_PAID'); // 'ONLINE_PAID' | 'COD'
+  const [deliveryTxnRef, setDeliveryTxnRef] = useState('UPI-9842104');
+
+  // Dynamic Slab-Based Delivery Fee Engine
+  // 0 - 2.0 km: ₹20 | 2.1 - 4.0 km: ₹35 | 4.1 - 6.0 km: ₹50 | 6.1 - 8.0 km: ₹75 | Above 8 km: ₹75 + (km - 8) * ₹12
+  const calculateDeliveryChargeByDistance = useCallback((km) => {
+    const d = Number(km) || 0;
+    if (d <= 2.0) return 20;
+    if (d <= 4.0) return 35;
+    if (d <= 6.0) return 50;
+    if (d <= 8.0) return 75;
+    return Math.round(75 + (d - 8) * 12);
+  }, []);
+
+  const handleSelectDistance = useCallback((km) => {
+    setDeliveryDistanceKm(km);
+    setDeliveryCharge(calculateDeliveryChargeByDistance(km));
+  }, [calculateDeliveryChargeByDistance]);
+
+  // Live Road Route & Distance Fetcher via OSRM + Nominatim + Haversine Fallback
+  const fetchLiveRoute = useCallback(async (destLat, destLon, fallbackAddress = '') => {
+    setIsCalculatingRoute(true);
+
+    // 1. If road coordinates available, query OSRM driving engine
+    if (destLat && destLon) {
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${HOTEL_ORIGIN.lon},${HOTEL_ORIGIN.lat};${destLon},${destLat}?overview=simplified&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.routes && data.routes.length > 0) {
+          const route = data.routes[0];
+          const km = parseFloat((route.distance / 1000).toFixed(1));
+          const mins = Math.max(8, Math.round(route.duration / 60));
+
+          setDeliveryDistanceKm(km);
+          setDeliveryEstimatedMins(mins);
+          setDeliveryCharge(calculateDeliveryChargeByDistance(km));
+          setIsCalculatingRoute(false);
+          setRouteResolved(true);
+          return;
+        }
+      } catch (err) {
+        console.warn("OSRM routing fallback active:", err);
+      }
+
+      // Offline coordinate fallback: Haversine with 1.3x road winding factor
+      const dLat = (destLat - HOTEL_ORIGIN.lat) * (Math.PI / 180);
+      const dLon = (destLon - HOTEL_ORIGIN.lon) * (Math.PI / 180);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(HOTEL_ORIGIN.lat * (Math.PI / 180)) * Math.cos(destLat * (Math.PI / 180)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const fallbackKm = parseFloat((6371 * c * 1.3).toFixed(1));
+
+      const finalKm = Math.max(0.8, fallbackKm);
+      const finalMins = Math.max(10, Math.round(finalKm * 3.5));
+
+      setDeliveryDistanceKm(finalKm);
+      setDeliveryEstimatedMins(finalMins);
+      setDeliveryCharge(calculateDeliveryChargeByDistance(finalKm));
+      setIsCalculatingRoute(false);
+      setRouteResolved(true);
+      return;
+    }
+
+    // 2. If only address string provided, geocode via Nominatim OSM then route
+    if (fallbackAddress && fallbackAddress.trim().length >= 4) {
+      try {
+        const cleanAddress = fallbackAddress.replace(/^(near|opp|opposite|behind|beside)\s+/i, '').trim();
+        const query = `${cleanAddress}, India`;
+        const geoRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`
+        );
+        const geoData = await geoRes.json();
+        if (geoData && geoData.length > 0) {
+          const lat = parseFloat(geoData[0].lat);
+          const lon = parseFloat(geoData[0].lon);
+          await fetchLiveRoute(lat, lon);
+          return;
+        }
+      } catch (err) {
+        console.warn("Geocoding failed:", err);
+      }
+    }
+
+    setIsCalculatingRoute(false);
+  }, [calculateDeliveryChargeByDistance]);
+
+  const calculateAutoDistance = useCallback((addressText) => {
+    return fetchLiveRoute(null, null, addressText);
+  }, [fetchLiveRoute]);
+
+  const handleDeliveryAddressChange = useCallback((val) => {
+    setDeliveryAddress(val);
+    if (routeDebounceRef.current) clearTimeout(routeDebounceRef.current);
+    routeDebounceRef.current = setTimeout(() => {
+      fetchLiveRoute(null, null, val);
+    }, 700);
+  }, [fetchLiveRoute]);
+
+  // Customer switch handler - IMMEDIATELY triggers route recalculation (no stale 3.5 km)
+  const handleSelectCustomer = useCallback((cust) => {
+    setDeliveryCustomerName(cust.name);
+    setDeliveryCustomerPhone(cust.phone);
+    setDeliveryAddress(cust.address);
+    setDeliveryLandmark(cust.landmark || '');
+    setShowCustomerSearchModal(false);
+    setCustomerSearchQuery('');
+    notify?.(`Customer selected: ${cust.name} (${cust.phone})`, 'success');
+
+    // Immediately trigger route calculation for selected customer
+    fetchLiveRoute(cust.lat, cust.lon, cust.address);
+  }, [fetchLiveRoute, notify]);
+
   const [isEditingDeliveryCharge, setIsEditingDeliveryCharge] = useState(false);
   const [showCustomerSearchModal, setShowCustomerSearchModal] = useState(false);
   const [customerSearchQuery, setCustomerSearchQuery] = useState('');
@@ -1619,9 +1759,10 @@ export const RestaurantPOSModule = () => {
         // Automatic Packaging / Container Charge: Flat ₹30
         packagingCharge = Number(takeawayPackagingCharge || 30);
       } else if (currentMode === 'DELIVERY') {
-        // Packaging Charge: Flat ₹30 + Distance Delivery Fee: Flat ₹40
+        // Packaging Charge: Flat ₹30 + Distance-Based Dynamic Delivery Fee
         packagingCharge = 30;
-        deliveryFee = typeof deliveryCharge === 'number' ? deliveryCharge : 40;
+        const autoFee = calculateDeliveryChargeByDistance(deliveryDistanceKm);
+        deliveryFee = typeof deliveryCharge === 'number' ? deliveryCharge : autoFee;
       }
     }
 
@@ -1657,10 +1798,65 @@ export const RestaurantPOSModule = () => {
     isServiceChargeEnabled,
     roomServiceSurchargePercent,
     takeawayPackagingCharge,
-    deliveryCharge
+    deliveryCharge,
+    deliveryDistanceKm,
+    calculateDeliveryChargeByDistance
   ]);
 
   const calculations = billCalculations;
+
+  // Centralized Service Validation Engine & Operational Guardrails
+  const validateOrderDispatch = useCallback((action = 'KOT') => {
+    // 1. Universal Cart Check
+    if (!cartItems || cartItems.length === 0) {
+      notify?.("Validation Error: Cart is completely empty. Add food items first.", 'error');
+      return false;
+    }
+
+    // 2. Dine-In Operational Guard
+    if (orderMode === 'dine-in') {
+      if (!selectedTableId || !selectedTable) {
+        notify?.("Operational Guard: Select a floor table before proceeding.", 'error');
+        return false;
+      }
+    }
+
+    // 3. Room Service Operational Guard
+    if (orderMode === 'room-service') {
+      if (!selectedRoomId) {
+        notify?.("Operational Guard: Enter or select a valid room number.", 'error');
+        return false;
+      }
+      const activeRoom = roomsList.find(r => r.id === selectedRoomId) || selectedRoom;
+      if (!activeRoom || activeRoom.status !== 'Occupied') {
+        notify?.(`Restricted: Room ${selectedRoomId} is vacant or checked out. Cannot dispatch room service to vacant rooms.`, 'error');
+        return false;
+      }
+    }
+
+    // 4. Takeaway Operational Guard
+    if (orderMode === 'takeaway') {
+      if (!customerName?.trim() && !takeawayToken) {
+        notify?.("Operational Guard: Takeaway order requires customer name or token number.", 'error');
+        return false;
+      }
+    }
+
+    // 5. Home Delivery Operational Guard
+    if (orderMode === 'delivery') {
+      const phoneDigits = (deliveryCustomerPhone || '').replace(/\D/g, '');
+      if (phoneDigits.length < 10) {
+        notify?.("Operational Guard: Valid 10-digit customer phone number required for delivery dispatch.", 'error');
+        return false;
+      }
+      if (!deliveryAddress?.trim()) {
+        notify?.("Operational Guard: Complete delivery address required for rider navigation.", 'error');
+        return false;
+      }
+    }
+
+    return true;
+  }, [cartItems, orderMode, selectedTableId, selectedTable, selectedRoomId, selectedRoom, roomsList, customerName, takeawayToken, deliveryCustomerPhone, deliveryAddress, notify]);
 
   // Tender Cash Change Math
   const cashChange = useMemo(() => {
@@ -2079,7 +2275,7 @@ export const RestaurantPOSModule = () => {
     setCartItems(prev => prev.filter(i => !(i.code === code && i.portion === portion)));
   }, []);
 
-  // Hold Order Handler (F3 / Alt+O)
+  // Hold Order Handler (F3 / Alt+O) - Context-Aware Matrix
   const handleHoldOrder = useCallback(() => {
     if (!cartItems || cartItems.length === 0) {
       if (heldOrders && heldOrders.length > 0) {
@@ -2093,23 +2289,29 @@ export const RestaurantPOSModule = () => {
       return;
     }
 
+    // Takeaway Guard: Block without Token/Customer Name
+    if (orderMode === 'takeaway' && !customerName?.trim() && !takeawayToken) {
+      notify?.("Operational Guard: Takeaway order requires token number or customer name to hold.", 'error');
+      return;
+    }
+
     const isRoom = orderMode === 'room-service';
     const isTakeawayMode = orderMode === 'takeaway';
     const isDeliveryMode = orderMode === 'delivery';
 
-    let tableIdentifier = selectedTableId || 'Counter / Takeaway';
+    let tableIdentifier = `Table ${selectedTableId || 'T1'}`;
     if (isRoom) {
       tableIdentifier = `Room ${selectedRoomId || selectedRoom?.id || '101'}`;
     } else if (isTakeawayMode) {
-      tableIdentifier = `Takeaway (${customerName || 'Walk-in'})`;
+      tableIdentifier = `Takeaway #${takeawayToken || 'TK-101'} (${customerName || 'Walk-in'})`;
     } else if (isDeliveryMode) {
-      tableIdentifier = `Delivery (${deliveryCustomerName || 'Customer'})`;
+      tableIdentifier = `Delivery #${deliveryOrderId || 'DEL-104'} (${deliveryCustomerName || 'Customer'})`;
     }
 
     const activeSteward = isRoom
       ? selectedRunner
       : isDeliveryMode
-      ? 'Delivery Staff'
+      ? 'Delivery Rider'
       : (selectedTable?.steward || 'Staff');
 
     const cartSubtotal = calculations.itemsTotal;
@@ -2139,10 +2341,26 @@ export const RestaurantPOSModule = () => {
       console.error(e);
     }
 
-    // Clear current active cart so cashier can serve next customer
+    // Clear current active cart
     setCartItems([]);
-    showToast(`Order held as #${newHeldOrder.id}. View in Orders (Alt+O)`, 'success');
-  }, [cartItems, heldOrders, orderMode, selectedRoomId, selectedRoom, selectedTableId, selectedTable, selectedRunner, customerName, deliveryCustomerName, calculations, showToast]);
+    notify?.(`✓ Order held in active queue (${tableIdentifier})`, 'success');
+  }, [
+    cartItems,
+    heldOrders,
+    orderMode,
+    customerName,
+    takeawayToken,
+    selectedTableId,
+    selectedTable,
+    selectedRoomId,
+    selectedRoom,
+    selectedRunner,
+    deliveryCustomerName,
+    calculations.itemsTotal,
+    calculations.grandTotal,
+    showToast,
+    notify
+  ]);
 
   // Resume Held Order Handler
   const handleResumeOrder = useCallback((orderToResume) => {
@@ -2223,26 +2441,34 @@ export const RestaurantPOSModule = () => {
     }
   }, [isOrdersDrawerOpen, highlightedOrderIndex, activeDrawerTab]);
 
-  // Bottom Action: KOT (F4)
+  // Bottom Action: KOT (F4) - Service-to-Action Guardrails
   const handleKOT = useCallback(() => {
-    if (cartItems.length === 0) {
-      notify?.('Cannot fire empty KOT. Add dishes to order first.', 'error');
-      return;
-    }
+    // Enforce Validation Matrix before dispatching to Kitchen
+    if (!validateOrderDispatch('KOT')) return;
 
     const kotNo = `KOT-${Math.floor(1000 + Math.random() * 9000)}`;
     const isRoom = orderMode === 'room-service';
-    const destinationLabel = isRoom
-      ? `Room ${selectedRoom.id} (${selectedRoom.type})`
-      : `Table ${selectedTable.id} (${selectedTable.capacity})`;
-    const stewardLabel = isRoom
-      ? selectedRunner
-      : (selectedTable.steward || 'Ramesh');
+    const isTakeawayMode = orderMode === 'takeaway';
+    const isDeliveryMode = orderMode === 'delivery';
+
+    let destinationLabel = `Table ${selectedTable?.id || selectedTableId} (${selectedTable?.capacity || 'Floor'})`;
+    let stewardLabel = selectedTable?.steward || 'Ramesh';
+
+    if (isRoom) {
+      destinationLabel = `Room ${selectedRoom?.id || selectedRoomId} (${selectedRoom?.type || 'Guest Room'})`;
+      stewardLabel = selectedRunner || 'Runner';
+    } else if (isTakeawayMode) {
+      destinationLabel = `Takeaway Token #${takeawayToken || 'TK-101'}`;
+      stewardLabel = 'Takeaway Counter';
+    } else if (isDeliveryMode) {
+      destinationLabel = `Home Delivery - ${deliveryCustomerName || 'Customer'}`;
+      stewardLabel = 'Delivery Dispatch';
+    }
 
     if (fireKOTTicket) {
       fireKOTTicket({
         id: kotNo,
-        orderType: isRoom ? 'Room Delivery' : (orderMode === 'takeaway' ? 'Takeaway' : 'Dine-In'),
+        orderType: isRoom ? 'Room Delivery' : (isTakeawayMode ? 'Takeaway' : (isDeliveryMode ? 'Home Delivery' : 'Dine-In')),
         destination: destinationLabel,
         steward: stewardLabel,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -2271,7 +2497,11 @@ export const RestaurantPOSModule = () => {
         }
         return r;
       }));
-      notify?.(`🔥 KOT ${kotNo} dispatched for ROOM SERVICE - Room ${selectedRoom.id}!`, 'success');
+      notify?.(`🔥 KOT ${kotNo} dispatched for ROOM SERVICE - Room ${selectedRoomId}!`, 'success');
+    } else if (isTakeawayMode) {
+      notify?.(`🔥 KOT ${kotNo} dispatched for Takeaway Token #${takeawayToken || 'TK-101'}!`, 'success');
+    } else if (isDeliveryMode) {
+      notify?.(`🔥 KOT ${kotNo} dispatched for Home Delivery to ${deliveryCustomerName || 'Customer'}!`, 'success');
     } else {
       setTables(prev => {
         const updated = prev.map(t => {
@@ -2293,9 +2523,10 @@ export const RestaurantPOSModule = () => {
         }
         return updated;
       });
-      notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display!`, 'success');
+      notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display for Table ${selectedTableId}!`, 'success');
     }
   }, [
+    validateOrderDispatch,
     cartItems,
     fireKOTTicket,
     orderMode,
@@ -2307,48 +2538,69 @@ export const RestaurantPOSModule = () => {
     selectedTableId,
     specialInstructions,
     tableNotes,
+    takeawayToken,
+    deliveryCustomerName,
     notify
   ]);
 
-  // Bottom Action: Bill / Print (F5)
+  // Bottom Action: Bill / Print (F5) - Context-Aware
   const handleBillPrint = useCallback(() => {
-    if (cartItems.length === 0) {
-      notify?.('No active order items to print bill.', 'error');
+    if (!cartItems || cartItems.length === 0) {
+      notify?.('No active order items to print bill. Add food items first.', 'error');
       return;
     }
     setShowBillPrintModal(true);
   }, [cartItems, notify]);
 
-  // Bottom Action: Save Order (F6) - Saves cart changes to active table in localStorage without closing table
+  // Bottom Action: Save Order (F6) - Context-Aware Save Matrix
   const handleSaveOrder = useCallback(() => {
-    if (cartItems.length === 0) {
+    if (!cartItems || cartItems.length === 0) {
       notify?.('Cannot save empty order. Add items first.', 'error');
       return;
     }
 
-    setTables(prev => {
-      const updated = prev.map(t => {
-        if (t.id === selectedTableId) {
+    if (orderMode === 'dine-in') {
+      setTables(prev => {
+        const updated = prev.map(t => {
+          if (t.id === selectedTableId) {
+            return {
+              ...t,
+              status: 'Occupied',
+              startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+              items: cartItems,
+              notes: tableNotes
+            };
+          }
+          return t;
+        });
+        try {
+          localStorage.setItem('moliaan_pos_tables', JSON.stringify(updated));
+        } catch (e) {
+          console.error('Error saving tables to localStorage:', e);
+        }
+        return updated;
+      });
+      notify?.(`✓ Order saved successfully to Table ${selectedTableId}!`, 'success');
+    } else if (orderMode === 'room-service') {
+      setRoomsList(prev => prev.map(r => {
+        if (r.id === selectedRoomId) {
           return {
-            ...t,
-            status: 'Occupied',
-            startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+            ...r,
             items: cartItems,
-            notes: tableNotes
+            instructions: deliveryInstructions
           };
         }
-        return t;
-      });
-      try {
-        localStorage.setItem('moliaan_pos_tables', JSON.stringify(updated));
-      } catch (e) {
-        console.error('Error saving tables to localStorage:', e);
-      }
-      return updated;
-    });
-
-    notify?.(`✓ Order saved successfully for Table ${selectedTableId}!`, 'success');
-  }, [cartItems, selectedTableId, tableNotes, notify]);
+        return r;
+      }));
+      notify?.(`✓ Order saved to Room ${selectedRoomId} folio queue!`, 'success');
+    } else if (orderMode === 'takeaway') {
+      const token = takeawayToken || `TK-${Math.floor(100 + Math.random() * 900)}`;
+      setTakeawayToken(token);
+      notify?.(`✓ Takeaway order saved! Generated Token #${token}.`, 'success');
+    } else if (orderMode === 'delivery') {
+      notify?.(`✓ Delivery Order #${deliveryOrderId || 'DEL-104'} queued for dispatch! Assigned Rider: Deepak (${deliveryDistanceKm} km).`, 'success');
+    }
+  }, [cartItems, orderMode, selectedTableId, tableNotes, selectedRoomId, deliveryInstructions, takeawayToken, deliveryCustomerName, deliveryDistanceKm, notify]);
 
   // Toolbar Action Aliases
   const handleHoldBill = handleHoldOrder;
@@ -2396,6 +2648,13 @@ export const RestaurantPOSModule = () => {
         guest: 'Amit Verma', 
         type: 'Executive King',
         currentBalance: getRoomFolioBalance('102')
+      },
+      { 
+        value: '204', 
+        label: `Room 204 — Neha Singh • Deluxe King • Current Room Bill: ₹ ${getRoomFolioBalance('204').toLocaleString('en-IN')}`, 
+        guest: 'Neha Singh', 
+        type: 'Deluxe King',
+        currentBalance: getRoomFolioBalance('204')
       },
       { 
         value: '104', 
@@ -2460,29 +2719,48 @@ export const RestaurantPOSModule = () => {
     return sel?.currentBalance ?? (getRoomFolioBalance(postToRoomTargetId) || 0);
   }, [occupiedRoomSelectOptions, postToRoomTargetId, getRoomFolioBalance]);
 
-  // Open Post to Room Bill Modal (F7 / Ctrl+M)
+  // Open Post to Room Bill Modal (F7 / Ctrl+M) - Strict Context-Aware Guard (Enabled in Dine-In & Room Service)
   const handleOpenPostToRoomModal = useCallback(() => {
-    if (cartItems.length === 0) {
+    // 1. Prohibit External Orders (Takeaway & Delivery)
+    if (orderMode === 'delivery' || orderMode === 'takeaway') {
+      notify?.("Action Prohibited: External takeaway/delivery cannot be billed to hotel rooms.", 'error');
+      return;
+    }
+
+    // 2. Room Service Vacancy Guard
+    if (orderMode === 'room-service') {
+      const activeRoom = roomsList.find(r => r.id === selectedRoomId) || selectedRoom;
+      if (!activeRoom || activeRoom.status !== 'Occupied') {
+        notify?.(`Restricted: Room ${selectedRoomId} is vacant or checked out. Cannot post bill to vacant rooms.`, 'error');
+        return;
+      }
+    }
+
+    // 3. Cart Check
+    if (!cartItems || cartItems.length === 0) {
       notify?.('Cannot add empty order to Room Bill. Add food items first.', 'error');
       return;
     }
 
-    // Force an initial unselected state unless table has an explicit assigned room or in active room-service mode
-    const linkedRoom = selectedTable?.assignedRoom || 
-                       selectedTable?.roomNo || 
-                       selectedTable?.roomNumber || 
-                       (orderMode === 'room-service' ? selectedRoomId : null);
+    // Pre-select target room if linked, or default to first occupied room
+    const targetRoom = orderMode === 'room-service'
+      ? selectedRoomId
+      : (selectedTable?.assignedRoom || selectedTable?.roomNo || selectedTable?.roomNumber || selectedTable?.linkedGuestRoom);
 
-    if (linkedRoom && occupiedRoomSelectOptions.some(o => String(o.value) === String(linkedRoom))) {
-      setPostToRoomTargetId(String(linkedRoom));
+    if (targetRoom && occupiedRoomSelectOptions.some(o => String(o.value) === String(targetRoom))) {
+      setPostToRoomTargetId(String(targetRoom));
+    } else if (occupiedRoomSelectOptions.length > 0) {
+      setPostToRoomTargetId(String(occupiedRoomSelectOptions[0].value));
     } else {
       setPostToRoomTargetId('');
     }
 
     setIsPostToRoomModalOpen(true);
-  }, [cartItems, notify, selectedTable, orderMode, selectedRoomId, occupiedRoomSelectOptions]);
+  }, [orderMode, selectedTable, selectedRoomId, selectedRoom, roomsList, cartItems, occupiedRoomSelectOptions, notify]);
 
   // Safe early aliases for room posting actions
+  const handleOpenPostRoomModal = handleOpenPostToRoomModal;
+  const handlePostToRoom = handleOpenPostToRoomModal;
 
   // Confirm and Charge to Room Bill
   const handleConfirmPostToRoomFolio = useCallback(() => {
@@ -2789,18 +3067,27 @@ export const RestaurantPOSModule = () => {
     handleOpenPostToRoomModal();
   }, [handleOpenPostToRoomModal]);
 
-  // Bottom Action: Pay & Print (F8)
+  // Bottom Action: Pay & Print (F8) - Smart Settlement Handler
   const handlePayAndPrint = useCallback(() => {
-    if (cartItems.length === 0) {
-      showToast('Order ledger is empty. Nothing to settle.', 'error');
-      return;
+    if (!validateOrderDispatch('SETTLE')) return;
+
+    if (orderMode === 'delivery') {
+      if (deliveryPaymentStatus === 'ONLINE_PAID') {
+        notify?.(`✓ Delivery Order #${deliveryOrderId || 'DEL-104'} settled via Online Prepaid (${deliveryTxnRef}). Closed successfully!`, 'success');
+        setCartItems([]);
+        return;
+      } else {
+        // Cash on delivery - prompt confirmation before closing
+        setPaymentMode('Cash');
+        setShowSettleModal(true);
+        return;
+      }
     }
+
     setShowSettleModal(true);
-  }, [cartItems, showToast]);
+  }, [validateOrderDispatch, orderMode, deliveryPaymentStatus, deliveryOrderId, deliveryTxnRef, notify]);
 
   // Toolbar Action Aliases (F7, F8)
-  const handleOpenPostRoomModal = handleOpenPostToRoomModal;
-  const handlePostToRoom = handleOpenPostToRoomModal;
   const handleOpenSettleDrawer = handlePayAndPrint;
   const handleSettleAndPrint = handlePayAndPrint;
 
@@ -2816,6 +3103,8 @@ export const RestaurantPOSModule = () => {
         return r;
       }));
       notify?.(`Direct payment of ₹${calculations.grandTotal} settled at Room ${selectedRoomId} door via ${paymentMode}!`, 'success');
+    } else if (orderMode === 'delivery') {
+      notify?.(`✓ COD Cash of ₹${calculations.grandTotal} recorded as collected from Rider Deepak. Order #${deliveryOrderId || 'DEL-104'} settled & closed!`, 'success');
     } else {
       setTables(prev => prev.map(t => {
         if (t.id === selectedTableId) {
@@ -2834,13 +3123,12 @@ export const RestaurantPOSModule = () => {
 
     setShowSettleModal(false);
     setCartItems([]);
-  }, [orderMode, selectedRoomId, selectedTableId, calculations.grandTotal, paymentMode, notify]);
+  }, [orderMode, selectedRoomId, selectedTableId, calculations.grandTotal, paymentMode, deliveryOrderId, notify]);
 
   // Top Action: New Order (F2)
   const handleNewOrder = useCallback(() => {
     setCartItems([]);
     setDiscountPercent(0);
-    setCustomDiscount(0);
     setTableNotes('');
     setDeliveryInstructions('');
     setSpecialInstructions('');
@@ -3000,7 +3288,13 @@ export const RestaurantPOSModule = () => {
       if (e.key === 'F4') handleSendKOT();
       if (e.key === 'F5') handlePrintPreBill();
       if (e.key === 'F6') handleSaveRunningOrder();
-      if (e.key === 'F7') handleOpenPostRoomModal();
+      if (e.key === 'F7') {
+        if (orderMode === 'delivery' || orderMode === 'takeaway') {
+          notify?.("Restricted Action: 'Add Bill to Room' is only valid for In-House Room Service or Dine-In guests with an active room reservation.", 'error');
+        } else {
+          handleOpenPostRoomModal();
+        }
+      }
       if (e.key === 'F8') handleOpenSettleDrawer();
     };
     window.addEventListener('keydown', handleToolbarKeys);
@@ -3625,12 +3919,7 @@ export const RestaurantPOSModule = () => {
                 <span>Target: Room {selectedRoomId}</span>
               </span>
             )}
-            {(serviceMode === 'DELIVERY' || orderMode === 'delivery') && (
-              <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg flex items-center gap-1.5 shadow-2xs shrink-0">
-                <Bike className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Doorstep Delivery Active</span>
-              </span>
-            )}
+
           </div>
         </div>
 
@@ -4387,62 +4676,108 @@ export const RestaurantPOSModule = () => {
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-3 lg:overflow-hidden">
         {isParcelOrDelivery ? (
           /* -----------------------------------------------------------------------
-           * PANEL 1: VERTICAL CATEGORY NAVIGATION SIDEBAR (~18% width)
+           * PANEL 1: ORDERED ITEMS LIST (~24% width)
            * ----------------------------------------------------------------------- */
-          <div className="w-full lg:w-[18%] bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-xs flex flex-col justify-between h-auto lg:h-full max-h-60 lg:max-h-none lg:overflow-hidden flex-shrink-0">
-            <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="pb-1.5 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
-                <span className="font-bold text-xs text-slate-900">Categories</span>
-                <span className="text-[10px] font-semibold text-slate-400 font-mono">
-                  {(isDelivery ? DELIVERY_CATEGORIES : TAKEAWAY_CATEGORIES).length} Items
+          <div className="w-full lg:w-[24%] bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-xs flex flex-col justify-between h-auto lg:h-full lg:overflow-hidden flex-shrink-0">
+            {/* Header: "Current Order Items" with total count and "Clear All" */}
+            <div className="pb-2 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-xs text-slate-900">Current Order Items</span>
+                <span className="px-1.5 py-0.2 bg-blue-50 text-blue-700 font-mono text-[10px] font-bold rounded-full border border-blue-200">
+                  {cartItems.reduce((acc, item) => acc + item.qty, 0)}
                 </span>
               </div>
-
-              {/* Vertical Category Rail */}
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-1 py-1.5 pr-0.5">
-                {(isDelivery ? DELIVERY_CATEGORIES : TAKEAWAY_CATEGORIES).map((cat, cIdx) => {
-                  const isActive = activeCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      data-pos-zone="categories"
-                      data-pos-row={cIdx}
-                      data-pos-col={0}
-                      tabIndex={0}
-                      onClick={() => setActiveCategory(cat)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center justify-between transition-all cursor-pointer outline-none ${
-                        isActive
-                          ? 'bg-blue-600 text-white shadow-xs font-bold'
-                          : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/70'
-                      } focus:ring-2 focus:ring-blue-600`}
-                    >
-                      <span className="truncate">{cat}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {cartItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCartItems([]);
+                    notify?.('Cleared all items from order.', 'info');
+                  }}
+                  className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-0.5 rounded text-[10px] font-bold transition-colors cursor-pointer"
+                >
+                  Clear All
+                </button>
+              )}
             </div>
 
-            {/* Bottom Actions for Category Rail: Hold Order & Clear Order */}
-            <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 flex-shrink-0">
-              <button
-                type="button"
-                onClick={isDelivery ? handleHoldDelivery : handleHoldTakeaway}
-                className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
-              >
-                <PauseCircle className="w-3.5 h-3.5" />
-                <span>Hold Order (F3)</span>
-              </button>
+            {/* List Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 py-2 pr-0.5">
+              {cartItems.length === 0 ? (
+                <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-4">
+                  <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-300 mb-2">
+                    <Utensils className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-700">No items added</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Select from catalog to add dishes.</p>
+                </div>
+              ) : (
+                cartItems.map((item) => (
+                  <div
+                    key={`${item.code}-${item.portion}`}
+                    className="p-2 bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/80 rounded-xl flex items-center justify-between gap-1.5 transition-all text-xs"
+                  >
+                    {/* Item info */}
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-slate-900 truncate leading-tight">{item.name}</h4>
+                      <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
+                        {item.portion && item.portion !== 'Standard' && (
+                          <span className="font-semibold px-1 py-0.2 bg-white border border-slate-200 rounded text-slate-600">
+                            {item.portion}
+                          </span>
+                        )}
+                        <span className="font-mono">₹{item.rate}</span>
+                      </div>
+                    </div>
 
-              <button
-                type="button"
-                onClick={isDelivery ? handleClearDelivery : handleClearTakeaway}
-                className="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold py-1.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-500"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear Order</span>
-              </button>
+                    {/* Quantity controls (- / +) */}
+                    <div className="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateQty(item.code, item.portion, -1)}
+                        className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                        title="Decrease quantity"
+                      >
+                        <Minus className="w-2.5 h-2.5" />
+                      </button>
+                      <span className="w-5 text-center text-xs font-mono font-bold text-slate-900">
+                        {item.qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateQty(item.code, item.portion, 1)}
+                        className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                        title="Increase quantity"
+                      >
+                        <Plus className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+
+                    {/* Line total & delete icon */}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="font-bold font-mono text-slate-900 w-11 text-right text-[11px]">
+                        ₹{item.rate * item.qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItem(item.code, item.portion)}
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
+                        title="Remove item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Footer of Left Panel: Display Calculated Food Subtotal */}
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs flex-shrink-0">
+              <span className="font-bold text-slate-600">Food Subtotal:</span>
+              <span className="font-mono font-black text-sm text-slate-900">
+                ₹ {calculations.itemTotal}
+              </span>
             </div>
           </div>
         ) : (
@@ -4778,100 +5113,52 @@ export const RestaurantPOSModule = () => {
          * COLUMN 2: VISUAL FOOD CATALOG WITH HIGH-RES IMAGES (~48% or ~50% width)
          * ----------------------------------------------------------------------- */}
         <div className={`w-full ${isDelivery ? 'lg:w-[48%]' : isTakeaway ? 'lg:w-[50%]' : 'lg:w-[48%]'} bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-xs flex flex-col gap-2 h-auto lg:h-full min-h-[420px] lg:min-h-0 lg:overflow-hidden min-w-0`}>
-          {/* Category Pills & Search Strip (Single Row) */}
-          {isParcelOrDelivery ? (
-            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100 flex-shrink-0">
-              <div className="relative w-48 flex-shrink-0">
-                <input
-                  id="food-search-input"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search food item (Press F2)..."
-                  className="w-full h-7 text-[11px] pl-6 pr-6 bg-slate-100 rounded-lg border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 placeholder:text-slate-400"
-                />
-                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-2 pointer-events-none" />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-1.5 top-1.5 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
-                    title="Clear Search"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-
-              {/* Subcategories Horizontal Bar */}
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 flex-1 justify-end">
-                {TAKEAWAY_SUBCATS.map(subcat => (
-                  <button
-                    key={subcat}
-                    type="button"
-                    onClick={() => setActiveCategory(subcat)}
-                    className={`text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap font-semibold cursor-pointer transition-all ${
-                      activeCategory === subcat
-                        ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-                    }`}
-                  >
-                    {subcat}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2 border-b border-slate-100 flex-shrink-0">
-              {/* Category Wrapped Chip Container (Zero Cut / Scroll) */}
-              <div className="flex flex-wrap gap-1.5 w-full md:flex-1 py-1">
-                {CATEGORIES.map(cat => (
+          {/* Category Chips Bar & Search Box (Single Unified Row, Zero Clipping) */}
+          <div className="flex items-center justify-between gap-2.5 pb-2 border-b border-slate-100 flex-shrink-0">
+            {/* Category Chips with zero negative margin & smooth horizontal scrolling */}
+            <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 m-0 pl-0">
+              {['All Items', 'Breakfast', 'Main Course', 'South Indian', 'Chinese', 'Breads & Rice', 'Tandoor', 'Beverages', 'Desserts', 'Snacks'].map((cat) => {
+                const isActive = activeCategory === cat;
+                return (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setActiveCategory(cat)}
-                    className={`h-7 px-3 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
-                      activeCategory === cat
+                    className={`h-7 px-3 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all shrink-0 ${
+                      isActive
                         ? 'bg-blue-600 text-white shadow-2xs font-bold'
-                        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600'
+                        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200/60'
                     }`}
                   >
                     {cat}
                   </button>
-                ))}
-              </div>
-
-              {/* Search Food Item Box */}
-              <div className="flex items-center h-8 md:h-7 bg-white border border-slate-200 rounded-xl md:rounded-lg shadow-2xs focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition-all overflow-hidden w-full md:w-52 shrink-0">
-                <div className="pl-2.5 pr-1.5 text-blue-600 flex items-center justify-center pointer-events-none">
-                  <Search className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                </div>
-                <input
-                  id="food-search-input"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search food item (Press F2)..."
-                  className="w-full h-full bg-transparent text-xs md:text-[11px] text-slate-800 placeholder:text-slate-400 outline-none font-medium pr-1"
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="p-1 text-slate-400 hover:text-slate-600 rounded cursor-pointer mr-1"
-                    title="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                ) : (
-                  <kbd className="mr-2 text-[9px] font-mono text-slate-400 bg-slate-100 px-1 py-0.2 rounded border border-slate-200 pointer-events-none font-bold hidden sm:inline-block">
-                    F2
-                  </kbd>
-                )}
-              </div>
+                );
+              })}
             </div>
-          )}
 
+            {/* Compact Search Box (w-52 / max-w-[210px]) */}
+            <div className="w-52 max-w-[210px] shrink-0 relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="food-search-input"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search food item (F2)..."
+                className="w-full h-7 text-xs pl-8 pr-6 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:ring-1 focus:ring-blue-500 text-slate-800 placeholder:text-slate-400 font-medium"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title="Clear Search"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
           {/* Food Items Grid (4-Column in Takeaway & Delivery, 5-Column in Dine-in) */}
           <div className={`grid grid-cols-2 sm:grid-cols-3 ${isParcelOrDelivery ? 'lg:grid-cols-4 gap-2.5' : 'lg:grid-cols-5 gap-2'} overflow-y-auto flex-1 content-start p-2`}>
             {filteredCatalog.map((dish, dIdx) => {
@@ -4999,20 +5286,20 @@ export const RestaurantPOSModule = () => {
         <div className={`w-full ${isDelivery ? 'lg:w-[34%]' : isTakeaway ? 'lg:w-[32%]' : 'lg:w-[30%]'} bg-white border border-slate-200/90 rounded-2xl p-2.5 shadow-xs flex flex-col justify-between h-auto lg:h-full lg:overflow-hidden min-w-0 flex-shrink-0`}>
           {isDelivery ? (
             /* =========================================================================
-             * DELIVERY ORDER PANEL & LIVE ROUTE TERMINAL
+             * DEDICATED DELIVERY ORDER PANEL & LIVE ROUTE TERMINAL
              * ========================================================================= */
             <>
-              {/* Delivery Header Strip */}
+              {/* Delivery Header Strip with Order ID, Elapsed Timer & 2-Tab Payment Mode Selector */}
               <div className="pb-1.5 border-b border-slate-100 flex-shrink-0 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <div className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <div className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
                       <Bike className="w-3.5 h-3.5" />
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <h3 className="font-bold text-xs text-slate-900 leading-none">
-                        Delivery Order
-                      </h3>
+                      <span className="font-mono font-black text-xs text-slate-900 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">
+                        #{deliveryOrderId || 'DEL-104'}
+                      </span>
                       <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full">
                         Home Delivery
                       </span>
@@ -5020,7 +5307,7 @@ export const RestaurantPOSModule = () => {
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
-                      <Clock className="w-3 h-3" />
+                      <Clock className="w-3 h-3 text-rose-500" />
                       <span>{formatTimer(deliveryTimer)}</span>
                     </div>
                     <button
@@ -5034,46 +5321,85 @@ export const RestaurantPOSModule = () => {
                   </div>
                 </div>
 
-                {/* Quick Order Mode Switcher Strip */}
-                <div className="grid grid-cols-4 gap-1 bg-slate-100/80 p-0.5 rounded-lg text-[10px]">
-                  {[
-                    { id: 'dine-in', label: 'Dine-In' },
-                    { id: 'room-service', label: 'Room Svc' },
-                    { id: 'takeaway', label: 'Takeaway' },
-                    { id: 'delivery', label: 'Delivery' }
-                  ].map(m => (
+                {/* 2-Tab Payment Mode Selector */}
+                <div className="space-y-1 bg-slate-50 p-1.5 rounded-xl border border-slate-200/90">
+                  <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-200/80 rounded-lg">
                     <button
-                      key={m.id}
                       type="button"
-                      onClick={() => handleSwitchOrderMode(m.id)}
-                      className={`py-0.5 px-1 rounded-md font-semibold text-center transition-all cursor-pointer truncate ${
-                        orderMode === m.id
-                          ? 'bg-blue-600 text-white shadow-2xs font-bold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                      onClick={() => setDeliveryPaymentStatus('ONLINE_PAID')}
+                      className={`py-1 px-2 rounded-md text-[10px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                        deliveryPaymentStatus === 'ONLINE_PAID'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                       }`}
                     >
-                      {m.label}
+                      <span className={`w-1.5 h-1.5 rounded-full ${deliveryPaymentStatus === 'ONLINE_PAID' ? 'bg-white' : 'bg-emerald-500'}`} />
+                      <span>ONLINE / PREPAID</span>
                     </button>
-                  ))}
+
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryPaymentStatus('COD')}
+                      className={`py-1 px-2 rounded-md text-[10px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                        deliveryPaymentStatus === 'COD'
+                          ? 'bg-amber-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${deliveryPaymentStatus === 'COD' ? 'bg-white' : 'bg-amber-500'}`} />
+                      <span>CASH ON DELIVERY (COD)</span>
+                    </button>
+                  </div>
+
+                  {/* Payment Details Sub-Bar */}
+                  {deliveryPaymentStatus === 'ONLINE_PAID' ? (
+                    <div className="flex items-center justify-between gap-1.5 px-2 py-0.5 bg-emerald-50/90 border border-emerald-200 rounded-lg text-[10px]">
+                      <div className="flex items-center gap-1 text-emerald-800 font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>PAID (Prepaid UPI)</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-slate-500 font-medium">Ref:</span>
+                        <input
+                          type="text"
+                          value={deliveryTxnRef}
+                          onChange={(e) => setDeliveryTxnRef(e.target.value)}
+                          className="w-24 px-1 py-0.2 bg-white border border-emerald-300 rounded text-emerald-900 font-mono text-[9px] font-bold outline-none focus:ring-1 focus:ring-emerald-500"
+                          placeholder="UPI-Ref"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between px-2 py-0.5 bg-amber-50/90 border border-amber-200 rounded-lg text-[10px]">
+                      <div className="flex items-center gap-1 text-amber-900 font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        <span>COLLECT CASH FROM RIDER</span>
+                      </div>
+                      <span className="font-mono font-black text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300 text-[10px]">
+                        DUE: ₹{calculations.grandTotal}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* Customer & Address Details Card (with Integrated Route Map) */}
+              {/* Customer & Address Details Card (with Zomato-Style Live Map) */}
               <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2 flex-shrink-0 my-1 space-y-1.5">
                 {/* Section Header */}
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1 text-xs font-bold text-slate-800">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                     <User className="w-3.5 h-3.5 text-blue-600" />
                     <span>Customer Details</span>
+                    <span className="text-[10px] text-emerald-600 font-bold ml-1">• Zomato-Live Dispatch</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setShowCustomerSearchModal(true)}
-                      className="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-semibold px-2 py-0.5 rounded-md flex items-center gap-1 cursor-pointer transition-colors"
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
                     >
                       <Search className="w-2.5 h-2.5" />
-                      <span>Search (F1)</span>
+                      <span>Select (F1)</span>
                     </button>
                     <button
                       type="button"
@@ -5084,7 +5410,7 @@ export const RestaurantPOSModule = () => {
                         setDeliveryLandmark('');
                         notify?.('Ready for new customer details.', 'info');
                       }}
-                      className="text-slate-600 hover:text-slate-900 border border-slate-200 bg-white text-[10px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 cursor-pointer hover:bg-slate-50"
+                      className="text-slate-600 hover:text-slate-900 border border-slate-200 bg-white text-[10px] font-semibold px-1.5 py-0.5 rounded-lg flex items-center gap-0.5 cursor-pointer hover:bg-slate-50"
                     >
                       <Plus className="w-2.5 h-2.5" />
                       <span>New</span>
@@ -5092,385 +5418,253 @@ export const RestaurantPOSModule = () => {
                   </div>
                 </div>
 
-                {/* Split Grid: Left ~60% Inputs, Right ~40% Route Map */}
-                <div className="grid grid-cols-12 gap-1.5 items-stretch">
-                  {/* Left Column (Inputs) */}
-                  <div className="col-span-7 space-y-1">
-                    {/* Name & Phone in 2 compact columns */}
-                    <div className="grid grid-cols-2 gap-1">
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={deliveryCustomerName}
-                          onChange={(e) => setDeliveryCustomerName(e.target.value)}
-                          placeholder="Customer Name"
-                          className="w-full text-[11px] px-2 py-1 pl-5 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-semibold text-slate-800"
-                        />
-                        <User className="w-2.5 h-2.5 text-slate-400 absolute left-1.5 top-2 pointer-events-none" />
-                      </div>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          value={deliveryCustomerPhone}
-                          onChange={(e) => setDeliveryCustomerPhone(e.target.value)}
-                          placeholder="Phone Number"
-                          className="w-full text-[11px] px-2 py-1 pl-5 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-mono text-slate-800"
-                        />
-                        <Phone className="w-2.5 h-2.5 text-slate-400 absolute left-1.5 top-2 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    {/* Street Address */}
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
-                        placeholder="Delivery Street Address"
-                        className="w-full text-[11px] px-2 py-1 pl-5 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700"
-                      />
-                      <MapPin className="w-2.5 h-2.5 text-slate-400 absolute left-1.5 top-2 pointer-events-none" />
-                    </div>
-
-                    {/* Landmark */}
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={deliveryLandmark}
-                        onChange={(e) => setDeliveryLandmark(e.target.value)}
-                        placeholder="Landmark (e.g. Near SBI Bank)"
-                        className="w-full text-[11px] px-2 py-1 pl-5 bg-white border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700"
-                      />
-                      <Star className="w-2.5 h-2.5 text-amber-500 absolute left-1.5 top-2 pointer-events-none" />
-                    </div>
-
-                    {/* Radio Options: Type (Home vs Pickup) & Timing (ASAP vs Schedule) */}
-                    <div className="flex items-center justify-between text-[10px] font-medium text-slate-600 pt-0.5">
-                      <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="delivType"
-                            value="home"
-                            checked={deliveryType === 'home'}
-                            onChange={() => setDeliveryType('home')}
-                            className="text-blue-600 focus:ring-0 w-3 h-3"
-                          />
-                          <span>Home</span>
-                        </label>
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="delivType"
-                            value="pickup"
-                            checked={deliveryType === 'pickup'}
-                            onChange={() => setDeliveryType('pickup')}
-                            className="text-blue-600 focus:ring-0 w-3 h-3"
-                          />
-                          <span>Pickup</span>
-                        </label>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="delivTiming"
-                            value="asap"
-                            checked={deliveryTiming === 'asap'}
-                            onChange={() => setDeliveryTiming('asap')}
-                            className="text-blue-600 focus:ring-0 w-3 h-3"
-                          />
-                          <span>ASAP</span>
-                        </label>
-                        <label className="flex items-center gap-1 cursor-pointer">
-                          <input
-                            type="radio"
-                            name="delivTiming"
-                            value="schedule"
-                            checked={deliveryTiming === 'schedule'}
-                            onChange={() => setDeliveryTiming('schedule')}
-                            className="text-blue-600 focus:ring-0 w-3 h-3"
-                          />
-                          <span>Later</span>
-                        </label>
-                      </div>
-                    </div>
+                {/* Name & Phone in 2 clean columns */}
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <div className="relative">
+                    <User className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={deliveryCustomerName}
+                      onChange={(e) => setDeliveryCustomerName(e.target.value)}
+                      placeholder="Guest Name"
+                      className="w-full h-7 pl-7 pr-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500 font-medium"
+                    />
                   </div>
-
-                  {/* Right Column (~40% Route Map Vector Graphic) */}
-                  <div className="col-span-5 bg-white border border-slate-200 rounded-xl p-1.5 relative overflow-hidden flex flex-col justify-between shadow-2xs">
-                    {/* Vector Map Preview */}
-                    <div className="relative w-full h-[76px] rounded-lg overflow-hidden bg-slate-50 flex items-center justify-center">
-                      <svg viewBox="0 0 200 80" className="w-full h-full object-cover">
-                        {/* Background Map Blocks */}
-                        <rect x="0" y="0" width="200" height="80" fill="#f8fafc" />
-                        <rect x="8" y="6" width="50" height="26" rx="3" fill="#e2e8f0" opacity="0.6" />
-                        <rect x="74" y="6" width="44" height="26" rx="3" fill="#e2e8f0" opacity="0.6" />
-                        <rect x="134" y="6" width="58" height="26" rx="3" fill="#e2e8f0" opacity="0.6" />
-                        <rect x="8" y="48" width="70" height="26" rx="3" fill="#e2e8f0" opacity="0.6" />
-                        <rect x="96" y="48" width="96" height="26" rx="3" fill="#e2e8f0" opacity="0.6" />
-
-                        {/* Road Grid Lines */}
-                        <path d="M 0 38 L 200 38" stroke="#cbd5e1" strokeWidth="9" />
-                        <path d="M 0 38 L 200 38" stroke="#f1f5f9" strokeWidth="5" />
-                        <path d="M 66 0 L 66 80" stroke="#cbd5e1" strokeWidth="8" />
-                        <path d="M 66 0 L 66 80" stroke="#f1f5f9" strokeWidth="5" />
-                        <path d="M 126 0 L 126 80" stroke="#cbd5e1" strokeWidth="8" />
-                        <path d="M 126 0 L 126 80" stroke="#f1f5f9" strokeWidth="5" />
-
-                        {/* Dynamic Route Line from Hotel to Destination */}
-                        <path
-                          d="M 28 38 L 66 38 L 66 18 L 126 18 L 126 38 L 175 38"
-                          fill="none"
-                          stroke="#2563eb"
-                          strokeWidth="3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-
-                        {/* Start Point (Hotel) */}
-                        <circle cx="28" cy="38" r="5" fill="#1e293b" />
-                        <circle cx="28" cy="38" r="2" fill="#f59e0b" />
-                        <text x="28" y="30" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#0f172a">HOTEL</text>
-
-                        {/* Rider in transit */}
-                        <circle cx="96" cy="18" r="4.5" fill="#2563eb" />
-                        <circle cx="96" cy="18" r="2" fill="#ffffff" />
-
-                        {/* End Point (Destination with Ping) */}
-                        <circle cx="175" cy="38" r="9" fill="#ef4444" opacity="0.25" className="animate-ping" />
-                        <circle cx="175" cy="38" r="5.5" fill="#ef4444" />
-                        <circle cx="175" cy="38" r="2" fill="#ffffff" />
-                        <text x="175" y="30" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#ef4444">DEST</text>
-                      </svg>
-                    </div>
-
-                    {/* ETA / Distance Badge */}
-                    <div className="mt-1 flex items-center justify-between bg-slate-50 border border-slate-200/90 rounded-md px-1.5 py-0.5 text-[9px]">
-                      <div className="flex items-center gap-1 text-slate-700 font-semibold truncate">
-                        <Bike className="w-3 h-3 text-blue-600 flex-shrink-0" />
-                        <span>~ 3.5 km</span>
-                      </div>
-                      <span className="font-bold text-emerald-700 font-mono">Est. 28m</span>
-                    </div>
+                  <div className="relative">
+                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      value={deliveryCustomerPhone}
+                      onChange={(e) => setDeliveryCustomerPhone(e.target.value)}
+                      placeholder="Phone (10 digits)"
+                      className="w-full h-7 pl-7 pr-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500 font-mono font-medium"
+                    />
                   </div>
                 </div>
-              </div>
 
-              {/* Order Items Table (Delivery Mode) */}
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-1 my-1 pr-1">
-                <div className="grid grid-cols-12 text-[10px] font-bold uppercase text-slate-400 pb-1 border-b border-slate-100 px-1">
-                  <span className="col-span-4">Item</span>
-                  <span className="col-span-2 text-center">Portion</span>
-                  <span className="col-span-2 text-center">Qty</span>
-                  <span className="col-span-2 text-right">Rate</span>
-                  <span className="col-span-2 text-right">Amt</span>
+                {/* Address Input with Auto-Routing Trigger & Spinner */}
+                <div className="relative text-xs">
+                  <MapPin className="w-3.5 h-3.5 text-rose-500 absolute left-2 top-2" />
+                  <textarea
+                    rows={2}
+                    value={deliveryAddress}
+                    onChange={(e) => handleDeliveryAddressChange(e.target.value)}
+                    placeholder="Type delivery address... distance calculates automatically"
+                    className="w-full pl-7 pr-7 py-1 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500 font-medium resize-none leading-tight text-slate-700"
+                  />
+                  {isCalculatingRoute && (
+                    <Loader2 className="w-3.5 h-3.5 text-blue-500 absolute right-2 top-2 animate-spin" />
+                  )}
                 </div>
 
-                {cartItems.length === 0 ? (
-                  <div className="text-center py-6">
-                    <Bike className="w-7 h-7 text-slate-300 mx-auto mb-1" />
-                    <p className="text-[11px] text-slate-400">
-                      No dishes in delivery order.
-                    </p>
-                    <p className="text-[10px] text-slate-300">
-                      Select items from food catalog to add.
-                    </p>
-                  </div>
-                ) : (
-                  cartItems.map((item, cIdx) => {
-                    const isFocused = activeZone === ZONE_CART && focusedCartIndex === cIdx;
-                    return (
-                      <div
-                        key={`${item.code}-${item.portion}`}
-                        id={`pos-cart-del-${cIdx}`}
-                        data-pos-zone="cart"
-                        data-pos-row={cIdx}
-                        tabIndex={0}
-                        onClick={() => {
-                          setActiveZone(ZONE_CART);
-                          setFocusedCartIndex(cIdx);
-                        }}
-                        className={`grid grid-cols-12 items-center p-1 rounded-lg text-xs ${
-                          isFocused
-                            ? 'ring-2 ring-blue-500 ring-offset-1 bg-blue-100/70 border-blue-400 font-semibold shadow-xs'
-                            : 'bg-slate-50/70 hover:bg-slate-100 border-transparent'
-                        } border outline-none focus:ring-2 focus:ring-blue-600 transition-all cursor-pointer`}
-                      >
-                      <div className="col-span-4 min-w-0 pr-1">
-                        <p className="font-semibold text-slate-800 truncate leading-tight text-[11px]">
-                          {item.name}
-                        </p>
-                        {item.portion !== 'Standard' && (
-                          <span className="text-[9px] text-blue-600 font-medium">
-                            ({item.portion})
-                          </span>
-                        )}
-                      </div>
+                {/* Zomato-Style Live Animated Map Canvas */}
+                <div className="w-full bg-slate-900 text-white rounded-xl p-2.5 flex flex-col justify-between h-36 shrink-0 shadow-inner border border-slate-800 relative overflow-hidden">
+                  <style>{`
+                    @keyframes travelAlongRoute {
+                      0% { left: 10%; top: 52%; transform: scale(0.9); }
+                      50% { left: 48%; top: 20%; transform: scale(1.05); }
+                      100% { left: 82%; top: 12%; transform: scale(0.9); }
+                    }
+                    @keyframes dash {
+                      to { stroke-dashoffset: -28; }
+                    }
+                  `}</style>
 
-                      <span className="col-span-2 text-center text-[10px] text-slate-600 font-medium">
-                        {item.portion}
-                      </span>
-
-                      {/* Stepper [- 2 +] */}
-                      <div className="col-span-2 flex items-center justify-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateQty(item.code, item.portion, -1)}
-                          className="w-4 h-4 bg-white border border-slate-200 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer"
-                        >
-                          <Minus className="w-2.5 h-2.5" />
-                        </button>
-                        <span className="w-4 text-center font-bold font-mono text-[11px] text-slate-800">
-                          {item.qty}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateQty(item.code, item.portion, 1)}
-                          className="w-4 h-4 bg-white border border-slate-200 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer"
-                        >
-                          <Plus className="w-2.5 h-2.5" />
-                        </button>
-                      </div>
-
-                      <span className="col-span-2 text-right font-mono text-[11px] text-slate-600">
-                        ₹{item.rate}
-                      </span>
-
-                      <div className="col-span-2 flex items-center justify-end gap-1 text-right">
-                        <span className="font-bold font-mono text-[11px] text-slate-900">
-                          ₹{item.qty * item.rate}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(item.code, item.portion)}
-                          className="text-slate-400 hover:text-rose-600 cursor-pointer p-0.5"
-                          title="Remove item"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
+                  {/* Map Header Status */}
+                  <div className="flex items-center justify-between text-[11px] font-bold z-10">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                      <span className="text-emerald-400 font-mono tracking-tight text-[10px]">KITCHEN DISPATCH</span>
                     </div>
-                    );
-                  })
-                )}
+                    <div className="bg-white/10 backdrop-blur-xs px-2 py-0.5 rounded-full border border-white/20 text-[10px] font-mono text-slate-300">
+                      Est: ~{deliveryEstimatedMins} Mins
+                    </div>
+                  </div>
+
+                  {/* The Animated Road Canvas */}
+                  <div className="relative w-full h-16 my-auto flex items-center justify-center">
+                    <svg className="w-full h-full overflow-visible" viewBox="0 0 300 80">
+                      {/* Background Road Layer */}
+                      <path
+                        d="M 20 60 Q 90 20, 160 55 T 280 25"
+                        fill="none"
+                        stroke="#334155"
+                        strokeWidth="8"
+                        strokeLinecap="round"
+                      />
+                      {/* Animated Road Dash Pulse */}
+                      <path
+                        d="M 20 60 Q 90 20, 160 55 T 280 25"
+                        fill="none"
+                        stroke="#38bdf8"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeDasharray="8 6"
+                        className="animate-[dash_1.2s_linear_infinite]"
+                      />
+                      
+                      {/* Hotel Origin Node */}
+                      <circle cx="20" cy="60" r="6" fill="#10b981" className="shadow-lg" />
+                      <circle cx="20" cy="60" r="12" fill="#10b981" opacity="0.25" className="animate-ping" />
+                      <text x="10" y="76" fill="#94a3b8" fontSize="8" fontWeight="bold">HOTEL</text>
+
+                      {/* Destination Customer Node */}
+                      <circle cx="280" cy="25" r="6" fill="#ef4444" />
+                      <circle cx="280" cy="25" r="12" fill="#ef4444" opacity="0.25" className="animate-ping" />
+                      <text x="260" y="41" fill="#94a3b8" fontSize="8" fontWeight="bold">DEST</text>
+                    </svg>
+
+                    {/* Smooth Travelling Rider Marker */}
+                    <div 
+                      className="absolute z-20 flex flex-col items-center pointer-events-none"
+                      style={{
+                        animation: 'travelAlongRoute 4s ease-in-out infinite alternate'
+                      }}
+                    >
+                      <div className="p-1 bg-blue-500 text-white rounded-full shadow-lg shadow-blue-500/50">
+                        <Bike className="w-3 h-3" />
+                      </div>
+                      <span className="text-[7px] font-black bg-black/80 px-1 rounded text-cyan-300 border border-cyan-400/30 -mt-0.5">
+                        RIDER
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Live Distance & Surcharge Telemetry */}
+                  <div className="flex items-center justify-between text-xs z-10 pt-1 border-t border-slate-800">
+                    <span className="font-mono text-cyan-300 font-bold flex items-center gap-1 text-[10px]">
+                      <Navigation className="w-3 h-3 text-cyan-400" />
+                      {deliveryDistanceKm} KM (Road Route)
+                    </span>
+                    <span className="font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20 text-[10px]">
+                      Delivery: ₹{calculations.deliveryFee}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Delivery Type & Timing Radios */}
+                <div className="flex items-center justify-between text-[10px] font-medium text-slate-600 pt-0.5 px-0.5">
+                  <div className="flex items-center gap-2">
+                    <label className="flex items-center gap-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="delivType"
+                        value="home"
+                        checked={deliveryType === 'home'}
+                        onChange={() => setDeliveryType('home')}
+                        className="text-blue-600 focus:ring-0 w-3 h-3"
+                      />
+                      <span>Home</span>
+                    </label>
+                    <label className="flex items-center gap-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="delivType"
+                        value="pickup"
+                        checked={deliveryType === 'pickup'}
+                        onChange={() => setDeliveryType('pickup')}
+                        className="text-blue-600 focus:ring-0 w-3 h-3"
+                      />
+                      <span>Pickup</span>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="flex items-center gap-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="delivTiming"
+                        value="asap"
+                        checked={deliveryTiming === 'asap'}
+                        onChange={() => setDeliveryTiming('asap')}
+                        className="text-blue-600 focus:ring-0 w-3 h-3"
+                      />
+                      <span>ASAP</span>
+                    </label>
+                    <label className="flex items-center gap-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="delivTiming"
+                        value="schedule"
+                        checked={deliveryTiming === 'schedule'}
+                        onChange={() => setDeliveryTiming('schedule')}
+                        className="text-blue-600 focus:ring-0 w-3 h-3"
+                      />
+                      <span>Later</span>
+                    </label>
+                  </div>
+                </div>
               </div>
 
               {/* Special Instructions / Kitchen Notes */}
-              <div className="pt-1 border-t border-slate-100 flex-shrink-0">
+              <div className="py-1 border-t border-slate-100 flex-shrink-0">
                 <input
                   type="text"
                   value={specialInstructions}
                   onChange={(e) => setSpecialInstructions(e.target.value)}
-                  placeholder="Special Instructions (For Kitchen): Please make less spicy. Include extra chutney."
+                  placeholder="Special Instructions (For Kitchen): Less spicy, extra sauce..."
                   className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700"
                 />
               </div>
 
-              {/* Live Financial Calculations Ledger (Delivery Mode) */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-1 text-[11px] flex-shrink-0">
-                <div className="flex justify-between text-slate-600">
-                  <span>Items Total:</span>
-                  <span className="font-mono font-semibold">₹ {calculations.itemsTotal}</span>
+              {/* Live Financial Calculations Ledger (Delivery Mode - Transparent & Non-Clipped) */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5 text-xs flex-shrink-0">
+                <div className="flex justify-between text-slate-500">
+                  <span>Food Items Total:</span>
+                  <span className="font-mono font-bold text-slate-800">₹ {calculations.itemsTotal}</span>
                 </div>
 
-                {/* Packaging Charge (Flat ₹30) */}
-                <div className="flex justify-between items-center text-slate-600">
+                {calculations.discountAmount > 0 && (
+                  <div className="flex justify-between items-center text-emerald-600 text-[11px]">
+                    <span>Discount ({discountPercent}%):</span>
+                    <span className="font-mono font-bold">- ₹ {calculations.discountAmount}</span>
+                  </div>
+                )}
+
+                {/* Food Packaging / Container Fee (Flat ₹30) */}
+                <div className="flex justify-between items-center text-purple-700 font-medium">
                   <span className="flex items-center gap-1">
-                    <Package className="w-3 h-3 text-amber-600" />
-                    <span>Food Packaging / Container Fee:</span>
+                    <Package className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Food Packaging / Container:</span>
                   </span>
-                  <span className="font-mono font-semibold">₹ {calculations.packagingCharge}</span>
+                  <span className="font-mono font-bold">+ ₹ {calculations.packagingCharge}</span>
                 </div>
 
-                {/* Delivery Charge Row with Edit & Presets */}
-                <div className="flex justify-between items-center text-slate-600">
-                  <div className="flex items-center gap-1.5">
-                    <span className="flex items-center gap-1">
-                      <Bike className="w-3 h-3 text-blue-600" />
-                      <span>Doorstep Delivery Charges:</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingDeliveryCharge(!isEditingDeliveryCharge)}
-                      className="text-blue-600 hover:text-blue-800 p-0.5 cursor-pointer"
-                      title="Edit delivery charge"
-                    >
-                      <Edit2 className="w-2.5 h-2.5" />
-                    </button>
-                  </div>
-
-                  {isEditingDeliveryCharge ? (
-                    <div className="flex items-center gap-1">
-                      {[0, 30, 40, 60].map(amt => (
-                        <button
-                          key={amt}
-                          type="button"
-                          onClick={() => {
-                            setDeliveryCharge(amt);
-                            setIsEditingDeliveryCharge(false);
-                          }}
-                          className={`text-[9px] px-1 py-0.2 rounded font-mono font-semibold border ${
-                            Number(deliveryCharge) === amt ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          {amt === 0 ? 'Free' : `₹${amt}`}
-                        </button>
-                      ))}
-                      <input
-                        type="number"
-                        min="0"
-                        value={deliveryCharge}
-                        onChange={(e) => setDeliveryCharge(Math.max(0, Number(e.target.value) || 0))}
-                        className="w-10 h-4 px-1 text-center font-mono font-bold bg-white border border-slate-200 rounded outline-none text-[10px]"
-                      />
-                    </div>
-                  ) : (
-                    <span className="font-mono font-semibold text-slate-800">
-                      {Number(deliveryCharge) === 0 ? (
-                        <span className="text-emerald-600 font-bold">FREE</span>
-                      ) : (
-                        `₹ ${deliveryCharge}`
-                      )}
-                    </span>
-                  )}
-                </div>
-
-                {/* Discount % */}
-                <div className="flex justify-between items-center text-slate-600">
-                  <div className="flex items-center gap-1">
-                    <span>Discount %:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={discountPercent}
-                      onChange={(e) => setDiscountPercent(e.target.value)}
-                      className="w-8 h-4 px-1 text-center font-mono font-bold bg-white border border-slate-200 rounded outline-none text-[10px]"
-                    />
-                  </div>
-                  <span className="font-mono font-semibold text-rose-600">
-                    ₹ {calculations.discountAmount}
+                {/* Dynamic Distance Delivery Fee */}
+                <div className="flex justify-between items-center text-emerald-800 bg-emerald-50 px-2 py-1 rounded-md font-semibold border border-emerald-100">
+                  <span className="flex items-center gap-1">
+                    <Bike className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Doorstep Delivery ({deliveryDistanceKm} km):</span>
                   </span>
+                  <span className="font-mono font-bold">+ ₹ {calculations.deliveryFee}</span>
                 </div>
 
                 {/* Taxes (GST 5%) */}
-                <div className="flex justify-between text-slate-600">
-                  <span>Taxes (GST 5%):</span>
-                  <span className="font-mono font-semibold">₹ {calculations.taxes}</span>
+                <div className="flex justify-between items-center text-slate-500">
+                  <span>GST (5%):</span>
+                  <span className="font-mono font-semibold text-slate-800">+ ₹ {calculations.gstAmount}</span>
                 </div>
 
-                {/* Grand Total */}
-                <div className="pt-1 border-t border-slate-200 flex justify-between items-center">
-                  <span className="text-xs font-bold text-slate-800">Grand Total:</span>
-                  <span className="text-2xl font-black text-blue-900 tracking-tight">
+                {/* Grand Total with Dynamic Status Badge */}
+                <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-800">Grand Total:</span>
+                    {deliveryPaymentStatus === 'ONLINE_PAID' ? (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">
+                        ✓ PAID (ONLINE)
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black">
+                        ⚠ DUE ON DELIVERY (COD)
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xl font-black text-blue-700 tracking-tight font-mono">
                     ₹ {calculations.grandTotal}
                   </span>
                 </div>
               </div>
-
-                          </>
+            </>
           ) : (
             /* =========================================================================
              * STANDARD ORDER PANEL (Takeaway, Room Service, Dine-in)
@@ -5518,15 +5712,41 @@ export const RestaurantPOSModule = () => {
                   </div>
                 </div>
               ) : (
+                <>
                 <div className="pb-1.5 border-b border-slate-100 flex-shrink-0 flex items-center justify-between">
-                  <h3 className="font-bold text-xs text-slate-900">
-                    Order - {selectedTable.id}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-xs text-slate-900">
+                      Order - {selectedTable.id}
+                    </h3>
+                    {(selectedTable?.assignedRoom || selectedTable?.linkedGuestRoom) && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-[10px] flex items-center gap-1">
+                        <Building2 className="w-3 h-3 text-indigo-600" />
+                        <span>Room {selectedTable.assignedRoom || selectedTable.linkedGuestRoom}</span>
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
                     <Clock className="w-3 h-3" />
                     <span>{formatTimer(elapsedSeconds)}</span>
                   </div>
                 </div>
+
+                {/* Linked In-House Room Folio Banner */}
+                {(selectedTable?.assignedRoom || selectedTable?.linkedGuestRoom) && (
+                  <div className="p-2 bg-indigo-50/90 border border-indigo-200 rounded-xl flex items-center justify-between text-xs my-1">
+                    <div className="flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                      <span className="font-bold text-indigo-950">Linked: Room {selectedTable.assignedRoom || selectedTable.linkedGuestRoom}</span>
+                      <span className="text-[10px] text-indigo-700 font-medium font-sans">
+                        ({selectedTable.guestName || 'In-House Guest'})
+                      </span>
+                    </div>
+                    <span className="text-[9px] font-mono font-bold bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded border border-indigo-200">
+                      Folio Bill
+                    </span>
+                  </div>
+                )}
+                </>
               )}
 
               {/* Customer Details Card (Only in Takeaway Mode) */}
@@ -5830,46 +6050,59 @@ export const RestaurantPOSModule = () => {
       {orderMode !== 'orders' && (
         <footer className="w-full bg-white border-t border-slate-200 px-4 py-2 shrink-0 mb-0 z-20 select-none">
           <div className="grid grid-cols-6 gap-2 w-full">
-            {/* 1. Hold Bill (F3) */}
+            {/* 1. Hold Bill (F3) - Context-Aware Matrix */}
             <button
               type="button"
               data-pos-zone="footer"
               data-pos-col="0"
               tabIndex={0}
-              onClick={handleHoldOrder}
-              className="h-11 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
+              onClick={handleHoldBill}
+              className="h-11 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-amber-500"
+              title={
+                orderMode === 'takeaway'
+                  ? 'Hold Takeaway Order (Requires Token) (F3)'
+                  : orderMode === 'room-service'
+                  ? 'Hold Room Service Order (F3)'
+                  : orderMode === 'delivery'
+                  ? 'Hold Delivery Order (F3)'
+                  : 'Hold Table Order (F3)'
+              }
             >
               <PauseCircle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span className="truncate">Hold Bill (F3)</span>
+              <span className="truncate">
+                {orderMode === 'takeaway' ? 'Hold Token (F3)' : orderMode === 'room-service' ? 'Hold Room (F3)' : orderMode === 'delivery' ? 'Hold Delivery (F3)' : 'Hold Bill (F3)'}
+              </span>
             </button>
 
-            {/* 2. Send to Kitchen (F4) */}
+            {/* 2. Send to Kitchen (F4) - Service Guardrails */}
             <button
               type="button"
               data-pos-zone="footer"
               data-pos-col="1"
               tabIndex={0}
-              onClick={handleSendKOT}
-              className="h-11 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+              onClick={handleSendToKitchen}
+              className="h-11 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-sky-600"
+              title="Dispatch Order to Kitchen Display System (F4)"
             >
-              <ChefHat className="w-4 h-4 text-blue-600 shrink-0" />
+              <ChefHat className="w-4 h-4 text-sky-600 shrink-0" />
               <span className="truncate">Send to Kitchen (F4)</span>
             </button>
 
-            {/* 3. Print Bill (F5) */}
+            {/* 3. Print Bill (F5) - Allowed Across All Modes */}
             <button
               type="button"
               data-pos-zone="footer"
               data-pos-col="2"
               tabIndex={0}
-              onClick={handlePrintPreBill}
-              className="h-11 bg-white hover:bg-slate-50 text-blue-600 border border-blue-400 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
+              onClick={handlePrintBill}
+              className="h-11 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-slate-500"
+              title="Print Pre-Settlement Guest Bill / Slip (F5)"
             >
-              <Printer className="w-4 h-4 text-blue-600 shrink-0" />
+              <Printer className="w-4 h-4 text-slate-600 shrink-0" />
               <span className="truncate">Print Bill (F5)</span>
             </button>
 
-            {/* 4. Save Order (F6) */}
+            {/* 4. Save Order (F6) - Context-Aware Save Matrix */}
             <button
               type="button"
               data-pos-zone="footer"
@@ -5877,35 +6110,95 @@ export const RestaurantPOSModule = () => {
               tabIndex={0}
               onClick={handleSaveRunningOrder}
               className="h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-emerald-600"
+              title={
+                orderMode === 'takeaway'
+                  ? 'Save Takeaway Order & Generate Token (F6)'
+                  : orderMode === 'room-service'
+                  ? 'Save Order to Room Folio (F6)'
+                  : orderMode === 'delivery'
+                  ? 'Queue Order for Dispatch (F6)'
+                  : 'Save Changes to Active Table (F6)'
+              }
             >
               <Check className="w-4 h-4 shrink-0" />
-              <span className="truncate">Save Order (F6)</span>
+              <span className="truncate">
+                {orderMode === 'takeaway'
+                  ? 'Generate Token (F6)'
+                  : orderMode === 'room-service'
+                  ? 'Save to Room (F6)'
+                  : orderMode === 'delivery'
+                  ? 'Queue Dispatch (F6)'
+                  : 'Save Order (F6)'}
+              </span>
             </button>
 
-            {/* 5. Add Bill to Room (F7) */}
-            <button
-              type="button"
-              data-pos-zone="footer"
-              data-pos-col="4"
-              tabIndex={0}
-              onClick={handleOpenPostRoomModal}
-              className="h-11 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap"
-            >
-              <Building2 className="w-4 h-4 shrink-0" />
-              <span className="truncate">Add Bill to Room (F7)</span>
-            </button>
+            {/* 5. Add to Room (F7) - Context-Aware Matrix (Enabled in Dine-In & Room Service, Disabled in Delivery & Takeaway) */}
+            {(() => {
+              const isProhibited = orderMode === 'delivery' || orderMode === 'takeaway';
+              const linkedRoom = selectedTable?.assignedRoom || selectedTable?.roomNo || selectedTable?.roomNumber || selectedTable?.linkedGuestRoom;
 
-            {/* 6. Pay & Print (F8) */}
+              if (isProhibited) {
+                return (
+                  <button
+                    type="button"
+                    data-pos-zone="footer"
+                    data-pos-col="4"
+                    disabled
+                    tabIndex={-1}
+                    className="h-11 bg-slate-100 border border-slate-200 text-slate-400 font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 opacity-40 pointer-events-none cursor-not-allowed whitespace-nowrap outline-none"
+                    title="Not applicable for Home Delivery"
+                  >
+                    <Building2 className="w-4 h-4 shrink-0 text-slate-400" />
+                    <span className="truncate">Add to Room (F7)</span>
+                  </button>
+                );
+              }
+
+              // Active & Enabled for both DINE_IN and ROOM_SERVICE
+              return (
+                <button
+                  type="button"
+                  data-pos-zone="footer"
+                  data-pos-col="4"
+                  tabIndex={0}
+                  onClick={handleOpenPostRoomModal}
+                  className="h-11 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-indigo-600 whitespace-nowrap ring-2 ring-indigo-300/60"
+                  title={
+                    orderMode === 'dine-in'
+                      ? linkedRoom
+                        ? `Post Bill to Linked Room ${linkedRoom} Folio (F7)`
+                        : 'Link In-House Hotel Room & Add Bill to Folio (F7)'
+                      : `Post Bill to Room ${selectedRoomId} Folio (F7)`
+                  }
+                >
+                  <Building2 className="w-4 h-4 shrink-0 text-white" />
+                  <span className="truncate">
+                    {orderMode === 'dine-in' && linkedRoom ? `Add to Room ${linkedRoom} (F7)` : 'Add to Room (F7)'}
+                  </span>
+                </button>
+              );
+            })()}
+
+            {/* 6. Pay & Print (F8) - Settle Order */}
             <button
               type="button"
               data-pos-zone="footer"
               data-pos-col="5"
               tabIndex={0}
-              onClick={handleOpenSettleDrawer}
+              onClick={handlePayAndPrint}
               className="h-11 bg-rose-600 hover:bg-rose-700 text-white font-bold px-2 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-95 outline-none focus:ring-2 focus:ring-rose-600"
+              title={
+                orderMode === 'delivery'
+                  ? (deliveryPaymentStatus === 'ONLINE_PAID' ? 'Settle Online Prepaid Order (F8)' : 'Confirm COD Cash & Settle (F8)')
+                  : 'Pay & Print Tax Invoice (F8)'
+              }
             >
               <Receipt className="w-4 h-4 shrink-0" />
-              <span className="truncate">Pay & Print (F8)</span>
+              <span className="truncate">
+                {orderMode === 'delivery'
+                  ? (deliveryPaymentStatus === 'ONLINE_PAID' ? 'Settle & Close (F8)' : 'Settle COD (F8)')
+                  : 'Pay & Print (F8)'}
+              </span>
             </button>
           </div>
         </footer>
@@ -6061,11 +6354,34 @@ export const RestaurantPOSModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 2: BILL / PRINT PREVIEW (F5)
+       * MODAL 2: BILL / PRINT PREVIEW (F5) - NATIVE 80MM THERMAL RECEIPT
        * ========================================================================= */}
       {showBillPrintModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+            <style>{`
+              @media print {
+                body * {
+                  visibility: hidden !important;
+                }
+                #pos-thermal-receipt-80mm, #pos-thermal-receipt-80mm * {
+                  visibility: visible !important;
+                }
+                #pos-thermal-receipt-80mm {
+                  position: fixed !important;
+                  left: 0 !important;
+                  top: 0 !important;
+                  width: 80mm !important;
+                  margin: 0 !important;
+                  padding: 8px !important;
+                  background: white !important;
+                  color: black !important;
+                  box-shadow: none !important;
+                  border: none !important;
+                }
+              }
+            `}</style>
+
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -6073,7 +6389,7 @@ export const RestaurantPOSModule = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
-                    {isDelivery ? 'Delivery Dispatch Slip' : 'Guest Invoice Check'}
+                    {isDelivery ? 'Delivery Dispatch Slip (80mm)' : 'Guest Invoice Check'}
                   </h3>
                   <p className="text-xs text-slate-500">
                     {orderMode === 'room-service'
@@ -6081,7 +6397,7 @@ export const RestaurantPOSModule = () => {
                       : isTakeaway
                       ? `Takeaway Order - ${customerName} (${customerPhone || 'Walk-in'})`
                       : isDelivery
-                      ? `Delivery - ${deliveryCustomerName} (${deliveryCustomerPhone})`
+                      ? `#${deliveryOrderId || 'DEL-104'} • ${deliveryCustomerName} (${deliveryCustomerPhone})`
                       : `Table ${selectedTable.id} Receipt`}
                   </p>
                 </div>
@@ -6089,16 +6405,16 @@ export const RestaurantPOSModule = () => {
               <button
                 type="button"
                 onClick={() => setShowBillPrintModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="bg-[#fffef0] border border-dashed border-slate-300 p-4 font-mono text-xs text-slate-800 space-y-2 rounded shadow-inner">
+            <div id="pos-thermal-receipt-80mm" className="bg-[#fffef0] border border-dashed border-slate-300 p-4 font-mono text-xs text-slate-800 space-y-2 rounded shadow-inner">
               <div className="text-center pb-2 border-b border-dashed border-slate-300">
                 <p className="font-bold text-sm">MOLIAAN HOTEL & RESTAURANT</p>
-                <p className="text-[10px] text-slate-500">
+                <p className="text-[10px] text-slate-500 uppercase">
                   {orderMode === 'room-service'
                     ? 'IN-ROOM DINING (IRD) TAX INVOICE'
                     : isTakeaway
@@ -6113,13 +6429,22 @@ export const RestaurantPOSModule = () => {
                     : isTakeaway
                     ? `CUSTOMER: ${customerName} (${customerPhone || 'Walk-in'}) · CASHIER: Manoj`
                     : isDelivery
-                    ? `CUST: ${deliveryCustomerName} (${deliveryCustomerPhone}) · RIDER: Deepak (Assigned)`
+                    ? `ORDER: #${deliveryOrderId || 'DEL-104'} • RIDER: Deepak (Assigned)`
                     : `TABLE: ${selectedTable.id} · STEWARD: ${selectedTable.steward || 'Ramesh'}`}
                 </p>
                 {isDelivery && (
-                  <p className="text-[9px] text-slate-500 mt-1">
-                    ADDR: {deliveryAddress} | ETA: 28 mins (~3.5 km)
-                  </p>
+                  <div className="text-[10px] space-y-0.5 mt-1.5 pt-1.5 border-t border-dashed border-slate-300 text-left">
+                    <p><span className="font-bold">CUSTOMER:</span> {deliveryCustomerName} ({deliveryCustomerPhone})</p>
+                    <p className="leading-tight"><span className="font-bold">ADDRESS:</span> {deliveryAddress}</p>
+                    <p><span className="font-bold">ROUTE:</span> ~{deliveryDistanceKm} km • ETA: ~{deliveryEstimatedMins} mins</p>
+                    <p className="font-bold pt-0.5">
+                      {deliveryPaymentStatus === 'ONLINE_PAID' ? (
+                        <span className="text-emerald-700">PAYMENT: PREPAID ONLINE ({deliveryTxnRef})</span>
+                      ) : (
+                        <span className="text-amber-800">PAYMENT: CASH ON DELIVERY (COLLECT: ₹{calculations.grandTotal})</span>
+                      )}
+                    </p>
+                  </div>
                 )}
               </div>
 
@@ -6157,13 +6482,13 @@ export const RestaurantPOSModule = () => {
                 )}
                 {calculations.packagingCharge > 0 && (
                   <div className="flex justify-between">
-                    <span>Packaging Charge:</span>
+                    <span>Food Packaging Fee:</span>
                     <span>₹{calculations.packagingCharge}</span>
                   </div>
                 )}
                 {calculations.deliveryFee > 0 && (
                   <div className="flex justify-between">
-                    <span>Delivery Fee:</span>
+                    <span>Doorstep Delivery Fee:</span>
                     <span>₹{calculations.deliveryFee}</span>
                   </div>
                 )}
@@ -6189,22 +6514,19 @@ export const RestaurantPOSModule = () => {
               <button
                 type="button"
                 onClick={() => {
+                  window.print();
                   notify?.(
-                    orderMode === 'room-service'
-                      ? `Bill printed for Room ${selectedRoom.id}!`
-                      : isTakeaway
-                      ? `Takeaway Bill printed for ${customerName}!`
-                      : isDelivery
-                      ? `Delivery dispatch slip printed for ${deliveryCustomerName}!`
-                      : `Bill printed for Table ${selectedTable.id}!`,
-                    'success'
+                    isDelivery
+                      ? `ℹ Thermal Print Sent to Receipt Printer for #${deliveryOrderId || 'DEL-104'}`
+                      : 'ℹ Thermal Print Sent to Receipt Printer',
+                    'info'
                   );
                   setShowBillPrintModal(false);
                 }}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print Bill</span>
+                <span>Print Thermal Slip (80mm)</span>
               </button>
             </div>
           </div>
@@ -6290,15 +6612,7 @@ export const RestaurantPOSModule = () => {
                   <div
                     key={idx}
                     className="p-3 bg-slate-50 hover:bg-blue-50/50 border border-slate-200 rounded-xl flex items-center justify-between transition-colors cursor-pointer group"
-                    onClick={() => {
-                      setDeliveryCustomerName(cust.name);
-                      setDeliveryCustomerPhone(cust.phone);
-                      setDeliveryAddress(cust.address);
-                      setDeliveryLandmark(cust.landmark);
-                      setShowCustomerSearchModal(false);
-                      setCustomerSearchQuery('');
-                      notify?.(`Customer loaded: ${cust.name} (${cust.phone})`, 'success');
-                    }}
+                    onClick={() => handleSelectCustomer(cust)}
                   >
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">

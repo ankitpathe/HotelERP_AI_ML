@@ -12,7 +12,8 @@ import useHotkeys from '../Utils/useHotkeys';
 import { useHotelContext } from '../Context/HotelContext';
 import { 
   ArrowLeft, ShieldAlert, Building2, Users, UtensilsCrossed, 
-  Clock, Menu, X, Bell, LayoutDashboard, Receipt, Sparkles 
+  Clock, Menu, X, Bell, LayoutDashboard, Receipt, Sparkles,
+  CheckCircle2, AlertTriangle, AlertCircle, Info 
 } from 'lucide-react';
 import { useFormEnterNavigation } from '../Utils/formNavigation';
 
@@ -234,7 +235,7 @@ export const DashboardLayout = () => {
         </header>
 
         {/* Main Scroll Viewport without top gap */}
-        <main className={`flex-1 flex flex-col ${location.pathname.includes("restaurant-pos") ? "overflow-hidden p-0 m-0 bg-[#f8fafc]" : "overflow-y-auto overflow-x-hidden p-3 pt-3 bg-[#f8fafc] gap-2.5 pb-20 lg:pb-3"}`}>
+        <main className={`flex-1 flex flex-col ${location.pathname.includes("restaurant-pos") ? "overflow-hidden p-0 m-0 bg-[#f8fafc]" : "overflow-y-auto overflow-x-hidden p-3 pt-3 bg-[#f8fafc] gap-2.5 pb-20 lg:pb-3"}`}>
           <Outlet
             context={{
               onNavigate,
@@ -283,14 +284,56 @@ export const DashboardLayout = () => {
         <aside
           role="alert"
           aria-live="assertive"
-          className="fixed top-5 right-5 z-[9999] pointer-events-auto flex items-start gap-3.5 px-4 py-3.5 rounded-xl shadow-2xl border transition-all duration-300 animate-in slide-in-from-top-3 fade-in bg-rose-950/95 text-white border-rose-800/80 backdrop-blur-md max-w-md ring-1 ring-black/10"
+          className={`fixed top-5 right-5 z-[9999] pointer-events-auto flex items-start gap-3.5 px-4 py-3.5 rounded-xl shadow-2xl border transition-all duration-300 animate-in slide-in-from-top-3 fade-in backdrop-blur-md max-w-md ring-1 ring-black/10 ${
+            notification.type === 'success'
+              ? 'bg-emerald-950/95 text-white border-emerald-800/80'
+              : notification.type === 'warning'
+              ? 'bg-amber-950/95 text-white border-amber-800/80'
+              : notification.type === 'error'
+              ? 'bg-rose-950/95 text-white border-rose-800/80'
+              : 'bg-slate-900/95 text-white border-slate-700/80'
+          }`}
         >
-          <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-rose-500/20 text-rose-400 border border-rose-500/30">
-            <ShieldAlert className="w-5 h-5" />
+          <div
+            className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 border ${
+              notification.type === 'success'
+                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                : notification.type === 'warning'
+                ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                : notification.type === 'error'
+                ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
+                : 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+            }`}
+          >
+            {notification.type === 'success' ? (
+              <CheckCircle2 className="w-5 h-5" />
+            ) : notification.type === 'warning' ? (
+              <AlertTriangle className="w-5 h-5" />
+            ) : notification.type === 'error' ? (
+              <AlertCircle className="w-5 h-5" />
+            ) : (
+              <Info className="w-5 h-5" />
+            )}
           </div>
           <div className="text-xs min-w-0 flex-1">
-            <p className="font-bold uppercase tracking-wider text-[10px] text-rose-400">
-              Security Alert (RBAC Guard)
+            <p
+              className={`font-bold uppercase tracking-wider text-[10px] ${
+                notification.type === 'success'
+                  ? 'text-emerald-400'
+                  : notification.type === 'warning'
+                  ? 'text-amber-400'
+                  : notification.type === 'error'
+                  ? 'text-rose-400'
+                  : 'text-blue-400'
+              }`}
+            >
+              {notification.type === 'success'
+                ? 'Success'
+                : notification.type === 'warning'
+                ? 'Warning'
+                : notification.type === 'error'
+                ? 'Action Blocked'
+                : 'Notice'}
             </p>
             <p className="text-slate-200 mt-1 leading-relaxed break-words font-medium">
               {notification.message}

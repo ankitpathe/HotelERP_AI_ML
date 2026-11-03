@@ -1052,6 +1052,31 @@ export const RoomRackModule = () => {
   const repairRoomsCount = (roomStats?.counts?.Maintenance ?? 0) + (roomStats?.counts?.['Out of Order'] ?? 0);
 
   // Toggle Accordion floor
+  // Room Card Click Intelligence (Strict Front Desk Operational Rules)
+  const handleRoomCardClick = useCallback((room, index) => {
+    setFocusedRoomIndex(index);
+
+    if (room.status === 'Dirty') {
+      const confirmClean = window.confirm(`Room ${room.roomNumber || room.id} is currently under housekeeping cleaning.\n\nMark as Inspected & Ready for new guests now?`);
+      if (confirmClean) {
+        updateRoomStatus(room.id, 'Available');
+        notify?.(`✓ Room ${room.roomNumber || room.id} marked as Cleaned & Ready!`, 'success');
+        return;
+      }
+      setSelectedRoom(room);
+      return;
+    }
+
+    if (room.status === 'Maintenance' || room.status === 'Out of Order') {
+      notify?.(`Room ${room.roomNumber || room.id} is Out of Order for maintenance. Check maintenance ticket.`, 'warning');
+      setSelectedRoom(room);
+      return;
+    }
+
+    // Available -> Express Walk-In Check-In | Occupied -> Guest Folio & Stay Details
+    setSelectedRoom(room);
+  }, [updateRoomStatus, notify]);
+
   const toggleFloor = (floorName) => {
     setCollapsedFloors((prev) => ({
       ...prev,
@@ -1445,16 +1470,11 @@ export const RoomRackModule = () => {
         return;
       }
 
-      // F7 -> Add Room Modal or Edit focused room Allotment
-      if (e.key === 'F7') {
+      // F5 -> Focus Room Search Bar
+      if (e.key === 'F5') {
         e.preventDefault();
-        if (selectedRoom) {
-          handleOpenAddRoomModal(selectedRoom);
-        } else if (filteredRooms[focusedRoomIndex]) {
-          handleOpenAddRoomModal(filteredRooms[focusedRoomIndex]);
-        } else {
-          handleOpenAddRoomModal();
-        }
+        const searchInput = document.getElementById('front-desk-search') || searchInputRef.current;
+        searchInput?.focus();
         return;
       }
 
@@ -1537,120 +1557,135 @@ export const RoomRackModule = () => {
         className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] p-0 gap-2 font-sans text-slate-800 select-none"
       >
       {/* =========================================================================
-       * 1. EXECUTIVE HERO CARD (Balanced 3-Zone Flex Container)
+       * 1. TOP HERO BAR (Completely Clean & Spacious)
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs flex items-center justify-between gap-4 shrink-0 select-none">
-        {/* Zone 1: Module Title & Status Badge */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-bold">
-            <Building2 className="w-5 h-5"/>
+      <div className="w-full bg-white border border-slate-200/90 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-4 shrink-0 shadow-2xs select-none">
+        {/* Title */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-8.5 h-8.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-bold">
+            <Building2 className="w-4.5 h-4.5"/>
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900 leading-tight">Front Desk</h2>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-xs font-black text-slate-900 leading-tight">Front Desk</h2>
+              <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded border border-blue-200">
                 ROOM RACK
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Live room availability, fast check-in, and floor management
-            </p>
+            <p className="text-[10px] text-slate-400 font-medium leading-tight">Real-time room availability, quick check-in, and folio</p>
           </div>
         </div>
 
-        {/* Zone 2: Live Room Status Summary Ribbon (Compact & Centered) */}
-        <div className="hidden lg:flex items-center gap-3 px-3 py-1.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs shrink-0">
-          <div className="flex items-center gap-1.5 font-semibold text-slate-700">
-            <span className="text-slate-400">Total:</span>
-            <span className="font-bold text-slate-900">{totalRoomsCount || 60}</span>
-          </div>
-          <span className="text-slate-300">|</span>
-          <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Ready:</span>
-            <span className="font-bold">{readyRoomsCount || 41}</span>
-          </div>
-          <span className="text-slate-300">|</span>
-          <div className="flex items-center gap-1.5 text-rose-700 font-medium">
-            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-            <span>Booked:</span>
-            <span className="font-bold">{bookedRoomsCount || 8}</span>
-          </div>
-          <span className="text-slate-300">|</span>
-          <div className="flex items-center gap-1.5 text-amber-700 font-medium">
-            <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-            <span>Cleaning:</span>
-            <span className="font-bold">{cleaningRoomsCount || 1}</span>
-          </div>
-          <span className="text-slate-300">|</span>
-          <div className="flex items-center gap-1.5 text-blue-700 font-medium">
-            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-            <span>Repairs:</span>
-            <span className="font-bold">{repairRoomsCount || 1}</span>
-          </div>
+        {/* Center: Wide & Clear Search Bar */}
+        <div className="relative w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/>
+          <input
+            id="front-desk-search"
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search room no, guest name... (Press F5)"
+            className="w-full h-9 pl-9 pr-8 bg-slate-50 border border-slate-200/90 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-blue-500 font-medium transition-all"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400 bg-white border border-slate-200 px-1.5 py-0.5 rounded shadow-2xs pointer-events-none">
+              F5
+            </kbd>
+          )}
         </div>
 
-        {/* Zone 3: Primary Action Buttons (Strictly Contained, No Overflow) */}
-        <div className="flex items-center gap-2 select-none shrink-0">
-          {/* Button 1: New Booking */}
+        {/* Right: Unclipped Action Buttons */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => handleOpenNewBooking()}
-            className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-4 h-4"/>
+            <Plus className="w-3.5 h-3.5"/>
             <span>New Booking</span>
-            <kbd className="bg-blue-700/80 border border-blue-400/50 text-[10px] font-mono text-white px-1.5 py-0.2 rounded shadow-2xs">
-              F2
-            </kbd>
+            <span className="text-[10px] font-mono opacity-80">(F2)</span>
           </button>
 
-          {/* Button 2: Check-In Guest */}
           <button
             type="button"
             onClick={() => handleOpenCheckInModal()}
-            className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all whitespace-nowrap cursor-pointer"
           >
-            <LogIn className="w-4 h-4"/>
+            <LogIn className="w-3.5 h-3.5"/>
             <span>Check-In Guest</span>
-            <kbd className="bg-emerald-700/80 border border-emerald-400/50 text-[10px] font-mono text-white px-1.5 py-0.2 rounded shadow-2xs">
-              F4
-            </kbd>
+            <span className="text-[10px] font-mono opacity-80">(F4)</span>
           </button>
         </div>
       </div>
 
       {/* =========================================================================
-       * 2. UNIFIED FILTER & NAVIGATION TOOLBAR (Single-Line, Height-Matched)
+       * 2. SECONDARY FILTER TOOLBAR (Repositioned Filter Dropdowns & View Switcher)
        * ========================================================================= */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl px-3.5 py-2 shadow-2xs flex items-center justify-between gap-3 shrink-0 select-none">
-        {/* Left: Search Bar & Filters */}
-        <div className="flex items-center gap-2.5 flex-1 max-w-3xl min-w-0">
-          <div className="relative w-56 shrink-0 flex items-center">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"/>
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search room no, guest..."
-              className="w-full bg-slate-50 border border-slate-200/90 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all font-medium"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            ) : (
-              <kbd className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400 bg-white border border-slate-200 px-1 rounded shadow-2xs">
-                F5
-              </kbd>
-            )}
+      <div className="bg-white border border-slate-200/90 rounded-2xl px-4 py-2 shadow-2xs flex flex-wrap items-center justify-between gap-3 shrink-0 select-none">
+        <div className="flex items-center gap-2.5">
+          {/* View Switcher: Room Rack vs List View */}
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode('RACK')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === 'RACK'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5"/>
+              <span>Rack</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('LIST')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                viewMode === 'LIST'
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List className="w-3.5 h-3.5"/>
+              <span>List</span>
+            </button>
           </div>
 
+          <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+          <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+            <span>Filter Inventory:</span>
+          </div>
+
+          {(selectedFloor !== 'All' || selectedType !== 'All' || selectedStatus !== 'All' || searchQuery) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedFloor('All');
+                setSelectedType('All');
+                setSelectedStatus('All');
+                setSearchQuery('');
+              }}
+              className="text-[10px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200 transition-colors cursor-pointer"
+            >
+              Clear Filters
+            </button>
+          )}
+        </div>
+
+        {/* Right Dropdowns: Floor, Type, Status */}
+        <div className="flex items-center gap-2">
+          {/* Floor Filter */}
           <div className="w-36 shrink-0">
             <MoliaanSelect
               value={selectedFloor}
@@ -1661,12 +1696,14 @@ export const RoomRackModule = () => {
                 { value: 'First Floor', label: 'First Floor' },
                 { value: 'Second Floor', label: 'Second Floor' },
                 { value: 'Third Floor', label: 'Third Floor' },
+                { value: 'Fourth Floor', label: 'Fourth Floor' }
               ]}
               size="sm"
             />
           </div>
 
-          <div className="w-36 shrink-0">
+          {/* Room Type Filter */}
+          <div className="w-40 shrink-0">
             <MoliaanSelect
               value={selectedType}
               onChange={(val) => setSelectedType(val)}
@@ -1676,69 +1713,29 @@ export const RoomRackModule = () => {
                 { value: 'Standard Twin', label: 'Standard Twin' },
                 { value: 'Super Deluxe', label: 'Super Deluxe' },
                 { value: 'Executive Suite', label: 'Executive Suite' },
-                { value: 'Presidential Suite', label: 'Presidential Suite' },
+                { value: 'Executive Club', label: 'Executive Club' },
+                { value: 'Presidential Suite', label: 'Presidential Suite' }
               ]}
               size="sm"
             />
           </div>
 
+          {/* Status Filter */}
           <div className="w-36 shrink-0">
             <MoliaanSelect
               value={selectedStatus}
               onChange={(val) => setSelectedStatus(val)}
               options={[
                 { value: 'All', label: 'All Statuses' },
-                { value: 'Available', label: 'Available' },
-                { value: 'Occupied', label: 'Occupied' },
+                { value: 'Available', label: 'Available (Ready)' },
+                { value: 'Occupied', label: 'Occupied (Booked)' },
                 { value: 'Reserved', label: 'Reserved' },
-                { value: 'Dirty', label: 'Dirty' },
-                { value: 'Maintenance', label: 'Maintenance' },
-                { value: 'Out of Order', label: 'Out of Order' },
+                { value: 'Dirty', label: 'Dirty (Cleaning)' },
+                { value: 'Maintenance', label: 'Maintenance (Repair)' },
+                { value: 'Out of Order', label: 'Out of Order' }
               ]}
               size="sm"
             />
-          </div>
-        </div>
-
-        {/* Right: Add Room & View Switcher */}
-        <div className="flex items-center gap-2 select-none shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenAddRoomModal()}
-            className="h-8 px-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-semibold rounded-xl text-xs flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-          >
-            <BedDouble className="w-3.5 h-3.5"/>
-            <span>Add Room</span>
-            <kbd className="bg-purple-200/70 text-[9px] font-mono font-bold text-purple-800 px-1 py-0.2 rounded">
-              F7
-            </kbd>
-          </button>
-
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
-            <button
-              type="button"
-              onClick={() => setViewMode('RACK')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'RACK'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5"/>
-              <span>Room Rack</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('LIST')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'LIST'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <List className="w-3.5 h-3.5"/>
-              <span>List View</span>
-            </button>
           </div>
         </div>
       </div>
@@ -1749,50 +1746,120 @@ export const RoomRackModule = () => {
       <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5">
         {viewMode === 'RACK' ? (
           <div className="space-y-2.5 w-full pb-2">
-            {Object.entries(floorGroups).map(([floorName, floorRooms]) => {
+            {Object.entries(floorGroups).map(([floorName, floorRooms], floorIndex) => {
               if (floorRooms.length === 0) return null;
 
               const isCollapsed = collapsedFloors[floorName];
               const avail = floorRooms.filter((r) => r.status === 'Available').length;
               const occ = floorRooms.filter((r) => r.status === 'Occupied').length;
               const res = floorRooms.filter((r) => r.status === 'Reserved').length;
+              const isFirstFloor = floorIndex === 0;
 
               return (
                 <div key={floorName} className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs">
-                  {/* Minimal Floor Header: Capacity Pill */}
-                  <div
-                    onClick={() => toggleFloor(floorName)}
-                    className="flex items-center justify-between cursor-pointer select-none pb-1.5 border-b border-slate-100 hover:text-blue-600 transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
+                  {/* Floor Header Bar (Status Summary Pills Docked in Middle of First / Ground Floor ONLY) */}
+                  <div className="flex flex-wrap items-center justify-between pb-2 mb-2 border-b border-slate-100 gap-3 select-none">
+                    {/* Left: Floor Title & Capacity */}
+                    <div
+                      onClick={() => toggleFloor(floorName)}
+                      className="flex items-center gap-2 cursor-pointer hover:text-blue-600 transition-colors shrink-0"
+                    >
                       {isCollapsed ? (
                         <ChevronRight className="w-4 h-4 text-slate-400" />
                       ) : (
                         <ChevronDown className="w-4 h-4 text-slate-400" />
                       )}
-                      <h3 className="text-sm font-bold text-slate-900 tracking-tight">{floorName}</h3>
+                      <h3 className="text-xs font-black text-slate-900 tracking-tight">{floorName}</h3>
 
-                      {/* Minimal Capacity Pill */}
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                        {floorRooms.length} Rooms • <span className="text-[#15803d] font-bold">{avail} Free</span>
+                      {/* Capacity Pill */}
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                        {floorRooms.length} Rooms • <span className="text-emerald-700 font-bold">{avail} Free</span>
                       </span>
                     </div>
 
-                    {/* Minimal status indicator badges */}
-                    <div className="flex items-center gap-2 text-xs font-semibold">
-                      {occ > 0 && (
-                        <span className="text-[11px] font-bold text-[#b91c1c] bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                          {occ} Occupied
-                        </span>
-                      )}
-                      {res > 0 && (
-                        <span className="text-[11px] font-bold text-[#6d28d9] bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
-                          {res} Reserved
-                        </span>
-                      )}
+                    {/* Center: Shifted Status Pills (Occupying the Middle White Space - ONLY ON GROUND / FIRST SECTION) */}
+                    {isFirstFloor ? (
+                      <div className="flex items-center gap-1.5 flex-wrap justify-center" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStatus('All')}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                            selectedStatus === 'All'
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                              : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                          }`}
+                          title="Show All Rooms (Clear Status Filter)"
+                        >
+                          Total: {totalRoomsCount}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStatus('Available')}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border flex items-center gap-1 transition-all cursor-pointer ${
+                            selectedStatus === 'Available'
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                          }`}
+                          title="Filter Ready / Available Rooms"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"/>
+                          Ready: {readyRoomsCount}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStatus('Occupied')}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border flex items-center gap-1 transition-all cursor-pointer ${
+                            selectedStatus === 'Occupied'
+                              ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                          }`}
+                          title="Filter Booked / Occupied Rooms"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500"/>
+                          Booked: {bookedRoomsCount}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStatus('Dirty')}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border flex items-center gap-1 transition-all cursor-pointer ${
+                            selectedStatus === 'Dirty'
+                              ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                              : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
+                          }`}
+                          title="Filter Housekeeping Cleaning Rooms"
+                        >
+                          <Sparkles className="w-3 h-3 text-amber-500"/>
+                          Cleaning: {cleaningRoomsCount}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedStatus('Maintenance')}
+                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border flex items-center gap-1 transition-all cursor-pointer ${
+                            selectedStatus === 'Maintenance' || selectedStatus === 'Out of Order'
+                              ? 'bg-cyan-600 text-white border-cyan-600 shadow-2xs'
+                              : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border-cyan-200'
+                          }`}
+                          title="Filter Repairs / Maintenance Rooms"
+                        >
+                          <Wrench className="w-3 h-3 text-cyan-500"/>
+                          Repairs: {repairRoomsCount}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex-1" />
+                    )}
+
+                    {/* Right: Floor Metadata */}
+                    <div className="text-[11px] font-mono text-slate-400 font-medium shrink-0 flex items-center gap-2">
+                      <span><strong className="text-rose-600 font-bold">{occ}</strong> Occupied</span>
+                      <span>•</span>
+                      <span><strong className="text-amber-600 font-bold">{res}</strong> Reserved</span>
                     </div>
                   </div>
-
                   {/* 8-Column Full Width Room Grid */}
                   {!isCollapsed && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 mt-2.5">
@@ -1818,10 +1885,7 @@ export const RoomRackModule = () => {
                                 setSelectedRoom(room);
                               }
                             }}
-                            onClick={() => {
-                              setFocusedRoomIndex(overallIndex);
-                              setSelectedRoom(room);
-                            }}
+                            onClick={() => handleRoomCardClick(room, overallIndex)}
                             className={`${config.container} min-h-[98px] p-2.5 rounded-xl flex flex-col justify-between relative cursor-pointer outline-none select-none transition-all duration-100 ${
                               isFocused ? FOCUS_RING_CLASS : 'shadow-2xs'
                             }`}
@@ -1927,7 +1991,7 @@ export const RoomRackModule = () => {
                   return (
                     <tr
                       key={room.id}
-                      onClick={() => setSelectedRoom(room)}
+                      onClick={() => handleRoomCardClick(room)}
                       className="hover:bg-slate-50/80 cursor-pointer transition-colors"
                     >
                       <td className="py-2.5 px-4 font-mono font-black text-slate-950">{room.roomNumber || room.id}</td>

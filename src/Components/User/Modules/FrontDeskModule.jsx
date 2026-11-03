@@ -1,4 +1,4 @@
-import FrontDeskPage from './FrontDeskPage';
+import RoomRackModule from './RoomRackModule';
 
-export default FrontDeskPage;
-export { FrontDeskPage, FrontDeskPage as FrontDeskModule };
+export default RoomRackModule;
+export { RoomRackModule, RoomRackModule as FrontDeskModule, RoomRackModule as FrontDeskPage };

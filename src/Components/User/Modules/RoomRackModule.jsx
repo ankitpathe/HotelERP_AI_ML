@@ -5,8 +5,10 @@ import {
   Building2,
   BedDouble,
   Sparkles,
+  Broom,
   Wrench,
   Ban,
+  AlertCircle,
   ChevronDown,
   ChevronRight,
   ChevronLeft,
@@ -45,7 +47,9 @@ import {
   Command,
   Edit3,
   Percent,
-  DollarSign
+  DollarSign,
+  Receipt,
+  UtensilsCrossed
 } from 'lucide-react';
 
 import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
@@ -104,28 +108,36 @@ export const MAX_GUESTS_OPTIONS = [
   { value: '6', label: '6 Guests (Presidential)' }
 ];
 
-// Status Options for MoliaanSelect (Zero Native Selects)
+// Status Options for MoliaanSelect (Zero Native Selects - 5 Industry Standard Statuses)
 export const STATUS_SELECT_OPTIONS = [
-  { value: 'Available', label: 'Available (Ready for Check-In)' },
-  { value: 'Dirty', label: 'Dirty (Requires Turndown / Cleaning)' },
-  { value: 'Maintenance', label: 'Maintenance (Under Service)' },
-  { value: 'Out of Order', label: 'Out of Order (Temporarily Inactive)' }
+  { value: 'Available', label: 'Available (Ready to Sell)' },
+  { value: 'Occupied', label: 'Staying (In-House Guest)' },
+  { value: 'Reserved', label: 'Reserved (Advance Booking)' },
+  { value: 'Dirty', label: 'Dirty (Needs Cleaning)' },
+  { value: 'Maintenance', label: 'Under Repair (Maintenance)' }
 ];
 
-// Normalizer ensuring adherence to Task 1 Room Object Schema
+// 40% Direct Walk-In / Owner Quota Allocation (Rooms 102, 103, 106, 107, 202, 203, etc.)
+const DIRECT_ROOM_SET = new Set([
+  '102', '103', '106', '107', '110', '113',
+  '202', '203', '206', '207', '210', '213',
+  '302', '303', '306', '307', '310', '313',
+  '402', '403', '406', '407', '410', '413'
+]);
+
+// Normalizer ensuring adherence to Task 1 Room Object Schema & Industry Standard Terminology
 export const normalizeRoom = (r) => {
   if (!r) return null;
-  const rNum = String(r.roomNumber || r.id || '').trim();
+  const rNum = String(r.roomNumber || r.roomNo || r.id || '').trim();
   const rateVal = Number(r.basePrice || r.rate || 3200);
   const statusRaw = r.status || 'Available';
   const statusUpper = String(statusRaw).toUpperCase();
   const normalizedStatus =
-    statusUpper === 'AVAILABLE' ? 'Available' :
-    statusUpper === 'OCCUPIED' ? 'Occupied' :
+    (statusUpper === 'AVAILABLE' || statusUpper === 'READY') ? 'Available' :
+    (statusUpper === 'OCCUPIED' || statusUpper === 'STAYING' || statusUpper === 'IN-HOUSE' || statusUpper === 'IN_HOUSE') ? 'Occupied' :
     statusUpper === 'RESERVED' ? 'Reserved' :
-    statusUpper === 'DIRTY' ? 'Dirty' :
-    statusUpper === 'MAINTENANCE' ? 'Maintenance' :
-    (statusUpper === 'OUT OF ORDER' || statusUpper === 'OUT_OF_ORDER') ? 'Out of Order' :
+    (statusUpper === 'DIRTY' || statusUpper === 'CLEANING') ? 'Dirty' :
+    (statusUpper === 'MAINTENANCE' || statusUpper === 'UNDER REPAIR' || statusUpper === 'UNDER_REPAIR' || statusUpper === 'REPAIRS' || statusUpper === 'OUT OF ORDER' || statusUpper === 'OUT_OF_ORDER') ? 'Maintenance' :
     statusRaw;
 
   const floorNormalized =
@@ -136,144 +148,276 @@ export const normalizeRoom = (r) => {
     r.floor === 'FOURTH' ? 'Fourth Floor' :
     (r.floor || 'Ground Floor');
 
+  // Balanced 50% OTA / 50% Direct Quota Distribution
+  const roomNumInt = parseInt(rNum.replace(/\D/g, ''), 10) || 0;
+  const isDirectRoom = r.isOtaEnabled !== undefined ? !r.isOtaEnabled : (DIRECT_ROOM_SET.has(rNum) || (roomNumInt % 2 === 0));
+  const isOta = !isDirectRoom;
+
   return {
     ...r,
     id: rNum,
+    roomNo: rNum,
     roomNumber: rNum,
+    guest: r.guest || r.guestName || '',
+    guestName: r.guestName || r.guest || '',
     floor: floorNormalized,
     type: r.type || 'Deluxe King',
     rate: rateVal,
     basePrice: rateVal,
+    tariff: rateVal,
     maxGuests: Number(r.maxGuests || (r.type?.includes('Suite') || r.type?.includes('Family') ? 4 : 2)),
     status: normalizedStatus,
     bed: r.bed || '1 King Bed',
-    // OTA Configuration Schema
-    isOtaEnabled: r.isOtaEnabled !== undefined ? Boolean(r.isOtaEnabled) : true,
-    otaChannels: Array.isArray(r.otaChannels) ? r.otaChannels : ['OYO', 'MMT', 'BOOKING_COM'],
+    isOta: isOta,
+    isOtaEnabled: isOta,
+    otaChannels: isOta ? (Array.isArray(r.otaChannels) && r.otaChannels.length > 0 ? r.otaChannels : ['OYO', 'MMT', 'BOOKING_COM']) : [],
     otaDynamicRate: Number(r.otaDynamicRate || Math.round(rateVal * 1.08))
   };
 };
 
-// Saturated, High-Contrast Status Tokens (Deep Contrast, Instant Recognition)
-const STATUS_CONFIG = {
+// Full-Card Semantic Styling Engine (Soft background tint, matching border, solid status pill, left accent)
+export const STATUS_CONFIG = {
   Available: {
-    container: 'bg-[#dcfce7] border-2 border-[#86efac] hover:border-[#4ade80]',
-    textAndIcon: 'text-[#15803d]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#166534]',
+    cardSurface: 'bg-emerald-50/90 hover:bg-emerald-100/80 border-2 border-emerald-300 hover:border-emerald-500',
+    pillBadge: 'bg-emerald-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-emerald-600',
+    indicator: 'bg-emerald-500',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    textAndIcon: 'text-emerald-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-emerald-800',
     label: 'Available',
-    dot: 'bg-[#15803d]',
+    hint: 'Click to Book',
+    dot: 'bg-emerald-500',
     icon: BedDouble
   },
   AVAILABLE: {
-    container: 'bg-[#dcfce7] border-2 border-[#86efac] hover:border-[#4ade80]',
-    textAndIcon: 'text-[#15803d]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#166534]',
+    cardSurface: 'bg-emerald-50/90 hover:bg-emerald-100/80 border-2 border-emerald-300 hover:border-emerald-500',
+    pillBadge: 'bg-emerald-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-emerald-600',
+    indicator: 'bg-emerald-500',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    textAndIcon: 'text-emerald-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-emerald-800',
     label: 'Available',
-    dot: 'bg-[#15803d]',
+    hint: 'Click to Book',
+    dot: 'bg-emerald-500',
     icon: BedDouble
   },
   Occupied: {
-    container: 'bg-[#fee2e2] border-2 border-[#fca5a5] hover:border-[#f87171]',
-    textAndIcon: 'text-[#b91c1c]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#991b1b] truncate',
-    label: 'Occupied',
-    dot: 'bg-[#b91c1c]',
+    cardSurface: 'bg-indigo-50/90 hover:bg-indigo-100/80 border-2 border-indigo-300 hover:border-indigo-500',
+    pillBadge: 'bg-indigo-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-indigo-600',
+    indicator: 'bg-indigo-600',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    textAndIcon: 'text-indigo-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-indigo-800 truncate',
+    label: 'Staying',
+    hint: 'View Folio',
+    dot: 'bg-indigo-600',
     icon: BedDouble
   },
   OCCUPIED: {
-    container: 'bg-[#fee2e2] border-2 border-[#fca5a5] hover:border-[#f87171]',
-    textAndIcon: 'text-[#b91c1c]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#991b1b] truncate',
-    label: 'Occupied',
-    dot: 'bg-[#b91c1c]',
+    cardSurface: 'bg-indigo-50/90 hover:bg-indigo-100/80 border-2 border-indigo-300 hover:border-indigo-500',
+    pillBadge: 'bg-indigo-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-indigo-600',
+    indicator: 'bg-indigo-600',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    textAndIcon: 'text-indigo-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-indigo-800 truncate',
+    label: 'Staying',
+    hint: 'View Folio',
+    dot: 'bg-indigo-600',
+    icon: BedDouble
+  },
+  Staying: {
+    cardSurface: 'bg-indigo-50/90 hover:bg-indigo-100/80 border-2 border-indigo-300 hover:border-indigo-500',
+    pillBadge: 'bg-indigo-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-indigo-600',
+    indicator: 'bg-indigo-600',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    textAndIcon: 'text-indigo-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-indigo-800 truncate',
+    label: 'Staying',
+    hint: 'View Folio',
+    dot: 'bg-indigo-600',
+    icon: BedDouble
+  },
+  STAYING: {
+    cardSurface: 'bg-indigo-50/90 hover:bg-indigo-100/80 border-2 border-indigo-300 hover:border-indigo-500',
+    pillBadge: 'bg-indigo-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-indigo-600',
+    indicator: 'bg-indigo-600',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    textAndIcon: 'text-indigo-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-indigo-800 truncate',
+    label: 'Staying',
+    hint: 'View Folio',
+    dot: 'bg-indigo-600',
     icon: BedDouble
   },
   Reserved: {
-    container: 'bg-[#ede9fe] border-2 border-[#c4b5fd] hover:border-[#a78bfa]',
-    textAndIcon: 'text-[#6d28d9]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#5b21b6] truncate',
+    cardSurface: 'bg-sky-50/90 hover:bg-sky-100/80 border-2 border-sky-300 hover:border-sky-500',
+    pillBadge: 'bg-sky-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-sky-600',
+    indicator: 'bg-sky-500',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+    textAndIcon: 'text-sky-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-sky-800 truncate',
     label: 'Reserved',
-    dot: 'bg-[#6d28d9]',
+    hint: 'Check-In',
+    dot: 'bg-sky-500',
     icon: BedDouble
   },
   RESERVED: {
-    container: 'bg-[#ede9fe] border-2 border-[#c4b5fd] hover:border-[#a78bfa]',
-    textAndIcon: 'text-[#6d28d9]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#5b21b6] truncate',
+    cardSurface: 'bg-sky-50/90 hover:bg-sky-100/80 border-2 border-sky-300 hover:border-sky-500',
+    pillBadge: 'bg-sky-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-sky-600',
+    indicator: 'bg-sky-500',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200',
+    textAndIcon: 'text-sky-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-sky-800 truncate',
     label: 'Reserved',
-    dot: 'bg-[#6d28d9]',
+    hint: 'Check-In',
+    dot: 'bg-sky-500',
     icon: BedDouble
   },
   Dirty: {
-    container: 'bg-[#fef3c7] border-2 border-[#fcd34d] hover:border-[#fbbf24]',
-    textAndIcon: 'text-[#b45309]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#b45309]',
+    cardSurface: 'bg-amber-50/90 hover:bg-amber-100/80 border-2 border-amber-300 hover:border-amber-500',
+    pillBadge: 'bg-amber-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-amber-600',
+    indicator: 'bg-amber-500',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+    textAndIcon: 'text-amber-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-amber-800',
     label: 'Dirty',
-    dot: 'bg-[#b45309]',
-    icon: Sparkles
+    hint: 'Clean Room',
+    dot: 'bg-amber-500',
+    icon: Broom
   },
   DIRTY: {
-    container: 'bg-[#fef3c7] border-2 border-[#fcd34d] hover:border-[#fbbf24]',
-    textAndIcon: 'text-[#b45309]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#b45309]',
+    cardSurface: 'bg-amber-50/90 hover:bg-amber-100/80 border-2 border-amber-300 hover:border-amber-500',
+    pillBadge: 'bg-amber-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-amber-600',
+    indicator: 'bg-amber-500',
+    badge: 'bg-amber-50 text-amber-800 border-amber-200',
+    textAndIcon: 'text-amber-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-amber-800',
     label: 'Dirty',
-    dot: 'bg-[#b45309]',
-    icon: Sparkles
+    hint: 'Clean Room',
+    dot: 'bg-amber-500',
+    icon: Broom
   },
   Maintenance: {
-    container: 'bg-[#ccfbf1] border-2 border-[#5eead4] hover:border-[#2dd4bf]',
-    textAndIcon: 'text-[#0f766e]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#0f766e]',
-    label: 'Maintenance',
-    dot: 'bg-[#0f766e]',
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
     icon: Wrench
   },
   MAINTENANCE: {
-    container: 'bg-[#ccfbf1] border-2 border-[#5eead4] hover:border-[#2dd4bf]',
-    textAndIcon: 'text-[#0f766e]',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-[#0f766e]',
-    label: 'Maintenance',
-    dot: 'bg-[#0f766e]',
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
+    icon: Wrench
+  },
+  'Under Repair': {
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
+    icon: Wrench
+  },
+  'UNDER REPAIR': {
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
     icon: Wrench
   },
   'Out of Order': {
-    container: 'bg-[#e2e8f0] border-2 border-[#94a3b8] hover:border-[#64748b]',
-    textAndIcon: 'text-slate-600',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-slate-600',
-    label: 'Out of Order',
-    dot: 'bg-slate-600',
-    icon: Ban
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
+    icon: Wrench
   },
   OUT_OF_ORDER: {
-    container: 'bg-[#e2e8f0] border-2 border-[#94a3b8] hover:border-[#64748b]',
-    textAndIcon: 'text-slate-600',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-slate-600',
-    label: 'Out of Order',
-    dot: 'bg-slate-600',
-    icon: Ban
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
+    icon: Wrench
   },
   'OUT OF ORDER': {
-    container: 'bg-[#e2e8f0] border-2 border-[#94a3b8] hover:border-[#64748b]',
-    textAndIcon: 'text-slate-600',
-    roomNumber: 'text-slate-950 font-black',
-    statusTag: 'text-xs font-bold text-slate-600',
-    label: 'Out of Order',
-    dot: 'bg-slate-600',
-    icon: Ban
+    cardSurface: 'bg-orange-50/90 hover:bg-orange-100/80 border-2 border-orange-300 hover:border-orange-500',
+    pillBadge: 'bg-orange-600 text-white font-bold text-[10px] px-2 py-0.5 rounded-md shadow-2xs',
+    accentStrip: 'bg-orange-600',
+    indicator: 'bg-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-200',
+    textAndIcon: 'text-orange-700',
+    roomNumber: 'text-slate-900 font-black',
+    statusTag: 'text-xs font-bold text-orange-800',
+    label: 'Under Repair',
+    hint: 'Inspect',
+    dot: 'bg-orange-500',
+    icon: Wrench
   }
 };
+
+export const statusConfig = STATUS_CONFIG;
 
 // ID Proof and Surcharge Billing Options for Extra Guests
 const ID_PROOF_OPTIONS = [
@@ -417,7 +561,8 @@ export const RoomRackModule = () => {
     rooms: sharedRooms,
     setRooms: setSharedRooms,
     updateRoomStatus,
-    postRoomCharge
+    postRoomCharge,
+    roomFolioCharges = []
   } = useHotelContext() || {};
 
   const [localActiveModal, setLocalActiveModal] = useState(null);
@@ -443,7 +588,25 @@ export const RoomRackModule = () => {
   const rooms = (sharedRooms || localRooms).map(normalizeRoom);
   const setRooms = setSharedRooms || setLocalRooms;
 
-  // Sync rooms changes to localStorage
+  // Sync rooms across other tabs or modules if moliaan_hotel_rooms changes
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'moliaan_hotel_rooms' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setLocalRooms(parsed.map(normalizeRoom));
+          }
+        } catch (err) {
+          console.warn('Error syncing moliaan_hotel_rooms from storage event', err);
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  // Sync rooms changes to localStorage and HotelContext immediately
   const updateRoomsPersistently = useCallback((newRoomsOrFn) => {
     setRooms((prev) => {
       const rawUpdated = typeof newRoomsOrFn === 'function' ? newRoomsOrFn(prev) : newRoomsOrFn;
@@ -456,6 +619,29 @@ export const RoomRackModule = () => {
       return updated;
     });
   }, [setRooms]);
+
+  // Global Room Status Update Helper with immediate persistence
+  const handleUpdateRoomStatus = useCallback((roomId, newStatus, extraData = {}) => {
+    if (updateRoomStatus) {
+      updateRoomStatus(roomId, newStatus, extraData);
+    }
+    updateRoomsPersistently((prev) =>
+      prev.map((r) => {
+        if (String(r.id) === String(roomId) || String(r.roomNumber) === String(roomId)) {
+          return normalizeRoom({ ...r, status: newStatus, ...extraData });
+        }
+        return r;
+      })
+    );
+  }, [updateRoomStatus, updateRoomsPersistently]);
+
+  // POS Food Bill Quick-Add State
+  const [isAddFoodBillModalOpen, setIsAddFoodBillModalOpen] = useState(false);
+  const [foodBillForm, setFoodBillForm] = useState({
+    itemDesc: 'Restaurant Dining / Room Service',
+    amount: '',
+    billNo: ''
+  });
 
   // =========================================================================
   // ADD / EDIT ROOM & OTA ALLOTMENT STATE
@@ -623,6 +809,17 @@ export const RoomRackModule = () => {
   // Auto-fetched indicator for OTA bookings
   const [isAutoFetched, setIsAutoFetched] = useState(false);
 
+  // Centered In-App Operational Confirmation Modal (Zero Native Alerts)
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    description: '',
+    icon: null,
+    confirmText: 'Confirm',
+    confirmVariant: 'emerald',
+    onConfirm: () => {}
+  });
+
   // =========================================================================
   // SHIFT ROOM (MOVE GUEST TO ANOTHER ROOM) WORKFLOW STATE (Task 1)
   // =========================================================================
@@ -661,7 +858,7 @@ export const RoomRackModule = () => {
   const handleOpenShiftRoomModal = useCallback((roomToShift = null) => {
     const targetRoom = roomToShift || selectedRoom;
     if (!targetRoom || targetRoom.status !== 'Occupied') {
-      notify('Please select an Occupied room to shift.', 'warning');
+      notify('Please select an In-House room to shift.', 'warning');
       return;
     }
     setShiftSourceRoom(targetRoom);
@@ -990,6 +1187,73 @@ export const RoomRackModule = () => {
     extraGuestForm.billingType
   ]);
 
+  // Helper: Status filter predicate (Strict 1:1 mapping with industry standard statuses)
+  const matchesStatusFilter = (room, filter) => {
+    if (!filter || filter === 'ALL' || filter === 'All') return true;
+    const normFilter = String(filter).toUpperCase();
+    const normStatus = String(room.status || '').toUpperCase();
+    if (normFilter === 'AVAILABLE') return normStatus === 'AVAILABLE';
+    if (normFilter === 'OCCUPIED' || normFilter === 'STAYING') return normStatus === 'OCCUPIED' || normStatus === 'STAYING';
+    if (normFilter === 'RESERVED') return normStatus === 'RESERVED';
+    if (normFilter === 'DIRTY') return normStatus === 'DIRTY';
+    if (normFilter === 'MAINTENANCE' || normFilter === 'UNDER REPAIR' || normFilter === 'UNDER_REPAIR') {
+      return (
+        normStatus === 'MAINTENANCE' ||
+        normStatus === 'UNDER REPAIR' ||
+        normStatus === 'OUT OF ORDER' ||
+        normStatus === 'OUT_OF_ORDER' ||
+        normStatus === 'REPAIRS'
+      );
+    }
+    return normStatus === normFilter;
+  };
+
+  // Helper: Airtight Multi-Field Search & Status Predicate (Step 2)
+  // Restricts search strictly to roomNo, guest, type, floor, status without leaking unrelated rooms or phone numbers
+  const matchesRoom = (room, query, statusFilter) => {
+    if (statusFilter && statusFilter !== 'ALL' && statusFilter !== 'All') {
+      const normFilter = String(statusFilter).toUpperCase();
+      const normStatus = String(room.status || '').toUpperCase();
+      if (normFilter === 'AVAILABLE' && normStatus !== 'AVAILABLE') return false;
+      if ((normFilter === 'OCCUPIED' || normFilter === 'STAYING') && (normStatus !== 'OCCUPIED' && normStatus !== 'STAYING')) return false;
+      if (normFilter === 'RESERVED' && normStatus !== 'RESERVED') return false;
+      if (normFilter === 'DIRTY' && normStatus !== 'DIRTY') return false;
+      if ((normFilter === 'MAINTENANCE' || normFilter === 'UNDER REPAIR' || normFilter === 'UNDER_REPAIR') &&
+          (normStatus !== 'MAINTENANCE' && normStatus !== 'UNDER REPAIR' && normStatus !== 'OUT OF ORDER' && normStatus !== 'REPAIRS')) return false;
+      if (normFilter !== 'AVAILABLE' && normFilter !== 'OCCUPIED' && normFilter !== 'STAYING' && normFilter !== 'RESERVED' && normFilter !== 'DIRTY' && normFilter !== 'MAINTENANCE' && normFilter !== 'UNDER REPAIR') {
+        if (room.status !== statusFilter) return false;
+      }
+    }
+    if (!query || !query.trim()) return true;
+
+    const q = query.trim().toLowerCase();
+    const roomNo = String(room.roomNo || room.roomNumber || room.id || '').toLowerCase();
+    const guest = String(room.guestName || room.guest || '').toLowerCase();
+    const type = String(room.type || '').toLowerCase();
+    const floor = String(room.floor || '').toLowerCase();
+    const status = String(room.status || '').toLowerCase();
+
+    // Pure numeric search strictly matches Room Number prefix/exact (e.g. "111" matches Room 111 ONLY)
+    if (/^\d+$/.test(q)) {
+      return roomNo.startsWith(q) || roomNo === q;
+    }
+
+    return (
+      roomNo.includes(q) ||
+      guest.includes(q) ||
+      type.includes(q) ||
+      floor.includes(q) ||
+      status.includes(q) ||
+      ((q.includes('stay') || q.includes('in-house')) && (status === 'occupied' || status === 'staying')) ||
+      ((q.includes('avail') || q.includes('ready')) && status === 'available') ||
+      ((q.includes('repair') || q.includes('maint')) && (status === 'maintenance' || status === 'under repair' || status === 'out of order')) ||
+      ((q.includes('clean') || q.includes('dirty')) && status === 'dirty') ||
+      (q.includes('reserv') && status === 'reserved')
+    );
+  };
+
+  const matchesSearch = (room, query) => matchesRoom(room, query, 'ALL');
+
   // Filtered rooms list
   const filteredRooms = useMemo(() => {
     return rooms.filter((r) => {
@@ -1007,44 +1271,47 @@ export const RoomRackModule = () => {
           return false;
         }
       }
-      if (selectedStatus !== 'All' && selectedStatus !== 'ALL') {
-        const normStatus = String(r.status).toUpperCase();
-        const normFilter = String(selectedStatus).toUpperCase();
-        if (normFilter === 'AVAILABLE' && normStatus !== 'AVAILABLE') return false;
-        if (normFilter === 'OCCUPIED' && normStatus !== 'OCCUPIED') return false;
-        if (normFilter === 'DIRTY' && normStatus !== 'DIRTY') return false;
-        if (normFilter === 'MAINTENANCE' && normStatus !== 'MAINTENANCE' && normStatus !== 'OUT OF ORDER') return false;
-        if (normFilter !== 'AVAILABLE' && normFilter !== 'OCCUPIED' && normFilter !== 'DIRTY' && normFilter !== 'MAINTENANCE') {
-          if (r.status !== selectedStatus) return false;
-        }
-      }
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchId = (r.id || '').toLowerCase().includes(query) || (r.roomNumber && String(r.roomNumber).toLowerCase().includes(query));
-        const matchGuest = r.guest ? r.guest.toLowerCase().includes(query) : false;
-        const matchPhone = r.phone ? r.phone.toLowerCase().includes(query) : false;
-        const matchType = (r.type || '').toLowerCase().includes(query);
-        if (!matchId && !matchGuest && !matchPhone && !matchType) return false;
-      }
-      return true;
+      return matchesRoom(r, searchQuery, selectedStatus);
     });
   }, [rooms, selectedFloor, selectedType, selectedStatus, searchQuery]);
 
-  // Group filtered rooms by floor
+  // Group filtered rooms by floor and strictly hide floors with 0 matching rooms
+  const filteredFloors = useMemo(() => {
+    const defaultFloors = ['Ground Floor', 'First Floor', 'Second Floor', 'Third Floor'];
+    const extraFloors = Array.from(new Set(rooms.map((r) => r.floor).filter(Boolean)))
+      .filter((f) => !defaultFloors.includes(f));
+    const allFloorNames = [...defaultFloors, ...extraFloors];
+
+    return allFloorNames
+      .map((floorName) => {
+        const floorRooms = filteredRooms.filter((r) => r.floor === floorName);
+        return {
+          name: floorName,
+          visibleRooms: floorRooms,
+          availableCount: floorRooms.filter((r) => String(r.status).toUpperCase() === 'AVAILABLE').length,
+          occupiedCount: floorRooms.filter((r) => {
+            const s = String(r.status).toUpperCase();
+            return s === 'OCCUPIED' || s === 'STAYING';
+          }).length,
+          reservedCount: floorRooms.filter((r) => String(r.status).toUpperCase() === 'RESERVED').length,
+          dirtyCount: floorRooms.filter((r) => String(r.status).toUpperCase() === 'DIRTY').length,
+          maintenanceCount: floorRooms.filter((r) => {
+            const s = String(r.status).toUpperCase();
+            return s === 'MAINTENANCE' || s === 'UNDER REPAIR' || s === 'OUT OF ORDER';
+          }).length,
+        };
+      })
+      .filter((floor) => floor.visibleRooms.length > 0);
+  }, [rooms, filteredRooms]);
+
+  // Backward-compatible floorGroups object containing only floors with matching rooms
   const floorGroups = useMemo(() => {
-    const groups = {
-      'Ground Floor': [],
-      'First Floor': [],
-      'Second Floor': [],
-      'Third Floor': []
-    };
-    filteredRooms.forEach((room) => {
-      if (groups[room.floor]) {
-        groups[room.floor].push(room);
-      }
+    const groups = {};
+    filteredFloors.forEach((f) => {
+      groups[f.name] = f.visibleRooms;
     });
     return groups;
-  }, [filteredRooms]);
+  }, [filteredFloors]);
 
   // Status Counts & Room Statistics (Live Dynamic)
   const roomStats = useMemo(() => {
@@ -1053,13 +1320,17 @@ export const RoomRackModule = () => {
       Occupied: 0,
       Reserved: 0,
       Dirty: 0,
-      Maintenance: 0,
-      'Out of Order': 0
+      Maintenance: 0
     };
     rooms.forEach((r) => {
-      if (counts[r.status] !== undefined) {
-        counts[r.status]++;
-      }
+      const s = String(r.status || 'Available').toUpperCase();
+      if (s === 'AVAILABLE' || s === 'READY') counts.Available++;
+      else if (s === 'OCCUPIED' || s === 'STAYING' || s === 'IN-HOUSE' || s === 'IN_HOUSE') counts.Occupied++;
+      else if (s === 'RESERVED') counts.Reserved++;
+      else if (s === 'DIRTY' || s === 'CLEANING') counts.Dirty++;
+      else if (s === 'MAINTENANCE' || s === 'UNDER REPAIR' || s === 'UNDER_REPAIR' || s === 'REPAIRS' || s === 'OUT OF ORDER' || s === 'OUT_OF_ORDER') counts.Maintenance++;
+      else if (counts[r.status] !== undefined) counts[r.status]++;
+      else counts.Available++;
     });
     return {
       counts,
@@ -1069,17 +1340,26 @@ export const RoomRackModule = () => {
   const statusCounts = roomStats;
 
   const totalRoomsCount = roomStats?.total || rooms.length;
-  const readyRoomsCount = roomStats?.counts?.Available ?? 0;
-  const bookedRoomsCount = (roomStats?.counts?.Occupied ?? 0) + (roomStats?.counts?.Reserved ?? 0);
-  const cleaningRoomsCount = roomStats?.counts?.Dirty ?? 0;
-  const repairRoomsCount = (roomStats?.counts?.Maintenance ?? 0) + (roomStats?.counts?.['Out of Order'] ?? 0);
+  const availableCount = roomStats?.counts?.Available ?? 0;
+  const occupiedCount = roomStats?.counts?.Occupied ?? 0;
+  const reservedCount = roomStats?.counts?.Reserved ?? 0;
+  const dirtyCount = roomStats?.counts?.Dirty ?? 0;
+  const maintenanceCount = roomStats?.counts?.Maintenance ?? 0;
 
   const counts = {
     total: totalRoomsCount,
-    ready: readyRoomsCount,
-    booked: bookedRoomsCount,
-    cleaning: cleaningRoomsCount,
-    repairs: repairRoomsCount
+    available: availableCount,
+    occupied: occupiedCount,
+    staying: occupiedCount,
+    reserved: reservedCount,
+    dirty: dirtyCount,
+    maintenance: maintenanceCount,
+    underRepair: maintenanceCount,
+    // Aliases for backward-compatibility
+    ready: availableCount,
+    booked: occupiedCount,
+    cleaning: dirtyCount,
+    repairs: maintenanceCount
   };
 
   const statusFilter = selectedStatus;
@@ -1103,27 +1383,74 @@ export const RoomRackModule = () => {
   // Room Card Click Intelligence (Strict Front Desk Operational Rules)
   const handleRoomCardClick = useCallback((room, index) => {
     setFocusedRoomIndex(index);
+    const roomNum = room.roomNumber || room.id;
 
+    // 1. Dirty Room -> Prompt to Mark Cleaned & Sanitized by Housekeeping (In-App Modal)
     if (room.status === 'Dirty') {
-      const confirmClean = window.confirm(`Room ${room.roomNumber || room.id} is currently under housekeeping cleaning.\n\nMark as Inspected & Ready for new guests now?`);
-      if (confirmClean) {
-        updateRoomStatus(room.id, 'Available');
-        notify?.(`✓ Room ${room.roomNumber || room.id} marked as Cleaned & Ready!`, 'success');
-        return;
-      }
-      setSelectedRoom(room);
+      setConfirmModal({
+        isOpen: true,
+        title: 'Mark Room Cleaned?',
+        description: `Room ${roomNum} has been inspected and sanitized by Housekeeping. Change status to Available?`,
+        icon: <Broom className="w-5 h-5 text-amber-600" />,
+        confirmText: 'Mark as Available',
+        confirmVariant: 'emerald',
+        onConfirm: () => {
+          handleUpdateRoomStatus(room.id, 'Available', {
+            notes: 'Inspected, sanitized, and certified ready by Housekeeping.'
+          });
+          notify?.(`Room ${roomNum} marked as Available & Ready for Check-In.`, 'success');
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        }
+      });
       return;
     }
 
+    // 2. Under Repair Room -> Prompt: Repair Work Finished? (In-App Modal)
     if (room.status === 'Maintenance' || room.status === 'Out of Order') {
-      notify?.(`Room ${room.roomNumber || room.id} is Out of Order for maintenance. Check maintenance ticket.`, 'warning');
-      setSelectedRoom(room);
+      setConfirmModal({
+        isOpen: true,
+        title: 'Complete Maintenance Work?',
+        description: `Repair work finished for Room ${roomNum}? Release room back to active Available inventory?`,
+        icon: <Wrench className="w-5 h-5 text-slate-700" />,
+        confirmText: 'Release to Available',
+        confirmVariant: 'emerald',
+        onConfirm: () => {
+          handleUpdateRoomStatus(room.id, 'Available', {
+            notes: 'Repair work completed and room returned to active inventory.'
+          });
+          notify?.(`Room ${roomNum} repair completed & released to Available.`, 'success');
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        }
+      });
       return;
     }
 
-    // Available -> Express Walk-In Check-In | Occupied -> Guest Folio & Stay Details
+    // 3. Available -> Opens Check-In Modal / Drawer
+    // 4. Occupied -> Opens In-House Guest Folio
+    // 5. Reserved -> Opens Arrival Check-In Confirmation
     setSelectedRoom(room);
-  }, [updateRoomStatus, notify]);
+  }, [handleUpdateRoomStatus, notify]);
+
+  // Confirm Arrival Check-In for Reserved Room
+  const handleConfirmReservedCheckIn = useCallback((room) => {
+    const targetRoom = room || selectedRoom;
+    if (!targetRoom) return;
+
+    const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const roomNum = targetRoom.roomNumber || targetRoom.id;
+    const guestName = targetRoom.guest || 'Reserved Guest';
+
+    const updatedRoomData = {
+      ...targetRoom,
+      status: 'Occupied',
+      checkIn: formattedCheckIn,
+      notes: `Arrival check-in confirmed from reservation for ${guestName} at ${formattedCheckIn}. Keycard issued.`
+    };
+
+    handleUpdateRoomStatus(targetRoom.id, 'Occupied', updatedRoomData);
+    notify(`Arrival check-in confirmed for ${guestName} in Room ${roomNum}! Keycard assigned.`, 'success');
+    setSelectedRoom(null);
+  }, [selectedRoom, handleUpdateRoomStatus, notify]);
 
   const toggleFloor = (floorName) => {
     setCollapsedFloors((prev) => ({
@@ -1144,7 +1471,7 @@ export const RoomRackModule = () => {
   }, [focusedRoomIndex, filteredRooms]);
 
   // Spatial Navigation Hook for DOM-driven Arrow Key navigation across interactive controls
-  useSpatialNavigation(containerRef, !activeModal && !selectedRoom && !isExtraGuestModalOpen);
+  useSpatialNavigation(containerRef, !activeModal && !selectedRoom && !isExtraGuestModalOpen && !isAddFoodBillModalOpen);
 
   // Auto-Focus Primary Button or Input on Drawer Open
   useEffect(() => {
@@ -1154,6 +1481,93 @@ export const RoomRackModule = () => {
       }, 60);
     }
   }, [selectedRoom]);
+
+  // POS Food Bills linked to active selected room
+  const roomFoodCharges = useMemo(() => {
+    if (!selectedRoom) return [];
+    const roomNumStr = String(selectedRoom.roomNumber || selectedRoom.id);
+
+    // Charges from HotelContext
+    const contextCharges = (roomFolioCharges || [])
+      .filter((c) => String(c.roomNumber) === roomNumStr)
+      .map((c) => ({
+        id: c.id,
+        billNo: c.billNo,
+        desc: c.dept ? `${c.dept}: ${c.items?.map((i) => i.name).join(', ') || 'Food & Dining'}` : (c.items?.map((i) => i.name).join(', ') || 'Restaurant Bill'),
+        amount: Number(c.amount) || 0,
+        timestamp: c.timestamp || 'Today'
+      }));
+
+    // Charges from room.ledger
+    const ledgerCharges = Array.isArray(selectedRoom.ledger)
+      ? selectedRoom.ledger
+          .filter((l) => l.type === 'F&B POS' || l.desc?.toLowerCase().includes('food') || l.desc?.toLowerCase().includes('pos'))
+          .map((l) => ({
+            id: l.id,
+            billNo: l.id,
+            desc: l.desc,
+            amount: Number(l.amount) || 0,
+            timestamp: l.timestamp ? new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Today'
+          }))
+      : [];
+
+    const all = [...contextCharges, ...ledgerCharges];
+    const unique = [];
+    const seen = new Set();
+    for (const item of all) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        unique.push(item);
+      }
+    }
+    return unique;
+  }, [selectedRoom, roomFolioCharges]);
+
+  // Quick-Add Food Bill to Room Bill
+  const handleAddFoodBill = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (!selectedRoom) return;
+
+    const amountNum = Number(foodBillForm.amount);
+    if (!amountNum || amountNum <= 0) {
+      notify('Please enter a valid bill amount.', 'warning');
+      return;
+    }
+
+    const roomNum = selectedRoom.roomNumber || selectedRoom.id;
+    const billNo = foodBillForm.billNo.trim() || `POS-${Math.floor(1000 + Math.random() * 9000)}`;
+    const desc = foodBillForm.itemDesc.trim() || 'Restaurant Dining / Room Service';
+
+    if (postRoomCharge) {
+      postRoomCharge(roomNum, amountNum, billNo, [{ name: desc, qty: 1, price: amountNum }], selectedRoom.guest);
+    }
+
+    const newLedgerEntry = {
+      id: `FNB-${Date.now()}`,
+      type: 'F&B POS',
+      desc: `${desc} (${billNo})`,
+      amount: amountNum,
+      timestamp: new Date().toISOString()
+    };
+
+    const currentFolio = typeof selectedRoom.folio === 'number' ? selectedRoom.folio : Number(selectedRoom.folio?.total || selectedRoom.rate || 0);
+    const newFolio = currentFolio + amountNum;
+    const newBalance = (Number(selectedRoom.balance) || 0) + amountNum;
+    const existingLedger = Array.isArray(selectedRoom.ledger) ? selectedRoom.ledger : [];
+
+    const updatedRoom = {
+      ...selectedRoom,
+      folio: newFolio,
+      balance: newBalance,
+      ledger: [...existingLedger, newLedgerEntry]
+    };
+
+    handleUpdateRoomStatus(selectedRoom.id, 'Occupied', updatedRoom);
+    setSelectedRoom(updatedRoom);
+    setIsAddFoodBillModalOpen(false);
+    setFoodBillForm({ itemDesc: 'Restaurant Dining / Room Service', amount: '', billNo: '' });
+    notify(`₹${amountNum.toLocaleString('en-IN')} food bill (${billNo}) added to Room ${roomNum}!`, 'success');
+  };
 
   // Confirm Instant Check-In & Issue Key + 2-Way OTA Block Broadcast
   const handleConfirmInstantCheckIn = (e) => {
@@ -1171,6 +1585,7 @@ export const RoomRackModule = () => {
     }
 
     const { nights, subtotal, gst, totalFolio, advancePaid, balanceDue } = instantBookingCalculation;
+    const roomNumDisplay = selectedRoom.roomNumber || selectedRoom.id;
 
     const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     const formattedCheckOut = `${new Date(instantForm.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, 11:00 AM`;
@@ -1205,55 +1620,66 @@ export const RoomRackModule = () => {
       notes: `Instant check-in via ${instantForm.source}${instantForm.voucherNo ? ` (Ref: ${instantForm.voucherNo})` : ''}`
     };
 
-    if (updateRoomStatus) {
-      updateRoomStatus(selectedRoom.id, 'Occupied', updatedRoomData);
-    }
-
-    updateRoomsPersistently((prev) =>
-      prev.map((r) => (r.id === selectedRoom.id ? updatedRoomData : r))
-    );
+    handleUpdateRoomStatus(selectedRoom.id, 'Occupied', updatedRoomData);
 
     // 2-Way Channel Block Engine
     if (autoOtaBlockSync) {
       setOtaLastBlockedRoom(selectedRoom.id);
-      notify(`Room ${selectedRoom.id} checked in! 2-Way Channel Sync: Inventory block broadcasted to OYO, MMT, Booking.com & Agoda.`, 'success');
+      notify(`Room ${roomNumDisplay} checked in successfully. 2-Way OTA inventory block broadcasted.`, 'success');
     } else {
-      notify(`Room ${selectedRoom.id} successfully checked in! Key issued to ${instantForm.guestName.trim()}.`, 'success');
+      notify(`Room ${roomNumDisplay} checked in successfully`, 'success');
     }
 
     setSelectedRoom(null);
   };
 
-  // Express Check-Out Handler for Occupied Rooms
-  const handleExpressCheckOut = (room) => {
-    if (!room) return;
-    const updatedRoomData = {
-      ...room,
-      status: 'Dirty',
-      guest: null,
-      phone: null,
-      email: null,
-      folio: 0,
-      paid: 0,
-      balance: 0,
-      channel: null,
-      voucherNo: null,
-      extraGuests: [],
-      hasExtraBed: false,
-      notes: `Checkout completed for ${room.guest || 'Guest'}. Turnover & linen change required.`
-    };
+  // Check-Out & Settle Handler for Occupied Rooms
+  const handleCheckOutAndSettle = (room) => {
+    const targetRoom = room || selectedRoom;
+    if (!targetRoom) return;
 
-    if (updateRoomStatus) {
-      updateRoomStatus(room.id, 'Dirty', updatedRoomData);
-    }
+    const roomNum = targetRoom.roomNumber || targetRoom.id;
+    const guestName = targetRoom.guest || 'In-House Guest';
+    const balance = Number(targetRoom.balance) || 0;
 
-    updateRoomsPersistently((prev) =>
-      prev.map((r) => (r.id === room.id ? updatedRoomData : r))
-    );
+    const modalTitle = balance > 0 ? 'Settle Folio & Check-Out?' : 'Check-Out Guest?';
+    const modalDesc = balance > 0
+      ? `Confirm payment settlement of ₹${balance.toLocaleString('en-IN')} and check-out for Room ${roomNum} (${guestName})? Room will be marked as Dirty for Housekeeping.`
+      : `Check-out Room ${roomNum} (${guestName}) and release folio? Room will be marked as Dirty for Housekeeping.`;
 
-    notify(`Room ${room.id} checked out! Marked as Dirty for housekeeping inspection.`, 'success');
-    setSelectedRoom(null);
+    setConfirmModal({
+      isOpen: true,
+      title: modalTitle,
+      description: modalDesc,
+      icon: <CheckCircle2 className="w-5 h-5 text-rose-600" />,
+      confirmText: 'Confirm Check-Out',
+      confirmVariant: 'rose',
+      onConfirm: () => {
+        const updatedRoomData = {
+          ...targetRoom,
+          status: 'Dirty',
+          guest: '',
+          phone: '',
+          email: '',
+          folio: 0,
+          paid: 0,
+          balance: 0,
+          channel: null,
+          voucherNo: null,
+          extraGuests: [],
+          hasExtraBed: false,
+          notes: `Checkout settled for ${guestName}. Room marked as Dirty for housekeeping inspection.`
+        };
+
+        handleUpdateRoomStatus(targetRoom.id, 'Dirty', updatedRoomData);
+        notify(`Room ${roomNum} checked out successfully. Marked as Dirty for Housekeeping.`, 'success');
+        setSelectedRoom(null);
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+      }
+    });
   };
+
+  const handleExpressCheckOut = handleCheckOutAndSettle;
 
   // Operational Action Handlers
   const handleRoomAction = (actionType, room) => {
@@ -1264,61 +1690,26 @@ export const RoomRackModule = () => {
       setSelectedRoom(null);
       navigate('/front-desk', { state: { preselectedRoom: room.id } });
     } else if (actionType === 'EXECUTE_RESERVED_CHECK_IN') {
-      const updated = {
-        ...room,
-        status: 'Occupied',
-        checkIn: `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-      };
-      if (updateRoomStatus) {
-        updateRoomStatus(room.id, 'Occupied', updated);
-      }
-      updateRoomsPersistently((prev) =>
-        prev.map((r) => (r.id === room.id ? updated : r))
-      );
-      notify(`Check-in executed for ${room.guest} in Room ${room.id}!`, 'success');
-      setSelectedRoom(null);
+      handleConfirmReservedCheckIn(room);
+      return;
     } else if (actionType === 'NEW_BOOKING') {
       notify(`Opening reservation wizard for Room ${room.id} (${room.type})...`, 'info');
       setSelectedRoom(null);
       navigate('/new-reservation', { state: { preselectedRoomType: room.type, preselectedRoomId: room.id } });
     } else if (actionType === 'MARK_CLEAN') {
-      const updated = { ...room, status: 'Available', notes: 'Cleaned and inspected ready for arrival.' };
-      if (updateRoomStatus) {
-        updateRoomStatus(room.id, 'Available', updated);
-      }
-      updateRoomsPersistently((prev) =>
-        prev.map((r) => (r.id === room.id ? updated : r))
-      );
-      notify(`Room ${room.id} marked Clean & Inspected! Ready for immediate check-in.`, 'success');
+      handleUpdateRoomStatus(room.id, 'Available', { notes: 'Cleaned, sanitized, and inspected ready for arrival.' });
+      notify(`Room ${room.id} marked as Available & Ready for Check-In.`, 'success');
       setSelectedRoom(null);
     } else if (actionType === 'MARK_DIRTY') {
-      const updated = { ...room, status: 'Dirty', notes: 'Housekeeping requested from Room Rack.' };
-      if (updateRoomStatus) {
-        updateRoomStatus(room.id, 'Dirty', updated);
-      }
-      updateRoomsPersistently((prev) =>
-        prev.map((r) => (r.id === room.id ? updated : r))
-      );
+      handleUpdateRoomStatus(room.id, 'Dirty', { notes: 'Housekeeping turnover requested.' });
       notify(`Room ${room.id} marked as Dirty / Turnover requested.`, 'warning');
       setSelectedRoom(null);
     } else if (actionType === 'MARK_MAINTENANCE') {
-      const updated = { ...room, status: 'Maintenance', notes: 'Maintenance repair ticket issued from Room Rack.' };
-      if (updateRoomStatus) {
-        updateRoomStatus(room.id, 'Maintenance', updated);
-      }
-      updateRoomsPersistently((prev) =>
-        prev.map((r) => (r.id === room.id ? updated : r))
-      );
+      handleUpdateRoomStatus(room.id, 'Maintenance', { notes: 'Maintenance repair ticket issued from Room Rack.' });
       notify(`Room ${room.id} placed in Maintenance.`, 'warning');
       setSelectedRoom(null);
     } else if (actionType === 'RELEASE_ROOM') {
-      const updated = { ...room, status: 'Available', notes: '' };
-      if (updateRoomStatus) {
-        updateRoomStatus(room.id, 'Available', updated);
-      }
-      updateRoomsPersistently((prev) =>
-        prev.map((r) => (r.id === room.id ? updated : r))
-      );
+      handleUpdateRoomStatus(room.id, 'Available', { notes: 'Maintenance completed and room returned to active inventory.' });
       notify(`Room ${room.id} released to Available inventory.`, 'success');
       setSelectedRoom(null);
     } else if (actionType === 'BILLING') {
@@ -1447,6 +1838,16 @@ export const RoomRackModule = () => {
     const handleKeyDown = (e) => {
       // Direct Escape key handling
       if (e.key === 'Escape') {
+        if (confirmModal.isOpen) {
+          e.preventDefault();
+          setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+          return;
+        }
+        if (isAddFoodBillModalOpen) {
+          e.preventDefault();
+          setIsAddFoodBillModalOpen(false);
+          return;
+        }
         if (isShiftRoomModalOpen) {
           e.preventDefault();
           setIsShiftRoomModalOpen(false);
@@ -1479,14 +1880,29 @@ export const RoomRackModule = () => {
         }
       }
 
-      // If slide-over drawer is open, trap Escape and Enter
-      if (selectedRoom || isExtraGuestModalOpen) {
-        if (e.key === 'Enter' && selectedRoom?.status === 'Available' && !isExtraGuestModalOpen) {
+      // If confirmation modal is open, trap Enter and Escape
+      if (confirmModal.isOpen) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmModal.onConfirm?.();
+          return;
+        }
+        return;
+      }
+
+      // If slide-over drawer is open, trap Escape and Enter / F4
+      if (selectedRoom || isExtraGuestModalOpen || isAddFoodBillModalOpen) {
+        if (e.key === 'Enter' && selectedRoom?.status === 'Available' && !isExtraGuestModalOpen && !isAddFoodBillModalOpen) {
           const activeTag = document.activeElement?.tagName;
           if (activeTag !== 'TEXTAREA') {
             e.preventDefault();
             handleConfirmInstantCheckIn();
           }
+        }
+        if ((e.key === 'F4' || e.key === 'Enter') && selectedRoom?.status === 'Reserved' && !isExtraGuestModalOpen && !isAddFoodBillModalOpen) {
+          e.preventDefault();
+          handleConfirmReservedCheckIn(selectedRoom);
+          return;
         }
         return;
       }
@@ -1497,10 +1913,9 @@ export const RoomRackModule = () => {
       // F5 to focus Search Input
       if (e.key === 'F5') {
         e.preventDefault();
-        if (searchInputRef.current) {
-          searchInputRef.current.focus();
-          searchInputRef.current.select();
-        }
+        const searchInput = document.getElementById('frontdesk-search-input') || document.getElementById('front-desk-search') || searchInputRef.current;
+        searchInput?.focus();
+        searchInput?.select?.();
         return;
       }
 
@@ -1530,14 +1945,6 @@ export const RoomRackModule = () => {
         return;
       }
 
-      // F5 -> Focus Room Search Bar
-      if (e.key === 'F5') {
-        e.preventDefault();
-        const searchInput = document.getElementById('front-desk-search') || searchInputRef.current;
-        searchInput?.focus();
-        return;
-      }
-
       // F9 -> Shift Room (Move Guest to Another Room)
       if (e.key === 'F9') {
         e.preventDefault();
@@ -1545,7 +1952,7 @@ export const RoomRackModule = () => {
         if (candidate && candidate.status === 'Occupied') {
           handleOpenShiftRoomModal(candidate);
         } else {
-          notify('Please focus on or select an Occupied room to shift (F9).', 'warning');
+          notify('Please focus on or select an In-House room to shift (F9).', 'warning');
         }
         return;
       }
@@ -1580,12 +1987,35 @@ export const RoomRackModule = () => {
 
       if (isInput) return;
 
+      // Arrow Keys navigation across room cards
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setFocusedRoomIndex((prev) => Math.min(filteredRooms.length - 1, prev + 1));
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setFocusedRoomIndex((prev) => Math.max(0, prev - 1));
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setFocusedRoomIndex((prev) => Math.min(filteredRooms.length - 1, prev + 8));
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocusedRoomIndex((prev) => Math.max(0, prev - 8));
+        return;
+      }
+
       // Enter key triggers action on focused room card
       if (e.key === 'Enter') {
         if (filteredRooms[focusedRoomIndex]) {
           e.preventDefault();
-          setSelectedRoom(filteredRooms[focusedRoomIndex]);
+          handleRoomCardClick(filteredRooms[focusedRoomIndex], focusedRoomIndex);
         }
+        return;
       }
     };
 
@@ -1598,6 +2028,7 @@ export const RoomRackModule = () => {
     isShiftRoomModalOpen,
     handleOpenShiftRoomModal,
     isExtraGuestModalOpen,
+    isAddFoodBillModalOpen,
     isAddRoomModalOpen,
     handleOpenAddRoomModal,
     searchQuery,
@@ -1605,6 +2036,10 @@ export const RoomRackModule = () => {
     notify,
     navigate,
     setViewMode,
+    handleRoomCardClick,
+    handleCheckInGuest,
+    handleConfirmInstantCheckIn,
+    handleConfirmReservedCheckIn,
     updateRoomStatus,
     updateRoomsPersistently,
     instantBookingCalculation
@@ -1618,9 +2053,10 @@ export const RoomRackModule = () => {
         className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] p-0 gap-2 font-sans text-slate-800 select-none"
       >
       {/* =========================================================================
-       * 1. TOP HERO BAR: EXPANDED SEARCH & ZERO DEAD SPACE
+       * 1. TOP HERO BAR: SLEEK WORKSTATION HEADER WITH EMBEDDED VIEW SWITCHER
        * ========================================================================= */}
-      <div className="w-full bg-white border border-slate-200/90 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-4 shrink-0 shadow-2xs select-none">
+      <div className="w-full bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-4 shrink-0 shadow-2xs select-none">
+        
         {/* Left: Module Title */}
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold border border-blue-100 shadow-2xs">
@@ -1639,170 +2075,84 @@ export const RoomRackModule = () => {
           </div>
         </div>
 
-        {/* Center: Full-Width Expanded Search Bar */}
-        <div className="flex-1 max-w-2xl mx-4">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"/>
-            <input
-              type="text"
-              id="front-desk-search"
-              ref={searchInputRef}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search room no, guest name, phone... (Press F5)"
-              className="w-full h-10 pl-10 pr-12 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  searchInputRef.current?.focus();
-                }}
-                className="absolute right-10 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer transition-colors"
-                title="Clear search (Esc)"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono font-bold text-slate-500 shadow-2xs pointer-events-none">
-              F5
-            </span>
-          </div>
+        {/* Center: Search Bar */}
+        <div className="relative w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/>
+          <input
+            type="text"
+            id="frontdesk-search-input"
+            data-testid="frontdesk-search-input"
+            ref={searchInputRef}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search room no, guest name... (F5)"
+            className="w-full h-9 pl-9 pr-10 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-200 focus:border-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-2xs font-medium"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                searchInputRef.current?.focus();
+              }}
+              className="absolute right-9 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded-md cursor-pointer transition-colors"
+              title="Clear search (Esc)"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
+          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono font-bold text-slate-400 pointer-events-none">
+            F5
+          </span>
         </div>
 
-        {/* Right: Action Buttons */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Right: Dynamic Single View Switcher + Primary Actions */}
+        <div className="flex items-center gap-2 shrink-0">
+          {viewMode === 'RACK' ? (
+            <button
+              type="button"
+              onClick={() => setViewMode('LIST')}
+              className="h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+              title="Switch to List View (Alt+L)"
+            >
+              <List className="w-3.5 h-3.5 text-slate-500"/>
+              <span>List View</span>
+              <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-1 rounded">Alt+L</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setViewMode('RACK')}
+              className="h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+              title="Switch to Rack View (Alt+R)"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-slate-500"/>
+              <span>Rack View</span>
+              <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-1 rounded">Alt+R</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleNewBooking}
-            className="h-10 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs transition-all active:scale-95 whitespace-nowrap cursor-pointer"
+            className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-4 h-4"/>
+            <Plus className="w-3.5 h-3.5"/>
             <span>New Booking</span>
-            <span className="text-[10px] font-mono bg-blue-700/60 border border-blue-400/30 px-1.5 py-0.5 rounded text-blue-100">
-              F2
-            </span>
+            <span className="text-[10px] font-mono opacity-80">(F2)</span>
           </button>
 
           <button
             type="button"
             onClick={handleCheckInGuest}
-            className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs transition-all active:scale-95 whitespace-nowrap cursor-pointer"
+            className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs active:scale-95 transition-all whitespace-nowrap cursor-pointer"
           >
-            <LogIn className="w-4 h-4"/>
+            <LogIn className="w-3.5 h-3.5"/>
             <span>Check-In Guest</span>
-            <span className="text-[10px] font-mono bg-emerald-700/60 border border-emerald-400/30 px-1.5 py-0.5 rounded text-emerald-100">
-              F4
-            </span>
+            <span className="text-[10px] font-mono opacity-80">(F4)</span>
           </button>
         </div>
-      </div>
 
-      {/* =========================================================================
-       * 2. SECONDARY TOOLBAR: RACK & LIST SHORTCUTS
-       * ========================================================================= */}
-      <div className="px-4 py-2 bg-slate-50 border border-slate-200/90 rounded-2xl flex items-center justify-between gap-3 shrink-0 select-none shadow-2xs">
-        {/* Left: View Mode with Shortcuts */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('RACK')}
-            className={`h-8.5 px-3 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              viewMode === 'RACK'
-                ? 'bg-blue-600 text-white shadow-2xs'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5"/>
-            <span>Rack</span>
-            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
-              viewMode === 'RACK' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-500'
-            }`}>
-              Alt+R
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('LIST')}
-            className={`h-8.5 px-3 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              viewMode === 'LIST'
-                ? 'bg-blue-600 text-white shadow-2xs'
-                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-            }`}
-          >
-            <List className="w-3.5 h-3.5"/>
-            <span>List</span>
-            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
-              viewMode === 'LIST' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-500'
-            }`}>
-              Alt+L
-            </span>
-          </button>
-
-          <div className="h-5 w-px bg-slate-200 mx-1"/>
-          <span className="text-xs text-slate-500 font-bold flex items-center gap-1.5">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400"/>
-            <span>Filter Inventory:</span>
-          </span>
-
-          {(selectedFloor !== 'All' || selectedType !== 'All' || selectedStatus !== 'All' || searchQuery) && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFloor('All');
-                setSelectedType('All');
-                setSelectedStatus('All');
-                setSearchQuery('');
-              }}
-              className="text-[10px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg border border-rose-200 transition-colors cursor-pointer"
-            >
-              Clear Filters
-            </button>
-          )}
-        </div>
-
-        {/* Right: Filter Dropdowns */}
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedFloor}
-            onChange={(e) => setSelectedFloor(e.target.value)}
-            className="h-8.5 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 outline-none font-medium cursor-pointer shadow-2xs"
-          >
-            <option value="All">All Floors</option>
-            <option value="Ground Floor">Ground Floor</option>
-            <option value="First Floor">First Floor</option>
-            <option value="Second Floor">Second Floor</option>
-            <option value="Third Floor">Third Floor</option>
-          </select>
-
-          <select
-            value={selectedRoomType}
-            onChange={(e) => setSelectedRoomType(e.target.value)}
-            className="h-8.5 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 outline-none font-medium cursor-pointer shadow-2xs"
-          >
-            <option value="All">All Room Types</option>
-            <option value="Deluxe King">Deluxe King</option>
-            <option value="Standard Twin">Standard Twin</option>
-            <option value="Super Deluxe">Super Deluxe</option>
-            <option value="Executive Suite">Executive Suite</option>
-            <option value="Executive Club">Executive Club</option>
-            <option value="Presidential Suite">Presidential Suite</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8.5 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 outline-none font-medium cursor-pointer shadow-2xs"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Available">Ready / Available</option>
-            <option value="Occupied">Booked / Occupied</option>
-            <option value="Dirty">Housekeeping Cleaning</option>
-            <option value="Maintenance">Maintenance Repairs</option>
-          </select>
-        </div>
       </div>
 
       {/* =========================================================================
@@ -1811,228 +2161,321 @@ export const RoomRackModule = () => {
       <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5">
         {viewMode === 'RACK' ? (
           <div className="space-y-2.5 w-full pb-2">
-            {Object.entries(floorGroups).map(([floorName, floorRooms], floorIndex) => {
-              if (floorRooms.length === 0) return null;
-
-              const isCollapsed = collapsedFloors[floorName];
-              const avail = floorRooms.filter((r) => r.status === 'Available').length;
-              const occ = floorRooms.filter((r) => r.status === 'Occupied').length;
-              const res = floorRooms.filter((r) => r.status === 'Reserved').length;
-              const isFirstFloor = floorIndex === 0;
-
-              return (
-                <div key={floorName} className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs">
-                  {/* Floor Header Bar (Status Summary Pills Docked in Middle of First / Ground Floor ONLY) */}
-                  <div className="flex flex-wrap items-center justify-between pb-3 mb-3 border-b border-slate-100 gap-3 select-none">
-                    {/* Left: Floor Title & Capacity */}
-                    <div
-                      onClick={() => toggleFloor(floorName)}
-                      className="flex items-center gap-2 cursor-pointer hover:text-blue-600 transition-colors shrink-0"
+            {filteredFloors.length === 0 ? (
+              <div className="space-y-2.5">
+                {/* Empty State: Keep status filter pills docked and accessible */}
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-500">Filter Inventory:</span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <button
+                      type="button"
+                      onClick={() => { setStatusFilter('ALL'); setSearchQuery(''); }}
+                      className="h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer active:scale-95 bg-slate-900 hover:bg-slate-800 text-white"
                     >
-                      {isCollapsed ? (
-                        <ChevronRight className="w-4 h-4 text-slate-400" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-400" />
-                      )}
-                      <h3 className="text-xs font-black text-slate-900 tracking-tight">{floorName}</h3>
+                      Total: {counts.total}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setStatusFilter('AVAILABLE'); setSearchQuery(''); }}
+                      className="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 border-emerald-600 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 transition-all cursor-pointer active:scale-95"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                      Available: {counts.available}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setStatusFilter('OCCUPIED'); setSearchQuery(''); }}
+                      className="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 border-indigo-600 bg-indigo-50 text-indigo-900 hover:bg-indigo-100 transition-all cursor-pointer active:scale-95"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                      Staying (In-House): {counts.occupied}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setStatusFilter('RESERVED'); setSearchQuery(''); }}
+                      className="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 border-sky-600 bg-sky-50 text-sky-900 hover:bg-sky-100 transition-all cursor-pointer active:scale-95"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-sky-600" />
+                      Reserved: {counts.reserved}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setStatusFilter('DIRTY'); setSearchQuery(''); }}
+                      className="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 border-amber-600 bg-amber-50 text-amber-900 hover:bg-amber-100 transition-all cursor-pointer active:scale-95"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                      Dirty: {counts.dirty}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setStatusFilter('MAINTENANCE'); setSearchQuery(''); }}
+                      className="h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 border-orange-600 bg-orange-50 text-orange-900 hover:bg-orange-100 transition-all cursor-pointer active:scale-95"
+                    >
+                      <Wrench className="w-3.5 h-3.5 text-orange-700" />
+                      Under Repair: {counts.maintenance}
+                    </button>
+                  </div>
+                </div>
 
-                      {/* Capacity Pill */}
-                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                        {floorRooms.length} Rooms • <span className="text-emerald-700 font-bold">{avail} Free</span>
-                      </span>
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-10 text-center shadow-xs">
+                  <div className="max-w-md mx-auto flex flex-col items-center">
+                    <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                      <Search className="w-6 h-6" />
                     </div>
-
-                    {/* Center: ENLARGED STATUS PILLS (Prominent, High-Contrast & Clear) */}
-                    {isFirstFloor ? (
-                      <div className="flex items-center gap-2 flex-wrap justify-center" onClick={(e) => e.stopPropagation()}>
+                    <h3 className="text-base font-bold text-slate-900">No rooms match your filter or search</h3>
+                    <p className="text-xs text-slate-500 mt-1 mb-4">
+                      {searchQuery
+                        ? `We couldn't find any rooms matching "${searchQuery}".`
+                        : 'No rooms match the selected status filter.'}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      {searchQuery && (
                         <button
                           type="button"
-                          onClick={() => setSelectedStatus('All')}
-                          className={`h-8 px-3.5 py-1 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 ${
-                            selectedStatus === 'All' || selectedStatus === 'ALL'
-                              ? 'bg-slate-950 text-white ring-2 ring-slate-800 ring-offset-1'
-                              : 'bg-slate-900 hover:bg-slate-800 text-white'
-                          }`}
-                          title="Show All Rooms (Clear Status Filter)"
+                          onClick={() => setSearchQuery('')}
+                          className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-all cursor-pointer shadow-xs active:scale-95"
                         >
-                          Total: {totalRoomsCount}
+                          Clear Search
                         </button>
-
+                      )}
+                      {statusFilter !== 'ALL' && statusFilter !== 'All' && (
                         <button
                           type="button"
-                          onClick={() => setSelectedStatus('Available')}
-                          className={`h-8 px-3.5 py-1 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border ${
-                            selectedStatus === 'Available' || selectedStatus === 'AVAILABLE'
-                              ? 'bg-emerald-100 text-emerald-900 border-emerald-400 ring-2 ring-emerald-500 ring-offset-1'
-                              : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                          }`}
-                          title="Filter Ready / Available Rooms"
+                          onClick={() => setStatusFilter('ALL')}
+                          className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-200 transition-all cursor-pointer shadow-xs active:scale-95"
                         >
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                          Ready: {readyRoomsCount}
+                          Reset Status Filter
                         </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStatus('Occupied')}
-                          className={`h-8 px-3.5 py-1 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border ${
-                            selectedStatus === 'Occupied' || selectedStatus === 'OCCUPIED'
-                              ? 'bg-rose-100 text-rose-900 border-rose-400 ring-2 ring-rose-500 ring-offset-1'
-                              : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-300'
-                          }`}
-                          title="Filter Booked / Occupied Rooms"
-                        >
-                          <span className="w-2 h-2 rounded-full bg-rose-500" />
-                          Booked: {bookedRoomsCount}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStatus('Dirty')}
-                          className={`h-8 px-3.5 py-1 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border ${
-                            selectedStatus === 'Dirty' || selectedStatus === 'DIRTY'
-                              ? 'bg-amber-100 text-amber-900 border-amber-400 ring-2 ring-amber-500 ring-offset-1'
-                              : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
-                          }`}
-                          title="Filter Housekeeping Cleaning Rooms"
-                        >
-                          <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                          Cleaning: {cleaningRoomsCount}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStatus('Maintenance')}
-                          className={`h-8 px-3.5 py-1 text-xs font-bold rounded-xl shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 border ${
-                            selectedStatus === 'Maintenance' || selectedStatus === 'MAINTENANCE' || selectedStatus === 'Out of Order'
-                              ? 'bg-cyan-100 text-cyan-900 border-cyan-400 ring-2 ring-cyan-500 ring-offset-1'
-                              : 'bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border-cyan-300'
-                          }`}
-                          title="Filter Repairs / Maintenance Rooms"
-                        >
-                          <Wrench className="w-3.5 h-3.5 text-cyan-600" />
-                          Repairs: {repairRoomsCount}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex-1" />
-                    )}
-
-                    {/* Right: Floor Metadata */}
-                    <div className="text-xs font-mono text-slate-500 font-semibold shrink-0 flex items-center gap-2">
-                      <span><strong className="text-rose-600 font-bold">{occ}</strong> Occupied</span>
-                      <span>•</span>
-                      <span><strong className="text-amber-600 font-bold">{res}</strong> Reserved</span>
+                      )}
                     </div>
                   </div>
-                  {/* 8-Column Full Width Room Grid */}
-                  {!isCollapsed && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 mt-2.5">
-                      {floorRooms.map((room) => {
-                        const config = STATUS_CONFIG[room.status] || STATUS_CONFIG.Available;
-                        const IconComp = config.icon;
-                        const overallIndex = filteredRooms.findIndex((r) => r.id === room.id);
-                        const isFocused = overallIndex === focusedRoomIndex;
+                </div>
+              </div>
+            ) : (
+              filteredFloors.map((floor, floorIndex) => {
+                const floorName = floor.name;
+                const floorRooms = floor.visibleRooms;
+                const isCollapsed = collapsedFloors[floorName];
+                const avail = floor.availableCount;
+                const isFirstFloor = floorIndex === 0;
 
-                        return (
-                          <div
-                            key={room.id}
-                            ref={(el) => {
-                              roomCardRefs.current[room.id] = el;
-                            }}
-                            tabIndex={0}
-                            onFocus={() => {
-                              setFocusedRoomIndex(overallIndex);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                setSelectedRoom(room);
-                              }
-                            }}
-                            onClick={() => handleRoomCardClick(room, overallIndex)}
-                            className={`${config.container} min-h-[98px] p-2.5 rounded-xl flex flex-col justify-between relative cursor-pointer outline-none select-none transition-all duration-100 ${
-                              isFocused ? FOCUS_RING_CLASS : 'shadow-2xs'
+                return (
+                  <div key={floorName} className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs">
+                    {/* Floor Header Bar (Status Summary Pills Docked to Far Right) */}
+                    <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-200 gap-3 select-none">
+                      {/* Left: Floor Title & Capacity */}
+                      <div
+                        onClick={() => toggleFloor(floorName)}
+                        className="flex items-center gap-2 cursor-pointer hover:text-blue-600 transition-colors shrink-0"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="w-4 h-4 text-slate-500" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4 text-slate-500" />
+                        )}
+                        <h3 className="text-sm font-black text-slate-900 tracking-tight">{floorName}</h3>
+
+                        {/* Capacity Pill */}
+                        <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/80">
+                          {floorRooms.length} Rooms • <span className="text-emerald-700 font-bold">{avail} Available</span>
+                        </span>
+                      </div>
+
+                      {/* Right: Integrated Status Filter Bar (Semantic Executive Colors, No Harsh Red) */}
+                      {isFirstFloor ? (
+                        <div className="flex items-center gap-1.5 flex-wrap justify-end" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter('ALL')}
+                            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer active:scale-95 ${
+                              statusFilter === 'ALL' || statusFilter === 'All'
+                                ? 'bg-slate-950 text-white ring-2 ring-slate-400 shadow-xs'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
                             }`}
                           >
-                            {/* High-Visibility Keyboard Cursor Badge */}
-                            {isFocused && <FocusBadge label="ENTER ↵" />}
+                            Total: {counts.total}
+                          </button>
 
-                            {/* Top Row: Room Number & Icon */}
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-base font-black text-slate-950 font-mono tracking-tight">
-                                  {room.roomNumber || room.id}
-                                </span>
-                                {room.isOtaEnabled && (
-                                  <span
-                                    title={`Pooled to Online OTAs: ${(room.otaChannels || []).join(', ')} • ₹${room.otaDynamicRate || room.rate}`}
-                                    className="text-[9px] px-1 py-0.2 rounded font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200"
-                                  >
-                                    OTA
-                                  </span>
-                                )}
-                              </div>
-                              <IconComp className={`w-4 h-4 ${config.textAndIcon}`} />
-                            </div>
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter((prev) => (prev === 'AVAILABLE' || prev === 'Available' ? 'ALL' : 'AVAILABLE'))}
+                            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 transition-all cursor-pointer active:scale-95 ${
+                              statusFilter === 'AVAILABLE' || statusFilter === 'Available'
+                                ? 'border-2 border-emerald-700 bg-emerald-600 text-white shadow-xs'
+                                : 'border-2 border-emerald-600 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${statusFilter === 'AVAILABLE' || statusFilter === 'Available' ? 'bg-white' : 'bg-emerald-600'} animate-pulse`} />
+                            Available: {counts.available}
+                          </button>
 
-                            {/* Middle Row: Room Type */}
-                            <div className="text-[11px] text-slate-700 font-semibold truncate mt-0.5">
-                              {room.type}
-                            </div>
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter((prev) => (prev === 'OCCUPIED' || prev === 'Occupied' || prev === 'STAYING' || prev === 'Staying' ? 'ALL' : 'OCCUPIED'))}
+                            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 transition-all cursor-pointer active:scale-95 ${
+                              statusFilter === 'OCCUPIED' || statusFilter === 'Occupied' || statusFilter === 'STAYING' || statusFilter === 'Staying'
+                                ? 'border-2 border-indigo-700 bg-indigo-600 text-white shadow-xs'
+                                : 'border-2 border-indigo-600 bg-indigo-50 text-indigo-900 hover:bg-indigo-100'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${statusFilter === 'OCCUPIED' || statusFilter === 'Occupied' || statusFilter === 'STAYING' || statusFilter === 'Staying' ? 'bg-white' : 'bg-indigo-600'}`} />
+                            Staying (In-House): {counts.occupied}
+                          </button>
 
-                            {/* Bottom Row: Status Tag / Guest Name */}
-                            <div className="mt-2 pt-1 border-t border-slate-900/10">
-                              {room.status === 'Available' && (
-                                <span className="text-xs font-bold text-[#166534] flex items-center justify-between">
-                                  <span>Available</span>
-                                  <span className="text-[10px] font-mono text-emerald-700">₹{room.rate}</span>
-                                </span>
-                              )}
-                              {room.status === 'Occupied' && (
-                                <div>
-                                  <span className="text-xs font-bold text-[#991b1b] truncate block" title={room.guest}>
-                                    {room.guest}
-                                  </span>
-                                  {((room.extraGuests && room.extraGuests.length > 0) || room.hasExtraBed) && (
-                                    <div className="flex items-center gap-1 mt-0.5">
-                                      {room.extraGuests && room.extraGuests.length > 0 && (
-                                        <span className="text-[9px] font-bold bg-blue-100 text-blue-800 px-1 py-0.2 rounded">
-                                          +{room.extraGuests.length} Extra
-                                        </span>
-                                      )}
-                                      {room.hasExtraBed && (
-                                        <span className="text-[9px] font-bold bg-amber-100 text-amber-800 px-1 py-0.2 rounded flex items-center gap-0.5">
-                                          <BedDouble className="w-2.5 h-2.5" /> Bed
-                                        </span>
-                                      )}
-                                    </div>
-                                  )}
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter((prev) => (prev === 'RESERVED' || prev === 'Reserved' ? 'ALL' : 'RESERVED'))}
+                            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 transition-all cursor-pointer active:scale-95 ${
+                              statusFilter === 'RESERVED' || statusFilter === 'Reserved'
+                                ? 'border-2 border-sky-700 bg-sky-600 text-white shadow-xs'
+                                : 'border-2 border-sky-600 bg-sky-50 text-sky-900 hover:bg-sky-100'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${statusFilter === 'RESERVED' || statusFilter === 'Reserved' ? 'bg-white' : 'bg-sky-600'}`} />
+                            Reserved: {counts.reserved}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter((prev) => (prev === 'DIRTY' || prev === 'Dirty' ? 'ALL' : 'DIRTY'))}
+                            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 transition-all cursor-pointer active:scale-95 ${
+                              statusFilter === 'DIRTY' || statusFilter === 'Dirty'
+                                ? 'border-2 border-amber-700 bg-amber-600 text-white shadow-xs'
+                                : 'border-2 border-amber-600 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                            }`}
+                          >
+                            <Sparkles className={`w-3.5 h-3.5 ${statusFilter === 'DIRTY' || statusFilter === 'Dirty' ? 'text-white' : 'text-amber-600'}`} />
+                            Dirty: {counts.dirty}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setStatusFilter((prev) => (prev === 'MAINTENANCE' || prev === 'Maintenance' || prev === 'Under Repair' || prev === 'UNDER REPAIR' ? 'ALL' : 'MAINTENANCE'))}
+                            className={`h-8 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border-2 transition-all cursor-pointer active:scale-95 ${
+                              statusFilter === 'MAINTENANCE' || statusFilter === 'Maintenance' || statusFilter === 'Under Repair' || statusFilter === 'UNDER REPAIR' || statusFilter === 'Out of Order'
+                                ? 'border-2 border-orange-700 bg-orange-600 text-white shadow-xs'
+                                : 'border-2 border-orange-600 bg-orange-50 text-orange-900 hover:bg-orange-100'
+                            }`}
+                          >
+                            <Wrench className={`w-3.5 h-3.5 ${statusFilter === 'MAINTENANCE' || statusFilter === 'Maintenance' || statusFilter === 'Under Repair' ? 'text-white' : 'text-orange-700'}`} />
+                            Under Repair: {counts.maintenance}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex-1" />
+                      )}
+                    </div>
+                    {/* 8-Column Full Width Room Grid */}
+                    {!isCollapsed && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 mt-2.5">
+                        {floorRooms.map((room) => {
+                          const normStatus = String(room.status || '').toUpperCase();
+                          const statusStyle = STATUS_CONFIG[room.status] || STATUS_CONFIG[normStatus] || STATUS_CONFIG.Available;
+                          const overallIndex = filteredRooms.findIndex((r) => r.id === room.id);
+                          const isFocused = overallIndex === focusedRoomIndex;
+
+                          return (
+                            <div
+                              key={room.roomNo || room.roomNumber || room.id}
+                              ref={(el) => {
+                                roomCardRefs.current[room.id] = el;
+                              }}
+                              tabIndex={0}
+                              onFocus={() => setFocusedRoomIndex(overallIndex)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleRoomCardClick(room, overallIndex);
+                                }
+                              }}
+                              onClick={() => handleRoomCardClick(room, overallIndex)}
+                              className={`relative rounded-xl border-2 transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[96px] shadow-2xs hover:shadow-md outline-none ${statusStyle.cardSurface} ${
+                                isFocused ? 'ring-2 ring-blue-500 ring-offset-1 z-10' : ''
+                              }`}
+                            >
+                              {/* Visible Active Focus / Action Badge (ENTER ↵) */}
+                              {isFocused && (
+                                <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-mono font-black px-2 py-0.5 rounded-full shadow-md flex items-center gap-1 z-20 pointer-events-none tracking-wider whitespace-nowrap">
+                                  <span>ENTER</span>
+                                  <span>↵</span>
                                 </div>
                               )}
-                              {room.status === 'Reserved' && (
-                                <span className="text-xs font-bold text-[#5b21b6] truncate block" title={room.guest}>
-                                  {room.guest || 'Reserved'}
+
+                              {/* Left Accent Strip */}
+                              <div className={`absolute left-0 top-0 bottom-0 w-1.5 rounded-l-lg ${statusStyle.accentStrip}`} />
+
+                              {/* Top Row: Room Number, Clean Category Name, and Bed/OTA Icon */}
+                              <div className="flex items-start justify-between gap-1.5 pl-1">
+                                <div className="flex items-baseline gap-1.5 overflow-hidden">
+                                  <span className="text-base font-black text-slate-900 tracking-tight leading-none font-mono">
+                                    {room.roomNo || room.roomNumber || room.id}
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-slate-600 truncate max-w-[95px] leading-tight" title={room.type}>
+                                    {room.type}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {room.isOta || room.isOtaEnabled ? (
+                                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-blue-100/90 text-blue-700 border border-blue-300">
+                                      OTA
+                                    </span>
+                                  ) : (
+                                    <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-white/80 text-slate-500 border border-slate-200">
+                                      Direct
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Middle / Info Row: Clear Guest Name OR Tariffs (No premature ellipses) */}
+                              <div className="my-1 flex items-center justify-between text-xs pl-1">
+                                {(normStatus === 'OCCUPIED' || normStatus === 'STAYING' || normStatus === 'RESERVED') ? (
+                                  <div className="flex items-center gap-1 overflow-hidden w-full">
+                                    <User className="w-3 h-3 text-slate-500 shrink-0" />
+                                    <span className="font-bold text-slate-800 text-[11px] truncate leading-tight" title={room.guestName || room.guest}>
+                                      {room.guestName || room.guest || (normStatus === 'RESERVED' ? 'Arrival' : 'In-House Guest')}
+                                    </span>
+                                    {((room.extraGuests && room.extraGuests.length > 0) || room.hasExtraBed) && (
+                                      <span className="text-[9px] font-bold bg-indigo-200/80 text-indigo-900 px-1 py-0.2 rounded shrink-0">
+                                        {room.hasExtraBed ? '+Bed' : `+${room.extraGuests.length}`}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-between w-full">
+                                    <span className="text-[10px] font-medium text-slate-500">Tariff</span>
+                                    <span className="font-mono font-bold text-slate-900 text-xs">
+                                      ₹{(room.tariff || room.rate || room.basePrice || 3200).toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Bottom Row: Full Solid Status Pill + Action Guidance */}
+                              <div className="pt-1.5 border-t border-slate-200/60 flex items-center justify-between gap-1 pl-1">
+                                <span className={statusStyle.pillBadge}>
+                                  {statusStyle.label}
                                 </span>
-                              )}
-                              {room.status === 'Dirty' && (
-                                <span className="text-xs font-bold text-[#b45309] block">Dirty</span>
-                              )}
-                              {room.status === 'Maintenance' && (
-                                <span className="text-xs font-bold text-[#0f766e] block">Maintenance</span>
-                              )}
-                              {room.status === 'Out of Order' && (
-                                <span className="text-xs font-bold text-slate-600 block">Out of Order</span>
-                              )}
+
+                                {/* Dynamic Mini Helper Hint */}
+                                <span className="text-[9px] font-medium text-slate-500 shrink-0">
+                                  {(normStatus === 'AVAILABLE' || normStatus === 'READY') && 'Click to Book'}
+                                  {(normStatus === 'OCCUPIED' || normStatus === 'STAYING') && 'View Folio'}
+                                  {normStatus === 'RESERVED' && 'Check-In'}
+                                  {(normStatus === 'DIRTY' || normStatus === 'CLEANING') && 'Clean Room'}
+                                  {(normStatus === 'MAINTENANCE' || normStatus === 'UNDER REPAIR' || normStatus === 'OUT OF ORDER') && 'Inspect'}
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
         ) : viewMode === 'LIST' ? (
           /* List View Alternative */
@@ -2051,7 +2494,14 @@ export const RoomRackModule = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredRooms.map((room) => {
+                {filteredRooms.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" className="py-12 text-center text-slate-400 text-xs font-medium">
+                      No rooms match your filter or search criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRooms.map((room) => {
                   const config = STATUS_CONFIG[room.status] || STATUS_CONFIG.Available;
                   return (
                     <tr
@@ -2063,9 +2513,9 @@ export const RoomRackModule = () => {
                       <td className="py-2.5 px-4 text-slate-600">{room.floor}</td>
                       <td className="py-2.5 px-4 font-semibold text-slate-800">{room.type}</td>
                       <td className="py-2.5 px-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${config.container}`}>
-                          <span className={`w-2 h-2 rounded-full ${config.dot}`} />
-                          {room.status}
+                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${config.badge}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${config.indicator}`} />
+                          {config.label}
                         </span>
                       </td>
                       <td className="py-2.5 px-4 text-slate-800 font-semibold">
@@ -2129,7 +2579,8 @@ export const RoomRackModule = () => {
                       </td>
                     </tr>
                   );
-                })}
+                })
+              )}
               </tbody>
             </table>
           </div>
@@ -2156,27 +2607,27 @@ export const RoomRackModule = () => {
                 </span>
               </div>
 
-              {/* Center: Status Legend Chips */}
-              <div className="hidden lg:flex items-center gap-2 text-[11px] font-medium text-slate-600">
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 shadow-2xs" />
-                  <span>Occupied</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-purple-600 shadow-2xs" />
-                  <span>Reserved</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-100 border border-emerald-400" />
+              {/* Center: Status Legend Chips (Matching Direct Industry Standard) */}
+              <div className="hidden lg:flex items-center gap-2.5 text-[11px] font-semibold text-slate-700">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 shadow-2xs" />
                   <span>Available</span>
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-400" />
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-indigo-600 shadow-2xs" />
+                  <span>Staying (In-House)</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-sky-500 shadow-2xs" />
+                  <span>Reserved</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-amber-500 shadow-2xs" />
                   <span>Dirty</span>
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />
-                  <span>Maintenance</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-sm bg-orange-500 shadow-2xs" />
+                  <span>Under Repair</span>
                 </span>
               </div>
 
@@ -2257,13 +2708,13 @@ export const RoomRackModule = () => {
                               className={`w-2 h-2 rounded-full ${
                                 room.status === 'Available'
                                   ? 'bg-emerald-500'
-                                  : room.status === 'Occupied'
-                                  ? 'bg-rose-500'
+                                  : room.status === 'Occupied' || room.status === 'Staying'
+                                  ? 'bg-indigo-600'
                                   : room.status === 'Reserved'
-                                  ? 'bg-purple-500'
+                                  ? 'bg-sky-500'
                                   : room.status === 'Dirty'
                                   ? 'bg-amber-500'
-                                  : 'bg-slate-400'
+                                  : 'bg-orange-500'
                               }`}
                             />
                             <span className="font-mono font-black text-slate-900 text-xs">
@@ -2463,10 +2914,14 @@ export const RoomRackModule = () => {
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono font-black text-lg border ${
                   selectedRoom.status === 'Available'
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                    : selectedRoom.status === 'Occupied'
-                    ? 'bg-rose-100 text-rose-800 border-rose-300'
-                    : 'bg-blue-100 text-blue-800 border-blue-300'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : selectedRoom.status === 'Occupied' || selectedRoom.status === 'Staying'
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : selectedRoom.status === 'Reserved'
+                    ? 'bg-sky-50 text-sky-700 border-sky-200'
+                    : selectedRoom.status === 'Dirty'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-orange-50 text-orange-800 border-orange-200'
                 }`}>
                   {selectedRoom.id}
                 </div>
@@ -2475,12 +2930,18 @@ export const RoomRackModule = () => {
                     <span className="text-base font-black text-slate-950">
                       {selectedRoom.status === 'Available'
                         ? `Instant Check-In — Room ${selectedRoom.roomNumber || selectedRoom.id}`
-                        : `Room ${selectedRoom.roomNumber || selectedRoom.id} • ${selectedRoom.status}`}
+                        : `Room ${selectedRoom.roomNumber || selectedRoom.id} • ${
+                            selectedRoom.status === 'Occupied' || selectedRoom.status === 'Staying' ? 'Staying (In-House)' :
+                            selectedRoom.status === 'Maintenance' || selectedRoom.status === 'Out of Order' ? 'Under Repair' :
+                            selectedRoom.status
+                          }`}
                     </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                      STATUS_CONFIG[selectedRoom.status]?.container || 'bg-slate-100 text-slate-700'
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                      STATUS_CONFIG[selectedRoom.status]?.badge || 'bg-slate-100 text-slate-700 border-slate-200'
                     }`}>
-                      {selectedRoom.status}
+                      {selectedRoom.status === 'Occupied' || selectedRoom.status === 'Staying' ? 'Staying' :
+                       selectedRoom.status === 'Maintenance' || selectedRoom.status === 'Out of Order' ? 'Under Repair' :
+                       selectedRoom.status}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
@@ -2963,60 +3424,180 @@ export const RoomRackModule = () => {
                     </div>
                   </div>
 
-                  {/* Occupied or Reserved Guest Details */}
-                  {(selectedRoom.status === 'Occupied' || selectedRoom.status === 'Reserved') && (
-                    <div className="bg-blue-50/70 rounded-xl p-3.5 border border-blue-200 space-y-2.5">
-                      <div className="flex items-center justify-between border-b border-blue-200/70 pb-1.5">
-                        <span className="font-bold text-blue-950 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                          <User className="w-4 h-4 text-blue-600" />
-                          <span>{selectedRoom.status === 'Occupied' ? 'In-House Guest & Room Bill' : 'Reservation Details'}</span>
+                  {/* Occupied Guest Folio & Stay Details */}
+                  {selectedRoom.status === 'Occupied' && (
+                    <div className="space-y-3">
+                      {/* Guest Stay Profile */}
+                      <div className="bg-blue-50/70 rounded-xl p-3.5 border border-blue-200 space-y-2">
+                        <div className="flex items-center justify-between border-b border-blue-200/70 pb-1.5">
+                          <span className="font-bold text-blue-950 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                            <User className="w-4 h-4 text-blue-600" />
+                            <span>In-House Guest Details</span>
+                          </span>
+                          <span className="text-[10px] font-mono font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded border border-blue-200">
+                            {selectedRoom.channel || 'Direct Walk-in'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Guest Full Name</span>
+                            <span className="font-bold text-slate-950 text-sm">{selectedRoom.guest || 'In-House Guest'}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Contact Phone</span>
+                            <span className="font-mono font-semibold text-slate-800">{selectedRoom.phone || 'N/A'}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Check-In Date</span>
+                            <span className="text-slate-800 font-medium">{selectedRoom.checkIn || 'Today'}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Check-Out Date</span>
+                            <span className="text-slate-800 font-medium">{selectedRoom.checkOut || 'Tomorrow'}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Guest Folio & Billing Breakdown (High-End SaaS Stripe Style) */}
+                      <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                          <span className="font-bold text-slate-900 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                            <Receipt className="w-4 h-4 text-blue-600" />
+                            <span>Guest Folio & Billing Breakdown</span>
+                          </span>
+                          <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                            Number(selectedRoom.balance) > 0
+                              ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                              : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          }`}>
+                            {Number(selectedRoom.balance) > 0 ? `Due: ₹${Number(selectedRoom.balance).toLocaleString('en-IN')}` : 'Settled'}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2.5 text-xs">
+                          {/* 1. Room Accommodation Tariff */}
+                          <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                            <div>
+                              <span className="font-semibold text-slate-800">Room Accommodation Tariff</span>
+                              <span className="block text-[10px] text-slate-400">
+                                ₹{selectedRoom.rate?.toLocaleString('en-IN')} / night × {selectedRoom.nights || 1} night(s)
+                              </span>
+                            </div>
+                            <span className="font-mono font-bold text-slate-900">
+                              ₹{(Number(selectedRoom.tariffTotal) || (Number(selectedRoom.rate) * (Number(selectedRoom.nights) || 1))).toLocaleString('en-IN')}
+                            </span>
+                          </div>
+
+                          {/* 2. POS Food Bills Linked to this Room */}
+                          <div className="py-1 border-b border-slate-100 space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                                <UtensilsCrossed className="w-3.5 h-3.5 text-amber-600" />
+                                <span>POS Food & Dining Bills ({roomFoodCharges.length})</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setIsAddFoodBillModalOpen(true)}
+                                className="text-[10px] font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                <Plus className="w-2.5 h-2.5" /> Add Food Bill
+                              </button>
+                            </div>
+
+                            {roomFoodCharges.length > 0 ? (
+                              <div className="space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                {roomFoodCharges.map((f, idx) => (
+                                  <div key={f.id || idx} className="flex justify-between items-center text-[11px] py-0.5">
+                                    <div className="truncate max-w-[260px]">
+                                      <span className="font-medium text-slate-800">{f.desc}</span>
+                                      <span className="text-[10px] text-slate-400 font-mono ml-1.5">({f.billNo})</span>
+                                    </div>
+                                    <span className="font-mono font-bold text-amber-800">
+                                      +₹{f.amount?.toLocaleString('en-IN')}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-slate-400 italic bg-slate-50 p-2 rounded-lg border border-slate-200">
+                                No restaurant POS charges posted to this room yet.
+                              </p>
+                            )}
+                          </div>
+
+                          {/* 3. Extra Bed / Surcharges if any */}
+                          {((selectedRoom.extraGuests && selectedRoom.extraGuests.length > 0) || selectedRoom.hasExtraBed) && (
+                            <div className="flex justify-between items-center py-1 border-b border-slate-100">
+                              <span className="font-semibold text-slate-800">Extra Guests & Rollaway Bed</span>
+                              <span className="font-mono font-bold text-emerald-700">
+                                +₹{((selectedRoom.extraGuests || []).reduce((acc, g) => acc + (Number(g.totalSurcharge) || 0), 0) + (selectedRoom.hasExtraBed ? 500 : 0)).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          )}
+
+                          {/* 4. Total Folio, Advance & Balance Due */}
+                          <div className="pt-1.5 space-y-1">
+                            <div className="flex justify-between text-slate-600">
+                              <span>Total Folio Amount:</span>
+                              <span className="font-mono font-bold text-slate-900">
+                                ₹{Number(selectedRoom.folio || selectedRoom.rate || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-slate-600">
+                              <span>Advance Payment Received:</span>
+                              <span className="font-mono font-bold text-emerald-700">
+                                ₹{(Number(selectedRoom.paid) || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center pt-2 border-t border-slate-200 text-sm font-bold">
+                              <span className="text-slate-900">Balance Due:</span>
+                              <span className={`font-mono text-base font-black ${
+                                Number(selectedRoom.balance) > 0 ? 'text-rose-700' : 'text-emerald-700'
+                              }`}>
+                                ₹{Math.max(0, Number(selectedRoom.balance || 0)).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Reserved Room Details */}
+                  {selectedRoom.status === 'Reserved' && (
+                    <div className="bg-purple-50/70 rounded-xl p-3.5 border border-purple-200 space-y-2.5">
+                      <div className="flex items-center justify-between border-b border-purple-200/70 pb-1.5">
+                        <span className="font-bold text-purple-950 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                          <User className="w-4 h-4 text-purple-600" />
+                          <span>Guaranteed Reservation Details</span>
                         </span>
-                        <span className="text-[10px] font-mono font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded border border-blue-200">
-                          {selectedRoom.channel || 'Direct Walk-in'}
+                        <span className="text-[10px] font-mono font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded border border-purple-200">
+                          {selectedRoom.channel || 'Direct Reservation'}
                         </span>
                       </div>
 
                       <div className="space-y-1.5 text-xs">
                         <div className="flex justify-between">
                           <span className="text-slate-500">Guest Name:</span>
-                          <span className="font-bold text-slate-950">{selectedRoom.guest || 'Not specified'}</span>
+                          <span className="font-bold text-slate-950">{selectedRoom.guest || 'Reserved Guest'}</span>
                         </div>
                         {selectedRoom.phone && (
                           <div className="flex justify-between">
-                            <span className="text-slate-500">Contact Number:</span>
+                            <span className="text-slate-500">Phone:</span>
                             <span className="font-mono font-semibold text-slate-800">{selectedRoom.phone}</span>
                           </div>
                         )}
                         {selectedRoom.checkIn && (
                           <div className="flex justify-between">
-                            <span className="text-slate-500">Check-In:</span>
+                            <span className="text-slate-500">Scheduled Check-In:</span>
                             <span className="text-slate-800 font-medium">{selectedRoom.checkIn}</span>
                           </div>
                         )}
-                        {selectedRoom.checkOut && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Check-Out:</span>
-                            <span className="text-slate-800 font-medium">{selectedRoom.checkOut}</span>
-                          </div>
-                        )}
-                        {selectedRoom.folio !== undefined && (
-                          <div className="pt-2 border-t border-blue-200/60 space-y-1">
-                            <div className="flex justify-between text-slate-600">
-                              <span>Total Room Bill Amount:</span>
-                              <span className="font-mono font-bold text-slate-900">₹{selectedRoom.folio?.toLocaleString('en-IN')}</span>
-                            </div>
-                            <div className="flex justify-between text-slate-600">
-                              <span>Advance Paid:</span>
-                              <span className="font-mono font-bold text-emerald-700">₹{selectedRoom.paid?.toLocaleString('en-IN') || 0}</span>
-                            </div>
-                            <div className="flex justify-between pt-1 border-t border-blue-200/40 font-bold">
-                              <span className="text-slate-700">Balance Due:</span>
-                              <span className={`font-mono ${selectedRoom.balance > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
-                                ₹{selectedRoom.balance?.toLocaleString('en-IN') || 0}
-                              </span>
-                            </div>
-                          </div>
-                        )}
+                        <div className="flex justify-between pt-1 border-t border-purple-200/60 font-bold">
+                          <span className="text-slate-700">Estimated Tariff:</span>
+                          <span className="font-mono text-slate-900">₹{selectedRoom.rate?.toLocaleString('en-IN')}</span>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -3120,51 +3701,59 @@ export const RoomRackModule = () => {
                 </div>
               )}
 
-              {/* OCCUPIED ROOM ACTIONS */}
+              {/* OCCUPIED ROOM ACTIONS (Stripe / Linear High-End SaaS Controls) */}
               {selectedRoom.status === 'Occupied' && (
                 <div className="space-y-2">
+                  {/* Primary Operational Action Row */}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => handleRoomAction('BILLING', selectedRoom)}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      onClick={() => setIsAddFoodBillModalOpen(true)}
+                      className="bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all active:scale-[0.98]"
+                      title="Post food bill or room service charge to this room"
                     >
-                      <CreditCard className="w-3.5 h-3.5" />
-                      <span>Room Bill & Settle (F8)</span>
+                      <UtensilsCrossed className="w-4 h-4" />
+                      <span>Add Room Bill (POS)</span>
                     </button>
                     <button
                       type="button"
+                      onClick={() => handleCheckOutAndSettle(selectedRoom)}
+                      className="bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all active:scale-[0.98]"
+                      title="Settle folio balance and mark room as dirty for housekeeping"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Check-Out & Settle</span>
+                    </button>
+                  </div>
+
+                  {/* Secondary Management Row */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
                       onClick={handleOpenExtraGuestModal}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-[0.98]"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>+ Extra Guest / Bed</span>
                     </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => handleOpenShiftRoomModal(selectedRoom)}
-                      className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-slate-200 transition-all active:scale-[0.98]"
                     >
-                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                      <ArrowRightLeft className="w-3.5 h-3.5 text-slate-600" />
                       <span>Change Room (F9)</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleExpressCheckOut(selectedRoom)}
-                      className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                    >
-                      <LogIn className="w-3.5 h-3.5 rotate-180" />
-                      <span>Express Check-Out</span>
-                    </button>
                   </div>
+
+                  {/* Tertiary Shortcut to Full POS */}
                   <button
                     type="button"
-                    onClick={() => handleRoomAction('KOT', selectedRoom)}
-                    className="w-full bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    onClick={() => navigate('/pos')}
+                    className="w-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold py-1.5 px-3 rounded-xl text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
                   >
-                    <span>Add Room Service Food Order</span>
+                    <ExternalLink className="w-3 h-3 text-slate-400" />
+                    <span>Open Restaurant POS Terminal (Live Table Transfer)</span>
                   </button>
                 </div>
               )}
@@ -3174,16 +3763,16 @@ export const RoomRackModule = () => {
                 <div className="space-y-2">
                   <button
                     type="button"
-                    onClick={() => handleRoomAction('EXECUTE_RESERVED_CHECK_IN', selectedRoom)}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                    onClick={() => handleConfirmReservedCheckIn(selectedRoom)}
+                    className="w-full bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                   >
-                    <LogIn className="w-4 h-4" />
-                    <span>Execute Check-In & Issue Key (F4)</span>
+                    <Key className="w-4 h-4" />
+                    <span>Confirm Arrival Check-In & Issue Keycard (F4)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRoomAction('NEW_BOOKING', selectedRoom)}
-                    className="w-full bg-white border border-purple-300 text-purple-700 hover:bg-purple-50 font-semibold py-2 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold py-2 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <span>Modify / Reschedule Booking (F2)</span>
                   </button>
@@ -3195,22 +3784,22 @@ export const RoomRackModule = () => {
                 <button
                   type="button"
                   onClick={() => handleRoomAction('MARK_CLEAN', selectedRoom)}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Mark Clean & Inspected (Ready for Guest)</span>
+                  <span>Mark Clean & Inspected (Make Available)</span>
                 </button>
               )}
 
-              {/* MAINTENANCE / OUT OF ORDER ACTIONS */}
+              {/* MAINTENANCE ACTIONS */}
               {(selectedRoom.status === 'Maintenance' || selectedRoom.status === 'Out of Order') && (
                 <button
                   type="button"
                   onClick={() => handleRoomAction('RELEASE_ROOM', selectedRoom)}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Complete Work Order & Release Room (Make Available)</span>
+                  <span>Complete Maintenance & Release Room (Make Available)</span>
                 </button>
               )}
             </div>
@@ -4056,6 +4645,186 @@ export const RoomRackModule = () => {
               >
                 <ArrowRightLeft className="w-4 h-4" />
                 <span>Confirm Room Shift (Enter)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 8. QUICK-ADD POS FOOD BILL MODAL
+       * ========================================================================= */}
+      {isAddFoodBillModalOpen && selectedRoom && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
+          onClick={() => setIsAddFoodBillModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+          >
+            {/* Modal Header */}
+            <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center">
+                  <UtensilsCrossed className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>Add Food Bill to Room {selectedRoom.roomNumber || selectedRoom.id}</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Post restaurant or room service charge to guest folio
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddFoodBillModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                title="Close (Esc)"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <form onSubmit={handleAddFoodBill} className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Item / Order Description
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={foodBillForm.itemDesc}
+                  onChange={(e) => setFoodBillForm((prev) => ({ ...prev, itemDesc: e.target.value }))}
+                  placeholder="e.g. Room Service Dinner, Continental Breakfast"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:border-blue-500 outline-none transition-all font-medium"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Charge Amount (₹)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      value={foodBillForm.amount}
+                      onChange={(e) => setFoodBillForm((prev) => ({ ...prev, amount: e.target.value }))}
+                      placeholder="e.g. 850"
+                      className="w-full pl-7 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none transition-all"
+                      autoFocus
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Bill / KOT Ref No
+                  </label>
+                  <input
+                    type="text"
+                    value={foodBillForm.billNo}
+                    onChange={(e) => setFoodBillForm((prev) => ({ ...prev, billNo: e.target.value }))}
+                    placeholder="Auto generated"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 font-mono focus:bg-white focus:border-blue-500 outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 text-[11px] flex items-center justify-between">
+                <span>Current Folio Balance: <strong>₹{Number(selectedRoom.balance || 0).toLocaleString('en-IN')}</strong></span>
+                <span>New Balance: <strong className="text-rose-700">₹{(Number(selectedRoom.balance || 0) + (Number(foodBillForm.amount) || 0)).toLocaleString('en-IN')}</strong></span>
+              </div>
+
+              {/* Modal Actions Footer */}
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsAddFoodBillModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-100 font-semibold text-xs cursor-pointer"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Post Food Charge to Folio</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * 6. CENTERED IN-APP CONFIRMATION MODAL (Replaces browser native window.confirm)
+       * ========================================================================= */}
+      {confirmModal.isOpen && (
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-[80] flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4 animate-in zoom-in-95 duration-150 select-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Title & Icon */}
+            <div className="flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                confirmModal.confirmVariant === 'rose'
+                  ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                  : confirmModal.confirmVariant === 'amber'
+                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                  : 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+              }`}>
+                {confirmModal.icon || <AlertCircle className="w-5 h-5" />}
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-900 tracking-tight">
+                  {confirmModal.title}
+                </h3>
+                <p className="text-[11px] text-slate-400 font-medium">
+                  Front Desk Operational Action
+                </p>
+              </div>
+            </div>
+
+            {/* Description */}
+            <p className="text-xs text-slate-600 leading-relaxed font-medium">
+              {confirmModal.description}
+            </p>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+                className="h-9 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer"
+              >
+                Cancel (Esc)
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={confirmModal.onConfirm}
+                className={`h-9 px-4 rounded-xl text-xs font-bold text-white transition-all shadow-xs cursor-pointer active:scale-95 ${
+                  confirmModal.confirmVariant === 'rose'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : confirmModal.confirmVariant === 'amber'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {confirmModal.confirmText} (Enter)
               </button>
             </div>
           </div>

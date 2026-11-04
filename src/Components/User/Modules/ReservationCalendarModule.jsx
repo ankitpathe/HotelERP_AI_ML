@@ -4,6 +4,7 @@ import { useHotelContext } from '../../../Context/HotelContext';
 import {
   Calendar,
   LogIn,
+  LogOut,
   Search,
   Plus,
   ChevronDown,
@@ -49,6 +50,7 @@ import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import FrontDeskPage from './FrontDeskPage';
 import ExpressCheckInDrawer from './ExpressCheckInDrawer';
+import RoomFolioDrawer from './RoomFolioDrawer';
 import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 import MobileReservationsApp from '../Mobile/MobileReservationsApp';
 
@@ -1323,7 +1325,7 @@ const FocusBadge = ({ label = '' }) => {
 
 export default function ReservationCalendarModule() {
   const navigate = useNavigate();
-  const { setActiveModal, notify, rooms: sharedRooms, setRooms: setSharedRooms, updateRoomStatus } = useHotelContext() || {};
+  const { setActiveModal, notify, rooms: sharedRooms, setRooms: setSharedRooms, updateRoomStatus, roomFolioCharges = [] } = useHotelContext() || {};
 
   // Local rooms inventory state synchronized with localStorage
   const [localRooms, setLocalRooms] = useState(() => {
@@ -1362,6 +1364,17 @@ export default function ReservationCalendarModule() {
 
   // Slide-over Express Check-In Drawer State
   const [expressDrawerRoom, setExpressDrawerRoom] = useState(null);
+  const [showFolioDrawer, setShowFolioDrawer] = useState(false);
+  const [isModifyingDates, setIsModifyingDates] = useState(false);
+  const [modifyDatesForm, setModifyDatesForm] = useState({
+    checkInDate: '2026-09-18',
+    checkOutDate: '2026-09-22',
+    nights: 4,
+    tariffPerNight: 3500,
+    totalAmount: 14000,
+    advancePaid: 7000,
+    balance: 7000
+  });
 
   // Navigation Levels State
   const [currentLevel, setCurrentLevel] = useState(LEVEL_2_GRID);
@@ -2098,43 +2111,233 @@ export default function ReservationCalendarModule() {
     const roomNo = selectedBooking.roomNo;
     const guestName = selectedBooking.guestName || 'Guest';
 
-    // Update custom reservations
+    // Update custom reservations to Checked-in (Indigo)
     setCustomReservations((prev) => {
       const updated = prev.map((b) => (b.id === selectedBooking.id ? { ...b, status: 'Checked-in' } : b));
       try {
         localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(updated));
+        localStorage.setItem('moliaan_reservations', JSON.stringify(updated));
       } catch (e) {
         console.warn(e);
       }
       return updated;
     });
 
+    setReservationsData((prev) =>
+      prev.map((b) => (b.id === selectedBooking.id ? { ...b, status: 'Checked-in' } : b))
+    );
+
     // Update moliaan_hotel_rooms in localStorage so Front Desk & Room Rack sync
     try {
       const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
-      if (roomsSaved) {
-        const parsedRooms = JSON.parse(roomsSaved);
-        const updatedRooms = parsedRooms.map((r) => {
-          if (String(r.id) === String(roomNo) || String(r.roomNumber) === String(roomNo)) {
-            return {
-              ...r,
-              status: 'Occupied',
-              guest: guestName,
-              guestName: guestName,
-              phone: selectedBooking.phone || '+91 98200 12345'
-            };
-          }
-          return r;
-        });
-        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
-      }
+      const parsedRooms = roomsSaved ? JSON.parse(roomsSaved) : rooms;
+      const updatedRooms = parsedRooms.map((r) => {
+        if (String(r.id) === String(roomNo) || String(r.roomNumber) === String(roomNo)) {
+          return {
+            ...r,
+            status: 'Occupied',
+            guest: guestName,
+            guestName: guestName,
+            phone: selectedBooking.phone || '+91 98200 12345'
+          };
+        }
+        return r;
+      });
+      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      setLocalRooms(updatedRooms);
+      if (setSharedRooms) setSharedRooms(updatedRooms);
     } catch (e) {
       console.warn(e);
     }
 
     triggerNotice(`Guest ${guestName} checked in to Room ${roomNo} successfully!`);
-    notify?.(`Room ${roomNo} (${guestName}) checked in successfully as In-House Guest`, 'success');
+    notify?.(`Guest ${guestName} checked in successfully. Room ${roomNo} is now In-House.`, 'success');
     setDetailsModalOpen(false);
+  }, [selectedBooking, rooms, setSharedRooms, triggerNotice, notify]);
+
+  // Check-Out Guest & Settle Folio -> Mark Room Dirty (Amber) for Housekeeping
+  const handleCheckOutSelectedBooking = useCallback(() => {
+    if (!selectedBooking) return;
+    const roomNo = selectedBooking.roomNo;
+    const guestName = selectedBooking.guestName || 'Guest';
+
+    // 1. Update reservation status to Checked-out
+    setCustomReservations((prev) => {
+      const updated = prev.map((b) =>
+        b.id === selectedBooking.id ? { ...b, status: 'Checked-out', balance: 0, balanceDue: 0 } : b
+      );
+      try {
+        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(updated));
+        localStorage.setItem('moliaan_reservations', JSON.stringify(updated));
+      } catch (e) {
+        console.warn(e);
+      }
+      return updated;
+    });
+
+    setReservationsData((prev) =>
+      prev.map((b) =>
+        b.id === selectedBooking.id ? { ...b, status: 'Checked-out', balance: 0, balanceDue: 0 } : b
+      )
+    );
+
+    // 2. Mark room status as Dirty in moliaan_hotel_rooms (Amber for housekeeping)
+    try {
+      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      const parsedRooms = roomsSaved ? JSON.parse(roomsSaved) : rooms;
+      const updatedRooms = parsedRooms.map((r) => {
+        if (String(r.id) === String(roomNo) || String(r.roomNumber) === String(roomNo)) {
+          return {
+            ...r,
+            status: 'Dirty',
+            guest: '',
+            guestName: '',
+            phone: '',
+            notes: `Guest ${guestName} checked out. Full linen turnover and sanitization required.`
+          };
+        }
+        return r;
+      });
+      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      setLocalRooms(updatedRooms);
+      if (setSharedRooms) setSharedRooms(updatedRooms);
+    } catch (e) {
+      console.warn(e);
+    }
+
+    triggerNotice(`Room ${roomNo} checked out successfully. Marked as Dirty for Housekeeping.`);
+    notify?.(`Room ${roomNo} checked out. Marked as Dirty for Housekeeping.`, 'info');
+    setDetailsModalOpen(false);
+  }, [selectedBooking, rooms, setSharedRooms, triggerNotice, notify]);
+
+  // Inline Stay Date Editor Handlers
+  const handleOpenModifyDates = useCallback(() => {
+    if (!selectedBooking) return;
+    const inDate = selectedBooking.checkInDate || selectedBooking.checkIn || '2026-09-18';
+    const outDate = selectedBooking.checkOutDate || selectedBooking.checkOut || '2026-09-22';
+    const nights = Number(selectedBooking.nights) || 1;
+    const tariffPerNight = Number(selectedBooking.tariffPerNight) || Math.round((Number(selectedBooking.totalAmount) || 3500) / nights);
+    const advancePaid = Number(selectedBooking.advancePaid) || 0;
+    const totalAmount = Number(selectedBooking.totalAmount) || tariffPerNight * nights;
+    const balance = Math.max(0, totalAmount - advancePaid);
+
+    setModifyDatesForm({
+      checkInDate: inDate.length === 10 ? inDate : '2026-09-18',
+      checkOutDate: outDate.length === 10 ? outDate : '2026-09-22',
+      nights,
+      tariffPerNight,
+      totalAmount,
+      advancePaid,
+      balance
+    });
+    setIsModifyingDates(true);
+  }, [selectedBooking]);
+
+  const handleModifyDateChange = useCallback((field, value) => {
+    setModifyDatesForm((prev) => {
+      const updated = { ...prev, [field]: value };
+      const inTime = new Date(updated.checkInDate).getTime();
+      const outTime = new Date(updated.checkOutDate).getTime();
+      const diffDays = Math.max(1, Math.round((outTime - inTime) / 86400000) || 1);
+      const newTotal = diffDays * updated.tariffPerNight;
+      const newBal = Math.max(0, newTotal - updated.advancePaid);
+
+      return {
+        ...updated,
+        nights: diffDays,
+        totalAmount: newTotal,
+        balance: newBal
+      };
+    });
+  }, []);
+
+  const handleSaveModifiedDates = useCallback(() => {
+    if (!selectedBooking) return;
+    const updatedBooking = {
+      ...selectedBooking,
+      checkInDate: modifyDatesForm.checkInDate,
+      checkOutDate: modifyDatesForm.checkOutDate,
+      checkIn: modifyDatesForm.checkInDate,
+      checkOut: modifyDatesForm.checkOutDate,
+      nights: modifyDatesForm.nights,
+      totalAmount: modifyDatesForm.totalAmount,
+      totalTariff: modifyDatesForm.totalAmount,
+      balance: modifyDatesForm.balance,
+      balanceDue: modifyDatesForm.balance,
+      span: modifyDatesForm.nights + 1
+    };
+
+    setCustomReservations((prev) => {
+      const list = prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b));
+      try {
+        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(list));
+        localStorage.setItem('moliaan_reservations', JSON.stringify(list));
+      } catch (e) {
+        console.warn(e);
+      }
+      return list;
+    });
+
+    setReservationsData((prev) =>
+      prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b))
+    );
+
+    setIsModifyingDates(false);
+    triggerNotice(`Stay dates updated: ${modifyDatesForm.nights} Nights (₹${modifyDatesForm.totalAmount.toLocaleString('en-IN')})`);
+    notify?.(`Stay dates modified for Room ${selectedBooking.roomNo} (${modifyDatesForm.nights} Nights)`, 'success');
+  }, [selectedBooking, modifyDatesForm, triggerNotice, notify]);
+
+  // Settle Folio Direct Payment Handler
+  const handleSettleFolioPayment = useCallback((amount, mode) => {
+    if (!selectedBooking) return;
+    const roomNo = selectedBooking.roomNo;
+    const guestName = selectedBooking.guestName || 'Guest';
+
+    const newAdvance = (Number(selectedBooking.advancePaid) || 0) + amount;
+    const newBalance = Math.max(0, (Number(selectedBooking.totalAmount) || 0) - newAdvance);
+
+    const updatedBooking = {
+      ...selectedBooking,
+      advancePaid: newAdvance,
+      balance: newBalance,
+      balanceDue: newBalance
+    };
+
+    setCustomReservations((prev) => {
+      const list = prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b));
+      try {
+        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(list));
+        localStorage.setItem('moliaan_reservations', JSON.stringify(list));
+      } catch (e) {
+        console.warn(e);
+      }
+      return list;
+    });
+
+    setReservationsData((prev) =>
+      prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b))
+    );
+
+    // Record cash/bank transaction in moliaan_shift_cash
+    try {
+      const existingCash = JSON.parse(localStorage.getItem('moliaan_shift_cash') || '[]');
+      existingCash.push({
+        id: `TXN-FOLIO-${Date.now()}`,
+        roomNo,
+        guest: guestName,
+        amount,
+        mode,
+        type: 'ROOM_FOLIO_SETTLEMENT',
+        description: `Direct Folio settlement for Room ${roomNo} (${guestName})`,
+        timestamp: new Date().toISOString()
+      });
+      localStorage.setItem('moliaan_shift_cash', JSON.stringify(existingCash));
+    } catch (e) {
+      console.warn(e);
+    }
+
+    triggerNotice(`Payment of ₹${amount.toLocaleString('en-IN')} settled via ${mode}!`);
+    notify?.(`Folio payment of ₹${amount.toLocaleString('en-IN')} settled via ${mode} successfully!`, 'success');
   }, [selectedBooking, triggerNotice, notify]);
 
   const handleOpenSlotBooking = useCallback(
@@ -3939,164 +4142,290 @@ export default function ReservationCalendarModule() {
       </footer>
 
       {/* =========================================================================
-       * 5. DETAILED RESERVATION INSPECTION MODAL (Enter to open)
+       * 5. DETAILED RESERVATION INSPECTION MODAL (With Lifecycle Check-In/Check-Out & Inline Date Editor)
        * ========================================================================= */}
-      {detailsModalOpen && selectedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden">
-            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <FileText className="w-5 h-5 text-blue-400" />
-                <div>
-                  <h3 className="text-base font-bold tracking-tight">
-                    Reservation Folio: {selectedBooking.bookingNo || selectedBooking.id}
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Room {selectedBooking.roomNo} ({selectedBooking.roomType}) · {selectedBooking.guestName}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetailsModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {detailsModalOpen && selectedBooking && (() => {
+        const normStatus = String(selectedBooking.status || '').toUpperCase();
+        const isStaying = normStatus === 'OCCUPIED' || normStatus === 'STAYING' || normStatus === 'CHECKED-IN' || normStatus === 'CHECKED_IN' || normStatus === 'IN-HOUSE';
+        const isCheckedOut = normStatus === 'CHECKED-OUT' || normStatus === 'CHECKED_OUT';
 
-            <div className="p-5 space-y-4 text-xs text-slate-700">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Status</span>
-                  <span className="font-bold text-slate-900 text-xs">{selectedBooking.status}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Source</span>
-                  <span className="font-bold text-slate-900 text-xs">{selectedBooking.source}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-in</span>
-                  <span className="font-bold text-slate-900 text-xs">
-                    {selectedBooking.checkIn || selectedBooking.checkInDate}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-out</span>
-                  <span className="font-bold text-slate-900 text-xs">
-                    {selectedBooking.checkOut || selectedBooking.checkOutDate}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
-                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide border-b border-slate-100 pb-1.5">
-                    Guest Information
-                  </h4>
-                  <div className="space-y-1">
-                    <p>
-                      <strong>Primary Guest:</strong> {selectedBooking.guestName}
-                    </p>
-                    <p>
-                      <strong>Phone:</strong> {selectedBooking.phone}
-                    </p>
-                    <p>
-                      <strong>Email:</strong> {selectedBooking.email}
-                    </p>
-                    <p>
-                      <strong>Occupancy:</strong> {selectedBooking.adults} Adults, {selectedBooking.children} Children
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+              {/* Header */}
+              <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <FileText className="w-5 h-5 text-blue-400" />
+                  <div>
+                    <h3 className="text-base font-bold tracking-tight">
+                      Reservation Folio: {selectedBooking.bookingNo || selectedBooking.id}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Room {selectedBooking.roomNo} ({selectedBooking.roomType}) · {selectedBooking.guestName}
                     </p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailsModalOpen(false);
+                    setIsModifyingDates(false);
+                  }}
+                  className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
-                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide border-b border-slate-100 pb-1.5">
-                    Folio & Invoicing
-                  </h4>
-                  <div className="space-y-1">
-                    <p className="flex justify-between">
-                      <span>Room Tariff Total:</span>
-                      <strong>₹ {Number(selectedBooking.totalAmount).toLocaleString('en-IN')}</strong>
-                    </p>
-                    <p className="flex justify-between text-emerald-700">
-                      <span>Advance Received:</span>
-                      <strong>- ₹ {Number(selectedBooking.advancePaid).toLocaleString('en-IN')}</strong>
-                    </p>
-                    <div className="border-t border-slate-200 pt-1 flex justify-between text-sm font-black text-slate-900">
-                      <span>Outstanding Balance:</span>
-                      <span>₹ {Number(selectedBooking.balance).toLocaleString('en-IN')}</span>
+              {/* Modal Body */}
+              <div className="p-5 space-y-4 text-xs text-slate-700">
+                {/* Status Bar */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Status</span>
+                    <span className={`font-bold text-xs ${
+                      isStaying ? 'text-indigo-700' : isCheckedOut ? 'text-slate-600' : 'text-emerald-700'
+                    }`}>
+                      {isStaying ? 'Staying (In-House)' : selectedBooking.status}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Source</span>
+                    <span className="font-bold text-slate-900 text-xs">{selectedBooking.source || selectedBooking.bookingSource || 'Walk-In'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-in</span>
+                    <span className="font-bold text-slate-900 text-xs">
+                      {selectedBooking.checkIn || selectedBooking.checkInDate}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-out</span>
+                    <span className="font-bold text-slate-900 text-xs">
+                      {selectedBooking.checkOut || selectedBooking.checkOutDate}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Inline Date Modification Panel (When Active) */}
+                {isModifyingDates && (
+                  <div className="p-4 bg-blue-50/80 border-2 border-blue-300 rounded-xl space-y-3 animate-in fade-in slide-in-from-top-1">
+                    <div className="flex items-center justify-between border-b border-blue-200 pb-2">
+                      <span className="font-bold text-blue-950 text-xs flex items-center gap-1.5">
+                        <CalendarDays className="w-4 h-4 text-blue-600" />
+                        <span>Modify Stay Dates &amp; Extend Reservation</span>
+                      </span>
+                      <span className="text-[10px] font-mono font-bold bg-blue-600 text-white px-2 py-0.5 rounded">
+                        {modifyDatesForm.nights} Nights Total
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                          Check-In Date
+                        </label>
+                        <input
+                          type="date"
+                          value={modifyDatesForm.checkInDate}
+                          onChange={(e) => handleModifyDateChange('checkInDate', e.target.value)}
+                          className="w-full px-2.5 py-1.5 border border-blue-300 rounded-lg text-xs bg-white text-slate-900 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                          Check-Out Date
+                        </label>
+                        <input
+                          type="date"
+                          value={modifyDatesForm.checkOutDate}
+                          onChange={(e) => handleModifyDateChange('checkOutDate', e.target.value)}
+                          className="w-full px-2.5 py-1.5 border border-blue-300 rounded-lg text-xs bg-white text-slate-900 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Dynamic Recalculated Financial Breakdown */}
+                    <div className="flex items-center justify-between p-2.5 bg-white rounded-lg border border-blue-200 text-xs">
+                      <div>
+                        <span className="text-slate-500 block text-[10px]">New Room Tariff Total:</span>
+                        <span className="font-mono font-black text-slate-900">
+                          ₹{modifyDatesForm.totalAmount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[10px]">Advance Paid:</span>
+                        <span className="font-mono font-bold text-emerald-700">
+                          - ₹{modifyDatesForm.advancePaid.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-slate-500 block text-[10px]">Adjusted Balance Due:</span>
+                        <span className="font-mono font-black text-rose-700">
+                          ₹{modifyDatesForm.balance.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setIsModifyingDates(false)}
+                        className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveModifiedDates}
+                        className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Save &amp; Update Tape Chart</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Guest & Folio Info Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide border-b border-slate-100 pb-1.5">
+                      Guest Information
+                    </h4>
+                    <div className="space-y-1">
+                      <p>
+                        <strong>Primary Guest:</strong> {selectedBooking.guestName}
+                      </p>
+                      <p>
+                        <strong>Phone:</strong> {selectedBooking.phone || '+91 98450 11982'}
+                      </p>
+                      <p>
+                        <strong>Email:</strong> {selectedBooking.email || 'guest@example.com'}
+                      </p>
+                      <p>
+                        <strong>Occupancy:</strong> {selectedBooking.adults || 1} Adults, {selectedBooking.children || 0} Children
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 rounded-xl p-3.5 space-y-2">
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide border-b border-slate-100 pb-1.5">
+                      Folio &amp; Invoicing
+                    </h4>
+                    <div className="space-y-1">
+                      <p className="flex justify-between">
+                        <span>Room Accommodation ({selectedBooking.nights || 1}N):</span>
+                        <strong>₹ {Number(selectedBooking.totalAmount).toLocaleString('en-IN')}</strong>
+                      </p>
+                      <p className="flex justify-between text-emerald-700">
+                        <span>Advance Received:</span>
+                        <strong>- ₹ {Number(selectedBooking.advancePaid || 0).toLocaleString('en-IN')}</strong>
+                      </p>
+                      <div className="border-t border-slate-200 pt-1 flex justify-between text-sm font-black text-slate-900">
+                        <span>Outstanding Balance:</span>
+                        <span className={Number(selectedBooking.balance) > 0 ? 'text-rose-700' : 'text-emerald-700'}>
+                          ₹ {Math.max(0, Number(selectedBooking.balance || 0)).toLocaleString('en-IN')}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs text-slate-500">
-                Press <kbd className="bg-slate-200 px-1 rounded text-slate-700 font-mono">Esc</kbd> to close
-              </span>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleCheckInSelectedBooking}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                  title="Check-In Guest & Assign Room"
-                >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>Check-In Now</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate('/front-desk', { state: { preselectedRoom: selectedBooking.roomNo, openFolio: true } });
-                    setDetailsModalOpen(false);
-                  }}
-                  className="px-3 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="View Room Folio & Charges"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>View Room Folio</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPickerDateValue(selectedBooking.checkInDate || selectedBooking.checkIn || '2026-11-06');
-                    setShowDatePicker(true);
-                    setDetailsModalOpen(false);
-                    triggerNotice(`Modify dates for ${selectedBooking.guestName} (Room ${selectedBooking.roomNo})`);
-                  }}
-                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Reschedule / Change Dates"
-                >
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  <span>Modify Dates</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerNotice(`Printing Bill ${selectedBooking.bookingNo}...`);
-                    window.print();
-                    setDetailsModalOpen(false);
-                  }}
-                  className="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
-                  title="Print Folio Summary"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDetailsModalOpen(false)}
-                  className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold text-xs shadow-xs cursor-pointer"
-                >
-                  Close
-                </button>
+              {/* Footer Actions */}
+              <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs text-slate-500">
+                  Press <kbd className="bg-slate-200 px-1 rounded text-slate-700 font-mono">Esc</kbd> to close
+                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Dynamic Primary Lifecycle Action Button: Check-In Now vs Check-Out & Settle */}
+                  {isStaying ? (
+                    <button
+                      type="button"
+                      onClick={handleCheckOutSelectedBooking}
+                      className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                      title="Check-Out Guest & Settle Folio (Enter)"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Check-Out &amp; Settle Folio</span>
+                      <span className="text-[10px] font-mono bg-rose-700/80 px-1 py-0.2 rounded border border-rose-400/30">Enter</span>
+                    </button>
+                  ) : isCheckedOut ? (
+                    <span className="px-3 py-1.5 bg-slate-200 text-slate-700 rounded-lg font-bold text-xs flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Checked-Out</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleCheckInSelectedBooking}
+                      className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                      title="Check-In Guest & Assign Room (Enter)"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Check-In Now</span>
+                      <span className="text-[10px] font-mono bg-emerald-700/80 px-1 py-0.2 rounded border border-emerald-400/30">Enter</span>
+                    </button>
+                  )}
+
+                  {/* View Room Folio Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailsModalOpen(false);
+                      setIsModifyingDates(false);
+                      setShowFolioDrawer(true);
+                    }}
+                    className="px-3 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="View Room Folio & Departmental Charges"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>View Room Folio</span>
+                  </button>
+
+                  {/* Modify Dates Button */}
+                  <button
+                    type="button"
+                    onClick={handleOpenModifyDates}
+                    className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="Reschedule / Change Dates"
+                  >
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    <span>Modify Dates</span>
+                  </button>
+
+                  {/* Print Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerNotice(`Printing Reservation Voucher ${selectedBooking.bookingNo}...`);
+                      window.print();
+                    }}
+                    className="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                    title="Print Isolated Folio Voucher"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print</span>
+                  </button>
+
+                  {/* Close Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDetailsModalOpen(false);
+                      setIsModifyingDates(false);
+                    }}
+                    className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold text-xs shadow-xs cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* =========================================================================
        * 5B. INITIAL BOOKING TYPE SELECTOR MODAL (Triggered by F2 / New Booking)
@@ -4241,6 +4570,149 @@ export default function ReservationCalendarModule() {
       {/* =========================================================================
        * 6. UNIFIED EXPRESS CHECK-IN DRAWER (Matches Front Desk Standards)
        * ========================================================================= */}
+      {/* Room Folio Comprehensive Breakdown Drawer */}
+      <RoomFolioDrawer
+        isOpen={showFolioDrawer}
+        onClose={() => setShowFolioDrawer(false)}
+        booking={selectedBooking}
+        roomFolioCharges={roomFolioCharges}
+        onSettlePayment={handleSettleFolioPayment}
+        onPrintVoucher={() => {
+          setShowFolioDrawer(false);
+          setTimeout(() => window.print(), 100);
+        }}
+        notify={notify}
+      />
+
+      {/* =========================================================================
+       * ISOLATED PRINTABLE GUEST RESERVATION & FOLIO VOUCHER (#printable-reservation-voucher)
+       * ========================================================================= */}
+      {selectedBooking && (
+        <div id="printable-reservation-voucher" className="hidden print:block font-sans text-slate-900 bg-white">
+          {/* Header */}
+          <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4 mb-4">
+            <div>
+              <h1 className="text-2xl font-black tracking-tight text-slate-950 uppercase">ABC Grand Hotel</h1>
+              <p className="text-xs text-slate-600 font-medium">Station Road, Chhindwara, Madhya Pradesh - 480001</p>
+              <p className="text-xs text-slate-600 font-medium">Phone: +91 7162 245890 | Email: reservations@abcgrandhotel.com</p>
+              <p className="text-xs font-mono font-bold text-slate-700 mt-1">GSTIN: 23AAACA1234D1Z8</p>
+            </div>
+            <div className="text-right">
+              <span className="inline-block px-3 py-1 bg-slate-900 text-white text-xs font-black uppercase tracking-wider rounded">
+                {selectedBooking.status || 'Confirmed'}
+              </span>
+              <p className="text-xs font-mono text-slate-500 mt-2">
+                Printed: {new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+              </p>
+            </div>
+          </div>
+
+          {/* Title */}
+          <div className="text-center my-4 py-2 bg-slate-100 border border-slate-300 rounded">
+            <h2 className="text-base font-black tracking-widest text-slate-900 uppercase">
+              GUEST RESERVATION &amp; FOLIO VOUCHER
+            </h2>
+          </div>
+
+          {/* Details Grid */}
+          <div className="grid grid-cols-2 gap-6 my-4 p-4 border border-slate-200 rounded-lg bg-slate-50/50 text-xs">
+            {/* Booking Details */}
+            <div className="space-y-1.5">
+              <h3 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] border-b border-slate-200 pb-1">
+                Reservation Details
+              </h3>
+              <p><span className="text-slate-500">Voucher / Booking No:</span> <strong className="font-mono text-slate-900">{selectedBooking.bookingNo || selectedBooking.id}</strong></p>
+              <p><span className="text-slate-500">Booking Channel / Source:</span> <strong className="text-slate-900">{selectedBooking.source || selectedBooking.bookingSource || 'Walk-In'}</strong></p>
+              <p><span className="text-slate-500">Check-In Date:</span> <strong className="text-slate-900">{selectedBooking.checkIn || selectedBooking.checkInDate} (From 12:00 PM)</strong></p>
+              <p><span className="text-slate-500">Check-Out Date:</span> <strong className="text-slate-900">{selectedBooking.checkOut || selectedBooking.checkOutDate} (Until 11:00 AM)</strong></p>
+              <p><span className="text-slate-500">Duration of Stay:</span> <strong className="text-slate-900">{selectedBooking.nights || 1} Night(s)</strong></p>
+            </div>
+
+            {/* Guest Details */}
+            <div className="space-y-1.5">
+              <h3 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] border-b border-slate-200 pb-1">
+                Guest Information
+              </h3>
+              <p><span className="text-slate-500">Primary Guest:</span> <strong className="text-slate-900">{selectedBooking.guestName}</strong></p>
+              <p><span className="text-slate-500">Contact Number:</span> <strong className="font-mono text-slate-900">{selectedBooking.phone || '+91 98450 11982'}</strong></p>
+              <p><span className="text-slate-500">Email Address:</span> <strong className="text-slate-900">{selectedBooking.email || 'guest@example.com'}</strong></p>
+              <p><span className="text-slate-500">Room Assigned:</span> <strong className="text-slate-900">Room {selectedBooking.roomNo} ({selectedBooking.roomType || 'Deluxe'})</strong></p>
+              <p><span className="text-slate-500">Total Pax:</span> <strong className="text-slate-900">{selectedBooking.adults || 1} Adults, {selectedBooking.children || 0} Children</strong></p>
+            </div>
+          </div>
+
+          {/* Billing Breakdown Table */}
+          <div className="my-6">
+            <h3 className="font-bold text-slate-900 uppercase tracking-wider text-xs mb-2">
+              Itemized Folio &amp; Financial Breakdown
+            </h3>
+            <table className="w-full text-xs border border-slate-300">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
+                <tr>
+                  <th className="text-left p-2.5">Description</th>
+                  <th className="text-center p-2.5">Rate / Price</th>
+                  <th className="text-center p-2.5">Nights / Qty</th>
+                  <th className="text-right p-2.5">Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                <tr>
+                  <td className="p-2.5 font-medium">Room Accommodation ({selectedBooking.roomType || 'Standard'} Room {selectedBooking.roomNo})</td>
+                  <td className="p-2.5 text-center font-mono">₹{Math.round((Number(selectedBooking.totalAmount) || 3500) / (Number(selectedBooking.nights) || 1)).toLocaleString('en-IN')}</td>
+                  <td className="p-2.5 text-center font-mono">{selectedBooking.nights || 1}N</td>
+                  <td className="p-2.5 text-right font-mono font-bold">₹{Number(selectedBooking.totalAmount || 0).toLocaleString('en-IN')}</td>
+                </tr>
+                <tr>
+                  <td className="p-2.5 font-medium">Restaurant POS / Room Service F&amp;B Charges</td>
+                  <td className="p-2.5 text-center font-mono">—</td>
+                  <td className="p-2.5 text-center font-mono">—</td>
+                  <td className="p-2.5 text-right font-mono">₹0</td>
+                </tr>
+                <tr>
+                  <td className="p-2.5 font-medium">Applicable Hospitality Taxes (CGST 6% + SGST 6%)</td>
+                  <td className="p-2.5 text-center font-mono">12%</td>
+                  <td className="p-2.5 text-center font-mono">Inclusive</td>
+                  <td className="p-2.5 text-right font-mono">Included</td>
+                </tr>
+              </tbody>
+              <tfoot className="bg-slate-50 font-bold border-t-2 border-slate-300">
+                <tr>
+                  <td colSpan={3} className="p-2.5 text-right uppercase text-[11px] text-slate-600">Total Folio Charges:</td>
+                  <td className="p-2.5 text-right font-mono font-black text-slate-900">₹{Number(selectedBooking.totalAmount || 0).toLocaleString('en-IN')}</td>
+                </tr>
+                <tr className="text-emerald-800">
+                  <td colSpan={3} className="p-2.5 text-right uppercase text-[11px]">Advance Deposit Received:</td>
+                  <td className="p-2.5 text-right font-mono font-black">- ₹{Number(selectedBooking.advancePaid || 0).toLocaleString('en-IN')}</td>
+                </tr>
+                <tr className="bg-slate-100 text-sm">
+                  <td colSpan={3} className="p-2.5 text-right uppercase tracking-wider text-slate-900 font-black">Net Outstanding Balance Due:</td>
+                  <td className="p-2.5 text-right font-mono font-black text-slate-950">₹{Math.max(0, Number(selectedBooking.balance || 0)).toLocaleString('en-IN')}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Terms & Notes */}
+          <div className="text-[10px] text-slate-500 leading-relaxed my-4 border-t border-slate-200 pt-3">
+            <p>• Government photo identity proof is mandatory at check-in for all occupants.</p>
+            <p>• Check-out time is 11:00 AM. Late check-out is subject to room availability and nominal surcharge.</p>
+            <p>• Hotel management is not responsible for valuables not deposited in the front desk security locker.</p>
+          </div>
+
+          {/* Signatures & Stamp Footer */}
+          <div className="grid grid-cols-2 gap-12 mt-12 pt-6 border-t border-slate-300 text-xs">
+            <div className="text-center pt-8 border-t border-slate-400">
+              <p className="font-bold text-slate-900">Guest Signature</p>
+              <p className="text-[10px] text-slate-500">I acknowledge receipt and agree to hotel policies</p>
+            </div>
+            <div className="text-center pt-8 border-t border-slate-400">
+              <p className="font-bold text-slate-900">Front Desk Cashier / Duty Manager</p>
+              <p className="text-[10px] text-slate-500">Authorized Stamp &amp; Signature</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ExpressCheckInDrawer
         isOpen={Boolean(expressDrawerRoom)}
         onClose={() => setExpressDrawerRoom(null)}

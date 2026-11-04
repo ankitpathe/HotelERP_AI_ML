@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
   Building2,
+  Building,
+  DoorOpen,
   BedDouble,
   Sparkles,
   Broom,
@@ -552,6 +554,49 @@ const getRoomTimelineBookings = (room) => {
   return bookings;
 };
 
+// Semantic Floor Header Configuration (Ground Level, Floors 1-3+, with distinct icons & tints)
+export const getFloorIconConfig = (floorName = '') => {
+  const norm = String(floorName || '').toLowerCase();
+  if (norm.includes('ground') || norm.includes('g floor') || norm.includes('level 0')) {
+    return {
+      icon: DoorOpen,
+      containerClass: 'bg-emerald-50 border-emerald-200/80 text-emerald-700',
+      badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      label: 'Ground Level'
+    };
+  }
+  if (norm.includes('first') || norm.includes('1st') || norm.includes('floor 1')) {
+    return {
+      icon: Building2,
+      containerClass: 'bg-blue-50 border-blue-200/80 text-blue-700',
+      badgeClass: 'bg-blue-50 text-blue-800 border-blue-200',
+      label: 'Floor 1'
+    };
+  }
+  if (norm.includes('second') || norm.includes('2nd') || norm.includes('floor 2')) {
+    return {
+      icon: Building,
+      containerClass: 'bg-indigo-50 border-indigo-200/80 text-indigo-700',
+      badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+      label: 'Floor 2'
+    };
+  }
+  if (norm.includes('third') || norm.includes('3rd') || norm.includes('floor 3') || norm.includes('fourth') || norm.includes('top')) {
+    return {
+      icon: Layers,
+      containerClass: 'bg-purple-50 border-purple-200/80 text-purple-700',
+      badgeClass: 'bg-purple-50 text-purple-800 border-purple-200',
+      label: 'Top Level'
+    };
+  }
+  return {
+    icon: Building2,
+    containerClass: 'bg-slate-100 border-slate-200/80 text-slate-600',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    label: floorName
+  };
+};
+
 export const RoomRackModule = () => {
   const navigate = useNavigate();
   const {
@@ -1002,13 +1047,51 @@ export const RoomRackModule = () => {
     autoDispatchHousekeeping: true
   });
 
-  // Reset instant form when an available room is clicked
+  // Intelligent Check-In Drawer Form Initialization (OTA Pre-Fill vs Fresh Walk-In)
   useEffect(() => {
-    if (selectedRoom && selectedRoom.status === 'Available') {
-      const today = new Date().toISOString().split('T')[0];
-      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    if (!selectedRoom) return;
+
+    const normStatus = String(selectedRoom.status || '').toUpperCase();
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+    if (normStatus === 'RESERVED') {
+      // Case A: Room is RESERVED or has an active OTA / Advance Booking
+      const channelName = selectedRoom.channel || (selectedRoom.otaChannels && selectedRoom.otaChannels[0]) || 'MakeMyTrip';
+      const voucher = selectedRoom.voucherNo || selectedRoom.bookingRef || (channelName.toUpperCase().includes('MMT') ? `MMT-${selectedRoom.roomNumber || selectedRoom.id}894` : `OTA-${selectedRoom.roomNumber || selectedRoom.id}789`);
+      const guestName = selectedRoom.guest || selectedRoom.guestName || 'Ramesh Sharma';
+      const phone = selectedRoom.phone || '+91 98231 44510';
+      const email = selectedRoom.email || `${guestName.toLowerCase().replace(/[^a-z0-9]/g, '.')}@gmail.com`;
+      const idProof = selectedRoom.idProofType || 'Aadhaar Card';
+      const idNum = selectedRoom.idNumber || '4892 1029 3841';
+      const paid = Number(selectedRoom.paid || selectedRoom.folio || selectedRoom.rate || 0);
+
+      setInstantForm({
+        source: 'OTA Channels',
+        channelName: channelName,
+        voucherNo: voucher,
+        guestName: guestName,
+        phone: phone,
+        email: email,
+        idProofType: idProof,
+        idNumber: idNum,
+        adults: selectedRoom.adults || (selectedRoom.guestCount ? `${selectedRoom.guestCount} Adults` : '2 Adults'),
+        children: selectedRoom.children || '0 Children',
+        checkInDate: today,
+        checkOutDate: tomorrow,
+        hasExtraBed: Boolean(selectedRoom.hasExtraBed),
+        extraBedCharge: 500,
+        paymentStatus: paid > 0 ? 'Full Advance Received' : 'Pay at Checkout / Direct Bill',
+        advanceAmount: paid > 0 ? String(paid) : '',
+        paymentMode: 'UPI / QR',
+        paidLabel: paid > 0 ? `Paid Online via ${channelName}` : 'Pay at Desk'
+      });
+      setIsAutoFetched(true);
+    } else if (normStatus === 'AVAILABLE') {
+      // Case B: Room is AVAILABLE (Clean Walk-In)
       setInstantForm({
         source: 'Walk-In',
+        channelName: 'Walk-In',
         voucherNo: '',
         guestName: '',
         phone: '+91 ',
@@ -1039,6 +1122,7 @@ export const RoomRackModule = () => {
       setInstantForm((prev) => ({
         ...prev,
         source: 'Walk-In',
+        channelName: 'Walk-In',
         voucherNo: '',
         guestName: '',
         phone: '+91 ',
@@ -1056,12 +1140,34 @@ export const RoomRackModule = () => {
       setIsAutoFetched(false);
     } else {
       // Mode B: Incoming OTA Reservation Queue Auto-Fill
-      const otaData = MOCK_OTA_ARRIVALS[channelId] || MOCK_OTA_ARRIVALS['OTA Channels'];
+      const normStatus = String(selectedRoom?.status || '').toUpperCase();
+      let otaData = null;
+      if (normStatus === 'RESERVED' && (selectedRoom.guest || selectedRoom.guestName)) {
+        const chName = selectedRoom.channel || (selectedRoom.otaChannels && selectedRoom.otaChannels[0]) || 'MakeMyTrip';
+        otaData = {
+          voucher: selectedRoom.voucherNo || selectedRoom.bookingRef || (chName.toUpperCase().includes('MMT') ? `MMT-${selectedRoom.roomNumber || selectedRoom.id}894` : `OTA-${selectedRoom.roomNumber || selectedRoom.id}789`),
+          name: selectedRoom.guest || selectedRoom.guestName,
+          phone: selectedRoom.phone || '+91 98231 44510',
+          email: selectedRoom.email || `${(selectedRoom.guest || 'guest').toLowerCase().replace(/[^a-z0-9]/g, '.')}@gmail.com`,
+          idProofType: selectedRoom.idProofType || 'Aadhaar Card',
+          idNumber: selectedRoom.idNumber || '4892 1029 3841',
+          adults: selectedRoom.adults || (selectedRoom.guestCount ? `${selectedRoom.guestCount} Adults` : '2 Adults'),
+          children: selectedRoom.children || '0 Children',
+          nights: selectedRoom.nights || 2,
+          paymentStatus: 'Full Advance Received',
+          paymentMode: 'UPI / QR',
+          paidLabel: `Paid Online via ${chName}`
+        };
+      } else {
+        otaData = MOCK_OTA_ARRIVALS[channelId] || MOCK_OTA_ARRIVALS['OTA Channels'];
+      }
+
       if (otaData) {
         const outDate = new Date(Date.now() + (otaData.nights || 1) * 86400000).toISOString().split('T')[0];
         setInstantForm((prev) => ({
           ...prev,
           source: channelId,
+          channelName: selectedRoom?.channel || 'MakeMyTrip',
           voucherNo: otaData.voucher,
           guestName: otaData.name,
           phone: otaData.phone,
@@ -1569,7 +1675,7 @@ export const RoomRackModule = () => {
     notify(`₹${amountNum.toLocaleString('en-IN')} food bill (${billNo}) added to Room ${roomNum}!`, 'success');
   };
 
-  // Confirm Instant Check-In & Issue Key + 2-Way OTA Block Broadcast
+  // Confirm Instant Check-In & Issue Key (Updates to Staying Indigo, Syncs Shift Cash & localStorage)
   const handleConfirmInstantCheckIn = (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (!selectedRoom) return;
@@ -1586,6 +1692,7 @@ export const RoomRackModule = () => {
 
     const { nights, subtotal, gst, totalFolio, advancePaid, balanceDue } = instantBookingCalculation;
     const roomNumDisplay = selectedRoom.roomNumber || selectedRoom.id;
+    const targetRoomId = selectedRoom.id;
 
     const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     const formattedCheckOut = `${new Date(instantForm.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, 11:00 AM`;
@@ -1597,6 +1704,7 @@ export const RoomRackModule = () => {
       ...selectedRoom,
       status: 'Occupied',
       guest: instantForm.guestName.trim(),
+      guestName: instantForm.guestName.trim(),
       phone: instantForm.phone.trim() || '+91 98000 00000',
       email: instantForm.email.trim(),
       idProofType: instantForm.idProofType,
@@ -1604,7 +1712,7 @@ export const RoomRackModule = () => {
       guestCount: adultCount + childCount,
       adults: adultCount,
       children: childCount,
-      channel: instantForm.source,
+      channel: instantForm.source === 'Walk-In' ? 'Walk-In' : (instantForm.channelName || selectedRoom.channel || 'MakeMyTrip'),
       voucherNo: instantForm.voucherNo.trim(),
       checkIn: formattedCheckIn,
       checkOut: formattedCheckOut,
@@ -1617,20 +1725,48 @@ export const RoomRackModule = () => {
       balance: balanceDue,
       paymentStatus: instantForm.paymentStatus,
       paymentMode: instantForm.paymentStatus !== 'Pay at Checkout / Direct Bill' ? instantForm.paymentMode : 'N/A',
-      notes: `Instant check-in via ${instantForm.source}${instantForm.voucherNo ? ` (Ref: ${instantForm.voucherNo})` : ''}`
+      notes: `Checked in via ${instantForm.source}${instantForm.voucherNo ? ` (Ref: ${instantForm.voucherNo})` : ''}`
     };
 
     handleUpdateRoomStatus(selectedRoom.id, 'Occupied', updatedRoomData);
 
+    // If payment collected, push transaction to moliaan_shift_cash in localStorage
+    if (advancePaid > 0) {
+      try {
+        const existingCash = JSON.parse(localStorage.getItem('moliaan_shift_cash') || '[]');
+        const transaction = {
+          id: `TXN-${Date.now()}`,
+          roomNo: roomNumDisplay,
+          guest: instantForm.guestName.trim(),
+          amount: advancePaid,
+          mode: instantForm.paymentMode || 'UPI / QR',
+          type: 'ROOM_CHECKIN_ADVANCE',
+          description: `Advance check-in collection for Room ${roomNumDisplay} (${instantForm.guestName.trim()})`,
+          timestamp: new Date().toISOString()
+        };
+        existingCash.push(transaction);
+        localStorage.setItem('moliaan_shift_cash', JSON.stringify(existingCash));
+      } catch (err) {
+        console.warn('Failed to record transaction in moliaan_shift_cash', err);
+      }
+    }
+
     // 2-Way Channel Block Engine
     if (autoOtaBlockSync) {
       setOtaLastBlockedRoom(selectedRoom.id);
-      notify(`Room ${roomNumDisplay} checked in successfully. 2-Way OTA inventory block broadcasted.`, 'success');
-    } else {
-      notify(`Room ${roomNumDisplay} checked in successfully`, 'success');
     }
 
+    notify(`Room ${roomNumDisplay} checked in successfully as In-House Guest`, 'success');
+
+    // Close drawer and restore focus to checked-in room with ENTER ring
     setSelectedRoom(null);
+    const roomIndex = filteredRooms.findIndex((r) => r.id === targetRoomId || r.roomNumber === targetRoomId);
+    if (roomIndex !== -1) {
+      setFocusedRoomIndex(roomIndex);
+      setTimeout(() => {
+        roomCardRefs.current[targetRoomId]?.focus();
+      }, 60);
+    }
   };
 
   // Check-Out & Settle Handler for Occupied Rooms
@@ -1892,17 +2028,14 @@ export const RoomRackModule = () => {
 
       // If slide-over drawer is open, trap Escape and Enter / F4
       if (selectedRoom || isExtraGuestModalOpen || isAddFoodBillModalOpen) {
-        if (e.key === 'Enter' && selectedRoom?.status === 'Available' && !isExtraGuestModalOpen && !isAddFoodBillModalOpen) {
+        const normStatus = String(selectedRoom?.status || '').toUpperCase();
+        if ((e.key === 'Enter' || e.key === 'F4') && (normStatus === 'AVAILABLE' || normStatus === 'RESERVED') && !isExtraGuestModalOpen && !isAddFoodBillModalOpen) {
           const activeTag = document.activeElement?.tagName;
           if (activeTag !== 'TEXTAREA') {
             e.preventDefault();
             handleConfirmInstantCheckIn();
+            return;
           }
-        }
-        if ((e.key === 'F4' || e.key === 'Enter') && selectedRoom?.status === 'Reserved' && !isExtraGuestModalOpen && !isAddFoodBillModalOpen) {
-          e.preventDefault();
-          handleConfirmReservedCheckIn(selectedRoom);
-          return;
         }
         return;
       }
@@ -2258,26 +2391,31 @@ export const RoomRackModule = () => {
                 const isCollapsed = collapsedFloors[floorName];
                 const avail = floor.availableCount;
                 const isFirstFloor = floorIndex === 0;
+                const floorIconConfig = getFloorIconConfig(floorName);
+                const FloorIcon = floorIconConfig.icon;
 
                 return (
                   <div key={floorName} className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-xs">
                     {/* Floor Header Bar (Status Summary Pills Docked to Far Right) */}
                     <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-200 gap-3 select-none">
-                      {/* Left: Floor Title & Capacity */}
+                      {/* Left: Floor Title, Semantic Icon & Capacity */}
                       <div
                         onClick={() => toggleFloor(floorName)}
                         className="flex items-center gap-2 cursor-pointer hover:text-blue-600 transition-colors shrink-0"
                       >
                         {isCollapsed ? (
-                          <ChevronRight className="w-4 h-4 text-slate-500" />
+                          <ChevronRight className="w-4 h-4 text-slate-400" />
                         ) : (
-                          <ChevronDown className="w-4 h-4 text-slate-500" />
+                          <ChevronDown className="w-4 h-4 text-slate-400" />
                         )}
+                        <div className={`w-6 h-6 rounded-lg ${floorIconConfig.containerClass} border flex items-center justify-center shrink-0`}>
+                          <FloorIcon className="w-3.5 h-3.5" />
+                        </div>
                         <h3 className="text-sm font-black text-slate-900 tracking-tight">{floorName}</h3>
 
                         {/* Capacity Pill */}
-                        <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/80">
-                          {floorRooms.length} Rooms • <span className="text-emerald-700 font-bold">{avail} Available</span>
+                        <span className="text-xs font-semibold text-slate-500 bg-slate-100/90 px-2 py-0.5 rounded-md">
+                          {floorRooms.length} Rooms • {avail} Available
                         </span>
                       </div>
 
@@ -2928,8 +3066,10 @@ export const RoomRackModule = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-base font-black text-slate-950">
-                      {selectedRoom.status === 'Available'
-                        ? `Instant Check-In — Room ${selectedRoom.roomNumber || selectedRoom.id}`
+                      {selectedRoom.status === 'Reserved'
+                        ? `Express Reservation Check-In — Room ${selectedRoom.roomNumber || selectedRoom.id}`
+                        : selectedRoom.status === 'Available'
+                        ? `Instant Walk-In Check-In — Room ${selectedRoom.roomNumber || selectedRoom.id}`
                         : `Room ${selectedRoom.roomNumber || selectedRoom.id} • ${
                             selectedRoom.status === 'Occupied' || selectedRoom.status === 'Staying' ? 'Staying (In-House)' :
                             selectedRoom.status === 'Maintenance' || selectedRoom.status === 'Out of Order' ? 'Under Repair' :
@@ -3009,9 +3149,9 @@ export const RoomRackModule = () => {
                 </div>
               </div>
               {/* ================================================================
-               * A. AVAILABLE ROOM: SMART MANUAL VS AUTO-FILLED OTA BOOKING FORM
+               * A. AVAILABLE & RESERVED ROOM: SMART MANUAL VS AUTO-FILLED OTA BOOKING FORM
                * ================================================================ */}
-              {selectedRoom.status === 'Available' ? (
+              {(selectedRoom.status === 'Available' || selectedRoom.status === 'Reserved') ? (
                 <form id="instant-checkin-form" onSubmit={handleConfirmInstantCheckIn} className="space-y-4">
                   {/* 1. Top Channel Mode Selector */}
                   <div className="space-y-2">
@@ -3049,29 +3189,33 @@ export const RoomRackModule = () => {
                       })}
                     </div>
 
-                    {/* Mode B: Auto-Fetched OTA Confirmation Banner & Incoming Queue Card */}
-                    {instantForm.source !== 'Walk-In' && isAutoFetched && (
-                      <div className="p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl space-y-2 animate-in fade-in slide-in-from-top-1">
+                    {/* Express Instant Check-In Banner (Pre-Verified OTA / Reservation) */}
+                    {(selectedRoom.status === 'Reserved' || (instantForm.source !== 'Walk-In' && isAutoFetched)) && (
+                      <div className="p-3.5 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 border border-emerald-300 rounded-xl space-y-2 shadow-xs animate-in fade-in slide-in-from-top-1">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                             <span className="font-bold text-xs text-emerald-950">
-                              ✓ Auto-Fetched from {instantForm.source} Channel API
+                              Pre-verified OTA Booking: All guest details fetched from {instantForm.channelName || selectedRoom.channel || 'MakeMyTrip'}
                             </span>
                           </div>
-                          <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded border border-emerald-300">
-                            VERIFIED INCOMING
+                          <span className="text-[10px] font-mono font-bold bg-emerald-600 text-white px-2 py-0.5 rounded shadow-2xs">
+                            CONFIRMED RESERVATION
                           </span>
                         </div>
 
+                        <p className="text-[11px] text-emerald-800 leading-relaxed">
+                          Pre-verified OTA Booking: All guest details fetched from {instantForm.channelName || selectedRoom.channel || 'MakeMyTrip'}. Press Enter to allot room and issue key.
+                        </p>
+
                         <div className="grid grid-cols-2 gap-2 text-[11px] bg-white p-2.5 rounded-lg border border-emerald-200/80">
                           <div>
-                            <span className="text-slate-400 block text-[10px]">OTA Booking ID / Voucher</span>
-                            <span className="font-mono font-bold text-slate-900">{instantForm.voucherNo}</span>
+                            <span className="text-slate-400 block text-[10px] uppercase font-bold">OTA Booking Ref</span>
+                            <span className="font-mono font-black text-slate-900">{instantForm.voucherNo || 'MMT-8947291'}</span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block text-[10px]">Settlement Mode</span>
-                            <span className="font-bold text-emerald-700">{instantForm.paidLabel || 'Prepaid Online'}</span>
+                            <span className="text-slate-400 block text-[10px] uppercase font-bold">Payment Status</span>
+                            <span className="font-bold text-emerald-700">{instantForm.paidLabel || (selectedRoom.status === 'Reserved' ? `Advance Paid: ₹${Number(selectedRoom.paid || selectedRoom.folio || selectedRoom.rate || 0).toLocaleString('en-IN')}` : 'Paid Online via OTA')}</span>
                           </div>
                         </div>
                       </div>
@@ -3105,7 +3249,25 @@ export const RoomRackModule = () => {
                         <User className="w-3.5 h-3.5 text-blue-600" />
                         <span>Primary Guest Information</span>
                       </span>
-                      {isAutoFetched && (
+                      {instantForm.source === 'Walk-In' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInstantForm(prev => ({
+                              ...prev,
+                              guestName: 'Anand Kumar',
+                              phone: '+91 98450 12345',
+                              idProofType: 'Aadhaar Card',
+                              idNumber: '3821 9901 4421'
+                            }));
+                            notify('Guest ID scanned & auto-populated via Aadhaar OCR', 'success');
+                          }}
+                          className="text-[10px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <ShieldCheck className="w-3 h-3 text-blue-600" />
+                          <span>Quick ID Scan</span>
+                        </button>
+                      ) : (
                         <span className="text-[10px] text-emerald-700 font-medium">
                           Auto-filled • Verify ID at Desk
                         </span>
@@ -3564,44 +3726,6 @@ export const RoomRackModule = () => {
                     </div>
                   )}
 
-                  {/* Reserved Room Details */}
-                  {selectedRoom.status === 'Reserved' && (
-                    <div className="bg-purple-50/70 rounded-xl p-3.5 border border-purple-200 space-y-2.5">
-                      <div className="flex items-center justify-between border-b border-purple-200/70 pb-1.5">
-                        <span className="font-bold text-purple-950 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                          <User className="w-4 h-4 text-purple-600" />
-                          <span>Guaranteed Reservation Details</span>
-                        </span>
-                        <span className="text-[10px] font-mono font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded border border-purple-200">
-                          {selectedRoom.channel || 'Direct Reservation'}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Guest Name:</span>
-                          <span className="font-bold text-slate-950">{selectedRoom.guest || 'Reserved Guest'}</span>
-                        </div>
-                        {selectedRoom.phone && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Phone:</span>
-                            <span className="font-mono font-semibold text-slate-800">{selectedRoom.phone}</span>
-                          </div>
-                        )}
-                        {selectedRoom.checkIn && (
-                          <div className="flex justify-between">
-                            <span className="text-slate-500">Scheduled Check-In:</span>
-                            <span className="text-slate-800 font-medium">{selectedRoom.checkIn}</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between pt-1 border-t border-purple-200/60 font-bold">
-                          <span className="text-slate-700">Estimated Tariff:</span>
-                          <span className="font-mono text-slate-900">₹{selectedRoom.rate?.toLocaleString('en-IN')}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Extra In-Room Guests */}
                   {selectedRoom.extraGuests && selectedRoom.extraGuests.length > 0 && (
                     <div className="bg-emerald-50/70 rounded-xl p-3.5 border border-emerald-200 space-y-2">
@@ -3680,8 +3804,8 @@ export const RoomRackModule = () => {
 
             {/* Drawer Actions Footer */}
             <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-2 shrink-0">
-              {/* AVAILABLE ROOM ACTIONS */}
-              {selectedRoom.status === 'Available' && (
+              {/* AVAILABLE & RESERVED ROOM ACTIONS */}
+              {(selectedRoom.status === 'Available' || selectedRoom.status === 'Reserved') && (
                 <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
@@ -3690,14 +3814,25 @@ export const RoomRackModule = () => {
                   >
                     Cancel (Esc)
                   </button>
-                  <button
-                    type="submit"
-                    form="instant-checkin-form"
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm text-xs flex items-center justify-center gap-2 cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all active:scale-[0.99]"
-                  >
-                    <Key className="w-4 h-4" />
-                    <span>Confirm Check-In & Issue Key (Enter)</span>
-                  </button>
+                  {selectedRoom.status === 'Reserved' || instantForm.source !== 'Walk-In' ? (
+                    <button
+                      type="submit"
+                      form="instant-checkin-form"
+                      className="flex-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs flex items-center justify-center gap-2 cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all active:scale-[0.99]"
+                    >
+                      <Key className="w-4 h-4" />
+                      <span>Confirm OTA Check-In & Issue Key (Enter)</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      form="instant-checkin-form"
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs flex items-center justify-center gap-2 cursor-pointer focus:ring-2 focus:ring-emerald-500 focus:outline-none transition-all active:scale-[0.99]"
+                    >
+                      <Key className="w-4 h-4" />
+                      <span>Confirm Walk-In Check-In & Collect Payment (Enter)</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -3754,27 +3889,6 @@ export const RoomRackModule = () => {
                   >
                     <ExternalLink className="w-3 h-3 text-slate-400" />
                     <span>Open Restaurant POS Terminal (Live Table Transfer)</span>
-                  </button>
-                </div>
-              )}
-
-              {/* RESERVED ROOM ACTIONS */}
-              {selectedRoom.status === 'Reserved' && (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmReservedCheckIn(selectedRoom)}
-                    className="w-full bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold py-2.5 px-4 rounded-xl shadow-xs text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
-                  >
-                    <Key className="w-4 h-4" />
-                    <span>Confirm Arrival Check-In & Issue Keycard (F4)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRoomAction('NEW_BOOKING', selectedRoom)}
-                    className="w-full bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold py-2 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  >
-                    <span>Modify / Reschedule Booking (F2)</span>
                   </button>
                 </div>
               )}

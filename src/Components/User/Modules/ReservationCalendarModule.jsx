@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
   Calendar,
+  LogIn,
   Search,
   Plus,
   ChevronDown,
@@ -47,6 +48,8 @@ import {
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import FrontDeskPage from './FrontDeskPage';
+import ExpressCheckInDrawer from './ExpressCheckInDrawer';
+import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 import MobileReservationsApp from '../Mobile/MobileReservationsApp';
 
 // ============================================================================
@@ -71,89 +74,233 @@ const DATES = [
 ];
 
 const STATUS_CONFIG = {
+  Available: {
+    bg: 'bg-emerald-600',
+    hover: 'hover:bg-emerald-700',
+    border: 'border-emerald-700',
+    text: 'text-white',
+    pillBg: 'bg-emerald-50',
+    pillText: 'text-emerald-800',
+    pillBorder: 'border-emerald-500',
+    label: 'Available',
+    icon: CheckCircle2,
+    description: 'Clean, inspected, ready to sell.'
+  },
+  AVAILABLE: {
+    bg: 'bg-emerald-600',
+    hover: 'hover:bg-emerald-700',
+    border: 'border-emerald-700',
+    text: 'text-white',
+    pillBg: 'bg-emerald-50',
+    pillText: 'text-emerald-800',
+    pillBorder: 'border-emerald-500',
+    label: 'Available',
+    icon: CheckCircle2,
+    description: 'Clean, inspected, ready to sell.'
+  },
   Confirmed: {
     bg: 'bg-emerald-600',
     hover: 'hover:bg-emerald-700',
     border: 'border-emerald-700',
     text: 'text-white',
-    pillBg: 'bg-emerald-100',
+    pillBg: 'bg-emerald-50',
     pillText: 'text-emerald-800',
-    pillBorder: 'border-emerald-300',
+    pillBorder: 'border-emerald-500',
     label: 'Confirmed',
     icon: CheckCircle2,
     description: 'Guaranteed reservation with advance paid or confirmed OTA voucher.'
   },
   'Checked-in': {
-    bg: 'bg-blue-600',
-    hover: 'hover:bg-blue-700',
-    border: 'border-blue-700',
+    bg: 'bg-indigo-600',
+    hover: 'hover:bg-indigo-700',
+    border: 'border-indigo-700',
     text: 'text-white',
-    pillBg: 'bg-blue-100',
-    pillText: 'text-blue-800',
-    pillBorder: 'border-blue-300',
-    label: 'Checked-in',
+    pillBg: 'bg-indigo-50',
+    pillText: 'text-indigo-800',
+    pillBorder: 'border-indigo-500',
+    label: 'Staying',
     icon: User,
-    description: 'Guest currently residing in room; active folio open.'
+    description: 'In-House active guest currently residing in room.'
   },
-  'Checked-out': {
-    bg: 'bg-slate-500',
-    hover: 'hover:bg-slate-600',
-    border: 'border-slate-600',
+  Staying: {
+    bg: 'bg-indigo-600',
+    hover: 'hover:bg-indigo-700',
+    border: 'border-indigo-700',
     text: 'text-white',
-    pillBg: 'bg-slate-100',
-    pillText: 'text-slate-800',
-    pillBorder: 'border-slate-300',
-    label: 'Checked-out',
-    icon: Clock,
-    description: 'Guest departed; folio settled, room queued for housekeeping.'
+    pillBg: 'bg-indigo-50',
+    pillText: 'text-indigo-800',
+    pillBorder: 'border-indigo-500',
+    label: 'Staying',
+    icon: User,
+    description: 'In-House active guest currently residing in room.'
+  },
+  STAYING: {
+    bg: 'bg-indigo-600',
+    hover: 'hover:bg-indigo-700',
+    border: 'border-indigo-700',
+    text: 'text-white',
+    pillBg: 'bg-indigo-50',
+    pillText: 'text-indigo-800',
+    pillBorder: 'border-indigo-500',
+    label: 'Staying',
+    icon: User,
+    description: 'In-House active guest currently residing in room.'
+  },
+  Occupied: {
+    bg: 'bg-indigo-600',
+    hover: 'hover:bg-indigo-700',
+    border: 'border-indigo-700',
+    text: 'text-white',
+    pillBg: 'bg-indigo-50',
+    pillText: 'text-indigo-800',
+    pillBorder: 'border-indigo-500',
+    label: 'Staying',
+    icon: User,
+    description: 'In-House active guest currently residing in room.'
+  },
+  OCCUPIED: {
+    bg: 'bg-indigo-600',
+    hover: 'hover:bg-indigo-700',
+    border: 'border-indigo-700',
+    text: 'text-white',
+    pillBg: 'bg-indigo-50',
+    pillText: 'text-indigo-800',
+    pillBorder: 'border-indigo-500',
+    label: 'Staying',
+    icon: User,
+    description: 'In-House active guest currently residing in room.'
   },
   Reserved: {
+    bg: 'bg-sky-600',
+    hover: 'hover:bg-sky-700',
+    border: 'border-sky-700',
+    text: 'text-white',
+    pillBg: 'bg-sky-50',
+    pillText: 'text-sky-800',
+    pillBorder: 'border-sky-500',
+    label: 'Reserved',
+    icon: CalendarDays,
+    description: 'Guaranteed advance reservation arriving today or upcoming.'
+  },
+  RESERVED: {
+    bg: 'bg-sky-600',
+    hover: 'hover:bg-sky-700',
+    border: 'border-sky-700',
+    text: 'text-white',
+    pillBg: 'bg-sky-50',
+    pillText: 'text-sky-800',
+    pillBorder: 'border-sky-500',
+    label: 'Reserved',
+    icon: CalendarDays,
+    description: 'Guaranteed advance reservation arriving today or upcoming.'
+  },
+  Dirty: {
     bg: 'bg-amber-600',
     hover: 'hover:bg-amber-700',
     border: 'border-amber-700',
     text: 'text-white',
-    pillBg: 'bg-amber-100',
+    pillBg: 'bg-amber-50',
     pillText: 'text-amber-800',
-    pillBorder: 'border-amber-300',
-    label: 'Reserved',
-    icon: CalendarDays,
-    description: 'Inquiry hold or pending advance deposit verification.'
+    pillBorder: 'border-amber-500',
+    label: 'Dirty',
+    icon: Sparkles,
+    description: 'Room needs cleaning and turndown inspection.'
   },
-  Blocked: {
-    bg: 'bg-rose-600',
-    hover: 'hover:bg-rose-700',
-    border: 'border-rose-700',
+  DIRTY: {
+    bg: 'bg-amber-600',
+    hover: 'hover:bg-amber-700',
+    border: 'border-amber-700',
     text: 'text-white',
-    pillBg: 'bg-rose-100',
-    pillText: 'text-rose-800',
-    pillBorder: 'border-rose-300',
-    label: 'Blocked',
-    icon: Ban,
-    description: 'Management hold, VIP allocation, or corporate room reservation.'
+    pillBg: 'bg-amber-50',
+    pillText: 'text-amber-800',
+    pillBorder: 'border-amber-500',
+    label: 'Dirty',
+    icon: Sparkles,
+    description: 'Room needs cleaning and turndown inspection.'
+  },
+  'Checked-out': {
+    bg: 'bg-amber-600',
+    hover: 'hover:bg-amber-700',
+    border: 'border-amber-700',
+    text: 'text-white',
+    pillBg: 'bg-amber-50',
+    pillText: 'text-amber-800',
+    pillBorder: 'border-amber-500',
+    label: 'Dirty',
+    icon: Sparkles,
+    description: 'Guest departed; folio settled, room queued for housekeeping.'
   },
   Maintenance: {
-    bg: 'bg-cyan-700',
-    hover: 'hover:bg-cyan-800',
-    border: 'border-cyan-800',
+    bg: 'bg-orange-600',
+    hover: 'hover:bg-orange-700',
+    border: 'border-orange-700',
     text: 'text-white',
-    pillBg: 'bg-cyan-100',
-    pillText: 'text-cyan-800',
-    pillBorder: 'border-cyan-300',
-    label: 'Maintenance',
+    pillBg: 'bg-orange-50',
+    pillText: 'text-orange-800',
+    pillBorder: 'border-orange-500',
+    label: 'Under Repair',
     icon: Wrench,
-    description: 'Out-of-order for HVAC servicing, plumbing overhaul, or repair work.'
+    description: 'Room out of service for repair / engineering maintenance.'
   },
-  Tentative: {
-    bg: 'bg-purple-600',
-    hover: 'hover:bg-purple-700',
-    border: 'border-purple-700',
+  MAINTENANCE: {
+    bg: 'bg-orange-600',
+    hover: 'hover:bg-orange-700',
+    border: 'border-orange-700',
+    text: 'text-white',
+    pillBg: 'bg-orange-50',
+    pillText: 'text-orange-800',
+    pillBorder: 'border-orange-500',
+    label: 'Under Repair',
+    icon: Wrench,
+    description: 'Room out of service for repair / engineering maintenance.'
+  },
+  'Under Repair': {
+    bg: 'bg-orange-600',
+    hover: 'hover:bg-orange-700',
+    border: 'border-orange-700',
+    text: 'text-white',
+    pillBg: 'bg-orange-50',
+    pillText: 'text-orange-800',
+    pillBorder: 'border-orange-500',
+    label: 'Under Repair',
+    icon: Wrench,
+    description: 'Room out of service for repair / engineering maintenance.'
+  },
+  'UNDER REPAIR': {
+    bg: 'bg-orange-600',
+    hover: 'hover:bg-orange-700',
+    border: 'border-orange-700',
+    text: 'text-white',
+    pillBg: 'bg-orange-50',
+    pillText: 'text-orange-800',
+    pillBorder: 'border-orange-500',
+    label: 'Under Repair',
+    icon: Wrench,
+    description: 'Room out of service for repair / engineering maintenance.'
+  },
+  Blocked: {
+    bg: 'bg-orange-600',
+    hover: 'hover:bg-orange-700',
+    border: 'border-orange-700',
+    text: 'text-white',
+    pillBg: 'bg-orange-50',
+    pillText: 'text-orange-800',
+    pillBorder: 'border-orange-500',
+    label: 'Under Repair',
+    icon: Wrench,
+    description: 'Management hold, VIP allocation, or repair block.'
+  },
+  'VIP Block': {
+    bg: 'bg-purple-700',
+    hover: 'hover:bg-purple-800',
+    border: 'border-purple-800',
     text: 'text-white',
     pillBg: 'bg-purple-100',
     pillText: 'text-purple-800',
     pillBorder: 'border-purple-300',
-    label: 'Tentative',
-    icon: AlertCircle,
-    description: 'Temporary hold pending payment gateway or cancellation window.'
+    label: 'VIP Block',
+    icon: Ban,
+    description: 'Management hold, VIP allocation, or corporate room reservation.'
   }
 };
 
@@ -1176,7 +1323,45 @@ const FocusBadge = ({ label = '' }) => {
 
 export default function ReservationCalendarModule() {
   const navigate = useNavigate();
-  const { setActiveModal, notify } = useHotelContext();
+  const { setActiveModal, notify, rooms: sharedRooms, setRooms: setSharedRooms, updateRoomStatus } = useHotelContext() || {};
+
+  // Local rooms inventory state synchronized with localStorage
+  const [localRooms, setLocalRooms] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Failed to parse moliaan_hotel_rooms', e);
+    }
+    return INITIAL_ROOMS;
+  });
+
+  const rooms = sharedRooms || localRooms;
+  const setRooms = setSharedRooms || setLocalRooms;
+
+  // Cross-tab/window storage synchronization
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'moliaan_hotel_rooms' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setLocalRooms(parsed);
+          }
+        } catch (err) {
+          console.warn('Error syncing moliaan_hotel_rooms from storage event', err);
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  // Slide-over Express Check-In Drawer State
+  const [expressDrawerRoom, setExpressDrawerRoom] = useState(null);
 
   // Navigation Levels State
   const [currentLevel, setCurrentLevel] = useState(LEVEL_2_GRID);
@@ -1436,7 +1621,7 @@ export default function ReservationCalendarModule() {
     start.setHours(0, 0, 0, 0);
     const todayStr = new Date().toDateString();
 
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 12; i++) {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
       const year = d.getFullYear();
@@ -1475,7 +1660,7 @@ export default function ReservationCalendarModule() {
       const windowStart = new Date(timelineStartDate);
       windowStart.setHours(0, 0, 0, 0);
       const windowEnd = new Date(windowStart);
-      windowEnd.setDate(windowStart.getDate() + 14);
+      windowEnd.setDate(windowStart.getDate() + 12);
 
       let inDate;
       let outDate;
@@ -1505,7 +1690,7 @@ export default function ReservationCalendarModule() {
       const diffDaysOut = Math.round((outDate.getTime() - windowStart.getTime()) / 86400000);
 
       const colStart = isContinuingStay ? 1 : Math.max(1, diffDaysIn + 1);
-      const colEnd = Math.min(15, Math.max(colStart + 1, diffDaysOut + 1));
+      const colEnd = Math.min(13, Math.max(colStart + 1, diffDaysOut + 1));
       const colSpan = Math.max(1, colEnd - colStart);
 
       const remainingNights = Math.max(
@@ -1608,12 +1793,27 @@ export default function ReservationCalendarModule() {
         }
 
         if (selectedStatus !== 'ALL' && selectedStatus !== 'All Status') {
-          const normFilter = selectedStatus.toLowerCase().replace(/[-_ ]/g, '');
-          const hasStatus = room.bookings.some((b) => {
-            const normStatus = String(b.status).toLowerCase().replace(/[-_ ]/g, '');
-            return normStatus === normFilter;
-          });
-          if (!hasStatus) return;
+          const normFilter = selectedStatus.toUpperCase();
+          const rObj = rooms.find(
+            (r) => String(r.id) === String(room.roomNo) || String(r.roomNumber) === String(room.roomNo)
+          );
+          const rStatus = String(rObj?.status || room.status || 'Available').toUpperCase();
+
+          let matches = false;
+          if (normFilter === 'AVAILABLE') {
+            matches = rStatus === 'AVAILABLE' || rStatus === 'READY';
+          } else if (normFilter === 'STAYING' || normFilter === 'OCCUPIED') {
+            matches = rStatus === 'OCCUPIED' || rStatus === 'STAYING' || rStatus === 'IN-HOUSE';
+          } else if (normFilter === 'RESERVED') {
+            matches = rStatus === 'RESERVED' || room.bookings.some((b) => String(b.status).toUpperCase() === 'RESERVED');
+          } else if (normFilter === 'DIRTY') {
+            matches = rStatus === 'DIRTY' || rStatus === 'CLEANING';
+          } else if (normFilter === 'MAINTENANCE' || normFilter === 'UNDER REPAIR') {
+            matches = rStatus === 'MAINTENANCE' || rStatus === 'UNDER REPAIR' || rStatus === 'OUT OF ORDER';
+          } else {
+            matches = rStatus === normFilter;
+          }
+          if (!matches) return;
         }
 
         list.push({ ...room, floorId: floor.id, floorName: floor.name });
@@ -1659,19 +1859,13 @@ export default function ReservationCalendarModule() {
     return 'Search guest / room... (F5)';
   }, [viewMode]);
 
-  // Contextual Human-Readable Date Label (Nov 06, 2026 or Today / Tomorrow)
+  // Contextual Human-Readable Date Label (Viewing: Fri, 06 Nov 2026)
   const focusDateLabel = useMemo(() => {
     const d = new Date(timelineStartDate);
     d.setHours(0, 0, 0, 0);
-    const today = new Date(BASE_LIVE_DATE);
-    const diffDays = Math.round((d.getTime() - today.getTime()) / 86400000);
-
-    const formatted = d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
-    if (diffDays === 0) return `Today (${formatted})`;
-    if (diffDays === 1) return `Tomorrow (${formatted})`;
-    if (diffDays === 2) return `Day After Tomorrow (${formatted})`;
-    if (diffDays === -1) return `Yesterday (${formatted})`;
-    return formatted;
+    const dayName = d.toLocaleDateString('en-IN', { weekday: 'short' });
+    const formatted = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    return `Viewing: ${dayName}, ${formatted}`;
   }, [timelineStartDate]);
 
   // Dynamic Daily Metrics Calculator for timelineStartDate
@@ -1754,25 +1948,43 @@ export default function ReservationCalendarModule() {
     return list;
   }, [visibleRooms, searchQuery, timelineStartDate]);
 
-  // Real-time Occupancy Stats for Hero Overview
-  const occupancyStats = useMemo(() => {
-    const total = HOTEL_ROOMS_CATALOG.length || 18;
-    const occupiedRoomNos = new Set();
-    reservationsData.forEach((b) => {
-      if (b.status === 'Checked-in' || b.status === 'Confirmed') {
-        const start = b.startDay ?? (b.colStart ? b.colStart - 1 : 0);
-        const span = b.nights ?? b.span ?? (b.colSpan ?? 1);
-        if (start <= 0 && start + span > 0) {
-          occupiedRoomNos.add(String(b.roomNo));
-        } else if (start >= 0 && start < 3) {
-          occupiedRoomNos.add(String(b.roomNo));
-        }
-      }
+  // 5 PMS Status Counts & Dynamic Metrics (Live Synchronized with Front Desk)
+  const roomStats = useMemo(() => {
+    const counts = {
+      Available: 0,
+      Occupied: 0,
+      Reserved: 0,
+      Dirty: 0,
+      Maintenance: 0
+    };
+
+    rooms.forEach((r) => {
+      const s = String(r.status || 'Available').toUpperCase();
+      if (s === 'AVAILABLE' || s === 'READY') counts.Available++;
+      else if (s === 'OCCUPIED' || s === 'STAYING' || s === 'IN-HOUSE' || s === 'IN_HOUSE') counts.Occupied++;
+      else if (s === 'RESERVED') counts.Reserved++;
+      else if (s === 'DIRTY' || s === 'CLEANING') counts.Dirty++;
+      else if (s === 'MAINTENANCE' || s === 'UNDER REPAIR' || s === 'UNDER_REPAIR' || s === 'REPAIRS' || s === 'OUT OF ORDER' || s === 'OUT_OF_ORDER') counts.Maintenance++;
+      else counts.Available++;
     });
-    const occupied = Math.min(total, Math.max(occupiedRoomNos.size, 16));
-    const pct = total > 0 ? Math.round((occupied / total) * 100) : 89;
-    return { occupied, total, pct };
-  }, [reservationsData]);
+
+    const total = rooms.length || 18;
+    const occupiedOrReserved = counts.Occupied + counts.Reserved;
+    const occupancyPercent = total > 0 ? Math.round((occupiedOrReserved / total) * 100) : 0;
+
+    return {
+      counts,
+      total,
+      occupiedOrReserved,
+      occupancyPercent
+    };
+  }, [rooms]);
+
+  const occupancyStats = useMemo(() => ({
+    occupied: roomStats.occupiedOrReserved,
+    total: roomStats.total,
+    pct: roomStats.occupancyPercent
+  }), [roomStats]);
 
   // 2. Navigation Actions & Synchronized Horizontal Timeline Shifting
   const handleSelectDate = useCallback(
@@ -1880,6 +2092,51 @@ export default function ReservationCalendarModule() {
     [triggerNotice]
   );
 
+    // Check-In Booking from Details Modal
+  const handleCheckInSelectedBooking = useCallback(() => {
+    if (!selectedBooking) return;
+    const roomNo = selectedBooking.roomNo;
+    const guestName = selectedBooking.guestName || 'Guest';
+
+    // Update custom reservations
+    setCustomReservations((prev) => {
+      const updated = prev.map((b) => (b.id === selectedBooking.id ? { ...b, status: 'Checked-in' } : b));
+      try {
+        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(updated));
+      } catch (e) {
+        console.warn(e);
+      }
+      return updated;
+    });
+
+    // Update moliaan_hotel_rooms in localStorage so Front Desk & Room Rack sync
+    try {
+      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      if (roomsSaved) {
+        const parsedRooms = JSON.parse(roomsSaved);
+        const updatedRooms = parsedRooms.map((r) => {
+          if (String(r.id) === String(roomNo) || String(r.roomNumber) === String(roomNo)) {
+            return {
+              ...r,
+              status: 'Occupied',
+              guest: guestName,
+              guestName: guestName,
+              phone: selectedBooking.phone || '+91 98200 12345'
+            };
+          }
+          return r;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+
+    triggerNotice(`Guest ${guestName} checked in to Room ${roomNo} successfully!`);
+    notify?.(`Room ${roomNo} (${guestName}) checked in successfully as In-House Guest`, 'success');
+    setDetailsModalOpen(false);
+  }, [selectedBooking, triggerNotice, notify]);
+
   const handleOpenSlotBooking = useCallback(
     (roomNo, dateStr) => {
       navigate('/new-reservation', {
@@ -1956,8 +2213,105 @@ export default function ReservationCalendarModule() {
   }, [navigate]);
 
   const handleWalkIn = useCallback(() => {
-    setShowWalkInModal(true);
-  }, []);
+    let target = null;
+    if (selectedBooking) {
+      target = rooms.find((r) => String(r.id) === String(selectedBooking.roomNo) || String(r.roomNumber) === String(selectedBooking.roomNo));
+    }
+    if (!target && activeRowNo) {
+      target = rooms.find((r) => String(r.id) === String(activeRowNo) || String(r.roomNumber) === String(activeRowNo));
+    }
+    if (!target) {
+      target = rooms.find((r) => String(r.status).toUpperCase() === 'AVAILABLE') || rooms[0] || HOTEL_ROOMS_CATALOG[0];
+    }
+    setExpressDrawerRoom(target);
+  }, [selectedBooking, activeRowNo, rooms]);
+
+  const handleConfirmExpressDrawerCheckIn = useCallback((data) => {
+    const roomNum = data.roomNo;
+    const guestName = data.guestName;
+
+    // 1. Update rooms in localStorage & context
+    try {
+      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      const parsedRooms = roomsSaved ? JSON.parse(roomsSaved) : rooms;
+      const updatedRooms = parsedRooms.map((r) => {
+        if (String(r.id) === String(roomNum) || String(r.roomNumber) === String(roomNum)) {
+          return {
+            ...r,
+            status: 'Occupied',
+            guest: guestName,
+            guestName: guestName,
+            phone: data.phone,
+            email: data.email,
+            idProofType: data.idProofType,
+            idNumber: data.idNumber,
+            checkIn: data.checkIn,
+            checkOut: data.checkOut,
+            voucherNo: data.voucherNo,
+            channel: data.channel,
+            folio: data.totalAmount,
+            paid: data.advancePaid,
+            balance: data.balance,
+            nights: data.nights
+          };
+        }
+        return r;
+      });
+      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      setLocalRooms(updatedRooms);
+      if (setSharedRooms) setSharedRooms(updatedRooms);
+    } catch (e) {
+      console.warn('Failed to update moliaan_hotel_rooms', e);
+    }
+
+    // 2. Create / update reservation in localStorage & state
+    const newBookingId = data.voucherNo || `BK-${roomNum}-${Date.now().toString().slice(-4)}`;
+    const newBooking = {
+      id: newBookingId,
+      bookingNo: newBookingId,
+      guestName,
+      phone: data.phone,
+      email: data.email,
+      roomNo: roomNum,
+      roomType: data.roomType || 'Deluxe',
+      checkInDate: data.checkInDate,
+      checkOutDate: data.checkOutDate,
+      checkIn: data.checkIn,
+      checkOut: data.checkOut,
+      nights: data.nights,
+      pax: { adults: data.adults, children: data.children },
+      adults: data.adults,
+      children: data.children,
+      tariffPerNight: data.tariffPerNight,
+      totalTariff: data.tariffTotal,
+      totalAmount: data.totalAmount,
+      advancePaid: data.advancePaid,
+      balanceDue: data.balance,
+      balance: data.balance,
+      status: 'Checked-in',
+      source: data.channel,
+      bookingSource: data.channel,
+      startDay: 0,
+      span: data.nights + 1
+    };
+
+    setReservationsData((prev) => [newBooking, ...prev]);
+
+    try {
+      const existingCustom = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
+      localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newBooking, ...existingCustom]));
+      localStorage.setItem('moliaan_reservations', JSON.stringify([newBooking, ...existingCustom]));
+    } catch (e) {
+      console.warn('Failed to update moliaan_custom_reservations_v4', e);
+    }
+
+    // 3. Close drawer, update selection, and toast
+    setExpressDrawerRoom(null);
+    setSelectedBookingId(newBookingId);
+    setActiveRowNo(roomNum);
+    triggerNotice(`Guest ${guestName} checked in to Room ${roomNum} successfully! Key Issued.`);
+    notify?.(`Room ${roomNum} (${guestName}) checked in successfully as In-House Guest`, 'success');
+  }, [rooms, setSharedRooms, triggerNotice, notify]);
 
   const handleGroupBooking = useCallback(() => {
     setShowGroupModal(true);
@@ -2109,11 +2463,45 @@ export default function ReservationCalendarModule() {
     };
 
     setReservationsData((prev) => [newBooking, ...prev]);
+
+    // Update custom reservations in localStorage
+    try {
+      const existingRes = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
+      localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newBooking, ...existingRes]));
+      localStorage.setItem('moliaan_reservations', JSON.stringify([newBooking, ...existingRes]));
+    } catch (e) {
+      console.warn(e);
+    }
+
+    // Update moliaan_hotel_rooms in localStorage
+    try {
+      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      if (roomsSaved) {
+        const parsedRooms = JSON.parse(roomsSaved);
+        const updatedRooms = parsedRooms.map((r) => {
+          if (String(r.id) === String(newBooking.roomNo) || String(r.roomNumber) === String(newBooking.roomNo)) {
+            return {
+              ...r,
+              status: 'Occupied',
+              guest: newBooking.guestName,
+              guestName: newBooking.guestName,
+              phone: newBooking.phone
+            };
+          }
+          return r;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+
     setSelectedBookingId(newId);
     setActiveRowNo(walkInForm.roomNo);
     setShowWalkInModal(false);
     triggerNotice(`Walk-in guest ${newBooking.guestName} checked in to Room ${newBooking.roomNo}!`);
-  }, [walkInForm, triggerNotice]);
+    notify?.(`Room ${newBooking.roomNo} (${newBooking.guestName}) checked in successfully as In-House Guest`, 'success');
+  }, [walkInForm, triggerNotice, notify]);
 
   // Submit Block Room for Maintenance
   const handleConfirmBlockRoom = useCallback(() => {
@@ -2412,8 +2800,8 @@ export default function ReservationCalendarModule() {
           e.preventDefault();
           return;
         }
-        if (showWalkInModal) {
-          setShowWalkInModal(false);
+        if (expressDrawerRoom) {
+          setExpressDrawerRoom(null);
           e.preventDefault();
           return;
         }
@@ -2695,8 +3083,18 @@ export default function ReservationCalendarModule() {
             </div>
           </div>
 
-          {/* Right: Primary Action Button Flush Right */}
+          {/* Right: Primary Action Buttons Flush Right */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleWalkIn}
+              className="h-10 px-3.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
+              title="Quick Check-In (Press F4)"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Check-In Guest</span>
+              <span className="text-[10px] font-mono bg-emerald-700/80 px-1.5 py-0.5 rounded border border-emerald-400/30">F4</span>
+            </button>
             <button
               type="button"
               data-nav-id="top-action-new-booking"
@@ -2765,43 +3163,7 @@ export default function ReservationCalendarModule() {
             </button>
           </div>
 
-          {/* Middle: Clean Inventory Dropdowns */}
-          <div className="flex items-center gap-2 ml-3">
-            <select
-              value={selectedFloor}
-              onChange={(e) => setSelectedFloor(e.target.value)}
-              className="h-8 px-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 outline-none font-medium cursor-pointer shadow-2xs"
-            >
-              <option value="ALL">All Floors</option>
-              <option value="Ground">Ground Floor</option>
-              <option value="First">First Floor</option>
-              <option value="Second">Second Floor</option>
-              <option value="Third">Third Floor</option>
-            </select>
 
-            <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="h-8 px-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 outline-none font-medium cursor-pointer shadow-2xs"
-            >
-              <option value="ALL">All Types</option>
-              <option value="Deluxe">Deluxe</option>
-              <option value="Standard">Standard</option>
-              <option value="Executive">Executive</option>
-              <option value="Suite">Suite</option>
-            </select>
-
-            <select
-              value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="h-8 px-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 outline-none font-medium cursor-pointer shadow-2xs"
-            >
-              <option value="ALL">All Status</option>
-              <option value="CONFIRMED">Confirmed</option>
-              <option value="CHECKED_IN">Checked-In</option>
-              <option value="BLOCKED">Blocked</option>
-            </select>
-          </div>
 
           {/* Right: Occupancy Badge & Today Navigation Controls */}
           <div className="flex items-center gap-2.5 shrink-0">
@@ -2845,7 +3207,7 @@ export default function ReservationCalendarModule() {
       </div>
 
       {/* =========================================================================
-       * DAILY BOOKING & ORDER TELEMETRY SUMMARY STRIP (Kal aur Parso ki Bookings)
+       * DAILY BOOKING & PMS TELEMETRY SUMMARY STRIP (Synchronized with Front Desk)
        * ========================================================================= */}
       <div className="bg-white border border-slate-200/90 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-3 text-xs shadow-2xs select-none shrink-0 overflow-x-auto no-scrollbar mb-1">
         {/* Left: Active Focus Date with Visual Indicator */}
@@ -2854,46 +3216,107 @@ export default function ReservationCalendarModule() {
             <Calendar className="w-3.5 h-3.5" />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium text-[11px]">Viewing Schedule:</span>
+            <span className="text-slate-500 font-medium text-[11px]">Viewing:</span>
             <span className="font-extrabold text-blue-900 bg-blue-50 border border-blue-200/90 px-2.5 py-0.5 rounded-lg whitespace-nowrap shadow-2xs">
               {focusDateLabel}
             </span>
           </div>
         </div>
 
-        {/* Right: Real-time Telemetry Counters */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Check-ins / Expected Arrivals */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 font-semibold whitespace-nowrap shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[11px] text-emerald-700">Check-Ins (Arrivals):</span>
-            <span className="font-mono font-black text-xs text-emerald-950">{dailyMetrics.checkIns}</span>
-          </div>
+        {/* Right: 5 Strict PMS Status Telemetry Counters & Live Filters */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {/* Reset Filter Button if Active */}
+          {selectedStatus !== 'ALL' && (
+            <button
+              type="button"
+              onClick={() => setSelectedStatus('ALL')}
+              className="h-8 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 bg-slate-900 hover:bg-slate-800 text-white shadow-2xs"
+              title="Reset filter and view All Rooms"
+            >
+              All: {roomStats.total}
+            </button>
+          )}
 
-          {/* Check-outs / Expected Departures */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-800 font-semibold whitespace-nowrap shadow-2xs">
-            <span className="w-2 h-2 rounded-full bg-rose-500" />
-            <span className="text-[11px] text-rose-700">Check-Outs (Departures):</span>
-            <span className="font-mono font-black text-xs text-rose-950">{dailyMetrics.checkOuts}</span>
-          </div>
+          {/* Available Pill */}
+          <button
+            type="button"
+            onClick={() => setSelectedStatus((prev) => prev === 'AVAILABLE' ? 'ALL' : 'AVAILABLE')}
+            className={`h-8 bg-emerald-50 text-emerald-800 border-2 border-emerald-500 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${
+              selectedStatus === 'AVAILABLE' ? 'ring-2 ring-slate-900 ring-offset-1 shadow-xs bg-emerald-100' : 'hover:bg-emerald-100/70'
+            }`}
+            title="Filter Available Rooms"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+            <span>Available:</span>
+            <span className="font-mono font-black">{roomStats.counts.Available}</span>
+          </button>
 
-          {/* In-House Stays */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-800 font-semibold whitespace-nowrap shadow-2xs">
-            <Users className="w-3.5 h-3.5 text-blue-600" />
-            <span className="text-[11px] text-blue-700">In-House Stays:</span>
-            <span className="font-mono font-black text-xs text-blue-950">{dailyMetrics.activeStays}</span>
-          </div>
+          {/* Staying Pill */}
+          <button
+            type="button"
+            onClick={() => setSelectedStatus((prev) => prev === 'STAYING' ? 'ALL' : 'STAYING')}
+            className={`h-8 bg-indigo-50 text-indigo-800 border-2 border-indigo-500 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${
+              selectedStatus === 'STAYING' ? 'ring-2 ring-slate-900 ring-offset-1 shadow-xs bg-indigo-100' : 'hover:bg-indigo-100/70'
+            }`}
+            title="Filter In-House Guests (Staying)"
+          >
+            <span className="w-2 h-2 rounded-full bg-indigo-600" />
+            <span>Staying:</span>
+            <span className="font-mono font-black">{roomStats.counts.Occupied}</span>
+          </button>
 
-          {/* Day Occupancy Rate */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200/90 text-slate-800 font-semibold whitespace-nowrap shadow-2xs">
-            <span className="text-[11px] text-slate-500">Day Occupancy:</span>
+          {/* Reserved Pill */}
+          <button
+            type="button"
+            onClick={() => setSelectedStatus((prev) => prev === 'RESERVED' ? 'ALL' : 'RESERVED')}
+            className={`h-8 bg-sky-50 text-sky-800 border-2 border-sky-500 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${
+              selectedStatus === 'RESERVED' ? 'ring-2 ring-slate-900 ring-offset-1 shadow-xs bg-sky-100' : 'hover:bg-sky-100/70'
+            }`}
+            title="Filter Reserved Rooms"
+          >
+            <span className="w-2 h-2 rounded-full bg-sky-600" />
+            <span>Reserved:</span>
+            <span className="font-mono font-black">{roomStats.counts.Reserved}</span>
+          </button>
+
+          {/* Dirty Pill */}
+          <button
+            type="button"
+            onClick={() => setSelectedStatus((prev) => prev === 'DIRTY' ? 'ALL' : 'DIRTY')}
+            className={`h-8 bg-amber-50 text-amber-800 border-2 border-amber-500 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${
+              selectedStatus === 'DIRTY' ? 'ring-2 ring-slate-900 ring-offset-1 shadow-xs bg-amber-100' : 'hover:bg-amber-100/70'
+            }`}
+            title="Filter Dirty Rooms (Needs Housekeeping)"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+            <span>Dirty:</span>
+            <span className="font-mono font-black">{roomStats.counts.Dirty}</span>
+          </button>
+
+          {/* Under Repair Pill */}
+          <button
+            type="button"
+            onClick={() => setSelectedStatus((prev) => prev === 'MAINTENANCE' ? 'ALL' : 'MAINTENANCE')}
+            className={`h-8 bg-orange-50 text-orange-800 border-2 border-orange-500 font-bold px-3 py-1 rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-2xs ${
+              selectedStatus === 'MAINTENANCE' ? 'ring-2 ring-slate-900 ring-offset-1 shadow-xs bg-orange-100' : 'hover:bg-orange-100/70'
+            }`}
+            title="Filter Under Repair (Maintenance) Rooms"
+          >
+            <Wrench className="w-3.5 h-3.5 text-orange-600" />
+            <span>Under Repair:</span>
+            <span className="font-mono font-black">{roomStats.counts.Maintenance}</span>
+          </button>
+
+          {/* Live Occupancy Rate */}
+          <div className="h-8 flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/90 text-slate-800 font-bold whitespace-nowrap shadow-2xs">
+            <span className="text-xs text-slate-600 font-semibold">Occupancy:</span>
             <span className="font-mono font-bold text-slate-900">
-              {dailyMetrics.activeStays}/{dailyMetrics.totalRooms}
+              {roomStats.occupiedOrReserved}/{roomStats.total}
             </span>
-            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-              dailyMetrics.occupancyPercent >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+              roomStats.occupancyPercent >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
             }`}>
-              {dailyMetrics.occupancyPercent}%
+              {roomStats.occupancyPercent}%
             </span>
           </div>
         </div>
@@ -2968,71 +3391,73 @@ export default function ReservationCalendarModule() {
             {/* Grid Header Row (Sticky Top) */}
             <div className="flex bg-slate-100/95 backdrop-blur-xs border-b border-slate-200 text-xs font-semibold text-slate-600 select-none sticky top-0 z-20">
               {/* Frozen Left Header (Sticky Left + Sticky Top) */}
-              <div className="w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 sticky left-0 top-0 z-40 bg-slate-100">
+              <div className="w-64 shrink-0 grid grid-cols-8 border-r-2 border-slate-300 sticky left-0 top-0 z-30 bg-slate-100 shadow-xs">
                 <div className="col-span-4 px-3 py-2.5 font-bold text-slate-700">Room</div>
                 <div className="col-span-3 px-2 py-2.5 font-bold text-slate-700">Type</div>
                 <div className="col-span-1 px-1 py-2.5 font-bold text-slate-700 text-center">Cap.</div>
               </div>
 
-              {/* Date Columns (14 days) */}
-              <div
-                className="flex-1 grid divide-x divide-slate-200 min-w-0"
-                style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
-              >
-                {DATES.map((d, dIdx) => {
-                  const isCol1 = dIdx === 0;
-                  return (
-                    <button
-                      type="button"
-                      key={d.id}
-                      id={`tape-header-col-${dIdx}`}
-                      onClick={() => {
-                        handleSelectDate(d.date);
-                      }}
-                      onDoubleClick={() => {
-                        setPickerDateValue(d.id);
-                        setShowDatePicker(true);
-                      }}
-                      title={`${d.day} ${d.month} (${d.weekday}) — Click to shift timeline start here | Double-click for Date Picker`}
-                      className={`py-2 px-1 text-center transition-all relative group/dcol cursor-pointer select-none outline-none ${
-                        isCol1
-                          ? 'bg-blue-600 text-white font-black shadow-xs ring-2 ring-blue-500 ring-inset'
-                          : d.isToday
-                          ? 'bg-blue-50 text-blue-900 font-bold hover:bg-blue-100/80'
-                          : 'text-slate-700 font-medium hover:bg-slate-200/80 hover:text-slate-900'
-                      }`}
-                    >
-                      {d.isToday && (
-                        <>
-                          <span id="tape-col-today" className="sr-only">Today Column</span>
-                          <span
-                            className={`absolute -top-1 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase px-1.5 py-0.2 rounded-full shadow-2xs tracking-tight ${
-                              isCol1 ? 'bg-amber-300 text-slate-950 ring-1 ring-amber-400' : 'bg-amber-400 text-slate-900'
-                            }`}
-                          >
-                            Today
-                          </span>
-                        </>
-                      )}
-                      {isCol1 && !d.isToday && (
-                        <span className="absolute -top-1 left-1/2 -translate-x-1/2 bg-blue-800 text-white text-[8px] font-black uppercase px-1.5 py-0.2 rounded-full shadow-2xs tracking-tight ring-1 ring-blue-400">
-                          Active
-                        </span>
-                      )}
-                      <div className="text-[11px] leading-tight font-extrabold flex items-center justify-center gap-1">
-                        <span>{d.day} {d.month}</span>
-                        <Calendar className="w-2.5 h-2.5 opacity-0 group-hover/dcol:opacity-70 transition-opacity text-current" />
-                      </div>
-                      <div
-                        className={`text-[10px] uppercase tracking-wider ${
-                          isCol1 ? 'text-blue-100 font-bold' : d.isToday ? 'text-blue-700 font-bold' : 'text-slate-500'
+              {/* Date Columns (12 days) with Solid Sticky Left and Clean Horizontal Scroll */}
+              <div className="flex-1 min-w-0">
+                <div
+                  className="grid divide-x divide-slate-200 w-full h-full"
+                  style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(110px, 1fr))` }}
+                >
+                  {DATES.map((d, dIdx) => {
+                    const isCol1 = dIdx === 0;
+                    return (
+                      <button
+                        type="button"
+                        key={d.id}
+                        id={`tape-header-col-${dIdx}`}
+                        onClick={() => {
+                          handleSelectDate(d.date);
+                        }}
+                        onDoubleClick={() => {
+                          setPickerDateValue(d.id);
+                          setShowDatePicker(true);
+                        }}
+                        title={`${d.day} ${d.month} (${d.weekday}) — Click to shift timeline start here | Double-click for Date Picker`}
+                        className={`py-2 px-1 text-center transition-all relative group/dcol cursor-pointer select-none outline-none ${
+                          isCol1
+                            ? 'bg-blue-600 text-white font-black shadow-xs ring-2 ring-blue-500 ring-inset'
+                            : d.isToday
+                            ? 'bg-blue-50 text-blue-900 font-bold hover:bg-blue-100/80'
+                            : 'text-slate-700 font-medium hover:bg-slate-200/80 hover:text-slate-900'
                         }`}
                       >
-                        {d.weekday}
-                      </div>
-                    </button>
-                  );
-                })}
+                        {d.isToday && (
+                          <>
+                            <span id="tape-col-today" className="sr-only">Today Column</span>
+                            <span
+                              className={`absolute -top-1 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase px-1.5 py-0.2 rounded-full shadow-2xs tracking-tight ${
+                                isCol1 ? 'bg-amber-300 text-slate-950 ring-1 ring-amber-400' : 'bg-amber-400 text-slate-900'
+                              }`}
+                            >
+                              Today
+                            </span>
+                          </>
+                        )}
+                        {isCol1 && !d.isToday && (
+                          <span className="absolute -top-1 left-1/2 -translate-x-1/2 bg-blue-800 text-white text-[8px] font-black uppercase px-1.5 py-0.2 rounded-full shadow-2xs tracking-tight ring-1 ring-blue-400">
+                            Active
+                          </span>
+                        )}
+                        <div className="text-[11px] leading-tight font-extrabold flex items-center justify-center gap-1">
+                          <span>{d.day} {d.month}</span>
+                          <Calendar className="w-2.5 h-2.5 opacity-0 group-hover/dcol:opacity-70 transition-opacity text-current" />
+                        </div>
+                        <div
+                          className={`text-[10px] uppercase tracking-wider ${
+                            isCol1 ? 'text-blue-100 font-bold' : d.isToday ? 'text-blue-700 font-bold' : 'text-slate-500'
+                          }`}
+                        >
+                          {d.weekday}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -3075,7 +3500,7 @@ export default function ReservationCalendarModule() {
                     >
                       {/* Left Meta Cell (Sticky Left) */}
                       <div
-                        className={`w-64 shrink-0 grid grid-cols-8 border-r border-slate-200 sticky left-0 z-30 ${
+                        className={`w-64 shrink-0 grid grid-cols-8 border-r-2 border-slate-300 sticky left-0 z-20 shadow-xs ${
                           isCurrentRow ? 'bg-blue-50' : 'bg-white'
                         } items-center text-xs py-1.5 cursor-pointer select-none`}
                       >
@@ -3112,7 +3537,7 @@ export default function ReservationCalendarModule() {
                       {/* Timeline Canvas (DATES.length cols) */}
                       <div
                         className="flex-1 relative grid divide-x divide-slate-100 items-center p-1 overflow-visible min-w-0"
-                        style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(0, 1fr))` }}
+                        style={{ gridTemplateColumns: `repeat(${DATES.length}, minmax(110px, 1fr))` }}
                       >
                         {DATES.map((d, dIdx) => (
                           <div
@@ -3190,7 +3615,7 @@ export default function ReservationCalendarModule() {
                                   gridColumnStart: colStart,
                                   gridColumnEnd: `span ${colSpan}`
                                 }}
-                                className={`pointer-events-auto h-7 rounded-md px-2 flex items-center justify-between text-xs font-semibold cursor-pointer select-none border transition-all ${
+                                className={`pointer-events-auto h-7 min-w-[70px] rounded-md px-2 flex items-center justify-between text-xs font-semibold cursor-pointer select-none border transition-all ${
                                   config.bg
                                 } ${config.text} ${config.border} ${config.hover} ${
                                   isBookingSearchMatch
@@ -3200,21 +3625,28 @@ export default function ReservationCalendarModule() {
                                     : 'shadow-2xs'
                                 } ${isThisBookingActive ? FOCUS_CLASS : ''}`}
                               >
-                                <div className="flex items-center gap-1.5 truncate">
+                                {/* Left Container: Guest Name / Group Name & Stay Duration */}
+                                <div className="flex items-center gap-1 overflow-hidden min-w-0 pr-1">
                                   {b.isContinuingStay && (
-                                    <span className="text-[9px] bg-black/30 text-amber-200 px-1 py-0.2 rounded font-mono font-bold mr-1 shrink-0">
+                                    <span className="text-[9px] bg-black/30 text-amber-200 px-1 py-0.2 rounded font-mono font-bold shrink-0">
                                       ◂ In-House
                                     </span>
                                   )}
-                                  <span className="font-bold truncate">{b.guestName}</span>
-                                  <span className="text-[10px] opacity-80 hidden sm:inline">
-                                    · {b.isContinuingStay ? `${b.remainingNights}n left` : `${b.nights}n`}
+                                  <span className="text-[11px] font-bold truncate leading-tight" title={b.guestName}>
+                                    {b.guestName}
+                                  </span>
+                                  <span className="text-[10px] opacity-80 shrink-0 font-medium whitespace-nowrap">
+                                    • {b.isContinuingStay ? `${b.remainingNights}n left` : `${b.nights || 2}n`}
                                   </span>
                                 </div>
-                                <span className="text-[10px] font-mono bg-black/20 px-1 rounded opacity-90 hidden md:inline">
-                                  {b.bookingNo || b.id}
-                                </span>
-                                {isThisBookingActive && <FocusBadge label="ENTER ↵" />}
+
+                                {/* Right Container: Booking Voucher Badge & Focus Badge */}
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span className="text-[9px] font-mono font-bold bg-black/20 px-1.5 py-0.5 rounded border border-white/20 whitespace-nowrap">
+                                    {b.bookingNo || b.id}
+                                  </span>
+                                  {isThisBookingActive && <FocusBadge label="ENTER ↵" />}
+                                </div>
                               </div>
                             );
                           })}
@@ -3600,26 +4032,63 @@ export default function ReservationCalendarModule() {
               </div>
             </div>
 
-            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
+            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs text-slate-500">
                 Press <kbd className="bg-slate-200 px-1 rounded text-slate-700 font-mono">Esc</kbd> to close
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleCheckInSelectedBooking}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                  title="Check-In Guest & Assign Room"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Check-In Now</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/front-desk', { state: { preselectedRoom: selectedBooking.roomNo, openFolio: true } });
+                    setDetailsModalOpen(false);
+                  }}
+                  className="px-3 py-1.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="View Room Folio & Charges"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>View Room Folio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerDateValue(selectedBooking.checkInDate || selectedBooking.checkIn || '2026-11-06');
+                    setShowDatePicker(true);
+                    setDetailsModalOpen(false);
+                    triggerNotice(`Modify dates for ${selectedBooking.guestName} (Room ${selectedBooking.roomNo})`);
+                  }}
+                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Reschedule / Change Dates"
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  <span>Modify Dates</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     triggerNotice(`Printing Bill ${selectedBooking.bookingNo}...`);
+                    window.print();
                     setDetailsModalOpen(false);
                   }}
-                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                  title="Print Folio Summary"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Print Bill</span>
+                  <span>Print</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setDetailsModalOpen(false)}
-                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-xs shadow-xs cursor-pointer"
+                  className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold text-xs shadow-xs cursor-pointer"
                 >
                   Close
                 </button>
@@ -3770,141 +4239,20 @@ export default function ReservationCalendarModule() {
       )}
 
       {/* =========================================================================
-       * 6. WALK-IN QUICK ENTRY MODAL (F4)
+       * 6. UNIFIED EXPRESS CHECK-IN DRAWER (Matches Front Desk Standards)
        * ========================================================================= */}
-      {showWalkInModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden">
-            <div className="bg-emerald-700 text-white px-5 py-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <User className="w-5 h-5 text-emerald-200" />
-                <div>
-                  <h3 className="text-base font-bold">Quick Walk-In Entry (F4)</h3>
-                  <p className="text-xs text-emerald-100">Check-in on-the-spot guest and assign room</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowWalkInModal(false)}
-                className="p-1 rounded-lg hover:bg-emerald-800 text-emerald-200 hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Guest Full Name *</label>
-                  <input
-                    type="text"
-                    value={walkInForm.guestName}
-                    onChange={(e) => setWalkInForm({ ...walkInForm, guestName: e.target.value })}
-                    placeholder="e.g. Rajat Sharma"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
-                    autoFocus
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Mobile Phone *</label>
-                  <input
-                    type="text"
-                    value={walkInForm.phone}
-                    onChange={(e) => setWalkInForm({ ...walkInForm, phone: e.target.value })}
-                    placeholder="+91 98765 43210"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Assign Room</label>
-                  <MoliaanSelect
-                    value={walkInForm.roomNo}
-                    onChange={(val) => setWalkInForm({ ...walkInForm, roomNo: val })}
-                    options={HOTEL_ROOMS_CATALOG.map((r) => ({
-                      value: r.roomNo,
-                      label: `${r.roomNo} - ${r.type} (₹${r.defaultRate})`
-                    }))}
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Duration (Nights)</label>
-                  <MoliaanSelect
-                    value={String(walkInForm.nights)}
-                    onChange={(val) => setWalkInForm({ ...walkInForm, nights: Number(val) })}
-                    options={[
-                      { value: '1', label: '1 Night' },
-                      { value: '2', label: '2 Nights' },
-                      { value: '3', label: '3 Nights' },
-                      { value: '4', label: '4 Nights' },
-                      { value: '5', label: '5 Nights' }
-                    ]}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Tariff per Night (₹)</label>
-                  <input
-                    type="number"
-                    value={walkInForm.tariffPerNight}
-                    onChange={(e) =>
-                      setWalkInForm({ ...walkInForm, tariffPerNight: Number(e.target.value) })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Advance Deposit (₹)</label>
-                  <input
-                    type="number"
-                    value={walkInForm.advancePaid}
-                    onChange={(e) =>
-                      setWalkInForm({ ...walkInForm, advancePaid: Number(e.target.value) })
-                    }
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-800 focus:bg-white focus:border-emerald-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Payment Mode</label>
-                <MoliaanSelect
-                  value={walkInForm.paymentMode}
-                  onChange={(val) => setWalkInForm({ ...walkInForm, paymentMode: val })}
-                  options={['UPI / QR', 'Cash', 'Credit Card', 'Debit Card', 'Bank Transfer']}
-                  className="w-full"
-                />
-              </div>
-            </div>
-
-            <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
-              <span className="text-xs text-slate-500">Press Esc to cancel</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowWalkInModal(false)}
-                  className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg font-semibold text-xs cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmWalkIn}
-                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs shadow-xs cursor-pointer"
-                >
-                  Confirm & Check-in
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <ExpressCheckInDrawer
+        isOpen={Boolean(expressDrawerRoom)}
+        onClose={() => setExpressDrawerRoom(null)}
+        selectedRoom={expressDrawerRoom}
+        reservedBooking={
+          selectedBooking && String(selectedBooking.roomNo) === String(expressDrawerRoom?.roomNo || expressDrawerRoom?.id)
+            ? selectedBooking
+            : null
+        }
+        onConfirmCheckIn={handleConfirmExpressDrawerCheckIn}
+        notify={notify}
+      />
 
       {/* =========================================================================
        * 7. GROUP BOOKING ALLOCATION MODAL (F6)

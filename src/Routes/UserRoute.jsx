@@ -500,6 +500,8 @@ export const UserRoute = [
       element={<Navigate to="/inventory?tab=stock-in" replace />}
     />
     <Route path="stock-in" element={<Navigate to="/inventory?tab=stock-in" replace />} />
+    <Route path="stock-items" element={<Navigate to="/inventory" replace />} />
+    <Route path="stock" element={<Navigate to="/inventory" replace />} />
 
     {/* TIER 2: Vendors & Suppliers (PurchaseSuppliersModule) */}
     <Route

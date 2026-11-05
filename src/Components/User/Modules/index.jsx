@@ -8,6 +8,7 @@ import RestaurantPOSModule from './RestaurantPOSModule';
 import KitchenKOTModule from './KitchenKOTModule';
 import InventoryModule from './InventoryModule';
 import StockInventoryModule from './StockInventoryModule';
+import StockItemsModule from './StockItemsModule';
 import StockInModule from './StockInModule';
 import AddSupplierModule from './AddSupplierModule';
 import HousekeepingModule from './HousekeepingModule';
@@ -112,10 +113,12 @@ export const RestaurantPosModule = (props) => <RestaurantPOSModule {...props} />
 // 7. Kitchen Order Ticket (KOT) Module
 export { KitchenKOTModule };
 export const KotKitchenModule = (props) => <KitchenKOTModule {...props} />;
+export const KitchenOrdersModule = (props) => <KitchenKOTModule {...props} />;
 
 // 8. Inventory & Stock Module
 export { InventoryModule };
 export { StockInventoryModule };
+export { StockItemsModule };
 export { StockInModule };
 export { AddSupplierModule };
 export { default as PurchaseSuppliersModule } from './PurchaseSuppliersModule';

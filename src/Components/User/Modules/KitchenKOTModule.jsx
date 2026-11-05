@@ -87,9 +87,9 @@ const playKitchenChime = () => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(659.25, ctx.currentTime); // E5
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12); // A5
-    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.25); // D6
+    osc.frequency.setValueAtTime(659.25, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.25);
     gain.gain.setValueAtTime(0.25, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
     osc.connect(gain);
@@ -109,8 +109,8 @@ const playReadyChime = () => {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(1046.50, ctx.currentTime); // C6
-    osc.frequency.exponentialRampToValueAtTime(1318.51, ctx.currentTime + 0.15); // E6
+    osc.frequency.setValueAtTime(1046.50, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1318.51, ctx.currentTime + 0.15);
     gain.gain.setValueAtTime(0.3, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
     osc.connect(gain);
@@ -123,26 +123,30 @@ const playReadyChime = () => {
 };
 
 /* =========================================================================
- * INITIAL PRODUCTION KOT TICKETS WITH FULL HOME DELIVERY SUPPORT
- * Outlets: 'Main Kitchen' | 'Bakery & Dessert' | 'Bar Drinks'
+ * INITIAL PRODUCTION KOT TICKETS WITH FULL 4-STAGE PIPELINE SUPPORT
+ * Stages: 'New' | 'Preparing' | 'Ready' | 'Dispatched'
  * ========================================================================= */
 const INITIAL_KOT_TICKETS = [
-  // Lane 1: New Orders (3 Incoming, including Home Delivery)
+  // Stage 1: New Orders (3 Incoming Tickets)
   {
     id: 'KOT-00235',
     orderNo: 'ORD-00124',
     orderType: 'Dine-in',
     table: 'T2',
-    destination: 'Dine-in T2',
+    destination: 'Table T2',
     orderTime: '04:25 PM',
     expectedTime: '04:45 PM',
-    createdAt: Date.now() - 12 * 60 * 1000, // 12 mins (Green <15m)
+    createdAt: Date.now() - 12 * 60 * 1000,
     status: 'New',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Dr. Sunita Rao',
     steward: 'Capt. Ramesh',
     onHold: false,
+    firedAt: '04:25 PM',
+    cookingStartedAt: null,
+    readyAt: null,
+    dispatchedAt: null,
     items: [
       { id: 'item-1', name: 'Paneer Butter Masala', portion: 'Full', qty: 2, isVeg: true, image: DISH_IMAGES.paneer, status: 'New', done: false },
       { id: 'item-2', name: 'Butter Naan', portion: 'Regular', qty: 3, isVeg: true, image: DISH_IMAGES.naan, status: 'New', done: false }
@@ -153,11 +157,11 @@ const INITIAL_KOT_TICKETS = [
     id: 'KOT-00236',
     orderNo: 'ORD-00125',
     orderType: 'Delivery',
-    table: 'Delivery #05',
-    destination: 'Delivery #05',
+    table: 'Delivery #05 • Zomato',
+    destination: 'Delivery #05 • Zomato',
     orderTime: '04:28 PM',
     expectedTime: '04:55 PM',
-    createdAt: Date.now() - 6 * 60 * 1000, // 6 mins (Green <15m)
+    createdAt: Date.now() - 6 * 60 * 1000,
     status: 'New',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
@@ -170,6 +174,10 @@ const INITIAL_KOT_TICKETS = [
     riderStatus: 'Unassigned',
     steward: 'Phone Desk',
     onHold: false,
+    firedAt: '04:28 PM',
+    cookingStartedAt: null,
+    readyAt: null,
+    dispatchedAt: null,
     items: [
       { id: 'item-23', name: 'Paneer Butter Masala', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.paneer, status: 'New', done: false },
       { id: 'item-24', name: 'Butter Naan', portion: 'Regular', qty: 2, isVeg: true, image: DISH_IMAGES.naan, status: 'New', done: false }
@@ -180,17 +188,21 @@ const INITIAL_KOT_TICKETS = [
     id: 'KOT-00233',
     orderNo: 'ORD-00123',
     orderType: 'Takeaway',
-    table: 'Parcel #03',
+    table: 'Takeaway #03',
     destination: 'Takeaway #03',
     orderTime: '04:18 PM',
     expectedTime: '04:35 PM',
-    createdAt: Date.now() - 19 * 60 * 1000, // 19 mins (Amber 15-30m)
+    createdAt: Date.now() - 19 * 60 * 1000,
     status: 'New',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Rahul Mehra',
     steward: 'Cashier Vikas',
     onHold: false,
+    firedAt: '04:18 PM',
+    cookingStartedAt: null,
+    readyAt: null,
+    dispatchedAt: null,
     items: [
       { id: 'item-3', name: 'Tandoori Roti', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.roti, status: 'New', done: false },
       { id: 'item-4', name: 'Dal Tadka', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.dal, status: 'New', done: false },
@@ -199,7 +211,7 @@ const INITIAL_KOT_TICKETS = [
     instructions: 'Pack foil tightly for travel. Extra green salad.'
   },
 
-  // Lane 2: Preparing (3 Active)
+  // Stage 2: In Cooking (3 Active Cooking Tickets)
   {
     id: 'KOT-00234',
     orderNo: 'ORD-00122',
@@ -209,36 +221,44 @@ const INITIAL_KOT_TICKETS = [
     destination: 'Room 101',
     orderTime: '04:20 PM',
     expectedTime: '04:35 PM',
-    createdAt: Date.now() - 15 * 60 * 1000, // 15 mins (Amber 15-30m)
+    createdAt: Date.now() - 15 * 60 * 1000,
     status: 'Preparing',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Amit Verma',
     steward: 'Capt. Suresh',
     onHold: false,
+    firedAt: '04:20 PM',
+    cookingStartedAt: '04:22 PM',
+    readyAt: null,
+    dispatchedAt: null,
     items: [
       { id: 'item-6', name: 'Kadai Paneer', portion: 'Full', qty: 2, isVeg: true, image: DISH_IMAGES.paneer, status: 'Preparing', done: false },
       { id: 'item-7', name: 'Jeera Rice', portion: 'Half', qty: 1, isVeg: true, image: DISH_IMAGES.rice, status: 'Ready', done: true },
-      { id: 'item-8', name: 'Tandoori Roti', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.roti, status: 'New', done: false },
+      { id: 'item-8', name: 'Tandoori Roti', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.roti, status: 'Preparing', done: false },
       { id: 'item-9', name: 'Masala Dosa', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.dosa, status: 'Preparing', done: false }
     ],
-    instructions: 'Less spicy. No onion. Extra chutney.'
+    instructions: 'Less spicy. No onion. Extra coconut chutney.'
   },
   {
     id: 'KOT-00230',
     orderNo: 'ORD-00121',
     orderType: 'Dine-in',
     table: 'T4',
-    destination: 'Dine-in T4',
+    destination: 'Table T4',
     orderTime: '04:15 PM',
     expectedTime: '04:30 PM',
-    createdAt: Date.now() - 20 * 60 * 1000, // 20 mins (Amber 15-30m)
+    createdAt: Date.now() - 20 * 60 * 1000,
     status: 'Preparing',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Vikramaditya Roy',
     steward: 'Capt. Rahul',
     onHold: false,
+    firedAt: '04:15 PM',
+    cookingStartedAt: '04:18 PM',
+    readyAt: null,
+    dispatchedAt: null,
     items: [
       { id: 'item-10', name: 'Chicken Biryani', portion: 'Full', qty: 2, isVeg: false, image: DISH_IMAGES.biryani, status: 'Preparing', done: false },
       { id: 'item-11', name: 'Cold Coffee', portion: 'Standard', qty: 2, isVeg: true, image: DISH_IMAGES.coffee, status: 'Ready', done: true }
@@ -246,38 +266,15 @@ const INITIAL_KOT_TICKETS = [
     instructions: 'Less spicy biryani, serve raita very chilled.'
   },
   {
-    id: 'KOT-00229',
-    orderNo: 'ORD-00120',
-    orderType: 'Takeaway',
-    table: 'Parcel #88',
-    destination: 'Takeaway #88',
-    orderTime: '04:12 PM',
-    expectedTime: '04:28 PM',
-    createdAt: Date.now() - 23 * 60 * 1000, // 23 mins (Amber 15-30m)
-    status: 'Preparing',
-    station: 'Bakery & Dessert',
-    outlet: 'Bakery & Dessert',
-    guestName: 'Karan Johar',
-    steward: 'Cashier Manoj',
-    onHold: false,
-    items: [
-      { id: 'item-12', name: 'French Fries', portion: 'Large', qty: 2, isVeg: true, image: DISH_IMAGES.fries, status: 'Preparing', done: false },
-      { id: 'item-13', name: 'Masala Dosa', portion: 'Full', qty: 2, isVeg: true, image: DISH_IMAGES.dosa, status: 'Preparing', done: false }
-    ],
-    instructions: 'Extra peri-peri seasoning and ketchup sachets.'
-  },
-
-  // Lane 3: Partial Ready (1 Active Home Delivery)
-  {
     id: 'KOT-00232',
     orderNo: 'ORD-00117',
     orderType: 'Delivery',
-    table: 'Delivery #11',
-    destination: 'Delivery #11',
+    table: 'Delivery #11 • Swiggy',
+    destination: 'Delivery #11 • Swiggy',
     orderTime: '04:05 PM',
     expectedTime: '04:30 PM',
-    createdAt: Date.now() - 32 * 60 * 1000, // 32 mins (Red >30m)
-    status: 'Partial Ready',
+    createdAt: Date.now() - 32 * 60 * 1000,
+    status: 'Preparing',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
     guestName: 'Pooja Sharma',
@@ -289,31 +286,38 @@ const INITIAL_KOT_TICKETS = [
     riderStatus: 'Assigned',
     steward: 'Rider Sonu',
     onHold: false,
+    firedAt: '04:05 PM',
+    cookingStartedAt: '04:10 PM',
+    readyAt: null,
+    dispatchedAt: null,
     items: [
       { id: 'item-14', name: 'Mix Veg', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.mixveg, status: 'Ready', done: true },
       { id: 'item-15', name: 'Dal Tadka', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.dal, status: 'Ready', done: true },
-      { id: 'item-16', name: 'Butter Naan', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.naan, status: 'Preparing', done: false },
-      { id: 'item-17', name: 'French Fries', portion: 'Standard', qty: 1, isVeg: true, image: DISH_IMAGES.fries, status: 'New', done: false }
+      { id: 'item-16', name: 'Butter Naan', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.naan, status: 'Preparing', done: false }
     ],
     instructions: 'Hot foil packaging. Call customer upon reaching building gate.'
   },
 
-  // Lane 4: Ready for Pickup / Dispatch (2 Ready, including Home Delivery)
+  // Stage 3: Food Ready (2 Tickets Ready for Pickup)
   {
     id: 'KOT-00231',
     orderNo: 'ORD-00116',
     orderType: 'Dine-in',
     table: 'T5',
-    destination: 'Dine-in T5',
+    destination: 'Table T5',
     orderTime: '03:45 PM',
     expectedTime: '04:10 PM',
-    createdAt: Date.now() - 45 * 60 * 1000, // 45 mins (Red >30m)
+    createdAt: Date.now() - 45 * 60 * 1000,
     status: 'Ready',
     station: 'Bar Drinks',
     outlet: 'Bar Drinks',
     guestName: 'Rajesh Singhania',
     steward: 'Capt. Vikram',
     onHold: false,
+    firedAt: '03:45 PM',
+    cookingStartedAt: '03:50 PM',
+    readyAt: '04:10 PM',
+    dispatchedAt: null,
     items: [
       { id: 'item-18', name: 'Paneer Butter Masala', portion: 'Full', qty: 2, isVeg: true, image: DISH_IMAGES.paneer, status: 'Ready', done: true },
       { id: 'item-19', name: 'Butter Naan', portion: 'Regular', qty: 4, isVeg: true, image: DISH_IMAGES.naan, status: 'Ready', done: true },
@@ -325,11 +329,11 @@ const INITIAL_KOT_TICKETS = [
     id: 'KOT-00228',
     orderNo: 'ORD-00119',
     orderType: 'Delivery',
-    table: 'Delivery #44',
-    destination: 'Delivery #44',
+    table: 'Delivery #44 • Zomato',
+    destination: 'Delivery #44 • Zomato',
     orderTime: '03:25 PM',
     expectedTime: '03:55 PM',
-    createdAt: Date.now() - 70 * 60 * 1000, // 70 mins (Red >30m)
+    createdAt: Date.now() - 38 * 60 * 1000,
     status: 'Ready',
     station: 'Main Hot Kitchen',
     outlet: 'Main Kitchen',
@@ -342,11 +346,68 @@ const INITIAL_KOT_TICKETS = [
     riderStatus: 'Assigned',
     steward: 'Rider Deepak',
     onHold: false,
+    firedAt: '03:25 PM',
+    cookingStartedAt: '03:30 PM',
+    readyAt: '03:52 PM',
+    dispatchedAt: null,
     items: [
       { id: 'item-21', name: 'Kadai Paneer', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.paneer, status: 'Ready', done: true },
       { id: 'item-22', name: 'Tandoori Roti', portion: 'Regular', qty: 6, isVeg: true, image: DISH_IMAGES.roti, status: 'Ready', done: true }
     ],
     instructions: 'Contactless delivery. Call guard upon arrival.'
+  },
+
+  // Stage 4: Dispatched (2 Handed-Over / Served Tickets)
+  {
+    id: 'KOT-00225',
+    orderNo: 'ORD-00114',
+    orderType: 'Dine-in',
+    table: 'T1',
+    destination: 'Table T1',
+    orderTime: '03:10 PM',
+    expectedTime: '03:30 PM',
+    createdAt: Date.now() - 75 * 60 * 1000,
+    status: 'Dispatched',
+    station: 'Main Hot Kitchen',
+    outlet: 'Main Kitchen',
+    guestName: 'Rohan Kapoor',
+    steward: 'Capt. Ramesh',
+    onHold: false,
+    firedAt: '03:10 PM',
+    cookingStartedAt: '03:12 PM',
+    readyAt: '03:30 PM',
+    dispatchedAt: '03:35 PM',
+    items: [
+      { id: 'item-31', name: 'Dal Tadka', portion: 'Full', qty: 1, isVeg: true, image: DISH_IMAGES.dal, status: 'Ready', done: true },
+      { id: 'item-32', name: 'Jeera Rice', portion: 'Half', qty: 1, isVeg: true, image: DISH_IMAGES.rice, status: 'Ready', done: true }
+    ],
+    instructions: 'Served piping hot to Table T1.'
+  },
+  {
+    id: 'KOT-00226',
+    orderNo: 'ORD-00115',
+    orderType: 'Room Service',
+    roomNo: '204',
+    table: 'Room 204',
+    destination: 'Room 204',
+    orderTime: '03:15 PM',
+    expectedTime: '03:40 PM',
+    createdAt: Date.now() - 70 * 60 * 1000,
+    status: 'Dispatched',
+    station: 'Main Hot Kitchen',
+    outlet: 'Main Kitchen',
+    guestName: 'Priya Nair',
+    steward: 'Capt. Suresh',
+    onHold: false,
+    firedAt: '03:15 PM',
+    cookingStartedAt: '03:20 PM',
+    readyAt: '03:38 PM',
+    dispatchedAt: '03:42 PM',
+    items: [
+      { id: 'item-33', name: 'French Fries', portion: 'Large', qty: 2, isVeg: true, image: DISH_IMAGES.fries, status: 'Ready', done: true },
+      { id: 'item-34', name: 'Cold Coffee', portion: 'Standard', qty: 2, isVeg: true, image: DISH_IMAGES.coffee, status: 'Ready', done: true }
+    ],
+    instructions: 'Delivered to Room 204 tray service.'
   }
 ];
 
@@ -361,12 +422,12 @@ export const KitchenKOTModule = () => {
   const [kotSearch, setKotSearch] = useState('');
   const [isSoundEnabled, setIsSoundEnabled] = useState(true);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [metricFilter, setMetricFilter] = useState('All'); // 'All' | 'New' | 'In Kitchen' | 'Ready'
-  const [inspectorTab, setInspectorTab] = useState('details'); // 'details' | 'items' | 'notes'
+  const [metricFilter, setMetricFilter] = useState('All');
+  const [inspectorTab, setInspectorTab] = useState('items'); // 'items' | 'notes' | 'audit'
   const [isKitchenDisplayMode, setIsKitchenDisplayMode] = useState(false);
 
   // Mobile KDS View State (< 1024px)
-  const [mobileKdsTab, setMobileKdsTab] = useState('NEW'); // 'NEW' | 'COOKING' | 'READY' | 'ALL'
+  const [mobileKdsTab, setMobileKdsTab] = useState('ALL');
   const [showMobileDrawer, setShowMobileDrawer] = useState(false);
 
   // Dropdown Popovers
@@ -395,14 +456,14 @@ export const KitchenKOTModule = () => {
     qty: 2
   });
 
-  // Keyboard 2D Navigation Engine (0: New, 1: Prep, 2: Partial, 3: Ready, 4: Drawer)
+  // Keyboard Navigation: active lane (0: New, 1: Cooking, 2: Ready, 3: Dispatched, 4: Drawer)
   const [activeLaneIdx, setActiveLaneIdx] = useState(1);
   const searchInputRef = useRef(null);
   const headerMoreRef = useRef(null);
   const drawerMoreRef = useRef(null);
   const cardMenuRef = useRef(null);
 
-  // Live Elapsed Timer Tick
+  // Live Timer Tick (every 10s)
   const [currentTime, setCurrentTime] = useState(Date.now());
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 10000);
@@ -426,16 +487,16 @@ export const KitchenKOTModule = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Compute live elapsed minute string & exact color threshold
-  // Green (< 15m), Amber (15-30m), Red (> 30m)
+  // Compute live elapsed minute string & exact urgency threshold
   const getElapsedDisplay = useCallback((createdAt, fallbackMinutes = 15) => {
     const diffMin = Math.max(0, Math.floor((currentTime - (createdAt || currentTime)) / 60000));
     const mins = diffMin > 0 ? diffMin : fallbackMinutes;
-    let badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold';
+    let badgeClass = 'text-slate-600 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded font-mono text-xs font-bold flex items-center gap-1 shrink-0';
+
     if (mins >= 30) {
-      badgeClass = 'bg-rose-50 text-rose-700 border border-rose-200 font-bold';
+      badgeClass = 'text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded font-mono text-xs font-black flex items-center gap-1 shrink-0';
     } else if (mins >= 15) {
-      badgeClass = 'bg-amber-50 text-amber-700 border border-amber-200 font-semibold';
+      badgeClass = 'text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-mono text-xs font-black animate-pulse flex items-center gap-1 shrink-0';
     }
 
     return {
@@ -445,18 +506,45 @@ export const KitchenKOTModule = () => {
     };
   }, [currentTime]);
 
-  // Derived Metrics & Active Pipeline Count
-  const activeOrdersCount = useMemo(() => {
-    return tickets.filter(t => t.status !== 'Delivered').length;
-  }, [tickets]);
+  // Destination Badge Engine
+  const getDestinationBadge = useCallback((ticket) => {
+    if (ticket.orderType === 'Room Service') {
+      return {
+        label: ticket.roomNo ? `Room ${ticket.roomNo}` : ticket.destination || 'Room Service',
+        className: 'bg-purple-50 text-purple-700 border border-purple-200 font-black text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0',
+        icon: Hotel
+      };
+    }
+    if (ticket.orderType === 'Delivery') {
+      return {
+        label: ticket.table || ticket.destination || 'Delivery',
+        className: 'bg-amber-50 text-amber-800 border border-amber-200 font-black text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0',
+        icon: Bike
+      };
+    }
+    if (ticket.orderType === 'Takeaway' || ticket.orderType === 'Parcel') {
+      return {
+        label: ticket.table || ticket.destination || 'Takeaway',
+        className: 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-black text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0',
+        icon: ShoppingBag
+      };
+    }
+    return {
+      label: ticket.table ? `Table ${ticket.table}` : ticket.destination || 'Table Service',
+      className: 'bg-indigo-50 text-indigo-700 border border-indigo-200 font-black text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0',
+      icon: UtensilsCrossed
+    };
+  }, []);
 
+  // Metrics across 4 Strict Pipeline Stages
   const metrics = useMemo(() => {
     const all = tickets.length;
     const newCount = tickets.filter(t => t.status === 'New').length;
-    const preparingCount = tickets.filter(t => t.status === 'Preparing').length;
-    const partialCount = tickets.filter(t => t.status === 'Partial Ready').length;
-    const readyCount = tickets.filter(t => t.status === 'Ready').length;
-    return { all, newCount, preparingCount, partialCount, readyCount };
+    const cookingCount = tickets.filter(t => t.status === 'Preparing' || t.status === 'In Cooking' || t.status === 'Partial Ready').length;
+    const readyCount = tickets.filter(t => t.status === 'Ready' || t.status === 'Food Ready').length;
+    const dispatchedCount = tickets.filter(t => t.status === 'Dispatched' || t.status === 'Delivered' || t.status === 'Served').length;
+    const activeCount = newCount + cookingCount + readyCount;
+    return { all, newCount, cookingCount, readyCount, dispatchedCount, activeCount };
   }, [tickets]);
 
   // Filtered Tickets
@@ -468,12 +556,14 @@ export const KitchenKOTModule = () => {
         if (selectedOutlet === 'BAKERY' && ticket.outlet !== 'Bakery & Dessert') return false;
         if (selectedOutlet === 'BAR' && ticket.outlet !== 'Bar Drinks') return false;
       }
-      // Status Filter
-      if (metricFilter === 'New' && ticket.status !== 'New') return false;
-      if (metricFilter === 'In Kitchen' && ticket.status !== 'Preparing') return false;
-      if (metricFilter === 'Ready' && ticket.status !== 'Ready' && ticket.status !== 'Partial Ready') return false;
 
-      // Live Live Search Query
+      // Status Metric Filter
+      if (metricFilter === 'New' && ticket.status !== 'New') return false;
+      if (metricFilter === 'In Cooking' && ticket.status !== 'Preparing' && ticket.status !== 'In Cooking' && ticket.status !== 'Partial Ready') return false;
+      if (metricFilter === 'Food Ready' && ticket.status !== 'Ready' && ticket.status !== 'Food Ready') return false;
+      if (metricFilter === 'Dispatched' && ticket.status !== 'Dispatched' && ticket.status !== 'Delivered' && ticket.status !== 'Served') return false;
+
+      // Live Search Query
       if (kotSearch.trim()) {
         const q = kotSearch.toLowerCase().trim();
         const matchId = ticket.id.toLowerCase().includes(q);
@@ -493,21 +583,22 @@ export const KitchenKOTModule = () => {
     });
   }, [tickets, selectedOutlet, metricFilter, kotSearch]);
 
-  // Group tickets into 4 Kanban swimlanes
+  // Group tickets into 4 Strict Operational Stages
   const laneTickets = useMemo(() => {
     return {
       newOrders: filteredTickets.filter(t => t.status === 'New'),
-      preparing: filteredTickets.filter(t => t.status === 'Preparing'),
-      partialReady: filteredTickets.filter(t => t.status === 'Partial Ready'),
-      ready: filteredTickets.filter(t => t.status === 'Ready')
+      cooking: filteredTickets.filter(t => t.status === 'Preparing' || t.status === 'In Cooking' || t.status === 'Partial Ready'),
+      foodReady: filteredTickets.filter(t => t.status === 'Ready' || t.status === 'Food Ready'),
+      dispatched: filteredTickets.filter(t => t.status === 'Dispatched' || t.status === 'Delivered' || t.status === 'Served')
     };
   }, [filteredTickets]);
 
   // Mobile Pipeline display list (< 1024px)
   const mobileDisplayTickets = useMemo(() => {
     if (mobileKdsTab === 'NEW') return laneTickets.newOrders;
-    if (mobileKdsTab === 'COOKING') return [...laneTickets.preparing, ...laneTickets.partialReady];
-    if (mobileKdsTab === 'READY') return laneTickets.ready;
+    if (mobileKdsTab === 'COOKING') return laneTickets.cooking;
+    if (mobileKdsTab === 'READY') return laneTickets.foodReady;
+    if (mobileKdsTab === 'DISPATCHED') return laneTickets.dispatched;
     return filteredTickets;
   }, [mobileKdsTab, laneTickets, filteredTickets]);
 
@@ -516,66 +607,88 @@ export const KitchenKOTModule = () => {
     return tickets.find(t => t.id === selectedKotId) || tickets[0] || null;
   }, [tickets, selectedKotId]);
 
-  // Handlers for Stage Progressions
+  // Stage Progression Handlers
   const handleStartPreparing = useCallback((kotId) => {
     if (isSoundEnabled) playKitchenChime();
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setTickets(prev =>
       prev.map(t => {
         if (t.id === kotId) {
           return {
             ...t,
             status: 'Preparing',
+            cookingStartedAt: t.cookingStartedAt || nowTime,
             items: t.items.map(it => (it.status === 'New' ? { ...it, status: 'Preparing' } : it))
           };
         }
         return t;
       })
     );
-    notify?.(`KOT #${kotId} started cooking in kitchen 🍳`, 'info');
-  }, [isSoundEnabled, notify]);
-
-  const handleMarkPartialReady = useCallback((kotId) => {
-    if (isSoundEnabled) playKitchenChime();
-    setTickets(prev =>
-      prev.map(t => (t.id === kotId ? { ...t, status: 'Partial Ready' } : t))
-    );
-    notify?.(`KOT #${kotId} marked as Partial Ready`, 'info');
+    notify?.(`KOT #${kotId} moved to In Cooking! 🍳`, 'info');
   }, [isSoundEnabled, notify]);
 
   const handleMarkReady = useCallback((kotId) => {
     if (isSoundEnabled) playReadyChime();
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setTickets(prev =>
       prev.map(t => {
         if (t.id === kotId) {
           return {
             ...t,
             status: 'Ready',
+            readyAt: t.readyAt || nowTime,
             items: t.items.map(it => ({ ...it, status: 'Ready', done: true }))
           };
         }
         return t;
       })
     );
-    notify?.(`KOT #${kotId} marked as All Ready! 🔔`, 'success');
+    notify?.(`KOT #${kotId} is Food Ready! 🔔 Plated for pickup.`, 'success');
   }, [isSoundEnabled, notify]);
 
-  const handleSendToService = useCallback((kotId, isDelivery) => {
+  const handleDispatchOrder = useCallback((kotId) => {
     if (isSoundEnabled) playReadyChime();
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const target = tickets.find(t => t.id === kotId);
-    setTickets(prev => prev.filter(t => t.id !== kotId));
+    const isDelivery = target?.orderType === 'Delivery';
+
+    setTickets(prev =>
+      prev.map(t => {
+        if (t.id === kotId) {
+          return {
+            ...t,
+            status: 'Dispatched',
+            dispatchedAt: nowTime,
+            riderStatus: isDelivery ? 'Out for Delivery' : t.riderStatus
+          };
+        }
+        return t;
+      })
+    );
+
     notify?.(
       isDelivery
-        ? `Order #${target?.orderNo || kotId} dispatched for Home Delivery! 🛵`
-        : `KOT #${kotId} dispatched & served to table! Notified steward. 🛎️`,
+        ? `Order #${target?.orderNo || kotId} dispatched to rider! 🛵`
+        : `KOT #${kotId} dispatched & served to table! 🛎️`,
       'success'
     );
-    if (selectedKotId === kotId) {
-      const remaining = tickets.filter(t => t.id !== kotId);
-      if (remaining.length > 0) {
-        setSelectedKotId(remaining[0].id);
-      }
-    }
-  }, [isSoundEnabled, tickets, selectedKotId, notify]);
+  }, [isSoundEnabled, tickets, notify]);
+
+  const handleReopenOrder = useCallback((kotId) => {
+    setTickets(prev =>
+      prev.map(t => {
+        if (t.id === kotId) {
+          return {
+            ...t,
+            status: 'Preparing',
+            dispatchedAt: null
+          };
+        }
+        return t;
+      })
+    );
+    notify?.(`KOT #${kotId} re-opened to In Cooking stage 🍳`, 'info');
+  }, [notify]);
 
   // Delivery Rider Assignment & Status Handlers
   const handleAssignRider = useCallback((kotId, riderName, riderPhone) => {
@@ -609,72 +722,10 @@ export const KitchenKOTModule = () => {
         return t;
       })
     );
-    notify?.(`Order #${kotId} status updated: ${status} 🛵`, 'info');
+    notify?.(`Order #${kotId} delivery status: ${status} 🛵`, 'info');
   }, [notify]);
 
-  const handleCreatePhoneOrder = useCallback((e) => {
-    e.preventDefault();
-    if (!newOrderForm.guestName.trim() || !newOrderForm.customerPhone.trim()) {
-      notify?.('Please enter guest name and phone number.', 'error');
-      return;
-    }
-    const newKotId = `KOT-${Math.floor(10000 + Math.random() * 90000)}`;
-    const newOrderNo = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
-    const selectedRider = AVAILABLE_RIDERS.find(r => r.value === newOrderForm.riderName);
-
-    const newTicket = {
-      id: newKotId,
-      orderNo: newOrderNo,
-      orderType: 'Delivery',
-      table: 'Phone Order',
-      destination: 'Home Delivery',
-      orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      expectedTime: new Date(Date.now() + 30 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      createdAt: Date.now(),
-      status: 'New',
-      station: 'Main Hot Kitchen',
-      outlet: newOrderForm.outlet || 'Main Kitchen',
-      guestName: newOrderForm.guestName,
-      customerPhone: newOrderForm.customerPhone,
-      deliveryAddress: newOrderForm.deliveryAddress || 'Address on file',
-      deliveryNotes: newOrderForm.deliveryNotes || '',
-      riderName: newOrderForm.riderName,
-      riderPhone: selectedRider?.phone || '',
-      riderStatus: newOrderForm.riderName ? 'Assigned' : 'Unassigned',
-      steward: 'Phone Desk',
-      onHold: false,
-      items: [
-        {
-          id: `item-${Date.now()}-1`,
-          name: newOrderForm.dish,
-          portion: 'Full',
-          qty: Number(newOrderForm.qty) || 1,
-          isVeg: true,
-          image: DISH_IMAGES.paneer,
-          status: 'New',
-          done: false
-        }
-      ],
-      instructions: newOrderForm.deliveryNotes || 'Home Delivery parcel'
-    };
-
-    setTickets(prev => [newTicket, ...prev]);
-    setSelectedKotId(newKotId);
-    setShowPhoneOrderModal(false);
-    setNewOrderForm({
-      guestName: '',
-      customerPhone: '',
-      deliveryAddress: '',
-      deliveryNotes: '',
-      riderName: 'Sonu Kumar',
-      outlet: 'Main Kitchen',
-      dish: 'Paneer Butter Masala',
-      qty: 2
-    });
-    if (isSoundEnabled) playKitchenChime();
-    notify?.(`New Home Delivery Order #${newKotId} fired to Kitchen! 🛵`, 'success');
-  }, [newOrderForm, isSoundEnabled, notify]);
-
+  // Toggle item done
   const handleToggleItemDone = useCallback((kotId, itemId) => {
     if (isSoundEnabled) playKitchenChime();
     setTickets(prev =>
@@ -696,11 +747,9 @@ export const KitchenKOTModule = () => {
           const doneCount = updatedItems.filter(i => i.done).length;
           let nextKotStatus = t.status;
 
-          if (doneCount === totalCount) {
+          if (doneCount === totalCount && t.status !== 'Dispatched') {
             nextKotStatus = 'Ready';
-          } else if (doneCount > 0 && doneCount < totalCount) {
-            nextKotStatus = 'Partial Ready';
-          } else if (doneCount === 0 && t.status === 'Partial Ready') {
+          } else if (doneCount < totalCount && t.status === 'Ready') {
             nextKotStatus = 'Preparing';
           }
 
@@ -750,7 +799,8 @@ export const KitchenKOTModule = () => {
     setChefNoteTargetId(null);
   }, [chefNoteTargetId, chefNoteText, notify]);
 
-  const handleConfirmCancel = useCallback(() => {
+  const handleConfirmCancel = useCallback((e) => {
+    if (e && e.preventDefault) e.preventDefault();
     if (!inspectorTicket) return;
     const kotId = inspectorTicket.id;
     setTickets(prev => prev.filter(t => t.id !== kotId));
@@ -762,14 +812,14 @@ export const KitchenKOTModule = () => {
     }
   }, [inspectorTicket, cancelReason, tickets, notify]);
 
-  const handleClearCompletedTickets = useCallback(() => {
-    const readyTickets = tickets.filter(t => t.status === 'Ready');
-    if (readyTickets.length === 0) {
-      notify?.('No delivered or completed tickets to clear.', 'info');
+  const handleClearDispatched = useCallback(() => {
+    const dispatchedTickets = tickets.filter(t => t.status === 'Dispatched' || t.status === 'Delivered' || t.status === 'Served');
+    if (dispatchedTickets.length === 0) {
+      notify?.('No dispatched tickets to clear.', 'info');
       return;
     }
-    setTickets(prev => prev.filter(t => t.status !== 'Ready'));
-    notify?.(`Cleared ${readyTickets.length} delivered/completed tickets from bay 🧹`, 'success');
+    setTickets(prev => prev.filter(t => t.status !== 'Dispatched' && t.status !== 'Delivered' && t.status !== 'Served'));
+    notify?.(`Cleared ${dispatchedTickets.length} dispatched tickets from bay 🧹`, 'success');
     setIsMoreOpen(false);
   }, [tickets, notify]);
 
@@ -792,12 +842,79 @@ export const KitchenKOTModule = () => {
     setIsMoreOpen(false);
   }, [notify]);
 
+  const handleCreatePhoneOrder = useCallback((e) => {
+    e.preventDefault();
+    if (!newOrderForm.guestName.trim() || !newOrderForm.customerPhone.trim()) {
+      notify?.('Please enter guest name and phone number.', 'error');
+      return;
+    }
+    const newKotId = `KOT-${Math.floor(10000 + Math.random() * 90000)}`;
+    const newOrderNo = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const selectedRider = AVAILABLE_RIDERS.find(r => r.value === newOrderForm.riderName);
+    const orderTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const newTicket = {
+      id: newKotId,
+      orderNo: newOrderNo,
+      orderType: 'Delivery',
+      table: 'Phone Order',
+      destination: 'Home Delivery',
+      orderTime: orderTimeStr,
+      expectedTime: new Date(Date.now() + 30 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      createdAt: Date.now(),
+      status: 'New',
+      station: 'Main Hot Kitchen',
+      outlet: newOrderForm.outlet || 'Main Kitchen',
+      guestName: newOrderForm.guestName,
+      customerPhone: newOrderForm.customerPhone,
+      deliveryAddress: newOrderForm.deliveryAddress || 'Address on file',
+      deliveryNotes: newOrderForm.deliveryNotes || '',
+      riderName: newOrderForm.riderName,
+      riderPhone: selectedRider?.phone || '',
+      riderStatus: newOrderForm.riderName ? 'Assigned' : 'Unassigned',
+      steward: 'Phone Desk',
+      onHold: false,
+      firedAt: orderTimeStr,
+      cookingStartedAt: null,
+      readyAt: null,
+      dispatchedAt: null,
+      items: [
+        {
+          id: `item-${Date.now()}-1`,
+          name: newOrderForm.dish,
+          portion: 'Full',
+          qty: Number(newOrderForm.qty) || 1,
+          isVeg: true,
+          image: DISH_IMAGES.paneer,
+          status: 'New',
+          done: false
+        }
+      ],
+      instructions: newOrderForm.deliveryNotes || 'Home Delivery parcel'
+    };
+
+    setTickets(prev => [newTicket, ...prev]);
+    setSelectedKotId(newKotId);
+    setShowPhoneOrderModal(false);
+    setNewOrderForm({
+      guestName: '',
+      customerPhone: '',
+      deliveryAddress: '',
+      deliveryNotes: '',
+      riderName: 'Sonu Kumar',
+      outlet: 'Main Kitchen',
+      dish: 'Paneer Butter Masala',
+      qty: 2
+    });
+    if (isSoundEnabled) playKitchenChime();
+    notify?.(`New Home Delivery Order #${newKotId} fired to Kitchen! 🛵`, 'success');
+  }, [newOrderForm, isSoundEnabled, notify]);
+
   /* =========================================================================
    * 100% MOUSE-FREE KEYBOARD NAVIGATION ENGINE
    * ========================================================================= */
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Escape: Close active overlays / modals / menus
       if (e.key === 'Escape') {
         if (showReprintModal || showCancelModal || showChefNoteModal || showShiftSummaryModal || showPhoneOrderModal) {
           e.preventDefault();
@@ -864,21 +981,37 @@ export const KitchenKOTModule = () => {
         return;
       }
 
-      // Ignore arrow & Enter traversal if user is actively typing in text inputs
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
         return;
       }
 
-      // ArrowLeft / ArrowRight across 4 lanes & Inspector (Col 0..4)
+      // 1, 2, 3, 4: Quick jump to stages 1..4
+      if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+        e.preventDefault();
+        const targetLane = parseInt(e.key, 10) - 1;
+        setActiveLaneIdx(targetLane);
+        const lanes = [
+          laneTickets.newOrders,
+          laneTickets.cooking,
+          laneTickets.foodReady,
+          laneTickets.dispatched
+        ];
+        if (lanes[targetLane] && lanes[targetLane].length > 0) {
+          setSelectedKotId(lanes[targetLane][0].id);
+        }
+        return;
+      }
+
+      // ArrowRight: Move focus across 4 lanes + Inspector Drawer
       if (e.key === 'ArrowRight') {
         e.preventDefault();
         setActiveLaneIdx(prev => {
           const next = Math.min(4, prev + 1);
           const lanes = [
             laneTickets.newOrders,
-            laneTickets.preparing,
-            laneTickets.partialReady,
-            laneTickets.ready
+            laneTickets.cooking,
+            laneTickets.foodReady,
+            laneTickets.dispatched
           ];
           if (next < 4 && lanes[next] && lanes[next].length > 0) {
             setSelectedKotId(lanes[next][0].id);
@@ -888,15 +1021,16 @@ export const KitchenKOTModule = () => {
         return;
       }
 
+      // ArrowLeft: Move focus across 4 lanes
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         setActiveLaneIdx(prev => {
           const next = Math.max(0, prev - 1);
           const lanes = [
             laneTickets.newOrders,
-            laneTickets.preparing,
-            laneTickets.partialReady,
-            laneTickets.ready
+            laneTickets.cooking,
+            laneTickets.foodReady,
+            laneTickets.dispatched
           ];
           if (next < 4 && lanes[next] && lanes[next].length > 0) {
             setSelectedKotId(lanes[next][0].id);
@@ -906,8 +1040,8 @@ export const KitchenKOTModule = () => {
         return;
       }
 
-      // ArrowUp / ArrowDown inside currently focused lane
-      const laneKeys = ['newOrders', 'preparing', 'partialReady', 'ready'];
+      // ArrowUp / ArrowDown inside focused lane
+      const laneKeys = ['newOrders', 'cooking', 'foodReady', 'dispatched'];
       if (activeLaneIdx >= 0 && activeLaneIdx < 4) {
         const currentLaneCards = laneTickets[laneKeys[activeLaneIdx]];
         if (currentLaneCards && currentLaneCards.length > 0) {
@@ -927,18 +1061,25 @@ export const KitchenKOTModule = () => {
         }
       }
 
-      // Enter / Space: Execute single progression CTA on focused ticket
-      if (e.key === 'Enter' || e.key === ' ') {
+      // Space: Start Cooking if in New Orders
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (inspectorTicket && inspectorTicket.status === 'New') {
+          handleStartPreparing(inspectorTicket.id);
+        }
+        return;
+      }
+
+      // Enter: Advance active ticket to next stage
+      if (e.key === 'Enter') {
         e.preventDefault();
         if (inspectorTicket) {
           if (inspectorTicket.status === 'New') {
             handleStartPreparing(inspectorTicket.id);
-          } else if (inspectorTicket.status === 'Preparing') {
+          } else if (inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'In Cooking' || inspectorTicket.status === 'Partial Ready') {
             handleMarkReady(inspectorTicket.id);
-          } else if (inspectorTicket.status === 'Partial Ready') {
-            handleMarkReady(inspectorTicket.id);
-          } else if (inspectorTicket.status === 'Ready') {
-            handleSendToService(inspectorTicket.id, inspectorTicket.orderType === 'Delivery');
+          } else if (inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Food Ready') {
+            handleDispatchOrder(inspectorTicket.id);
           }
         }
         return;
@@ -971,22 +1112,21 @@ export const KitchenKOTModule = () => {
     selectedKotId,
     handleStartPreparing,
     handleMarkReady,
-    handleSendToService,
+    handleDispatchOrder,
     handleToggleFullscreen,
     notify
   ]);
 
   return (
     <div
-      className={`w-full max-w-full overflow-x-hidden min-h-screen pb-12 lg:pb-0 lg:h-full lg:flex-1 lg:overflow-hidden flex flex-col bg-[#f8fafc] text-slate-800 select-none antialiased p-0 lg:p-3 gap-0 lg:gap-3 ${
+      className={`w-full max-w-full overflow-x-hidden min-h-screen pb-12 lg:pb-0 lg:h-full lg:flex-1 lg:overflow-hidden flex flex-col bg-slate-100/70 text-slate-800 select-none antialiased p-0 lg:p-3 gap-0 lg:gap-2.5 ${
         isKitchenDisplayMode ? 'ring-8 ring-slate-900' : ''
       }`}
     >
       {/* =========================================================================
-       * MOBILE HERO HEADER & PIPELINE SWITCHER (< 1024px) - Zero Gap
+       * MOBILE HERO HEADER & PIPELINE SWITCHER (< 1024px)
        * ========================================================================= */}
       <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex flex-col gap-2 shrink-0 select-none">
-        {/* Row 1: Universal Back Button + Module Title, Active Counter, Sound Toggle, Options */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -998,21 +1138,20 @@ export const KitchenKOTModule = () => {
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
-              <UtensilsCrossed className="w-4 h-4" />
+              <ChefHat className="w-4 h-4" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <h2 className="text-sm font-bold text-slate-900 leading-tight">Kitchen KOT</h2>
+                <h2 className="text-sm font-bold text-slate-900 leading-tight">Kitchen KDS</h2>
                 <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                  {activeOrdersCount} ACTIVE
+                  {metrics.activeCount} ACTIVE
                 </span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Audio Chime Alert Toggle */}
             <button
               type="button"
               onClick={() => {
@@ -1029,7 +1168,6 @@ export const KitchenKOTModule = () => {
               <span className="text-[11px]">{isSoundEnabled ? 'ON' : 'Muted'}</span>
             </button>
 
-            {/* Display Options Dropdown */}
             <div className="relative">
               <button
                 type="button"
@@ -1078,11 +1216,11 @@ export const KitchenKOTModule = () => {
                       type="button"
                       onClick={() => {
                         setIsMoreOpen(false);
-                        handleClearCompletedTickets();
+                        handleClearDispatched();
                       }}
                       className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-rose-600 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5 text-rose-500" /> Clear Delivered KOTs
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" /> Clear Dispatched KOTs
                     </button>
                   </div>
                 </>
@@ -1091,160 +1229,153 @@ export const KitchenKOTModule = () => {
           </div>
         </div>
 
-        {/* Row 2: Kitchen Outlet Select & + Phone Order CTA */}
-        <div className="grid grid-cols-2 gap-2 w-full">
-          <div>
-            <MoliaanSelect
-              value={selectedOutlet}
-              onChange={setSelectedOutlet}
-              options={[
-                { value: 'ALL', label: 'All Kitchens' },
-                { value: 'MAIN', label: 'Main Kitchen' },
-                { value: 'BAKERY', label: 'Bakery & Dessert' },
-                { value: 'BAR', label: 'Bar Drinks' }
-              ]}
-              size="sm"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowPhoneOrderModal(true)}
-            className="h-8.5 px-2 bg-blue-50 border border-blue-200 text-blue-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 hover:bg-blue-100 transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Phone Order</span>
-          </button>
-        </div>
-
-        {/* Row 3: Instant Search Input */}
-        <div className="relative flex items-center w-full h-8.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 focus-within:bg-white focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all">
-          <Search className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1.5" />
-          <input
-            type="text"
-            value={kotSearch}
-            onChange={(e) => setKotSearch(e.target.value)}
-            placeholder="Search KOT #, Table, Guest, Dish..."
-            className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none font-medium"
-          />
-          {kotSearch && (
-            <button
-              type="button"
-              onClick={() => setKotSearch('')}
-              className="text-slate-400 hover:text-slate-600 p-0.5"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Row 4: Mobile Segmented Pipeline Switcher (4 Contained Tabs, 0 X-overflow) */}
-        <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold text-center">
-          <button
-            type="button"
-            onClick={() => setMobileKdsTab('NEW')}
-            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
-              mobileKdsTab === 'NEW'
-                ? 'bg-white text-rose-700 shadow-xs border border-rose-200/50'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="text-[11px] leading-tight">Incoming</span>
-            <span className="text-[10px] font-mono font-bold opacity-80">({laneTickets.newOrders.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileKdsTab('COOKING')}
-            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
-              mobileKdsTab === 'COOKING'
-                ? 'bg-white text-amber-700 shadow-xs border border-amber-200/50'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="text-[11px] leading-tight">Cooking</span>
-            <span className="text-[10px] font-mono font-bold opacity-80">
-              ({laneTickets.preparing.length + laneTickets.partialReady.length})
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileKdsTab('READY')}
-            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
-              mobileKdsTab === 'READY'
-                ? 'bg-white text-emerald-700 shadow-xs border border-emerald-200/50'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span className="text-[11px] leading-tight">Ready</span>
-            <span className="text-[10px] font-mono font-bold opacity-80">({laneTickets.ready.length})</span>
-          </button>
-
+        {/* 4-Stage Mobile Pipeline Tabs */}
+        <div className="flex items-center gap-1 overflow-x-auto pb-0.5 text-xs font-bold">
           <button
             type="button"
             onClick={() => setMobileKdsTab('ALL')}
-            className={`py-1.5 px-1 rounded-lg transition-all cursor-pointer flex flex-col items-center justify-center ${
+            className={`px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
               mobileKdsTab === 'ALL'
-                ? 'bg-white text-blue-700 shadow-xs border border-blue-200/50'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            <span className="text-[11px] leading-tight">All Orders</span>
-            <span className="text-[10px] font-mono font-bold opacity-80">({filteredTickets.length})</span>
+            All ({metrics.all})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('NEW')}
+            className={`px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+              mobileKdsTab === 'NEW'
+                ? 'bg-slate-800 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            New ({metrics.newCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('COOKING')}
+            className={`px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+              mobileKdsTab === 'COOKING'
+                ? 'bg-amber-600 text-white'
+                : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+            }`}
+          >
+            Cooking ({metrics.cookingCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('READY')}
+            className={`px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+              mobileKdsTab === 'READY'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+            }`}
+          >
+            Ready ({metrics.readyCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileKdsTab('DISPATCHED')}
+            className={`px-2.5 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+              mobileKdsTab === 'DISPATCHED'
+                ? 'bg-indigo-600 text-white'
+                : 'bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100'
+            }`}
+          >
+            Dispatched ({metrics.dispatchedCount})
           </button>
         </div>
       </div>
 
       {/* =========================================================================
-       * DESKTOP HERO SECTION HEADER (>= 1024px)
+       * DESKTOP TOP HERO TOOLBAR (>= 1024px) - SLEEK SINGLE-ROW H-12
        * ========================================================================= */}
-      <div className="hidden lg:flex bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs items-center justify-between gap-3 shrink-0 select-none">
-        {/* Left: Module Title & Live Pipeline Status */}
-        <div className="flex items-center gap-3 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
-            <UtensilsCrossed className="w-5 h-5"/>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900 leading-tight">Kitchen Orders (KOT)</h2>
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 flex items-center gap-1 shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                {activeOrdersCount} ACTIVE KITCHEN PIPELINE
-              </span>
+      <div className="hidden lg:flex items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl px-4 py-2 h-12 shadow-2xs shrink-0 select-none">
+        {/* Left: Back button + Compact KDS Badge + Live Status Dot */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 active:scale-95 transition-all cursor-pointer"
+            title="Back to Dashboard"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center gap-2">
+            <div className="h-8 px-2.5 rounded-xl bg-slate-900 text-white font-black text-xs flex items-center gap-1.5 shadow-2xs tracking-wider">
+              <ChefHat className="w-3.5 h-3.5 text-amber-400" />
+              <span>KDS</span>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Live kitchen dispatch, prep timers, and delivery tracking
-            </p>
+            <span className="text-[11px] font-mono font-bold px-2 py-1 rounded-xl bg-emerald-50 text-emerald-800 flex items-center gap-1.5 border border-emerald-200 shrink-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              {metrics.activeCount} ACTIVE ORDERS
+            </span>
           </div>
         </div>
 
-        {/* Center: Outlet Filter (MoliaanSelect) */}
-        <div className="w-40 shrink-0">
-          <MoliaanSelect
-            value={selectedOutlet}
-            onChange={setSelectedOutlet}
-            options={[
-              { value: 'ALL', label: 'All Kitchens' },
-              { value: 'MAIN', label: 'Main Kitchen' },
-              { value: 'BAKERY', label: 'Bakery & Dessert' },
-              { value: 'BAR', label: 'Bar Drinks' }
-            ]}
-            size="sm"
-          />
+        {/* Center: Stage Telemetry Badges (Single horizontal row, whitespace-nowrap) */}
+        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMetricFilter('All')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              metricFilter === 'All' ? 'bg-white shadow-2xs text-slate-900 border border-slate-200' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All ({metrics.all})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMetricFilter('New')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              metricFilter === 'New' ? 'bg-slate-200 text-slate-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            New Orders ({metrics.newCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMetricFilter('In Cooking')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              metricFilter === 'In Cooking' ? 'bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs' : 'text-amber-700 hover:text-amber-900'
+            }`}
+          >
+            In Cooking ({metrics.cookingCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMetricFilter('Food Ready')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              metricFilter === 'Food Ready' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs' : 'text-emerald-700 hover:text-emerald-900'
+            }`}
+          >
+            Food Ready ({metrics.readyCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setMetricFilter('Dispatched')}
+            className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              metricFilter === 'Dispatched' ? 'bg-indigo-100 text-indigo-800 border border-indigo-300 shadow-2xs' : 'text-indigo-700 hover:text-indigo-900'
+            }`}
+          >
+            Dispatched ({metrics.dispatchedCount})
+          </button>
         </div>
 
-        {/* Right: Search and Action Buttons Strip */}
-        <div className="flex items-center gap-2 select-none shrink-0">
-          {/* Unified Search Input */}
-          <div className="relative flex items-center w-64 h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:bg-white focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/20 transition-all">
-            <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2"/>
+        {/* Right: Search (h-8) + Audio Alert Toggle (h-8) + Display Options (h-8) */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="relative flex items-center h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-indigo-500 w-44 xl:w-52">
+            <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
               value={kotSearch}
               onChange={(e) => setKotSearch(e.target.value)}
-              placeholder="Search KOT, Table, Item..."
-              className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none font-medium"
+              placeholder="Search KOT / Table..."
+              className="w-full bg-transparent border-none text-xs text-slate-800 placeholder-slate-400 focus:outline-none ml-1.5"
             />
             {kotSearch ? (
               <button
@@ -1253,49 +1384,47 @@ export const KitchenKOTModule = () => {
                   setKotSearch('');
                   searchInputRef.current?.focus();
                 }}
-                className="shrink-0 ml-1 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
-                title="Clear Search"
+                className="text-slate-400 hover:text-slate-600 p-0.5"
               >
-                <X className="w-3.5 h-3.5"/>
+                <X className="w-3.5 h-3.5" />
               </button>
             ) : (
-              <kbd className="shrink-0 ml-1.5 px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white text-slate-500 border border-slate-200 rounded shadow-2xs">
+              <kbd className="text-[10px] font-mono font-bold bg-white text-slate-500 border border-slate-200 px-1 py-0.2 rounded shadow-2xs shrink-0">
                 F3
               </kbd>
             )}
           </div>
 
-          {/* Alerts Button */}
           <button
             type="button"
             onClick={() => {
               setIsSoundEnabled(!isSoundEnabled);
-              notify?.(`Sound alerts ${!isSoundEnabled ? 'enabled 🔔' : 'muted 🔕'}`, 'info');
+              notify?.(`Sound alerts ${!isSoundEnabled ? 'enabled (F8) 🔔' : 'muted (F8) 🔕'}`, 'info');
             }}
-            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+            className={`h-8 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
               isSoundEnabled
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs hover:bg-emerald-100'
                 : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'
             }`}
+            title="Toggle Sound Alerts (F8)"
           >
-            {isSoundEnabled ? <Volume2 className="w-4 h-4 text-emerald-600"/> : <VolumeX className="w-4 h-4 text-slate-400"/>}
-            <span>{isSoundEnabled ? 'Alerts ON' : 'Muted'}</span>
+            {isSoundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+            <span>{isSoundEnabled ? 'Sound ON' : 'Muted'}</span>
           </button>
 
-          {/* Display Options Dropdown */}
-          <div className="relative" ref={headerMoreRef}>
+          <div className="relative shrink-0" ref={headerMoreRef}>
             <button
               type="button"
               onClick={() => setIsMoreOpen(!isMoreOpen)}
-              className="h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+              className="h-8 px-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
             >
-              <span>Display Options</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400"/>
+              <span>Options</span>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
 
             {isMoreOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsMoreOpen(false)}/>
+                <div className="fixed inset-0 z-40" onClick={() => setIsMoreOpen(false)} />
                 <div className="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
                   <button
                     type="button"
@@ -1305,7 +1434,7 @@ export const KitchenKOTModule = () => {
                     }}
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-blue-700 cursor-pointer"
                   >
-                    <PhoneCall className="w-3.5 h-3.5 text-blue-600"/> Take Phone Order (Delivery)
+                    <PhoneCall className="w-3.5 h-3.5 text-blue-600" /> Take Phone Order (Delivery)
                   </button>
 
                   <button
@@ -1316,7 +1445,7 @@ export const KitchenKOTModule = () => {
                     }}
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700 cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5 text-amber-600"/> Shift KOT Summary
+                    <Printer className="w-3.5 h-3.5 text-amber-600" /> Shift KOT Summary
                   </button>
 
                   <div className="h-px bg-slate-100 my-1" />
@@ -1329,267 +1458,156 @@ export const KitchenKOTModule = () => {
                     }}
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-slate-700 cursor-pointer"
                   >
-                    <Maximize2 className="w-3.5 h-3.5 text-purple-600"/> Kitchen Fullscreen Mode (F11)
+                    <Maximize2 className="w-3.5 h-3.5 text-purple-600" /> Fullscreen Mode (F11)
                   </button>
 
                   <button
                     type="button"
                     onClick={() => {
                       setIsMoreOpen(false);
-                      handleClearCompletedTickets();
+                      handleClearDispatched();
                     }}
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-rose-600 cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-500"/> Clear Delivered KOTs
+                    <Trash2 className="w-3.5 h-3.5 text-rose-500" /> Clear Dispatched KOTs
                   </button>
                 </div>
               </>
             )}
           </div>
         </div>
-      </div>
-
-      {/* =========================================================================
-       * DESKTOP WORKSTATION (>= 1024px): 4 KANBAN LANES + INSPECTION DRAWER
+      </div>{/* =========================================================================
+       * DESKTOP WORKSTATION: 4 KANBAN LANES + INSPECTION DRAWER
+       * Patterned Header Boxes with Top Accents & Clean Typography
        * ========================================================================= */}
-      <div className="hidden lg:flex flex-1 overflow-hidden gap-3 min-h-0">
-        {/* Kanban Main Columns Container */}
+      <div className="hidden lg:flex flex-1 overflow-hidden gap-2.5 min-h-0">
         <main className="flex-1 h-full min-h-0 overflow-hidden flex flex-col min-w-0">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 h-full min-h-0 overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2.5 h-full min-h-0 overflow-hidden">
             {/* -------------------------------------------------------------------
-             * COLUMN 1: NEW ORDERS
+             * COLUMN 1: NEW ORDERS (Stage 1)
              * ------------------------------------------------------------------- */}
             <div
-              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 0 ? 'ring-2 ring-rose-500/60 border-rose-300 bg-rose-50/15' : 'bg-slate-100/70 border-slate-200/80'
+              className={`rounded-2xl p-1.5 border flex flex-col h-full min-h-0 overflow-hidden transition-all ${
+                activeLaneIdx === 0
+                  ? 'ring-2 ring-slate-400 border-slate-300 bg-slate-200/25'
+                  : 'bg-slate-100/60 border-slate-200/80'
               }`}
             >
-              {/* Executive Column Header Card */}
-              <div className="bg-white rounded-xl p-2.5 border border-slate-200/80 shadow-2xs flex items-center justify-between mb-2 flex-shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-xs flex-shrink-0" />
-                  <span className="font-bold text-xs text-slate-900 tracking-tight">New Orders</span>
+              {/* Single-Line Column Header: New Orders */}
+              <div className="h-9 px-3 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs font-black text-slate-800 mb-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <span className="uppercase tracking-wider">New Orders</span>
                 </div>
-                <span className="bg-rose-50 text-rose-700 font-bold border border-rose-200/80 text-[11px] px-2 py-0.5 rounded-full">
-                  {laneTickets.newOrders.length} Incoming
+                <span className="bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
+                  {laneTickets.newOrders.length} New
                 </span>
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
                 {laneTickets.newOrders.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
-                    No orders in this queue
+                    No new incoming tickets
                   </div>
                 ) : (
-                  laneTickets.newOrders.map((ticket, cardIdx) => {
+                  laneTickets.newOrders.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const elapsed = getElapsedDisplay(ticket.createdAt);
+                    const destBadge = getDestinationBadge(ticket);
+                    const DestIcon = destBadge.icon;
 
                     return (
                       <div
                         key={ticket.id}
-                        data-nav-group="kot-card"
-                        data-col={0}
-                        data-row={cardIdx}
                         onClick={() => {
                           setSelectedKotId(ticket.id);
                           setActiveLaneIdx(0);
                         }}
-                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
+                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative space-y-2.5 ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
-                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
+                            ? 'ring-2 ring-indigo-600 border-indigo-600 shadow-sm bg-indigo-50/10'
+                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-md'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
-                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                            <span className="font-mono font-bold text-sm text-rose-600 tracking-tight">
-                              {ticket.id}
+                        {/* Header: Destination Badge + KOT No + Timer Badge */}
+                        <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className={destBadge.className}>
+                              <DestIcon className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{destBadge.label}</span>
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
-                              <Clock className="w-2.5 h-2.5" />
-                              {elapsed.text}
+                            <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
+                              #{ticket.id}
                             </span>
-                            {ticket.onHold && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-                                On Hold
-                              </span>
-                            )}
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
-                            <span
-                              title={ticket.destination || ticket.orderType}
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
-                                ticket.orderType === 'Room Service'
-                                  ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                  : ticket.orderType === 'Takeaway'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : ticket.orderType === 'Delivery'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              }`}
-                            >
-                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
-                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
+                            <span className={elapsed.badgeClass}>
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>{elapsed.text}</span>
                             </span>
-
-                            {/* Contextual More Options Popover */}
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
-                                }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
-                                title="Contextual Options"
-                              >
-                                <MoreHorizontal className="w-3.5 h-3.5" />
-                              </button>
-
-                              {openCardMenuId === ticket.id && (
-                                <div
-                                  ref={cardMenuRef}
-                                  className="absolute right-0 top-7 z-30 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 animate-in fade-in zoom-in-95 text-xs text-slate-700"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowReprintModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>Reprint Ticket</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleToggleHold(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
-                                    <span>{ticket.onHold ? 'Resume Order' : 'Hold Order'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleAddChefNote(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 text-blue-500" />
-                                    <span>Add Chef Note</span>
-                                  </button>
-                                  <div className="h-px bg-slate-100 my-1" />
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowCancelModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                                    <span>Cancel KOT</span>
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Row 2: Linked Order No + Steward/Table */}
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
-                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
-                          <span className="truncate">{ticket.steward}</span>
-                        </div>
-
-                        {/* Home Delivery Rider & Address Strip */}
-                        {ticket.orderType === 'Delivery' && (
-                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
-                            <div className="flex items-center justify-between text-amber-900 font-bold">
-                              <span className="flex items-center gap-1 truncate">
-                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
-                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
+                            {ticket.onHold && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                Hold
                               </span>
-                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                                ticket.riderStatus === 'Out for Delivery'
-                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                  : ticket.riderName
-                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
-                              }`}>
-                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
-                              </span>
-                            </div>
-                            {ticket.deliveryAddress && (
-                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
-                                <span className="text-amber-600 shrink-0">📍</span>
-                                <span className="truncate">{ticket.deliveryAddress}</span>
-                              </p>
                             )}
                           </div>
-                        )}
+                        </div>
 
-                        {/* Dish List with Bold Quantities & Food Type Badges */}
-                        <div className="space-y-1.5 my-2">
-                          {ticket.items.map((item, itemIdx) => (
-                            <div
-                              key={itemIdx}
-                              className="flex items-center justify-between gap-1.5 py-0.5"
-                              title={`${item.name} (${item.qty}x ${item.portion})`}
-                            >
-                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        {/* Order Sub-line */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
+                          <span className="truncate font-medium text-slate-600">{ticket.guestName || ticket.steward}</span>
+                        </div>
+
+                        {/* Scannable Dish Items List — NO TEXT TRUNCATION! */}
+                        <div className="space-y-1">
+                          {ticket.items.map((item, idx) => (
+                            <div key={idx} className="flex items-start justify-between gap-1.5 py-1 border-b border-slate-100/80 last:border-b-0">
+                              <div className="flex items-start gap-1.5 min-w-0 flex-1">
                                 <span
-                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                  className={`w-2 h-2 rounded-full mt-1 shrink-0 ${
                                     item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
                                   }`}
                                 />
-                                <span className="font-mono font-bold text-xs bg-slate-100 text-slate-900 px-1 py-0.5 rounded flex-shrink-0 leading-none">
-                                  {item.qty}x
+                                <span className="font-extrabold text-slate-900 font-mono text-xs shrink-0 w-5">
+                                  {item.qty}×
                                 </span>
-                                <span className="text-xs font-semibold text-slate-800 truncate">
+                                <span className="text-xs font-semibold leading-snug text-slate-800 break-words flex-1">
                                   {item.name}
                                 </span>
                               </div>
-                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100/90 px-1.5 py-0.5 rounded flex-shrink-0">
+                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
                                 {item.portion}
                               </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Professional Progression Action Button */}
+                        {/* Special Chef Notes Patterned Memo Callout */}
+                        {ticket.instructions && (
+                          <div className="bg-amber-50/90 border-l-[3px] border-amber-500 rounded-r-lg p-2 text-[11px] font-medium text-amber-950 flex items-start gap-1.5 shadow-2xs">
+                            <Info className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                            <span className="leading-snug">{ticket.instructions}</span>
+                          </div>
+                        )}
+
+                        {/* Tactile Action Button: Start Cooking [Space] */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleStartPreparing(ticket.id);
                           }}
-                          className="w-full mt-2 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+                          className="h-8.5 w-full bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white rounded-lg text-xs font-bold flex items-center justify-between px-3 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <div className="flex items-center gap-2">
-                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                              <Play className="w-3 h-3 fill-white text-white" />
-                            </div>
-                            <span className="tracking-tight font-medium">Start Cooking</span>
+                          <div className="flex items-center gap-1.5">
+                            <Play className="w-3.5 h-3.5 fill-white text-white" />
+                            <span>Start Cooking</span>
                           </div>
-                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-700/80 text-indigo-100 font-bold border border-indigo-400/30">
-                            Enter
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-bold border border-slate-700">
+                            Space
                           </kbd>
                         </button>
                       </div>
@@ -1600,447 +1618,85 @@ export const KitchenKOTModule = () => {
             </div>
 
             {/* -------------------------------------------------------------------
-             * COLUMN 2: IN PREPARATION
+             * COLUMN 2: IN COOKING (Stage 2)
              * ------------------------------------------------------------------- */}
             <div
-              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 1 ? 'ring-2 ring-amber-500/60 border-amber-300 bg-amber-50/15' : 'bg-slate-100/70 border-slate-200/80'
+              className={`rounded-2xl p-1.5 border flex flex-col h-full min-h-0 overflow-hidden transition-all ${
+                activeLaneIdx === 1
+                  ? 'ring-2 ring-amber-500/60 border-amber-300 bg-amber-50/20'
+                  : 'bg-slate-100/60 border-slate-200/80'
               }`}
             >
-              {/* Executive Column Header Card */}
-              <div className="bg-white rounded-xl p-2.5 border border-slate-200/80 shadow-2xs flex items-center justify-between mb-2 flex-shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-xs flex-shrink-0" />
-                  <span className="font-bold text-xs text-slate-900 tracking-tight">Preparing</span>
+              {/* Single-Line Column Header: In Cooking */}
+              <div className="h-9 px-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs font-black text-amber-900 mb-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                  <span className="uppercase tracking-wider">In Cooking</span>
                 </div>
-                <span className="bg-amber-50 text-amber-700 font-bold border border-amber-200/80 text-[11px] px-2 py-0.5 rounded-full">
-                  {laneTickets.preparing.length} Active
+                <span className="bg-amber-200 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
+                  {laneTickets.cooking.length} Active
                 </span>
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
-                {laneTickets.preparing.length === 0 ? (
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+                {laneTickets.cooking.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
-                    No orders in this queue
+                    No orders currently in cooking
                   </div>
                 ) : (
-                  laneTickets.preparing.map((ticket, cardIdx) => {
+                  laneTickets.cooking.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const elapsed = getElapsedDisplay(ticket.createdAt);
+                    const destBadge = getDestinationBadge(ticket);
+                    const DestIcon = destBadge.icon;
 
                     return (
                       <div
                         key={ticket.id}
-                        data-nav-group="kot-card"
-                        data-col={1}
-                        data-row={cardIdx}
                         onClick={() => {
                           setSelectedKotId(ticket.id);
                           setActiveLaneIdx(1);
                         }}
-                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
+                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative space-y-2.5 ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
-                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
+                            ? 'ring-2 ring-indigo-600 border-indigo-600 shadow-sm bg-indigo-50/10'
+                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-md'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
-                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                            <span className="font-mono font-bold text-sm text-amber-600 tracking-tight">
-                              {ticket.id}
+                        {/* Header: Destination Badge + KOT No + Timer Badge */}
+                        <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className={destBadge.className}>
+                              <DestIcon className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{destBadge.label}</span>
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
-                              <Clock className="w-2.5 h-2.5" />
-                              {elapsed.text}
+                            <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
+                              #{ticket.id}
                             </span>
-                            {ticket.onHold && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-                                On Hold
-                              </span>
-                            )}
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
-                            <span
-                              title={ticket.destination || ticket.orderType}
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
-                                ticket.orderType === 'Room Service'
-                                  ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                  : ticket.orderType === 'Takeaway'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : ticket.orderType === 'Delivery'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              }`}
-                            >
-                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
-                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
-                            </span>
-
-                            {/* Contextual More Options Popover */}
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
-                                }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
-                                title="Contextual Options"
-                              >
-                                <MoreHorizontal className="w-3.5 h-3.5" />
-                              </button>
-
-                              {openCardMenuId === ticket.id && (
-                                <div
-                                  ref={cardMenuRef}
-                                  className="absolute right-0 top-7 z-30 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 animate-in fade-in zoom-in-95 text-xs text-slate-700"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowReprintModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>Reprint Ticket</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleMarkPartialReady(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer text-blue-600 font-medium"
-                                  >
-                                    <UtensilsCrossed className="w-3.5 h-3.5" />
-                                    <span>Partial Ready</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleToggleHold(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
-                                    <span>{ticket.onHold ? 'Resume Order' : 'Hold Order'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleAddChefNote(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 text-blue-500" />
-                                    <span>Add Chef Note</span>
-                                  </button>
-                                  <div className="h-px bg-slate-100 my-1" />
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowCancelModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                                    <span>Cancel KOT</span>
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Row 2: Linked Order No + Steward/Table */}
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
-                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
-                          <span className="truncate">{ticket.steward}</span>
-                        </div>
-
-                        {/* Home Delivery Rider & Address Strip */}
-                        {ticket.orderType === 'Delivery' && (
-                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
-                            <div className="flex items-center justify-between text-amber-900 font-bold">
-                              <span className="flex items-center gap-1 truncate">
-                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
-                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
-                              </span>
-                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                                ticket.riderStatus === 'Out for Delivery'
-                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                  : ticket.riderName
-                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
-                              }`}>
-                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
-                              </span>
-                            </div>
-                            {ticket.deliveryAddress && (
-                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
-                                <span className="text-amber-600 shrink-0">📍</span>
-                                <span className="truncate">{ticket.deliveryAddress}</span>
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Dish List with Bold Quantities & Food Type Badges */}
-                        <div className="space-y-1.5 my-2">
-                          {ticket.items.map((item, itemIdx) => (
-                            <div
-                              key={itemIdx}
-                              className="flex items-center justify-between gap-1.5 py-0.5"
-                              title={`${item.name} (${item.qty}x ${item.portion})`}
-                            >
-                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                <span
-                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
-                                  }`}
-                                />
-                                <span className="font-mono font-bold text-xs bg-slate-100 text-slate-900 px-1 py-0.5 rounded flex-shrink-0 leading-none">
-                                  {item.qty}x
-                                </span>
-                                <span className="text-xs font-semibold text-slate-800 truncate">
-                                  {item.name}
-                                </span>
-                              </div>
-                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100/90 px-1.5 py-0.5 rounded flex-shrink-0">
-                                {item.portion}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Professional Progression Action Button */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMarkReady(ticket.id);
-                          }}
-                          className="w-full mt-2 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-2">
-                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                            </div>
-                            <span className="tracking-tight font-medium">Mark Ready</span>
-                          </div>
-                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-700/80 text-emerald-100 font-bold border border-emerald-400/30">
-                            Enter
-                          </kbd>
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* -------------------------------------------------------------------
-             * COLUMN 3: PARTIAL / ASSEMBLY
-             * ------------------------------------------------------------------- */}
-            <div
-              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 2 ? 'ring-2 ring-sky-500/60 border-sky-300 bg-sky-50/15' : 'bg-slate-100/70 border-slate-200/80'
-              }`}
-            >
-              {/* Executive Column Header Card */}
-              <div className="bg-white rounded-xl p-2.5 border border-slate-200/80 shadow-2xs flex items-center justify-between mb-2 flex-shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-xs flex-shrink-0" />
-                  <span className="font-bold text-xs text-slate-900 tracking-tight">Partial Ready</span>
-                </div>
-                <span className="bg-sky-50 text-sky-700 font-bold border border-sky-200/80 text-[11px] px-2 py-0.5 rounded-full">
-                  {laneTickets.partialReady.length} In-Progress
-                </span>
-              </div>
-
-              {/* Scrollable Column Cards Container */}
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
-                {laneTickets.partialReady.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
-                    No orders in this queue
-                  </div>
-                ) : (
-                  laneTickets.partialReady.map((ticket, cardIdx) => {
-                    const isSelected = ticket.id === selectedKotId;
-                    const elapsed = getElapsedDisplay(ticket.createdAt);
-
-                    return (
-                      <div
-                        key={ticket.id}
-                        data-nav-group="kot-card"
-                        data-col={2}
-                        data-row={cardIdx}
-                        onClick={() => {
-                          setSelectedKotId(ticket.id);
-                          setActiveLaneIdx(2);
-                        }}
-                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
-                          isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
-                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
-                        }`}
-                      >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
-                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                            <span className="font-mono font-bold text-sm text-blue-600 tracking-tight">
-                              {ticket.id}
-                            </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
-                              <Clock className="w-2.5 h-2.5" />
-                              {elapsed.text}
+                            <span className={elapsed.badgeClass}>
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>{elapsed.text}</span>
                             </span>
                             {ticket.onHold && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-                                On Hold
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                Hold
                               </span>
                             )}
                           </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <span
-                              title={ticket.destination || ticket.orderType}
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
-                                ticket.orderType === 'Delivery'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              }`}
-                            >
-                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
-                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
-                            </span>
-
-                            {/* Contextual More Options Popover */}
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
-                                }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
-                                title="Contextual Options"
-                              >
-                                <MoreHorizontal className="w-3.5 h-3.5" />
-                              </button>
-
-                              {openCardMenuId === ticket.id && (
-                                <div
-                                  ref={cardMenuRef}
-                                  className="absolute right-0 top-7 z-30 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 animate-in fade-in zoom-in-95 text-xs text-slate-700"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowReprintModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>Reprint Ticket</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleToggleHold(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
-                                    <span>{ticket.onHold ? 'Resume Order' : 'Hold Order'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleAddChefNote(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 text-blue-500" />
-                                    <span>Add Chef Note</span>
-                                  </button>
-                                  <div className="h-px bg-slate-100 my-1" />
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowCancelModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                                    <span>Cancel KOT</span>
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </div>
                         </div>
 
-                        {/* Row 2: Linked Order No + Steward/Table */}
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
+                        {/* Order Sub-line */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
                           <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
-                          <span className="truncate">{ticket.steward}</span>
+                          <span className="truncate font-medium text-slate-600">{ticket.guestName || ticket.steward}</span>
                         </div>
 
-                        {/* Home Delivery Rider & Address Strip */}
-                        {ticket.orderType === 'Delivery' && (
-                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
-                            <div className="flex items-center justify-between text-amber-900 font-bold">
-                              <span className="flex items-center gap-1 truncate">
-                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
-                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
-                              </span>
-                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                                ticket.riderStatus === 'Out for Delivery'
-                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                  : ticket.riderName
-                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
-                              }`}>
-                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
-                              </span>
-                            </div>
-                            {ticket.deliveryAddress && (
-                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
-                                <span className="text-amber-600 shrink-0">📍</span>
-                                <span className="truncate">{ticket.deliveryAddress}</span>
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Interactive Item Checklist */}
-                        <div className="space-y-1.5 my-2">
+                        {/* Interactive Item Checklist with Completion Toggles — NO TEXT TRUNCATION! */}
+                        <div className="space-y-1.5">
                           {ticket.items.map((item) => (
                             <div
                               key={item.id}
@@ -2048,54 +1704,55 @@ export const KitchenKOTModule = () => {
                                 e.stopPropagation();
                                 handleToggleItemDone(ticket.id, item.id);
                               }}
-                              className={`p-1.5 rounded-lg border flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
+                              className={`p-1.5 rounded-lg border flex items-start justify-between gap-2 cursor-pointer transition-all ${
                                 item.done
-                                  ? 'bg-emerald-50/50 border-emerald-200/80 text-emerald-900'
-                                  : 'bg-white border-slate-200 text-slate-800 hover:border-blue-300'
+                                  ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900'
+                                  : 'bg-white border-slate-200/90 hover:border-indigo-300 text-slate-800'
                               }`}
                             >
-                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                              <div className="flex items-start gap-1.5 min-w-0 flex-1">
                                 {item.done ? (
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                                 ) : (
-                                  <Circle className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                                  <Circle className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
                                 )}
-                                <span
-                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
-                                  }`}
-                                />
-                                <span
-                                  className={`text-xs font-semibold leading-tight truncate ${
-                                    item.done ? 'line-through text-slate-400 font-normal' : ''
-                                  }`}
-                                >
+                                <span className={`w-2 h-2 rounded-full mt-1 shrink-0 ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                <span className="font-extrabold text-slate-900 font-mono text-xs shrink-0 w-5">
+                                  {item.qty}×
+                                </span>
+                                <span className={`text-xs font-semibold leading-snug break-words flex-1 ${item.done ? 'line-through text-slate-400 font-normal' : 'text-slate-800'}`}>
                                   {item.name}
                                 </span>
                               </div>
-                              <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-1 py-0.5 rounded flex-shrink-0">
-                                {item.qty}x
+                              <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                                {item.portion}
                               </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Professional Progression Action Button */}
+                        {/* Special Chef Notes Patterned Memo Callout */}
+                        {ticket.instructions && (
+                          <div className="bg-amber-50/90 border-l-[3px] border-amber-500 rounded-r-lg p-2 text-[11px] font-medium text-amber-950 flex items-start gap-1.5 shadow-2xs">
+                            <Info className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                            <span className="leading-snug">{ticket.instructions}</span>
+                          </div>
+                        )}
+
+                        {/* Tactile Action Button: Mark Ready [Enter] */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleMarkReady(ticket.id);
                           }}
-                          className="w-full mt-2 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+                          className="h-8.5 w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center justify-between px-3 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <div className="flex items-center gap-2">
-                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                              <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                            </div>
-                            <span className="tracking-tight font-medium">Complete KOT</span>
+                          <div className="flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>Mark Ready</span>
                           </div>
-                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-700/80 text-emerald-100 font-bold border border-emerald-400/30">
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-700/90 text-emerald-100 font-bold border border-emerald-400/40">
                             Enter
                           </kbd>
                         </button>
@@ -2107,243 +1764,233 @@ export const KitchenKOTModule = () => {
             </div>
 
             {/* -------------------------------------------------------------------
-             * COLUMN 4: READY FOR SERVICE / DISPATCH
+             * COLUMN 3: FOOD READY (Stage 3)
              * ------------------------------------------------------------------- */}
             <div
-              className={`rounded-2xl p-2.5 border flex flex-col h-full min-h-0 overflow-hidden shadow-2xs transition-all ${
-                activeLaneIdx === 3 ? 'ring-2 ring-emerald-500/60 border-emerald-300 bg-emerald-50/15' : 'bg-slate-100/70 border-slate-200/80'
+              className={`rounded-2xl p-1.5 border flex flex-col h-full min-h-0 overflow-hidden transition-all ${
+                activeLaneIdx === 2
+                  ? 'ring-2 ring-emerald-500/60 border-emerald-300 bg-emerald-50/20'
+                  : 'bg-slate-100/60 border-slate-200/80'
               }`}
             >
-              {/* Executive Column Header Card */}
-              <div className="bg-white rounded-xl p-2.5 border border-slate-200/80 shadow-2xs flex items-center justify-between mb-2 flex-shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs flex-shrink-0" />
-                  <span className="font-bold text-xs text-slate-900 tracking-tight">Ready for Pickup</span>
+              {/* Single-Line Column Header: Food Ready */}
+              <div className="h-9 px-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs font-black text-emerald-900 mb-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span className="uppercase tracking-wider">Food Ready</span>
                 </div>
-                <span className="bg-emerald-50 text-emerald-700 font-bold border border-emerald-200/80 text-[11px] px-2 py-0.5 rounded-full">
-                  {laneTickets.ready.length} Ready
+                <span className="bg-emerald-200 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
+                  {laneTickets.foodReady.length} Ready
                 </span>
               </div>
 
               {/* Scrollable Column Cards Container */}
-              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-1">
-                {laneTickets.ready.length === 0 ? (
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+                {laneTickets.foodReady.length === 0 ? (
                   <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
-                    No orders in this queue
+                    No orders waiting for pickup
                   </div>
                 ) : (
-                  laneTickets.ready.map((ticket, cardIdx) => {
+                  laneTickets.foodReady.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const elapsed = getElapsedDisplay(ticket.createdAt);
-                    const isDelivery = ticket.orderType === 'Delivery';
+                    const destBadge = getDestinationBadge(ticket);
+                    const DestIcon = destBadge.icon;
 
                     return (
                       <div
                         key={ticket.id}
-                        data-nav-group="kot-card"
-                        data-col={3}
-                        data-row={cardIdx}
                         onClick={() => {
                           setSelectedKotId(ticket.id);
-                          setActiveLaneIdx(3);
+                          setActiveLaneIdx(2);
                         }}
-                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative ${
+                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative space-y-2.5 ${
                           isSelected
-                            ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm bg-blue-50/10'
-                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs'
+                            ? 'ring-2 ring-indigo-600 border-indigo-600 shadow-sm bg-indigo-50/10'
+                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-md'
                         }`}
                       >
-                        {/* Row 1: KOT Number + Timer Badge + Order Type Tag + Contextual Menu (Non-overlapping) */}
-                        <div className="flex items-start justify-between gap-1.5 pb-2 border-b border-slate-100">
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
-                            <span className="font-mono font-bold text-sm text-emerald-700 tracking-tight">
-                              {ticket.id}
+                        {/* Header: Destination Badge + KOT No + Timer Badge */}
+                        <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className={destBadge.className}>
+                              <DestIcon className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{destBadge.label}</span>
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 shrink-0 ${elapsed.badgeClass}`}>
-                              <Clock className="w-2.5 h-2.5" />
-                              {elapsed.text}
+                            <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
+                              #{ticket.id}
                             </span>
-                            {ticket.onHold && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-                                On Hold
-                              </span>
-                            )}
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
-                            <span
-                              title={ticket.destination || ticket.orderType}
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 max-w-[105px] truncate shrink-0 ${
-                                ticket.orderType === 'Room Service'
-                                  ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                  : ticket.orderType === 'Delivery'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              }`}
-                            >
-                              {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
-                              <span className="truncate">{ticket.destination || ticket.orderType}</span>
+                            <span className={elapsed.badgeClass}>
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>{elapsed.text}</span>
                             </span>
-
-                            {/* Contextual More Options Popover */}
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
-                                }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100 transition-colors"
-                                title="Contextual Options"
-                              >
-                                <MoreHorizontal className="w-3.5 h-3.5" />
-                              </button>
-
-                              {openCardMenuId === ticket.id && (
-                                <div
-                                  ref={cardMenuRef}
-                                  className="absolute right-0 top-7 z-30 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 animate-in fade-in zoom-in-95 text-xs text-slate-700"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowReprintModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5 text-slate-500" />
-                                    <span>Reprint Ticket</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleToggleHold(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
-                                    <span>{ticket.onHold ? 'Resume Order' : 'Hold Order'}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      handleAddChefNote(ticket.id);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                                  >
-                                    <FileText className="w-3.5 h-3.5 text-blue-500" />
-                                    <span>Add Chef Note</span>
-                                  </button>
-                                  <div className="h-px bg-slate-100 my-1" />
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenCardMenuId(null);
-                                      setSelectedKotId(ticket.id);
-                                      setShowCancelModal(true);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                                    <span>Cancel KOT</span>
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Row 2: Linked Order No + Steward/Table */}
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
-                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
-                          <span className="truncate">{ticket.steward}</span>
-                        </div>
-
-                        {/* Home Delivery Rider & Address Strip */}
-                        {ticket.orderType === 'Delivery' && (
-                          <div className="mt-1.5 p-1.5 bg-amber-50/80 border border-amber-200/80 rounded-lg text-[11px] space-y-0.5">
-                            <div className="flex items-center justify-between text-amber-900 font-bold">
-                              <span className="flex items-center gap-1 truncate">
-                                <Bike className="w-3 h-3 text-amber-600 shrink-0" />
-                                <span className="truncate">{ticket.riderName ? `Rider: ${ticket.riderName}` : 'Rider: Unassigned'}</span>
+                            {ticket.onHold && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                Hold
                               </span>
-                              <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                                ticket.riderStatus === 'Out for Delivery'
-                                  ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                  : ticket.riderName
-                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                  : 'bg-rose-100 text-rose-800 border border-rose-200'
-                              }`}>
-                                {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
-                              </span>
-                            </div>
-                            {ticket.deliveryAddress && (
-                              <p className="text-[10px] text-slate-600 truncate flex items-center gap-1 font-medium">
-                                <span className="text-amber-600 shrink-0">📍</span>
-                                <span className="truncate">{ticket.deliveryAddress}</span>
-                              </p>
                             )}
                           </div>
-                        )}
+                        </div>
 
-                        {/* All items completed list */}
-                        <div className="space-y-1.5 my-2">
+                        {/* Order Sub-line */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
+                          <span className="truncate font-medium text-slate-600">{ticket.guestName || ticket.steward}</span>
+                        </div>
+
+                        {/* Plated Dishes List — NO TEXT TRUNCATION! */}
+                        <div className="space-y-1">
                           {ticket.items.map((item) => (
                             <div
                               key={item.id}
-                              className="bg-emerald-50/40 border border-emerald-100 p-1.5 rounded-lg flex items-center justify-between gap-1.5"
+                              className="bg-emerald-50/40 border border-emerald-100/90 p-1.5 rounded-lg flex items-start justify-between gap-2"
                             >
-                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                                <span
-                                  className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                                    item.isVeg ? 'bg-emerald-500 ring-2 ring-emerald-100' : 'bg-rose-500 ring-2 ring-rose-100'
-                                  }`}
-                                />
-                                <span className="text-xs font-semibold text-slate-800 leading-tight truncate">
+                              <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                <span className={`w-2 h-2 rounded-full mt-1 shrink-0 ${item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'}`} />
+                                <span className="font-extrabold text-slate-900 font-mono text-xs shrink-0 w-5">
+                                  {item.qty}×
+                                </span>
+                                <span className="text-xs font-bold text-slate-800 break-words flex-1 leading-snug">
                                   {item.name}
                                 </span>
                               </div>
-                              <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-1 py-0.5 rounded flex-shrink-0">
-                                {item.qty}x
+                              <span className="text-[10px] font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded shrink-0">
+                                {item.portion}
                               </span>
                             </div>
                           ))}
                         </div>
 
-                        {/* Professional Progression Action Button */}
+                        {/* Tactile Action Button: Dispatch / Served [Enter] */}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleSendToService(ticket.id, isDelivery);
+                            handleDispatchOrder(ticket.id);
                           }}
-                          className="w-full mt-2 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold flex items-center justify-between shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+                          className="h-8.5 w-full bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white rounded-lg text-xs font-bold flex items-center justify-between px-3 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
                         >
-                          <div className="flex items-center gap-2">
-                            <div className="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
-                              {isDelivery ? (
-                                <Bike className="w-3.5 h-3.5 text-white" />
-                              ) : (
-                                <Bell className="w-3.5 h-3.5 text-white" />
-                              )}
-                            </div>
-                            <span className="tracking-tight font-medium">
-                              {isDelivery ? 'Dispatch Rider' : 'Dispatch & Serve'}
-                            </span>
+                          <div className="flex items-center gap-1.5">
+                            {ticket.orderType === 'Delivery' ? (
+                              <Bike className="w-3.5 h-3.5 text-white" />
+                            ) : (
+                              <Bell className="w-3.5 h-3.5 text-white" />
+                            )}
+                            <span>Dispatch / Served</span>
                           </div>
-                          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-700/80 text-blue-100 font-bold border border-blue-400/30">
+                          <kbd className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-700/90 text-indigo-100 font-bold border border-indigo-400/40">
                             Enter
                           </kbd>
                         </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* -------------------------------------------------------------------
+             * COLUMN 4: DISPATCHED (Stage 4)
+             * ------------------------------------------------------------------- */}
+            <div
+              className={`rounded-2xl p-1.5 border flex flex-col h-full min-h-0 overflow-hidden transition-all ${
+                activeLaneIdx === 3
+                  ? 'ring-2 ring-indigo-500/60 border-indigo-300 bg-indigo-50/20'
+                  : 'bg-slate-100/60 border-slate-200/80'
+              }`}
+            >
+              {/* Single-Line Column Header: Dispatched */}
+              <div className="h-9 px-3 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between text-xs font-black text-indigo-900 mb-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span className="uppercase tracking-wider">Dispatched</span>
+                </div>
+                <span className="bg-indigo-200 text-indigo-800 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
+                  {laneTickets.dispatched.length} Served
+                </span>
+              </div>
+
+              {/* Scrollable Column Cards Container */}
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+                {laneTickets.dispatched.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400 bg-white/70 rounded-xl border border-dashed border-slate-200 my-4 font-medium">
+                    No dispatched orders in this session
+                  </div>
+                ) : (
+                  laneTickets.dispatched.map((ticket) => {
+                    const isSelected = ticket.id === selectedKotId;
+                    const destBadge = getDestinationBadge(ticket);
+                    const DestIcon = destBadge.icon;
+
+                    return (
+                      <div
+                        key={ticket.id}
+                        onClick={() => {
+                          setSelectedKotId(ticket.id);
+                          setActiveLaneIdx(3);
+                        }}
+                        className={`bg-white rounded-xl border p-3 flex flex-col justify-between transition-all cursor-pointer relative space-y-2.5 ${
+                          isSelected
+                            ? 'ring-2 ring-indigo-600 border-indigo-600 shadow-sm bg-indigo-50/10'
+                            : 'border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-md opacity-90'
+                        }`}
+                      >
+                        {/* Header: Destination Badge + KOT No + Status Pill */}
+                        <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span className={destBadge.className}>
+                              <DestIcon className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{destBadge.label}</span>
+                            </span>
+                            <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0">
+                              #{ticket.id}
+                            </span>
+                          </div>
+
+                          <span className="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded flex items-center gap-1 shrink-0">
+                            <CheckCheck className="w-3 h-3" />
+                            <span>{ticket.dispatchedAt || 'Served'}</span>
+                          </span>
+                        </div>
+
+                        {/* Order Sub-line */}
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-mono font-semibold text-slate-700">{ticket.orderNo}</span>
+                          <span className="truncate font-medium text-slate-600">{ticket.guestName || ticket.steward}</span>
+                        </div>
+
+                        {/* Items summary */}
+                        <div className="space-y-1">
+                          {ticket.items.map((item, idx) => (
+                            <div key={idx} className="flex items-start justify-between text-xs text-slate-600 gap-1.5">
+                              <span className="break-words flex-1 leading-snug">{item.name}</span>
+                              <span className="font-mono font-bold text-slate-700 shrink-0">{item.qty}×</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Status bar */}
+                        <div className="h-8.5 w-full bg-slate-100/90 border border-slate-200/80 rounded-lg text-slate-700 text-xs font-semibold flex items-center justify-between px-2.5">
+                          <span className="flex items-center gap-1.5 text-indigo-700 font-bold">
+                            <CheckCheck className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Served & Fulfilled</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleReopenOrder(ticket.id);
+                            }}
+                            className="text-[11px] text-blue-600 hover:text-blue-800 font-bold cursor-pointer hover:underline"
+                            title="Re-open if kitchen needs to rework"
+                          >
+                            Re-open
+                          </button>
+                        </div>
                       </div>
                     );
                   })
@@ -2354,388 +2001,346 @@ export const KitchenKOTModule = () => {
         </main>
 
         {/* =======================================================================
-         * TASK 3: STREAMLINED RIGHT-SIDE INSPECTION DRAWER (~25% Width)
-         * Full support for Home Delivery orders, customer phone, rider dispatch
+         * RIGHT-SIDE INSPECTOR DRAWER
+         * Polish Header, Unclipped Items, Structured Tabs
          * ======================================================================= */}
         <aside
-          className={`w-80 xl:w-96 flex-shrink-0 bg-white rounded-xl border flex flex-col h-full min-h-0 overflow-hidden shadow-xs transition-all ${
-            activeLaneIdx === 4 ? 'ring-2 ring-blue-600 border-blue-600' : 'border-slate-200'
+          className={`w-80 xl:w-96 shrink-0 bg-white rounded-2xl border flex flex-col h-full min-h-0 overflow-hidden shadow-xs transition-all ${
+            activeLaneIdx === 4 ? 'ring-2 ring-indigo-600 border-indigo-600' : 'border-slate-200/90'
           }`}
         >
           {inspectorTicket ? (
             <>
-              {/* Header Strip: KOT No + Timer + Status Badge */}
-              <div className="p-3.5 border-b border-slate-100 bg-slate-50/70 flex-shrink-0">
+              {/* Header Strip */}
+              <div className="p-3.5 border-b border-slate-200/80 bg-slate-50/70 shrink-0 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-lg text-slate-900 tracking-tight">
-                      {inspectorTicket.id}
+                    <span className="font-mono font-extrabold text-lg text-slate-900 tracking-tight">
+                      #{inspectorTicket.id}
                     </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-md font-mono font-semibold flex items-center gap-1 ${getElapsedDisplay(inspectorTicket.createdAt).badgeClass}`}>
+                    <span className={getElapsedDisplay(inspectorTicket.createdAt).badgeClass}>
                       <Clock className="w-3 h-3" />
-                      {getElapsedDisplay(inspectorTicket.createdAt).text}
+                      <span>{getElapsedDisplay(inspectorTicket.createdAt).text}</span>
                     </span>
                   </div>
 
-                  {/* Status Badge */}
                   <span
                     className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                       inspectorTicket.status === 'New'
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                        : inspectorTicket.status === 'Preparing'
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : inspectorTicket.status === 'Partial Ready'
-                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        ? 'bg-slate-200 text-slate-800'
+                        : inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'In Cooking' || inspectorTicket.status === 'Partial Ready'
+                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                        : inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Food Ready'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                        : 'bg-indigo-100 text-indigo-800 border border-indigo-300'
                     }`}
                   >
                     {inspectorTicket.status}
                   </span>
                 </div>
 
-                {/* Sub-tabs: Order Details | Item Status | Notes */}
-                <div className="flex items-center gap-1 mt-3 bg-slate-100 p-1 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => setInspectorTab('details')}
-                    className={`flex-1 text-xs py-1 rounded-md font-semibold transition-all cursor-pointer ${
-                      inspectorTab === 'details'
-                        ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-slate-200/60'
-                    }`}
-                  >
-                    Order Details
-                  </button>
+                <div className="flex items-center justify-between text-xs">
+                  <span className={getDestinationBadge(inspectorTicket).className}>
+                    {React.createElement(getDestinationBadge(inspectorTicket).icon, { className: 'w-3 h-3 shrink-0' })}
+                    <span>{getDestinationBadge(inspectorTicket).label}</span>
+                  </span>
+
+                  <span className="text-slate-600 font-semibold flex items-center gap-1">
+                    <User className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{inspectorTicket.steward}</span>
+                  </span>
+                </div>
+
+                {/* 3 Tabbed Controls */}
+                <div className="grid grid-cols-3 gap-1 bg-slate-200/70 p-1 rounded-xl text-xs font-semibold">
                   <button
                     type="button"
                     onClick={() => setInspectorTab('items')}
-                    className={`flex-1 text-xs py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                    className={`py-1.5 rounded-lg transition-all cursor-pointer text-center ${
                       inspectorTab === 'items'
-                        ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-slate-200/60'
+                        ? 'bg-indigo-600 text-white font-bold shadow-2xs'
+                        : 'text-slate-700 hover:bg-slate-300/50'
                     }`}
                   >
-                    Item Checklist
+                    Order Items
                   </button>
                   <button
                     type="button"
                     onClick={() => setInspectorTab('notes')}
-                    className={`flex-1 text-xs py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                    className={`py-1.5 rounded-lg transition-all cursor-pointer text-center ${
                       inspectorTab === 'notes'
-                        ? 'bg-blue-600 text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-slate-200/60'
+                        ? 'bg-indigo-600 text-white font-bold shadow-2xs'
+                        : 'text-slate-700 hover:bg-slate-300/50'
                     }`}
                   >
-                    Notes
+                    Chef Notes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInspectorTab('audit')}
+                    className={`py-1.5 rounded-lg transition-all cursor-pointer text-center ${
+                      inspectorTab === 'audit'
+                        ? 'bg-indigo-600 text-white font-bold shadow-2xs'
+                        : 'text-slate-700 hover:bg-slate-300/50'
+                    }`}
+                  >
+                    Audit Timeline
                   </button>
                 </div>
               </div>
 
-              {/* Scrollable Body */}
+              {/* Scrollable Tab Body */}
               <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
-                {/* 6-Box Metadata Grid */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
-                      <UtensilsCrossed className="w-3.5 h-3.5" />
+                {/* ----------------- TAB 1: ORDER ITEMS ----------------- */}
+                {inspectorTab === 'items' && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 text-xs font-bold text-slate-800">
+                      <span>Dish Items ({inspectorTicket.items.length})</span>
+                      <span className="text-slate-500 font-medium">Click to toggle done</span>
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400 uppercase font-medium">Order No</p>
-                      <p className="text-xs font-mono font-bold text-slate-800 truncate">
-                        {inspectorTicket.orderNo}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center flex-shrink-0">
-                      <DoorOpen className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400 uppercase font-medium">Room / Table</p>
-                      <p className="text-xs font-bold text-slate-800 truncate">
-                        {inspectorTicket.roomNo || inspectorTicket.table || 'N/A'}
-                      </p>
-                    </div>
-                  </div>
+                    <div className="space-y-2">
+                      {inspectorTicket.items.map((item) => (
+                        <div
+                          key={item.id}
+                          onClick={() => handleToggleItemDone(inspectorTicket.id, item.id)}
+                          className={`p-2 rounded-xl border flex items-center justify-between gap-2.5 cursor-pointer transition-all ${
+                            item.done
+                              ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                              : 'bg-white border-slate-200 hover:border-indigo-300 text-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            {item.done ? (
+                              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                            ) : (
+                              <Circle className="w-5 h-5 text-slate-300 shrink-0" />
+                            )}
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className={`text-xs font-bold text-slate-900 leading-snug break-words ${item.done ? 'line-through text-slate-400 font-normal' : ''}`}>
+                                {item.name}
+                              </p>
+                              <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 font-medium mt-0.5">
+                                <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                <span>{item.isVeg ? 'Veg' : 'Non-Veg'}</span>
+                                <span>• Portion: {item.portion}</span>
+                              </span>
+                            </div>
+                          </div>
 
-                  <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                      {inspectorTicket.orderType === 'Room Service' ? (
-                        <Hotel className="w-3.5 h-3.5" />
-                      ) : inspectorTicket.orderType === 'Delivery' ? (
-                        <Bike className="w-3.5 h-3.5" />
-                      ) : (
-                        <UtensilsCrossed className="w-3.5 h-3.5" />
-                      )}
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono text-xs font-extrabold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
+                              {item.qty}×
+                            </span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              item.done
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {item.done ? 'Ready' : 'Cooking'}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400 uppercase font-medium">Order Type</p>
-                      <p className="text-xs font-bold text-slate-800 truncate">
-                        {inspectorTicket.orderType}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center flex-shrink-0">
-                      <User className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400 uppercase font-medium">Guest Name</p>
-                      <p className="text-xs font-bold text-slate-800 truncate">
-                        {inspectorTicket.guestName}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
-                      <Calendar className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400 uppercase font-medium">Fired At</p>
-                      <p className="text-xs font-medium text-slate-800 truncate">
-                        {inspectorTicket.orderTime}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-lg flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-md bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0">
-                      <Hourglass className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10px] text-slate-400 uppercase font-medium">Expected</p>
-                      <p className="text-xs font-medium text-slate-800 truncate">
-                        {inspectorTicket.expectedTime}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* SPECIAL: HOME DELIVERY & RIDER DISPATCH SECTION */}
-                {inspectorTicket.orderType === 'Delivery' && (
-                  <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
-                        <Bike className="w-4 h-4 text-amber-600" />
-                        <span>Home Delivery Dispatch</span>
+                    <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-xs text-slate-600 space-y-1">
+                      <div className="flex justify-between">
+                        <span>Guest Name:</span>
+                        <b className="text-slate-800">{inspectorTicket.guestName}</b>
                       </div>
-                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                        inspectorTicket.riderStatus === 'Out for Delivery'
-                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                          : inspectorTicket.riderName
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                          : 'bg-rose-100 text-rose-800 border border-rose-200'
-                      }`}>
-                        {inspectorTicket.riderStatus || (inspectorTicket.riderName ? 'Assigned' : 'Unassigned Rider')}
-                      </span>
+                      <div className="flex justify-between">
+                        <span>Order Number:</span>
+                        <b className="font-mono text-slate-800">{inspectorTicket.orderNo}</b>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Kitchen Station:</span>
+                        <b className="text-slate-800">{inspectorTicket.station}</b>
+                      </div>
                     </div>
+                  </div>
+                )}
 
-                    {/* Customer Phone & Address Card */}
-                    <div className="bg-white rounded-lg p-2.5 border border-amber-200/80 space-y-1.5 text-xs">
+                {/* ----------------- TAB 2: CHEF INSTRUCTIONS ----------------- */}
+                {inspectorTab === 'notes' && (
+                  <div className="space-y-3">
+                    <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                          <User className="w-3.5 h-3.5 text-slate-400" />
-                          {inspectorTicket.guestName}
-                        </span>
-                        {inspectorTicket.customerPhone && (
-                          <a
-                            href={`tel:${inspectorTicket.customerPhone}`}
-                            className="text-blue-600 hover:text-blue-800 font-mono font-bold text-[11px] flex items-center gap-1"
-                            title="Call Customer"
-                          >
-                            <PhoneCall className="w-3 h-3" />
-                            {inspectorTicket.customerPhone}
-                          </a>
-                        )}
+                        <div className="flex items-center gap-1.5 font-bold text-xs text-amber-900">
+                          <ChefHat className="w-4 h-4 text-amber-700" />
+                          <span>Chef Special Instructions</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddChefNote(inspectorTicket.id)}
+                          className="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 cursor-pointer"
+                        >
+                          Edit Note
+                        </button>
                       </div>
-                      {inspectorTicket.deliveryAddress && (
-                        <p className="text-[11px] text-slate-600 flex items-start gap-1.5 leading-snug">
-                          <span className="text-amber-600 mt-0.5">📍</span>
-                          <span>{inspectorTicket.deliveryAddress}</span>
-                        </p>
-                      )}
-                      {inspectorTicket.deliveryNotes && (
-                        <p className="text-[10px] text-amber-800 italic bg-amber-50/60 p-1 rounded border border-amber-100">
-                          Note: {inspectorTicket.deliveryNotes}
-                        </p>
-                      )}
+                      <p className="text-xs font-semibold leading-relaxed bg-white/70 p-2.5 rounded-lg border border-amber-200/60">
+                        {inspectorTicket.instructions || 'No special cooking instructions specified for this ticket.'}
+                      </p>
                     </div>
 
-                    {/* Assign Delivery Rider (MoliaanSelect) */}
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-700 block">
-                        Assign Delivery Rider
-                      </label>
-                      <MoliaanSelect
-                        value={inspectorTicket.riderName || ''}
-                        onChange={(val) => {
-                          const selected = AVAILABLE_RIDERS.find(r => r.value === val);
-                          handleAssignRider(inspectorTicket.id, val, selected?.phone);
-                        }}
-                        options={[
-                          { value: '', label: 'Unassigned (Select Rider)' },
-                          ...AVAILABLE_RIDERS
-                        ]}
-                        size="sm"
-                      />
-                    </div>
-
-                    {/* Rider Quick Status Actions */}
-                    {inspectorTicket.riderName && (
-                      <div className="flex items-center gap-1.5 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Out for Delivery')}
-                          className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                            inspectorTicket.riderStatus === 'Out for Delivery'
-                              ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <Bike className="w-3 h-3" />
-                          <span>Out for Delivery</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Delivered')}
-                          className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                            inspectorTicket.riderStatus === 'Delivered'
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>Delivered</span>
-                        </button>
+                    {inspectorTicket.orderType === 'Delivery' && (
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
+                        <div className="flex items-center justify-between font-bold text-slate-800">
+                          <span className="flex items-center gap-1.5">
+                            <Bike className="w-4 h-4 text-amber-600" />
+                            <span>Home Delivery Details</span>
+                          </span>
+                          <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                            {inspectorTicket.riderStatus || 'Assigned'}
+                          </span>
+                        </div>
+                        {inspectorTicket.customerPhone && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-500">Phone:</span>
+                            <a
+                              href={`tel:${inspectorTicket.customerPhone}`}
+                              className="font-mono font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                            >
+                              <PhoneCall className="w-3 h-3" />
+                              {inspectorTicket.customerPhone}
+                            </a>
+                          </div>
+                        )}
+                        {inspectorTicket.deliveryAddress && (
+                          <div>
+                            <span className="text-slate-500 block mb-0.5">Address:</span>
+                            <p className="font-medium text-slate-800 bg-white p-2 rounded border border-slate-200">
+                              {inspectorTicket.deliveryAddress}
+                            </p>
+                          </div>
+                        )}
+                        {inspectorTicket.deliveryNotes && (
+                          <div>
+                            <span className="text-slate-500 block mb-0.5">Customer Delivery Note:</span>
+                            <p className="italic text-slate-700 bg-amber-50/50 p-2 rounded border border-amber-200/50">
+                              {inspectorTicket.deliveryNotes}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Items Checklist with Individual Click-to-Check */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between pb-1 border-b border-slate-200">
-                    <span className="text-xs font-bold text-slate-800">
-                      Dish Items ({inspectorTicket.items.length})
-                    </span>
-                    <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500 pr-1">
-                      <span>Portion</span>
-                      <span>Qty</span>
-                      <span>Status</span>
+                {/* ----------------- TAB 3: AUDIT TIMELINE ----------------- */}
+                {inspectorTab === 'audit' && (
+                  <div className="space-y-3">
+                    <div className="pb-1 border-b border-slate-200 text-xs font-bold text-slate-800">
+                      Audit Progression Log
                     </div>
-                  </div>
 
-                  <div className="divide-y divide-slate-100">
-                    {inspectorTicket.items.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => handleToggleItemDone(inspectorTicket.id, item.id)}
-                        className="py-2 flex items-center justify-between gap-2 hover:bg-slate-50 rounded-lg px-1.5 cursor-pointer transition-colors"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          {item.done ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                          ) : (
-                            <Circle className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                          )}
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-7 h-7 rounded object-cover flex-shrink-0 border border-slate-200"
-                          />
-                          <div className="min-w-0">
-                            <p
-                              className={`text-xs font-semibold text-slate-900 leading-tight truncate ${
-                                item.done ? 'line-through text-slate-400 font-normal' : ''
-                              }`}
-                            >
-                              {item.name}
-                            </p>
-                            <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 font-medium">
-                              <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                              <span>{item.isVeg ? 'Veg' : 'Non-Veg'}</span>
-                            </span>
-                          </div>
+                    <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                      {/* Step 1: Fired */}
+                      <div className="relative">
+                        <div className="absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 ring-4 ring-emerald-100 flex items-center justify-center">
+                          <Check className="w-2 h-2 text-white stroke-[3]" />
                         </div>
-
-                        <div className="flex items-center gap-3 flex-shrink-0">
-                          <span className="text-xs text-slate-600 font-medium">
-                            {item.portion}
-                          </span>
-                          <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded">
-                            {item.qty}
-                          </span>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              item.status === 'Ready' || item.done
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : item.status === 'Preparing'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : 'bg-rose-50 text-rose-700 border border-rose-200'
-                            }`}
-                          >
-                            {item.done ? 'Ready' : item.status}
-                          </span>
-                        </div>
+                        <p className="text-xs font-bold text-slate-900">Order Fired</p>
+                        <p className="text-[11px] font-mono text-slate-500">{inspectorTicket.firedAt || inspectorTicket.orderTime}</p>
+                        <p className="text-[10px] text-slate-400">Punched by {inspectorTicket.steward}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
 
-                {/* Special Instructions Box */}
-                <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg text-slate-700 text-xs italic">
-                  <div className="font-bold not-italic text-slate-800 flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Special Instructions (For Kitchen):</span>
+                      {/* Step 2: Cooking Started */}
+                      <div className="relative">
+                        <div
+                          className={`absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center ${
+                            inspectorTicket.cookingStartedAt || inspectorTicket.status !== 'New'
+                              ? 'bg-amber-500 ring-4 ring-amber-100 text-white'
+                              : 'bg-slate-300 ring-4 ring-slate-100'
+                          }`}
+                        >
+                          {inspectorTicket.cookingStartedAt || inspectorTicket.status !== 'New' ? (
+                            <Flame className="w-2 h-2 text-white fill-white" />
+                          ) : null}
+                        </div>
+                        <p className="text-xs font-bold text-slate-900">Cooking Started</p>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          {inspectorTicket.cookingStartedAt || (inspectorTicket.status !== 'New' ? '04:22 PM' : 'Awaiting start')}
+                        </p>
+                        <p className="text-[10px] text-slate-400">Station: {inspectorTicket.station}</p>
+                      </div>
+
+                      {/* Step 3: Food Ready */}
+                      <div className="relative">
+                        <div
+                          className={`absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center ${
+                            inspectorTicket.readyAt || inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Dispatched'
+                              ? 'bg-emerald-600 ring-4 ring-emerald-100 text-white'
+                              : 'bg-slate-300 ring-4 ring-slate-100'
+                          }`}
+                        >
+                          {inspectorTicket.readyAt || inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Dispatched' ? (
+                            <Check className="w-2 h-2 text-white stroke-[3]" />
+                          ) : null}
+                        </div>
+                        <p className="text-xs font-bold text-slate-900">Food Ready & Plated</p>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          {inspectorTicket.readyAt || (inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Dispatched' ? '04:35 PM' : 'Pending completion')}
+                        </p>
+                        <p className="text-[10px] text-slate-400">Pass-through pick-up bay</p>
+                      </div>
+
+                      {/* Step 4: Dispatched / Picked Up */}
+                      <div className="relative">
+                        <div
+                          className={`absolute -left-6 top-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center ${
+                            inspectorTicket.dispatchedAt || inspectorTicket.status === 'Dispatched'
+                              ? 'bg-indigo-600 ring-4 ring-indigo-100 text-white'
+                              : 'bg-slate-300 ring-4 ring-slate-100'
+                          }`}
+                        >
+                          {inspectorTicket.dispatchedAt || inspectorTicket.status === 'Dispatched' ? (
+                            <CheckCheck className="w-2 h-2 text-white" />
+                          ) : null}
+                        </div>
+                        <p className="text-xs font-bold text-slate-900">Dispatched to Table / Rider</p>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          {inspectorTicket.dispatchedAt || (inspectorTicket.status === 'Dispatched' ? '04:38 PM' : 'Awaiting dispatch')}
+                        </p>
+                        <p className="text-[10px] text-slate-400">Final service fulfillment</p>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleAddChefNote(inspectorTicket.id)}
-                      className="text-[10px] font-semibold text-blue-600 hover:text-blue-800 not-italic cursor-pointer"
-                    >
-                      Edit Note
-                    </button>
                   </div>
-                  <p>{inspectorTicket.instructions || 'No special modifications specified.'}</p>
-                </div>
+                )}
               </div>
 
               {/* Pinned Bottom Inspector Action Area */}
-              <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2 flex-shrink-0">
-                {/* Primary Action Button (Progression based on stage) */}
+              <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2 shrink-0">
                 {inspectorTicket.status === 'New' && (
                   <button
                     type="button"
                     onClick={() => handleStartPreparing(inspectorTicket.id)}
-                    className="group w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
+                    className="group w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Play className="w-3.5 h-3.5 fill-white text-white" />
-                      </div>
-                      <span className="text-xs sm:text-sm font-bold tracking-tight">Start Cooking Order</span>
+                    <div className="flex items-center gap-2">
+                      <Play className="w-4 h-4 fill-white text-white" />
+                      <span className="text-xs font-bold tracking-tight">Start Cooking Order</span>
                     </div>
-                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-700/80 text-white font-bold border border-indigo-400/30">
+                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-white font-bold border border-slate-700">
                       Enter
                     </kbd>
                   </button>
                 )}
 
-                {(inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'Partial Ready') && (
+                {(inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'In Cooking' || inspectorTicket.status === 'Partial Ready') && (
                   <button
                     type="button"
                     onClick={() => handleMarkReady(inspectorTicket.id)}
                     className="group w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Check className="w-4 h-4 stroke-[3]" />
-                      </div>
-                      <span className="text-xs sm:text-sm font-bold tracking-tight">Mark All Items Ready</span>
+                    <div className="flex items-center gap-2">
+                      <Check className="w-4 h-4 stroke-[3]" />
+                      <span className="text-xs font-bold tracking-tight">Mark All Items Ready</span>
                     </div>
                     <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-700/80 text-white font-bold border border-emerald-400/30">
                       Enter
@@ -2743,40 +2348,53 @@ export const KitchenKOTModule = () => {
                   </button>
                 )}
 
-                {inspectorTicket.status === 'Ready' && (
+                {(inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Food Ready') && (
                   <button
                     type="button"
-                    onClick={() => handleSendToService(inspectorTicket.id, inspectorTicket.orderType === 'Delivery')}
-                    className="group w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
+                    onClick={() => handleDispatchOrder(inspectorTicket.id)}
+                    className="group w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-between shadow-xs transition-all cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        {inspectorTicket.orderType === 'Delivery' ? (
-                          <Bike className="w-4 h-4 text-white" />
-                        ) : (
-                          <Bell className="w-3.5 h-3.5 text-white" />
-                        )}
-                      </div>
-                      <span className="text-xs sm:text-sm font-bold tracking-tight">
-                        {inspectorTicket.orderType === 'Delivery' ? 'Dispatch Rider 🛵' : 'Dispatch & Serve'}
-                      </span>
+                    <div className="flex items-center gap-2">
+                      {inspectorTicket.orderType === 'Delivery' ? (
+                        <Bike className="w-4 h-4 text-white" />
+                      ) : (
+                        <Bell className="w-4 h-4 text-white" />
+                      )}
+                      <span className="text-xs font-bold tracking-tight">Dispatch / Served</span>
                     </div>
-                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-700/80 text-white font-bold border border-blue-400/30">
+                    <kbd className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-700/80 text-white font-bold border border-indigo-400/30">
                       Enter
                     </kbd>
                   </button>
                 )}
 
-                {/* Secondary Actions: Print Ticket (F5) + Contextual More Actions Dropdown */}
+                {(inspectorTicket.status === 'Dispatched' || inspectorTicket.status === 'Delivered' || inspectorTicket.status === 'Served') && (
+                  <div className="w-full py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-xs font-bold flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <CheckCheck className="w-4 h-4 text-indigo-600" />
+                      <span>Order Dispatched & Served</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleReopenOrder(inspectorTicket.id)}
+                      className="text-[11px] text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer"
+                    >
+                      Re-open
+                    </button>
+                  </div>
+                )}
+
+                {/* Secondary Actions */}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setShowReprintModal(true)}
-                    className="flex-1 border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl flex items-center justify-between gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    className="flex-1 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl flex items-center justify-between gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    title="Reprint Thermal Ticket (F5)"
                   >
                     <span className="flex items-center gap-1.5">
                       <Printer className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Print Ticket</span>
+                      <span>Print KOT Slip</span>
                     </span>
                     <kbd className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 font-bold">
                       F5
@@ -2787,7 +2405,7 @@ export const KitchenKOTModule = () => {
                     <button
                       type="button"
                       onClick={() => setIsDrawerMoreOpen(prev => !prev)}
-                      className="w-full border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl flex items-center justify-between gap-1 cursor-pointer transition-colors shadow-2xs"
+                      className="w-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl flex items-center justify-between gap-1 cursor-pointer transition-colors shadow-2xs"
                     >
                       <span>More Actions</span>
                       <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -2795,36 +2413,10 @@ export const KitchenKOTModule = () => {
 
                     {isDrawerMoreOpen && (
                       <div className="absolute right-0 bottom-10 z-30 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 animate-in fade-in zoom-in-95 text-xs text-slate-700">
-                        {inspectorTicket.status === 'Preparing' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsDrawerMoreOpen(false);
-                              handleMarkPartialReady(inspectorTicket.id);
-                            }}
-                            className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer text-blue-600 font-semibold"
-                          >
-                            <UtensilsCrossed className="w-3.5 h-3.5" />
-                            <span>Partial Ready</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsDrawerMoreOpen(false);
-                            notify?.(`Thermal KOT #${inspectorTicket.id} reprinted to Station Printer!`, 'success');
-                          }}
-                          className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Printer className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Reprint KOT</span>
-                        </button>
-
                         <button
                           type="button"
                           onClick={() => handleCallWaiter(inspectorTicket.id)}
-                          className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                          className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
                         >
                           <PhoneCall className="w-3.5 h-3.5 text-amber-500" />
                           <span>Call Waiter / Bell Alert</span>
@@ -2836,10 +2428,22 @@ export const KitchenKOTModule = () => {
                             setIsDrawerMoreOpen(false);
                             handleToggleHold(inspectorTicket.id);
                           }}
-                          className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                          className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
                         >
                           <PauseCircle className="w-3.5 h-3.5 text-purple-500" />
                           <span>{inspectorTicket.onHold ? 'Resume Order' : 'Hold Order'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsDrawerMoreOpen(false);
+                            handleAddChefNote(inspectorTicket.id);
+                          }}
+                          className="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2 cursor-pointer font-medium"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-blue-500" />
+                          <span>Edit Chef Note</span>
                         </button>
 
                         <div className="h-px bg-slate-100 my-1" />
@@ -2853,7 +2457,7 @@ export const KitchenKOTModule = () => {
                           className="w-full text-left px-3.5 py-2 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-bold"
                         >
                           <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                          <span>Cancel KOT (Destructive)</span>
+                          <span>Cancel KOT (Delete)</span>
                         </button>
                       </div>
                     )}
@@ -2872,7 +2476,6 @@ export const KitchenKOTModule = () => {
 
       {/* =========================================================================
        * MOBILE KDS CARD FEED (< 1024px)
-       * Stacks vertically with zero horizontal scroll & direct action buttons
        * ========================================================================= */}
       <div className="lg:hidden flex flex-col space-y-3 w-full max-w-full overflow-x-hidden p-3">
         {mobileDisplayTickets.length === 0 ? (
@@ -2885,7 +2488,8 @@ export const KitchenKOTModule = () => {
           mobileDisplayTickets.map((ticket) => {
             const isSelected = ticket.id === selectedKotId;
             const elapsed = getElapsedDisplay(ticket.createdAt);
-            const isDelivery = ticket.orderType === 'Delivery';
+            const destBadge = getDestinationBadge(ticket);
+            const DestIcon = destBadge.icon;
 
             return (
               <div
@@ -2895,178 +2499,37 @@ export const KitchenKOTModule = () => {
                   setShowMobileDrawer(true);
                 }}
                 className={`bg-white rounded-2xl border p-3.5 shadow-2xs space-y-2.5 transition-all cursor-pointer ${
-                  isSelected ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 hover:border-slate-300'
+                  isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/20' : 'border-slate-200'
                 }`}
               >
-                {/* Header Row: ID, Elapsed Time, Type badge, Context menu */}
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span className="font-mono font-bold text-sm text-slate-900">
-                      {ticket.id}
+                    <span className={destBadge.className}>
+                      <DestIcon className="w-3 h-3 shrink-0" />
+                      <span>{destBadge.label}</span>
                     </span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold flex items-center gap-1 ${elapsed.badgeClass}`}>
-                      <Clock className="w-2.5 h-2.5" />
-                      {elapsed.text}
+                    <span className="font-mono font-bold text-xs text-slate-500">
+                      #{ticket.id}
                     </span>
-                    {ticket.onHold && (
-                      <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                        Hold
-                      </span>
-                    )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
-                        ticket.orderType === 'Room Service'
-                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                          : ticket.orderType === 'Takeaway'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : ticket.orderType === 'Delivery'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-blue-50 text-blue-700 border border-blue-200'
-                      }`}
-                    >
-                      {ticket.orderType === 'Delivery' && <Bike className="w-2.5 h-2.5 shrink-0 text-amber-600" />}
-                      <span>{ticket.destination || ticket.orderType}</span>
-                    </span>
-
-                    {/* Context menu button */}
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id);
-                        }}
-                        className="text-slate-400 hover:text-slate-600 p-1 rounded hover:bg-slate-100"
-                      >
-                        <MoreHorizontal className="w-4 h-4" />
-                      </button>
-
-                      {openCardMenuId === ticket.id && (
-                        <div
-                          ref={cardMenuRef}
-                          className="absolute right-0 top-7 z-30 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1 text-xs text-slate-700 animate-in fade-in zoom-in-95"
-                        >
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenCardMenuId(null);
-                              setSelectedKotId(ticket.id);
-                              setShowReprintModal(true);
-                            }}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-slate-500" />
-                            <span>Reprint Ticket</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenCardMenuId(null);
-                              handleToggleHold(ticket.id);
-                            }}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                          >
-                            <PauseCircle className="w-3.5 h-3.5 text-amber-500" />
-                            <span>{ticket.onHold ? 'Resume Order' : 'Hold Order'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenCardMenuId(null);
-                              handleAddChefNote(ticket.id);
-                            }}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-blue-500" />
-                            <span>Add Chef Note</span>
-                          </button>
-                          <div className="h-px bg-slate-100 my-1" />
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenCardMenuId(null);
-                              setSelectedKotId(ticket.id);
-                              setShowCancelModal(true);
-                            }}
-                            className="w-full text-left px-3 py-1.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer font-medium"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                            <span>Cancel KOT</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <span className={elapsed.badgeClass}>
+                    <Clock className="w-3 h-3" />
+                    <span>{elapsed.text}</span>
+                  </span>
                 </div>
 
-                {/* Sub-meta: Linked Order, Table, Guest, Steward */}
                 <div className="grid grid-cols-2 gap-1 text-[11px] bg-slate-50 p-2 rounded-xl border border-slate-100">
-                  <div className="flex items-center gap-1.5 text-slate-700">
-                    <span className="text-slate-400 font-medium">Order:</span>
+                  <div className="flex items-center gap-1 text-slate-700">
+                    <span className="text-slate-400">Order:</span>
                     <span className="font-mono font-bold">{ticket.orderNo}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-slate-700 truncate">
-                    <span className="text-slate-400 font-medium">Guest:</span>
+                  <div className="flex items-center gap-1 text-slate-700 truncate">
+                    <span className="text-slate-400">Guest:</span>
                     <span className="font-semibold truncate">{ticket.guestName}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-slate-700">
-                    <span className="text-slate-400 font-medium">Dest:</span>
-                    <span className="font-semibold">{ticket.destination || ticket.table}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-slate-700 truncate">
-                    <span className="text-slate-400 font-medium">By:</span>
-                    <span className="truncate">{ticket.steward}</span>
                   </div>
                 </div>
 
-                {/* Home Delivery Strip (if delivery) */}
-                {isDelivery && (
-                  <div className="p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs space-y-1">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 font-bold text-amber-900 text-[11px]">
-                        <Bike className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        <span>Rider: {ticket.riderName || 'Unassigned'}</span>
-                      </div>
-                      <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                        ticket.riderStatus === 'Out for Delivery'
-                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                          : ticket.riderName
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                          : 'bg-rose-100 text-rose-800 border border-rose-200'
-                      }`}>
-                        {ticket.riderStatus || (ticket.riderName ? 'Assigned' : 'Need Rider')}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-0.5 text-[11px]">
-                      {ticket.deliveryAddress && (
-                        <p className="text-slate-600 truncate flex items-center gap-1 max-w-[70%]">
-                          <span className="text-amber-600 shrink-0">📍</span>
-                          <span className="truncate">{ticket.deliveryAddress}</span>
-                        </p>
-                      )}
-                      {ticket.customerPhone && (
-                        <a
-                          href={`tel:${ticket.customerPhone}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-blue-600 hover:text-blue-800 font-mono font-bold flex items-center gap-1 shrink-0 ml-1"
-                        >
-                          <PhoneCall className="w-3 h-3" />
-                          <span>Call</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Dish Items Checklist */}
                 <div className="space-y-1.5 pt-0.5">
                   {ticket.items.map((item) => (
                     <div
@@ -3078,7 +2541,7 @@ export const KitchenKOTModule = () => {
                       className={`p-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition-all ${
                         item.done
                           ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
-                          : 'bg-slate-50/50 border-slate-200 hover:bg-slate-100/50 text-slate-800'
+                          : 'bg-slate-50/50 border-slate-200 text-slate-800'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -3087,30 +2550,19 @@ export const KitchenKOTModule = () => {
                         ) : (
                           <Circle className="w-4 h-4 text-slate-300 shrink-0" />
                         )}
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
-                            item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'
-                          }`}
-                        />
-                        <span
-                          className={`text-xs font-semibold leading-tight truncate ${
-                            item.done ? 'line-through text-slate-400 font-normal' : ''
-                          }`}
-                        >
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        <span className="font-extrabold text-slate-900 font-mono text-xs w-5">
+                          {item.qty}×
+                        </span>
+                        <span className={`text-xs font-semibold leading-tight break-words flex-1 ${item.done ? 'line-through text-slate-400 font-normal' : ''}`}>
                           {item.name}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[10px] text-slate-500 font-medium">{item.portion}</span>
-                        <span className="font-mono text-xs font-bold text-slate-800 bg-white border border-slate-200 px-1.5 py-0.2 rounded">
-                          {item.qty}x
-                        </span>
-                      </div>
+                      <span className="text-[10px] text-slate-500 font-medium shrink-0">({item.portion})</span>
                     </div>
                   ))}
                 </div>
 
-                {/* Action Buttons Row */}
                 <div className="pt-1 flex items-center gap-2">
                   {ticket.status === 'New' && (
                     <button
@@ -3119,38 +2571,38 @@ export const KitchenKOTModule = () => {
                         e.stopPropagation();
                         handleStartPreparing(ticket.id);
                       }}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5 fill-white text-white" />
                       <span>Start Cooking</span>
                     </button>
                   )}
 
-                  {(ticket.status === 'Preparing' || ticket.status === 'Partial Ready') && (
+                  {(ticket.status === 'Preparing' || ticket.status === 'In Cooking' || ticket.status === 'Partial Ready') && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleMarkReady(ticket.id);
                       }}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Check className="w-4 h-4 stroke-[3]" />
                       <span>Mark Ready</span>
                     </button>
                   )}
 
-                  {ticket.status === 'Ready' && (
+                  {(ticket.status === 'Ready' || ticket.status === 'Food Ready') && (
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleSendToService(ticket.id, isDelivery);
+                        handleDispatchOrder(ticket.id);
                       }}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                     >
-                      {isDelivery ? <Bike className="w-4 h-4" /> : <Bell className="w-3.5 h-3.5" />}
-                      <span>{isDelivery ? 'Dispatch Rider' : 'Dispatch & Serve'}</span>
+                      <Bell className="w-3.5 h-3.5" />
+                      <span>Dispatch / Served</span>
                     </button>
                   )}
 
@@ -3161,7 +2613,7 @@ export const KitchenKOTModule = () => {
                       setSelectedKotId(ticket.id);
                       setShowMobileDrawer(true);
                     }}
-                    className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                    className="py-2.5 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer shrink-0"
                   >
                     <span>Details</span>
                     <ArrowRight className="w-3 h-3 text-slate-400" />
@@ -3174,319 +2626,133 @@ export const KitchenKOTModule = () => {
       </div>
 
       {/* =========================================================================
-       * MOBILE SLIDE-UP 92VH INSPECTOR BOTTOM SHEET (< 1024px)
+       * MOBILE BOTTOM SHEET INSPECTOR DRAWER (< 1024px)
        * ========================================================================= */}
       {showMobileDrawer && inspectorTicket && (
         <div className="lg:hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex flex-col justify-end animate-in fade-in duration-150">
-          <div
-            className="fixed inset-0"
-            onClick={() => setShowMobileDrawer(false)}
-          />
+          <div className="fixed inset-0" onClick={() => setShowMobileDrawer(false)} />
           <div className="relative z-10 w-full max-h-[92vh] flex flex-col bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 overflow-hidden animate-in slide-in-from-bottom duration-200">
-            {/* Top Drag Handle Indicator */}
             <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
 
-            {/* Header: KOT ID, Status, Timer, Close */}
+            {/* Header */}
             <div className="px-4 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <span className="font-mono font-bold text-lg text-slate-900">
-                  {inspectorTicket.id}
+                  #{inspectorTicket.id}
                 </span>
-                <span className={`text-xs px-2 py-0.5 rounded-md font-mono font-semibold flex items-center gap-1 ${getElapsedDisplay(inspectorTicket.createdAt).badgeClass}`}>
+                <span className={getElapsedDisplay(inspectorTicket.createdAt).badgeClass}>
                   <Clock className="w-3 h-3" />
-                  {getElapsedDisplay(inspectorTicket.createdAt).text}
-                </span>
-                <span
-                  className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                    inspectorTicket.status === 'New'
-                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                      : inspectorTicket.status === 'Preparing'
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                      : inspectorTicket.status === 'Partial Ready'
-                      ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  }`}
-                >
-                  {inspectorTicket.status}
+                  <span>{getElapsedDisplay(inspectorTicket.createdAt).text}</span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowMobileDrawer(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-700 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Sub-tabs: Details | Checklist | Notes */}
+            {/* Sub-tabs */}
             <div className="px-4 py-2 border-b border-slate-100 shrink-0">
               <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => setInspectorTab('details')}
-                  className={`py-1.5 rounded-lg transition-all cursor-pointer ${
-                    inspectorTab === 'details' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-600'
-                  }`}
-                >
-                  Order Details
-                </button>
-                <button
-                  type="button"
                   onClick={() => setInspectorTab('items')}
                   className={`py-1.5 rounded-lg transition-all cursor-pointer ${
-                    inspectorTab === 'items' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-600'
+                    inspectorTab === 'items' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-600'
                   }`}
                 >
-                  Checklist ({inspectorTicket.items.length})
+                  Items ({inspectorTicket.items.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setInspectorTab('notes')}
                   className={`py-1.5 rounded-lg transition-all cursor-pointer ${
-                    inspectorTab === 'notes' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-600'
+                    inspectorTab === 'notes' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-600'
                   }`}
                 >
-                  Notes
+                  Chef Notes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectorTab('audit')}
+                  className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                    inspectorTab === 'audit' ? 'bg-indigo-600 text-white font-bold' : 'text-slate-600'
+                  }`}
+                >
+                  Audit
                 </button>
               </div>
             </div>
 
-            {/* Scrollable Content Body */}
+            {/* Content Body */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
-              {inspectorTab === 'details' && (
-                <>
-                  {/* 6-box metadata grid */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                        <UtensilsCrossed className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Order No</p>
-                        <p className="text-xs font-mono font-bold text-slate-800 truncate">{inspectorTicket.orderNo}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-purple-50 border border-purple-100 text-purple-600 flex items-center justify-center shrink-0">
-                        <DoorOpen className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Table / Dest</p>
-                        <p className="text-xs font-bold text-slate-800 truncate">{inspectorTicket.roomNo || inspectorTicket.table || 'N/A'}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                        {inspectorTicket.orderType === 'Delivery' ? <Bike className="w-3.5 h-3.5" /> : <Hotel className="w-3.5 h-3.5" />}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Type</p>
-                        <p className="text-xs font-bold text-slate-800 truncate">{inspectorTicket.orderType}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                        <User className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Guest</p>
-                        <p className="text-xs font-bold text-slate-800 truncate">{inspectorTicket.guestName}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                        <Calendar className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Fired</p>
-                        <p className="text-xs font-medium text-slate-800 truncate">{inspectorTicket.orderTime}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-200/80 p-2 rounded-xl flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                        <Hourglass className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">Expected</p>
-                        <p className="text-xs font-medium text-slate-800 truncate">{inspectorTicket.expectedTime}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Delivery section if Home Delivery */}
-                  {inspectorTicket.orderType === 'Delivery' && (
-                    <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-3 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                          <Bike className="w-4 h-4 text-amber-600" />
-                          <span>Delivery Dispatch</span>
-                        </span>
-                        <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                          inspectorTicket.riderStatus === 'Out for Delivery'
-                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                            : inspectorTicket.riderName
-                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            : 'bg-rose-100 text-rose-800 border border-rose-200'
-                        }`}>
-                          {inspectorTicket.riderStatus || (inspectorTicket.riderName ? 'Assigned' : 'Need Rider')}
-                        </span>
-                      </div>
-
-                      <div className="bg-white rounded-xl p-2.5 border border-amber-200/80 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-slate-800">{inspectorTicket.guestName}</span>
-                          {inspectorTicket.customerPhone && (
-                            <a
-                              href={`tel:${inspectorTicket.customerPhone}`}
-                              className="text-blue-600 hover:text-blue-800 font-mono font-bold text-xs flex items-center gap-1"
-                            >
-                              <PhoneCall className="w-3.5 h-3.5" />
-                              <span>{inspectorTicket.customerPhone}</span>
-                            </a>
-                          )}
-                        </div>
-                        {inspectorTicket.deliveryAddress && (
-                          <p className="text-[11px] text-slate-600 flex items-start gap-1">
-                            <span className="text-amber-600 shrink-0">📍</span>
-                            <span>{inspectorTicket.deliveryAddress}</span>
-                          </p>
-                        )}
-                        {inspectorTicket.deliveryNotes && (
-                          <p className="text-[10px] text-amber-800 italic bg-amber-50/60 p-1.5 rounded border border-amber-100">
-                            Note: {inspectorTicket.deliveryNotes}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Rider Select */}
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-700 block">Assign Rider</label>
-                        <MoliaanSelect
-                          value={inspectorTicket.riderName || ''}
-                          onChange={(val) => {
-                            const selected = AVAILABLE_RIDERS.find(r => r.value === val);
-                            handleAssignRider(inspectorTicket.id, val, selected?.phone);
-                          }}
-                          options={[
-                            { value: '', label: 'Unassigned (Select Rider)' },
-                            ...AVAILABLE_RIDERS
-                          ]}
-                          size="sm"
-                        />
-                      </div>
-
-                      {/* Rider Status actions */}
-                      {inspectorTicket.riderName && (
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Out for Delivery')}
-                            className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                              inspectorTicket.riderStatus === 'Out for Delivery'
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            <Bike className="w-3.5 h-3.5" />
-                            <span>Out for Delivery</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateRiderStatus(inspectorTicket.id, 'Delivered')}
-                            className={`py-1.5 px-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                              inspectorTicket.riderStatus === 'Delivered'
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Delivered</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-
               {inspectorTab === 'items' && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between pb-1 border-b border-slate-200 text-xs font-bold text-slate-700">
-                    <span>Dishes ({inspectorTicket.items.length})</span>
-                    <span>Tap to Toggle Done</span>
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {inspectorTicket.items.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => handleToggleItemDone(inspectorTicket.id, item.id)}
-                        className="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50 rounded-xl px-2 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          {item.done ? (
-                            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                          ) : (
-                            <Circle className="w-5 h-5 text-slate-300 shrink-0" />
-                          )}
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200"
-                          />
-                          <div className="min-w-0">
-                            <p className={`text-xs font-bold text-slate-900 leading-tight truncate ${item.done ? 'line-through text-slate-400 font-normal' : ''}`}>
-                              {item.name}
-                            </p>
-                            <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 font-medium">
-                              <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                              <span>{item.isVeg ? 'Veg' : 'Non-Veg'}</span>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs text-slate-600 font-medium">{item.portion}</span>
-                          <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
-                            {item.qty}x
-                          </span>
+                  {inspectorTicket.items.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => handleToggleItemDone(inspectorTicket.id, item.id)}
+                      className="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50 rounded-xl px-2 transition-colors border border-slate-100"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        {item.done ? (
+                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Circle className="w-5 h-5 text-slate-300 shrink-0" />
+                        )}
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-xs font-bold text-slate-900 leading-snug break-words ${item.done ? 'line-through text-slate-400 font-normal' : ''}`}>
+                            {item.name}
+                          </p>
+                          <span className="text-[10px] text-slate-500 font-medium">Portion: {item.portion}</span>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                      <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded shrink-0">
+                        {item.qty}×
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
 
               {inspectorTab === 'notes' && (
                 <div className="space-y-3">
-                  <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl text-slate-700 text-xs">
-                    <div className="font-bold text-slate-800 flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Info className="w-4 h-4 text-amber-600" />
-                        <span>Special Instructions</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleAddChefNote(inspectorTicket.id)}
-                        className="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
-                      >
-                        Edit Note
-                      </button>
-                    </div>
-                    <p className="italic text-slate-600">{inspectorTicket.instructions || 'No special instructions provided.'}</p>
+                  <div className="bg-amber-50 border border-amber-200 p-3 rounded-2xl text-amber-900 text-xs">
+                    <p className="font-bold mb-1">Chef Instructions:</p>
+                    <p className="italic">{inspectorTicket.instructions || 'No special notes.'}</p>
+                  </div>
+                </div>
+              )}
+
+              {inspectorTab === 'audit' && (
+                <div className="space-y-2 text-xs">
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p className="font-bold text-slate-900">Order Fired: {inspectorTicket.firedAt || inspectorTicket.orderTime}</p>
+                    <p className="text-slate-500 text-[11px]">By {inspectorTicket.steward}</p>
+                  </div>
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p className="font-bold text-slate-900">Cooking Started: {inspectorTicket.cookingStartedAt || 'Pending'}</p>
+                  </div>
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p className="font-bold text-slate-900">Food Ready: {inspectorTicket.readyAt || 'Pending'}</p>
+                  </div>
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p className="font-bold text-slate-900">Dispatched: {inspectorTicket.dispatchedAt || 'Pending'}</p>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Pinned Bottom Action Sheet Actions */}
+            {/* Bottom Actions */}
             <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2 shrink-0 pb-6">
-              {/* Primary Progression CTA */}
               {inspectorTicket.status === 'New' && (
                 <button
                   type="button"
@@ -3494,74 +2760,54 @@ export const KitchenKOTModule = () => {
                     handleStartPreparing(inspectorTicket.id);
                     setShowMobileDrawer(false);
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Play className="w-4 h-4 fill-white text-white" />
                   <span>Start Cooking Order</span>
                 </button>
               )}
 
-              {(inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'Partial Ready') && (
+              {(inspectorTicket.status === 'Preparing' || inspectorTicket.status === 'In Cooking' || inspectorTicket.status === 'Partial Ready') && (
                 <button
                   type="button"
                   onClick={() => {
                     handleMarkReady(inspectorTicket.id);
                     setShowMobileDrawer(false);
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4 stroke-[3]" />
                   <span>Mark All Items Ready</span>
                 </button>
               )}
 
-              {inspectorTicket.status === 'Ready' && (
+              {(inspectorTicket.status === 'Ready' || inspectorTicket.status === 'Food Ready') && (
                 <button
                   type="button"
                   onClick={() => {
-                    handleSendToService(inspectorTicket.id, inspectorTicket.orderType === 'Delivery');
+                    handleDispatchOrder(inspectorTicket.id);
                     setShowMobileDrawer(false);
                   }}
-                  className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {inspectorTicket.orderType === 'Delivery' ? <Bike className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-                  <span>{inspectorTicket.orderType === 'Delivery' ? 'Dispatch Rider 🛵' : 'Dispatch & Serve'}</span>
+                  <Bell className="w-4 h-4" />
+                  <span>Dispatch / Served</span>
                 </button>
               )}
 
-              {/* Secondary Actions 2x2 Grid */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setShowReprintModal(true)}
-                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <Printer className="w-3.5 h-3.5 text-slate-500" />
                   <span>Print Ticket</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleCallWaiter(inspectorTicket.id)}
-                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                >
-                  <Bell className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Call Waiter</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleToggleHold(inspectorTicket.id)}
-                  className="py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                >
-                  <PauseCircle className="w-3.5 h-3.5 text-purple-500" />
-                  <span>{inspectorTicket.onHold ? 'Resume' : 'Hold'}</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => setShowCancelModal(true)}
-                  className="py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                   <span>Cancel KOT</span>
@@ -3580,12 +2826,12 @@ export const KitchenKOTModule = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
                   <Printer className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Thermal Docket Print</h3>
-                  <p className="text-xs text-slate-500">Physical KOT kitchen slip</p>
+                  <p className="text-xs text-slate-500">Physical 80mm KOT slip</p>
                 </div>
               </div>
               <button
@@ -3597,7 +2843,6 @@ export const KitchenKOTModule = () => {
               </button>
             </div>
 
-            {/* Thermal Docket Receipt Preview */}
             <div className="bg-[#fffef0] border border-dashed border-slate-300 p-4 font-mono text-xs text-slate-800 space-y-2 rounded shadow-inner">
               <div className="text-center pb-2 border-b border-dashed border-slate-300">
                 <p className="font-bold text-sm tracking-wider">MOLIAAN FINE-DINE</p>
@@ -3605,7 +2850,7 @@ export const KitchenKOTModule = () => {
               </div>
 
               <div className="flex justify-between text-[11px]">
-                <span>TICKET: <b className="text-slate-900">{inspectorTicket.id}</b></span>
+                <span>TICKET: <b className="text-slate-900">#{inspectorTicket.id}</b></span>
                 <span>{inspectorTicket.orderTime}</span>
               </div>
 
@@ -3614,21 +2859,11 @@ export const KitchenKOTModule = () => {
                 <span>DEST: <b>{inspectorTicket.destination}</b></span>
               </div>
 
-              {inspectorTicket.orderType === 'Delivery' && (
-                <div className="text-[11px] py-1 border-b border-dashed border-slate-300">
-                  <p>GUEST: <b>{inspectorTicket.guestName}</b> ({inspectorTicket.customerPhone})</p>
-                  <p className="truncate">ADDR: {inspectorTicket.deliveryAddress}</p>
-                  <p>RIDER: <b>{inspectorTicket.riderName || 'Unassigned'}</b></p>
-                </div>
-              )}
-
               <div className="space-y-1.5 py-1">
                 {inspectorTicket.items.map((it, i) => (
-                  <div key={i} className="text-xs">
-                    <div className="flex justify-between">
-                      <span className="font-bold">{it.qty}x {it.name}</span>
-                      <span className="text-[10px] text-slate-600">[{it.portion}]</span>
-                    </div>
+                  <div key={i} className="text-xs flex justify-between">
+                    <span className="font-bold">{it.qty}× {it.name}</span>
+                    <span className="text-[10px] text-slate-600">[{it.portion}]</span>
                   </div>
                 ))}
               </div>
@@ -3640,7 +2875,7 @@ export const KitchenKOTModule = () => {
               )}
 
               <div className="pt-2 border-t border-dashed border-slate-300 text-center text-[10px] text-slate-500">
-                OUTLET: {inspectorTicket.outlet} • STATION: {inspectorTicket.station}
+                STATION: {inspectorTicket.station} • CAPT: {inspectorTicket.steward}
               </div>
             </div>
 
@@ -3658,7 +2893,7 @@ export const KitchenKOTModule = () => {
                   notify?.(`Thermal KOT #${inspectorTicket.id} dispatched to Kitchen Printer!`, 'success');
                   setShowReprintModal(false);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Docket</span>
@@ -3669,19 +2904,19 @@ export const KitchenKOTModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 2: CANCEL KOT CONFIRMATION (Delete / Backspace)
+       * MODAL 2: CANCEL KOT CONFIRMATION (Delete)
        * ========================================================================= */}
       {showCancelModal && inspectorTicket && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">Cancel Kitchen Ticket</h3>
                 <p className="text-xs text-slate-500">
-                  Are you sure you want to cancel {inspectorTicket.id}?
+                  Are you sure you want to cancel #{inspectorTicket.id}?
                 </p>
               </div>
             </div>
@@ -3731,7 +2966,7 @@ export const KitchenKOTModule = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div>
@@ -3754,7 +2989,7 @@ export const KitchenKOTModule = () => {
                 value={chefNoteText}
                 onChange={(e) => setChefNoteText(e.target.value)}
                 placeholder="e.g. Less spicy, extra crispy naan, serve piping hot..."
-                className="w-full h-24 p-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none text-slate-800"
+                className="w-full h-24 p-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none text-slate-800"
               />
             </div>
 
@@ -3769,7 +3004,7 @@ export const KitchenKOTModule = () => {
               <button
                 type="button"
                 onClick={handleSaveChefNote}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-1 cursor-pointer shadow-xs"
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex-1 cursor-pointer shadow-xs"
               >
                 Save Note
               </button>
@@ -3811,19 +3046,23 @@ export const KitchenKOTModule = () => {
 
               <div className="flex justify-between text-[11px]">
                 <span>TOTAL ACTIVE:</span>
-                <b className="text-blue-700">{metrics.all} Tickets</b>
+                <b className="text-indigo-700">{metrics.activeCount} Tickets</b>
               </div>
               <div className="flex justify-between text-[11px]">
-                <span>NEW ORDERS:</span>
-                <b className="text-rose-600">{metrics.newCount}</b>
+                <span>STAGE 1 (NEW):</span>
+                <b className="text-slate-800">{metrics.newCount}</b>
               </div>
               <div className="flex justify-between text-[11px]">
-                <span>PREPARING:</span>
-                <b className="text-amber-600">{metrics.preparingCount}</b>
+                <span>STAGE 2 (COOKING):</span>
+                <b className="text-amber-600">{metrics.cookingCount}</b>
+              </div>
+              <div className="flex justify-between text-[11px]">
+                <span>STAGE 3 (READY):</span>
+                <b className="text-emerald-600">{metrics.readyCount}</b>
               </div>
               <div className="flex justify-between text-[11px] pb-2 border-b border-dashed border-slate-300">
-                <span>READY FOR PICKUP:</span>
-                <b className="text-emerald-600">{metrics.readyCount + metrics.partialCount}</b>
+                <span>STAGE 4 (DISPATCHED):</span>
+                <b className="text-indigo-600">{metrics.dispatchedCount}</b>
               </div>
 
               <div className="text-[11px] pt-1">
@@ -3857,7 +3096,7 @@ export const KitchenKOTModule = () => {
                   notify?.('Shift KOT summary print job sent to station printer!', 'success');
                   setShowShiftSummaryModal(false);
                 }}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Report</span>
@@ -3875,7 +3114,7 @@ export const KitchenKOTModule = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center">
                   <PhoneCall className="w-4 h-4" />
                 </div>
                 <div>
@@ -3902,7 +3141,7 @@ export const KitchenKOTModule = () => {
                     value={newOrderForm.guestName}
                     onChange={(e) => setNewOrderForm({ ...newOrderForm, guestName: e.target.value })}
                     placeholder="e.g. Rahul Sharma"
-                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800"
                   />
                 </div>
                 <div className="space-y-1">
@@ -3913,7 +3152,7 @@ export const KitchenKOTModule = () => {
                     value={newOrderForm.customerPhone}
                     onChange={(e) => setNewOrderForm({ ...newOrderForm, customerPhone: e.target.value })}
                     placeholder="e.g. +91 98200 12345"
-                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none font-mono text-slate-800"
+                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-slate-800"
                   />
                 </div>
               </div>
@@ -3926,7 +3165,7 @@ export const KitchenKOTModule = () => {
                   value={newOrderForm.deliveryAddress}
                   onChange={(e) => setNewOrderForm({ ...newOrderForm, deliveryAddress: e.target.value })}
                   placeholder="e.g. Flat 301, Lake View Apts, Civil Lines"
-                  className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                  className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800"
                 />
               </div>
 
@@ -3955,7 +3194,7 @@ export const KitchenKOTModule = () => {
                     max="20"
                     value={newOrderForm.qty}
                     onChange={(e) => setNewOrderForm({ ...newOrderForm, qty: e.target.value })}
-                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none font-mono text-slate-800"
+                    className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-slate-800"
                   />
                 </div>
               </div>
@@ -3980,7 +3219,7 @@ export const KitchenKOTModule = () => {
                   value={newOrderForm.deliveryNotes}
                   onChange={(e) => setNewOrderForm({ ...newOrderForm, deliveryNotes: e.target.value })}
                   placeholder="e.g. Ring bell twice, contactless packaging"
-                  className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                  className="w-full h-8.5 px-2.5 text-xs rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800"
                 />
               </div>
 
@@ -3994,7 +3233,7 @@ export const KitchenKOTModule = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <Bike className="w-4 h-4" />
                   <span>Send to Kitchen</span>

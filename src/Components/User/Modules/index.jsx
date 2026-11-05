@@ -14,12 +14,14 @@ import AddSupplierModule from './AddSupplierModule';
 import HousekeepingModule from './HousekeepingModule';
 import RoomCleaningModule from './RoomCleaningModule';
 import MaintenanceModule from './MaintenanceModule';
+import RepairsFixesModule from './RepairsFixesModule';
 import PaymentsModule from './PaymentsModule';
 import CashDrawerModule from './CashDrawerModule';
 import CashRegisterModule from './CashRegisterModule';
 import ExpensesModule from './ExpensesModule';
 import DailyExpensesModule from './DailyExpensesModule';
 import ReportsModule from './ReportsModule';
+import BusinessReportsModule from './BusinessReportsModule';
 import StaffUsersModule from './StaffUsersModule';
 import StaffRolesModule from './StaffRolesModule';
 import StaffLoginsModule from './StaffLoginsModule';
@@ -122,6 +124,8 @@ export { StockItemsModule };
 export { StockInModule };
 export { AddSupplierModule };
 export { default as PurchaseSuppliersModule } from './PurchaseSuppliersModule';
+export { default as SuppliersModule } from './SuppliersModule';
+export { default as SupplierLedgerModule } from './SupplierLedgerModule';
 
 // 9. Purchase Orders Module
 export const PurchaseModule = () => {
@@ -177,7 +181,7 @@ export { RoomCleaningModule };
 export { HousekeepingModule };
 
 // 11. Maintenance & Repairs Module
-export { MaintenanceModule };
+export { MaintenanceModule, RepairsFixesModule };
 
 // 12. Payments & Cash Register Module
 export { PaymentsModule, CashDrawerModule, CashRegisterModule };
@@ -186,7 +190,7 @@ export { PaymentsModule, CashDrawerModule, CashRegisterModule };
 export { ExpensesModule, DailyExpensesModule };
 
 // 14. Reports & Analytics Module
-export { ReportsModule };
+export { ReportsModule, BusinessReportsModule };
 
 // 15. Staff & Roles Module
 export { StaffUsersModule, StaffRolesModule, StaffLoginsModule };

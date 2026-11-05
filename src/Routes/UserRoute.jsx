@@ -546,6 +546,8 @@ export const UserRoute = [
       }
     />
     <Route path="vendors" element={<Navigate to="/purchase" replace />} />
+    <Route path="supplier-ledger" element={<Navigate to="/purchase" replace />} />
+    <Route path="purchase-ledger" element={<Navigate to="/purchase" replace />} />
     <Route path="add-supplier" element={<Navigate to="/purchase" replace />} />
     <Route path="inventory/add-supplier" element={<Navigate to="/purchase" replace />} />
 
@@ -576,6 +578,8 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="repairs" element={<Navigate to="/maintenance" replace />} />
+    <Route path="repairs-fixes" element={<Navigate to="/maintenance" replace />} />
 
     {/* TIER 2: Payments & Cash Register */}
     <Route
@@ -628,6 +632,7 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="business-reports" element={<Navigate to="/reports" replace />} />
 
     {/* TIER 3: Staff & User Management (Hotel Owner & Super Admin only) */}
     <Route path="settings/staff-roles" element={<Navigate to="/roles" replace />} />

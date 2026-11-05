@@ -1,4 +1,3 @@
-import MobileHeroSection from '../../Common/MobileHeroSection';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
@@ -31,120 +30,54 @@ import {
   Calendar,
   Layers,
   ChevronRight,
+  ChevronLeft,
   SlidersHorizontal,
   RefreshCw,
   Wallet,
   ArrowDownLeft,
   ArrowUpRight,
-  Minus
+  Minus,
+  CheckSquare,
+  AlertCircle
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
 
 /* =========================================================================
- * INITIAL DATASETS & LEDGER TRANSACTIONS
+ * 1. REALISTIC PAYMENT TRANSACTIONS DATASET (28 HOSPITALITY TRANSACTIONS)
  * ========================================================================= */
 const INITIAL_TRANSACTIONS = [
-  {
-    id: 'tx-1',
-    receiptNo: 'REC-2026-8821',
-    time: '10:15 AM',
-    mode: 'CASH',
-    type: 'IN',
-    amount: 4500,
-    guestName: 'Rahul Sharma',
-    source: 'Room 102 - Check-in Advance',
-    referenceNote: 'Cash collected at Front Desk counter #1'
-  },
-  {
-    id: 'tx-2',
-    receiptNo: 'REC-2026-8820',
-    time: '10:02 AM',
-    mode: 'UPI',
-    type: 'IN',
-    amount: 12400,
-    guestName: 'Pooja Gupta',
-    source: 'Room 204 - Room Bill Checkout',
-    referenceNote: 'GPay / HDFC UPI ref #9982412'
-  },
-  {
-    id: 'tx-3',
-    receiptNo: 'REC-2026-8819',
-    time: '09:45 AM',
-    mode: 'CARD',
-    type: 'IN',
-    amount: 5200,
-    guestName: 'Walk-in Guest',
-    source: 'Restaurant Dine-In (Table #4)',
-    referenceNote: 'HDFC EDC Swipe • Card **** 4129'
-  },
-  {
-    id: 'tx-4',
-    receiptNo: 'REC-2026-8818',
-    time: '09:12 AM',
-    mode: 'CASH',
-    type: 'IN',
-    amount: 8000,
-    guestName: 'Vikram Malhotra',
-    source: 'Room 301 - Extended Stay Cash',
-    referenceNote: 'Cash settlement by guest'
-  },
-  {
-    id: 'tx-5',
-    receiptNo: 'REC-2026-8817',
-    time: '08:50 AM',
-    mode: 'UPI',
-    type: 'IN',
-    amount: 16800,
-    guestName: 'Sanjay Singhania',
-    source: 'Banquet Hall Advance Deposit',
-    referenceNote: 'PhonePe QR Payment ref #881204'
-  },
-  {
-    id: 'tx-6',
-    receiptNo: 'REC-2026-8816',
-    time: '08:30 AM',
-    mode: 'CASH',
-    type: 'IN',
-    amount: 6550,
-    guestName: 'Anita Roy',
-    source: 'Room 105 - Front Desk Settlement',
-    referenceNote: 'Early check-out cash payment'
-  },
-  {
-    id: 'tx-7',
-    receiptNo: 'REC-2026-8815',
-    time: '08:10 AM',
-    mode: 'UPI',
-    type: 'IN',
-    amount: 9000,
-    guestName: 'Kunal Kapoor',
-    source: 'Room 201 - Online Booking Balance',
-    referenceNote: 'PayTM UPI ref #772184'
-  },
-  {
-    id: 'tx-8',
-    receiptNo: 'REC-2026-8814',
-    time: '07:45 AM',
-    mode: 'BANK',
-    type: 'IN',
-    amount: 12000,
-    guestName: 'TechCorp India Ltd',
-    source: 'Corporate Direct Billing Transfer',
-    referenceNote: 'NEFT transfer ref #CMS9012'
-  },
-  {
-    id: 'tx-9',
-    receiptNo: 'REC-2026-8813',
-    time: '07:00 AM',
-    mode: 'CASH',
-    type: 'IN',
-    amount: 5000,
-    guestName: 'Shift Handover',
-    source: 'Opening Cash Float Drawer',
-    referenceNote: 'Starting till float received from safe'
-  }
+  { id: 'tx-1', receiptNo: 'REC-2026-8828', time: '10:15 AM', mode: 'CASH', type: 'IN', amount: 4500, guestName: 'Rahul Sharma', roomOrTable: 'Room 102', source: 'Room 102 - Check-in Advance', referenceNote: 'Cash collected at Front Desk counter #1' },
+  { id: 'tx-2', receiptNo: 'REC-2026-8827', time: '10:10 AM', mode: 'CASH', type: 'IN', amount: 1200, guestName: 'Amit Patel', roomOrTable: 'Room 108', source: 'Room 108 - Mini Bar Settlement', referenceNote: 'Cash bill paid at checkout' },
+  { id: 'tx-3', receiptNo: 'REC-2026-8826', time: '10:02 AM', mode: 'UPI', type: 'IN', amount: 12400, guestName: 'Pooja Gupta', roomOrTable: 'Room 204', source: 'Room 204 - Room Bill Checkout', referenceNote: 'GPay / HDFC UPI ref #9982412' },
+  { id: 'tx-4', receiptNo: 'REC-2026-8825', time: '09:55 AM', mode: 'CASH', type: 'IN', amount: 850, guestName: 'Walk-in Guest', roomOrTable: 'Table #2', source: 'Restaurant Dine-In (Table #2)', referenceNote: 'Morning breakfast cash memo' },
+  { id: 'tx-5', receiptNo: 'REC-2026-8824', time: '09:48 AM', mode: 'UPI', type: 'IN', amount: 3500, guestName: 'Naveen Kumar', roomOrTable: 'Table #8', source: 'Restaurant Dine-In (Table #8)', referenceNote: 'PayTM UPI ref #558190' },
+  { id: 'tx-6', receiptNo: 'REC-2026-8823', time: '09:45 AM', mode: 'CARD', type: 'IN', amount: 5200, guestName: 'Walk-in Guest', roomOrTable: 'Table #4', source: 'Restaurant Dine-In (Table #4)', referenceNote: 'HDFC EDC Swipe • Card **** 4129' },
+  { id: 'tx-7', receiptNo: 'REC-2026-8822', time: '09:40 AM', mode: 'CASH', type: 'IN', amount: 2500, guestName: 'Deepak Verma', roomOrTable: 'Room 304', source: 'Room 304 - Room Service Bill', referenceNote: 'Cash payment for in-room dining' },
+  { id: 'tx-8', receiptNo: 'REC-2026-8821', time: '09:30 AM', mode: 'CARD', type: 'IN', amount: 6400, guestName: 'Devendra Joshi', roomOrTable: 'Room 202', source: 'Room 202 - Executive Suite Settlement', referenceNote: 'Axis Bank Visa Card **** 8891' },
+  { id: 'tx-9', receiptNo: 'REC-2026-8820', time: '09:25 AM', mode: 'UPI', type: 'IN', amount: 4800, guestName: 'Sanjay Singhania', roomOrTable: 'Banquet Hall', source: 'Banquet Hall Advance Deposit', referenceNote: 'PhonePe QR Payment ref #881204' },
+  { id: 'tx-10', receiptNo: 'REC-2026-8819', time: '09:15 AM', mode: 'CARD', type: 'IN', amount: 4800, guestName: 'Ritu Saxena', roomOrTable: 'Room 312', source: 'Room 312 - Stay Extension', referenceNote: 'ICICI Mastercard **** 3091' },
+  { id: 'tx-11', receiptNo: 'REC-2026-8818', time: '09:12 AM', mode: 'CASH', type: 'IN', amount: 3200, guestName: 'Vikram Malhotra', roomOrTable: 'Room 301', source: 'Room 301 - Extended Stay Cash', referenceNote: 'Cash settlement by guest' },
+  { id: 'tx-12', receiptNo: 'REC-2026-8817', time: '09:10 AM', mode: 'BANK', type: 'IN', amount: 2200, guestName: 'TechCorp India', roomOrTable: 'Corp Direct', source: 'Corporate Billing Settlement', referenceNote: 'CMS NEFT ref #CMS9012' },
+  { id: 'tx-13', receiptNo: 'REC-2026-8816', time: '09:05 AM', mode: 'UPI', type: 'IN', amount: 2600, guestName: 'Meera Rajput', roomOrTable: 'Room 214', source: 'Room 214 - Laundry & Spa Bill', referenceNote: 'Google Pay UPI ref #771239' },
+  { id: 'tx-14', receiptNo: 'REC-2026-8815', time: '08:55 AM', mode: 'CASH', type: 'IN', amount: 1500, guestName: 'Kavita Joshi', roomOrTable: 'Table #6', source: 'Lounge Bar Beverage Bill', referenceNote: 'Cash settlement at lounge counter' },
+  { id: 'tx-15', receiptNo: 'REC-2026-8814', time: '08:45 AM', mode: 'UPI', type: 'IN', amount: 6200, guestName: 'Kunal Kapoor', roomOrTable: 'Room 201', source: 'Room 201 - Online Booking Balance', referenceNote: 'PayTM UPI ref #772184' },
+  { id: 'tx-16', receiptNo: 'REC-2026-8813', time: '08:40 AM', mode: 'BANK', type: 'IN', amount: 1000, guestName: 'Apex Logistics', roomOrTable: 'Corp Direct', source: 'Conference Room Rental', referenceNote: 'IMPS ref #9932104' },
+  { id: 'tx-17', receiptNo: 'REC-2026-8812', time: '08:35 AM', mode: 'CARD', type: 'IN', amount: 2500, guestName: 'Manish Tiwari', roomOrTable: 'Room 107', source: 'Room 107 - Late Checkout Fee', referenceNote: 'SBI Debit Card **** 7712' },
+  { id: 'tx-18', receiptNo: 'REC-2026-8811', time: '08:30 AM', mode: 'CASH', type: 'IN', amount: 2800, guestName: 'Anita Roy', roomOrTable: 'Room 105', source: 'Room 105 - Front Desk Settlement', referenceNote: 'Early check-out cash payment' },
+  { id: 'tx-19', receiptNo: 'REC-2026-8810', time: '08:20 AM', mode: 'UPI', type: 'IN', amount: 1800, guestName: 'Sunil Rao', roomOrTable: 'Table #3', source: 'Coffee Shop Express Bill', referenceNote: 'BHIM UPI ref #339182' },
+  { id: 'tx-20', receiptNo: 'REC-2026-8809', time: '08:15 AM', mode: 'CARD', type: 'IN', amount: 1900, guestName: 'Simran Kaur', roomOrTable: 'Table #1', source: 'Buffet Breakfast Group', referenceNote: 'Kotak Bank Card **** 2291' },
+  { id: 'tx-21', receiptNo: 'REC-2026-8808', time: '08:05 AM', mode: 'CASH', type: 'IN', amount: 1400, guestName: 'Siddharth Jain', roomOrTable: 'Room 207', source: 'Room 207 - Airport Taxi Surcharge', referenceNote: 'Cash travel desk collection' },
+  { id: 'tx-22', receiptNo: 'REC-2026-8807', time: '07:55 AM', mode: 'UPI', type: 'IN', amount: 3100, guestName: 'Pankaj Sethi', roomOrTable: 'Room 306', source: 'Room 306 - Check-in Advance', referenceNote: 'PhonePe UPI ref #119482' },
+  { id: 'tx-23', receiptNo: 'REC-2026-8806', time: '07:50 AM', mode: 'BANK', type: 'IN', amount: 800, guestName: 'Zomato Payout', roomOrTable: 'Online Delivery', source: 'Cloud Kitchen Delivery Settlement', referenceNote: 'Direct Bank Settlement' },
+  { id: 'tx-24', receiptNo: 'REC-2026-8805', time: '07:40 AM', mode: 'CARD', type: 'IN', amount: 3600, guestName: 'Harsh Vardhan', roomOrTable: 'Room 205', source: 'Room 205 - Extra Bedding & Amenities', referenceNote: 'HDFC Visa Card **** 5519' },
+  { id: 'tx-25', receiptNo: 'REC-2026-8804', time: '07:35 AM', mode: 'CASH', type: 'IN', amount: 1100, guestName: 'Rohan Mehra', roomOrTable: 'Room 110', source: 'Room 110 - Newspaper & Beverage', referenceNote: 'Cash paid at front desk' },
+  { id: 'tx-26', receiptNo: 'REC-2026-8803', time: '07:30 AM', mode: 'UPI', type: 'IN', amount: 2200, guestName: 'Gaurav Das', roomOrTable: 'Room 109', source: 'Room 109 - Breakfast Settlement', referenceNote: 'GPay UPI ref #882103' },
+  { id: 'tx-27', receiptNo: 'REC-2026-8802', time: '07:15 AM', mode: 'UPI', type: 'IN', amount: 1600, guestName: 'Arjun Nair', roomOrTable: 'Table #5', source: 'Early Morning Breakfast', referenceNote: 'PayTM UPI ref #901248' },
+  { id: 'tx-28', receiptNo: 'REC-2026-8801', time: '07:00 AM', mode: 'CASH', type: 'FLOAT', amount: 5000, guestName: 'Shift Handover', roomOrTable: 'Cash Drawer', source: 'Opening Cash Float Drawer', referenceNote: 'Starting till float received from safe' }
 ];
 
+/* =========================================================================
+ * 2. PETTY CASH PAYOUTS DATASET (4 VOUCHERS = ₹4,200)
+ * ========================================================================= */
 const INITIAL_PAYOUTS = [
   {
     id: 'py-1',
@@ -189,1200 +122,1064 @@ const INITIAL_PAYOUTS = [
 ];
 
 /* =========================================================================
- * MAIN COMPONENT: CashRegisterModule
+ * 3. INDIAN BANKNOTES & COINS DENOMINATION SPECIFICATION (₹19,850 TOTAL)
  * ========================================================================= */
+const DENOMINATION_CONFIG = [
+  { key: '500', label: '₹500', value: 500, defaultCount: 30 }, // 15,000
+  { key: '200', label: '₹200', value: 200, defaultCount: 15 }, // 3,000
+  { key: '100', label: '₹100', value: 100, defaultCount: 15 }, // 1,500
+  { key: '50',  label: '₹50',  value: 50,  defaultCount: 5 },  // 250
+  { key: '20',  label: '₹20',  value: 20,  defaultCount: 3 },  // 60
+  { key: '10',  label: '₹10',  value: 10,  defaultCount: 4 },  // 40
+  { key: 'coins', label: 'Coins', value: 1, defaultCount: 0 }  // 0 -> Total = 19,850!
+];
+
+const modeStyle = {
+  CASH: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+  UPI: 'bg-purple-50 text-purple-800 border border-purple-200',
+  CARD: 'bg-blue-50 text-blue-800 border border-blue-200',
+  BANK: 'bg-slate-100 text-slate-700 border border-slate-200'
+};
+
 export default function CashRegisterModule() {
   const navigate = useNavigate();
   const { notify = () => {} } = useHotelContext() || {};
 
-  // Register & Shift Config
-  const [selectedRegister, setSelectedRegister] = useState('REG-01');
-  const [selectedShift, setSelectedShift] = useState('MORNING');
-  const [cashierName] = useState('Pooja Verma (Lead Cashier)');
-  const [nextCashier, setNextCashier] = useState('Ramesh Sharma (Evening Cashier)');
-  const [retainedFloat, setRetainedFloat] = useState(5000);
-  const [handoverNotes, setHandoverNotes] = useState('Morning shift balanced. ₹5,000 float retained for evening till.');
+  // Shift & Register Context
+  const shiftMeta = useMemo(() => ({
+    cashierName: 'Pooja Verma',
+    cashierRole: 'Lead Cashier',
+    terminalId: 'POS-01',
+    terminalName: 'Terminal POS-01 (Main Front Desk)',
+    shiftName: 'Morning Shift (07:00 AM - 03:00 PM)',
+    shiftDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    shiftStartTime: '07:00 AM',
+    hotelName: 'ABC Grand Hotel',
+    gstin: '08AAAAA0000A1Z5'
+  }), []);
 
-  // Shift & Lock Status
-  const [isShiftClosed, setIsShiftClosed] = useState(false);
-  const [closedTimestamp, setClosedTimestamp] = useState(null);
+  // 1. Transactions State with LocalStorage Persistence
+  const [transactions, setTransactions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_cash_register_transactions_v2');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not load cash register transactions', e);
+    }
+    return INITIAL_TRANSACTIONS;
+  });
 
-  // Active Native Tab on Mobile ('HANDOVER' | 'LEDGER' | 'PAYOUTS')
-  const [activeTab, setActiveTab] = useState('HANDOVER');
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_cash_register_transactions_v2', JSON.stringify(transactions));
+    } catch (e) {
+      console.warn('Could not save cash register transactions', e);
+    }
+  }, [transactions]);
 
-  // Bottom Sheets & Modals
-  const [isHandoverSheetOpen, setIsHandoverSheetOpen] = useState(false);
-  const [isCashInOutSheetOpen, setIsCashInOutSheetOpen] = useState(false);
+  // 2. Petty Payouts State with LocalStorage Persistence
+  const [payouts, setPayouts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_cash_register_payouts');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not load cash register payouts', e);
+    }
+    return INITIAL_PAYOUTS;
+  });
 
-  // Toast Feedback State
-  const [toastMessage, setToastMessage] = useState(null);
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_cash_register_payouts', JSON.stringify(payouts));
+    } catch (e) {
+      console.warn('Could not save cash register payouts', e);
+    }
+  }, [payouts]);
 
-  // Cash In / Out Form
+  // 3. Denomination Counts State
+  const [denominations, setDenominations] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_cash_register_denominations');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Could not load denominations', e);
+    }
+    const initial = {};
+    DENOMINATION_CONFIG.forEach(d => {
+      initial[d.key] = d.defaultCount;
+    });
+    return initial;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_cash_register_denominations', JSON.stringify(denominations));
+    } catch (e) {
+      console.warn('Could not save denominations', e);
+    }
+  }, [denominations]);
+
+  // 4. Modals State
+  const [isCashInOutOpen, setIsCashInOutOpen] = useState(false);
+  const [isRecordPayoutOpen, setIsRecordPayoutOpen] = useState(false);
+  const [isShiftClosingOpen, setIsShiftClosingOpen] = useState(false);
+  const [isPrintSummaryOpen, setIsPrintSummaryOpen] = useState(false);
+  const [selectedTxForReceipt, setSelectedTxForReceipt] = useState(null);
+
+  // 5. Filter & Search State
+  const [paymentModeFilter, setPaymentModeFilter] = useState('ALL'); // 'ALL' | 'CASH' | 'UPI' | 'CARD'
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // 6. Pagination State (10, 20, 50 rows per page)
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Forms Draft State
   const [cashInOutForm, setCashInOutForm] = useState({
-    type: 'IN', // 'IN' | 'OUT'
+    type: 'IN', // 'IN' (Cash In) or 'OUT' (Cash Out / Drop)
     amount: '',
-    category: 'Guest Advance Deposit',
-    paidTo: 'Front Desk Cashier',
-    referenceNo: '',
-    authorizedBy: 'Pooja Verma (Cashier)',
+    reason: 'Change from Safe',
+    authorizedBy: 'Pooja Verma (Lead Cashier)',
+    reference: ''
+  });
+
+  const [payoutForm, setPayoutForm] = useState({
+    paidTo: '',
+    amount: '',
+    category: 'Kitchen Groceries',
+    authorizedBy: 'Rajesh Sharma (Manager)',
     notes: ''
   });
 
-  // Ledger & Payouts State
-  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
-  const [payoutsList, setPayoutsList] = useState(INITIAL_PAYOUTS);
+  const [handoverForm, setHandoverForm] = useState({
+    nextCashier: 'Rahul Sharma',
+    notes: 'Morning shift physical till verified and reconciled cleanly.',
+    cashFloatHanded: true,
+    upiSettled: true,
+    cardEdcSettled: true
+  });
 
-  // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [txFilterMode, setTxFilterMode] = useState('ALL'); // 'ALL' | 'CASH' | 'UPI' | 'CARD' | 'BANK'
+  // Denomination input refs for auto-advance on Enter
+  const denomRefs = useRef({});
 
-  // Opening Drawer Cash Float
-  const openingFloat = 5000;
+  // =========================================================================
+  // FINANCIAL CALCULATIONS & TELEMETRY
+  // =========================================================================
+  const financialMetrics = useMemo(() => {
+    // Card 1: Opening Float = ₹5,000
+    const openingFloat = transactions
+      .filter(t => t.type === 'FLOAT' && t.mode === 'CASH')
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0) || 5000;
 
-  // Denomination Note Counts (Initial: Exactly balances Expected Cash ₹ 24,850)
-  // 500x30=15,000 | 200x25=5,000 | 100x30=3,000 | 50x20=1,000 | 20x25=500 | 10x25=250 | Coins=100
-  const [note500, setNote500] = useState(30);
-  const [note200, setNote200] = useState(25);
-  const [note100, setNote100] = useState(30);
-  const [note50, setNote50] = useState(20);
-  const [note20, setNote20] = useState(25);
-  const [note10, setNote10] = useState(25);
-  const [coinsTotal, setCoinsTotal] = useState(100);
-
-  // Computed Financial Metrics
-  const countedCashTotal = useMemo(() => {
-    return (
-      (Number(note500) || 0) * 500 +
-      (Number(note200) || 0) * 200 +
-      (Number(note100) || 0) * 100 +
-      (Number(note50) || 0) * 50 +
-      (Number(note20) || 0) * 20 +
-      (Number(note10) || 0) * 10 +
-      (Number(coinsTotal) || 0)
-    );
-  }, [note500, note200, note100, note50, note20, note10, coinsTotal]);
-
-  const totalCashInward = useMemo(() => {
-    return transactions
-      .filter((t) => t.mode === 'CASH' && t.type === 'IN' && t.receiptNo !== 'REC-2026-8813')
+    // Card 2: Cash Inward (Live cash from guests & POS, excluding opening float) = ₹19,050
+    const cashInward = transactions
+      .filter(t => t.mode === 'CASH' && t.type === 'IN')
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  }, [transactions]);
 
-  const totalCashOutward = useMemo(() => {
-    return payoutsList.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-  }, [payoutsList]);
-
-  const expectedCash = useMemo(() => {
-    return openingFloat + totalCashInward - totalCashOutward;
-  }, [openingFloat, totalCashInward, totalCashOutward]);
-
-  const cashDiscrepancy = useMemo(() => {
-    return countedCashTotal - expectedCash;
-  }, [countedCashTotal, expectedCash]);
-
-  // Digital Revenue Breakdown
-  const digitalCollections = useMemo(() => {
-    const upi = transactions
-      .filter((t) => t.mode === 'UPI')
+    // Cash Outward (Safe drops, if any)
+    const cashOutward = transactions
+      .filter(t => t.mode === 'CASH' && t.type === 'OUT')
       .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-    const card = transactions
-      .filter((t) => t.mode === 'CARD')
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-    const bank = transactions
-      .filter((t) => t.mode === 'BANK')
-      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-    return { upi, card, bank, total: upi + card + bank };
-  }, [transactions]);
 
-  const totalShiftRevenue = useMemo(() => {
-    return totalCashInward + digitalCollections.total;
-  }, [totalCashInward, digitalCollections]);
+    // Card 3: Petty Cash Payouts = ₹4,200
+    const pettyPayouts = payouts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
-  // Filtered Transactions
+    // Card 4: Expected Drawer Cash (= Opening Float + Cash Inward - Cash Outward - Petty Payouts) = ₹19,850
+    const expectedDrawerCash = openingFloat + cashInward - cashOutward - pettyPayouts;
+
+    // Payment Mode Totals
+    const upiTotal = transactions
+      .filter(t => t.mode === 'UPI' && t.type === 'IN')
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const cardTotal = transactions
+      .filter(t => t.mode === 'CARD' && t.type === 'IN')
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const bankTotal = transactions
+      .filter(t => t.mode === 'BANK' && t.type === 'IN')
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    // Card 5: Total Gross Shift Revenue = ₹85,650
+    const grossRevenue = cashInward + upiTotal + cardTotal + bankTotal;
+
+    return {
+      openingFloat,
+      cashInward,
+      cashOutward,
+      pettyPayouts,
+      expectedDrawerCash,
+      upiTotal,
+      cardTotal,
+      bankTotal,
+      grossRevenue
+    };
+  }, [transactions, payouts]);
+
+  // Physical Counted Total
+  const totalPhysicalCounted = useMemo(() => {
+    return DENOMINATION_CONFIG.reduce((sum, d) => {
+      const count = Number(denominations[d.key]) || 0;
+      return sum + (count * d.value);
+    }, 0);
+  }, [denominations]);
+
+  // Variance / Discrepancy
+  const cashVariance = totalPhysicalCounted - financialMetrics.expectedDrawerCash;
+
+  // Filtered Transactions Pipeline
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((tx) => {
-      if (txFilterMode !== 'ALL' && tx.mode !== txFilterMode) return false;
+    return transactions.filter(tx => {
+      // Mode filter
+      if (paymentModeFilter !== 'ALL' && tx.mode !== paymentModeFilter) {
+        return false;
+      }
+      // Search Query
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const match =
-          tx.receiptNo.toLowerCase().includes(q) ||
-          tx.guestName.toLowerCase().includes(q) ||
-          tx.source.toLowerCase().includes(q) ||
-          tx.referenceNote.toLowerCase().includes(q);
-        if (!match) return false;
+        const q = searchQuery.toLowerCase().trim();
+        const matchesRec = tx.receiptNo?.toLowerCase().includes(q);
+        const matchesGuest = tx.guestName?.toLowerCase().includes(q);
+        const matchesRoom = (tx.roomOrTable || tx.source)?.toLowerCase().includes(q);
+        const matchesAmount = String(tx.amount).includes(q);
+        if (!matchesRec && !matchesGuest && !matchesRoom && !matchesAmount) {
+          return false;
+        }
       }
       return true;
     });
-  }, [transactions, txFilterMode, searchQuery]);
+  }, [transactions, paymentModeFilter, searchQuery]);
 
-  // Action: Reset Counts
-  const handleResetCounts = useCallback(() => {
-    setNote500(30);
-    setNote200(25);
-    setNote100(30);
-    setNote50(20);
-    setNote20(25);
-    setNote10(25);
-    setCoinsTotal(100);
-    showToast('Counts reset to system expected cash baseline.');
-  }, []);
+  // Reset to Page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [paymentModeFilter, searchQuery, pageSize]);
 
-  // Action: Execute Shift Handover
-  const handleExecuteShiftHandover = () => {
-    const timeStr = new Date().toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+  // Pagination Slice
+  const totalPages = Math.ceil(filteredTransactions.length / pageSize) || 1;
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, filteredTransactions.length);
+  const paginatedTransactions = useMemo(() => {
+    return filteredTransactions.slice(startIndex, endIndex);
+  }, [filteredTransactions, startIndex, endIndex]);
 
-    const shiftData = {
-      register: selectedRegister,
-      shift: selectedShift,
-      cashier: cashierName,
-      nextCashier,
-      openingFloat,
-      totalCashInward,
-      totalCashOutward,
-      expectedCash,
-      countedCash: countedCashTotal,
-      discrepancy: cashDiscrepancy,
-      notes: handoverNotes,
-      closedAt: timeStr
-    };
-
-    try {
-      localStorage.setItem('moliaan_cash_register_shift', JSON.stringify(shiftData));
-      const hist = JSON.parse(localStorage.getItem('moliaan_shift_history') || '[]');
-      hist.unshift(shiftData);
-      localStorage.setItem('moliaan_shift_history', JSON.stringify(hist.slice(0, 30)));
-    } catch (e) {
-      console.warn('Failed to save shift close history', e);
-    }
-
-    setClosedTimestamp(timeStr);
-    setIsShiftClosed(true);
-    setIsHandoverSheetOpen(false);
-    showToast(`Shift successfully closed and handed over to ${nextCashier}! ✨`);
+  // =========================================================================
+  // ACTIONS & HANDLERS
+  // =========================================================================
+  const handleDenomChange = (key, value) => {
+    const num = Math.max(0, parseInt(value, 10) || 0);
+    setDenominations(prev => ({
+      ...prev,
+      [key]: num
+    }));
   };
 
-  // Action: Save Cash In / Out
-  const handleSaveCashInOut = (e) => {
+  const handleResetDenominations = useCallback(() => {
+    const zeroed = {};
+    DENOMINATION_CONFIG.forEach(d => { zeroed[d.key] = 0; });
+    setDenominations(zeroed);
+    if (notify) notify('Denomination counts reset to 0', 'info');
+  }, [notify]);
+
+  const handleSubmitCashInOut = (e) => {
     if (e) e.preventDefault();
-    const amt = Number(cashInOutForm.amount);
+    const amt = parseFloat(cashInOutForm.amount);
     if (!amt || amt <= 0) {
-      showToast('Please enter a valid cash amount.');
+      if (notify) notify('Please enter a valid amount', 'error');
       return;
     }
 
-    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-    const refNo = cashInOutForm.referenceNo.trim() || `VCH-${Date.now().toString().slice(-4)}`;
+    const nextId = 'tx-' + (transactions.length + 1);
+    const recNo = 'REC-2026-' + Math.floor(1000 + Math.random() * 9000);
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-    if (cashInOutForm.type === 'IN') {
-      const newTx = {
-        id: `tx-${Date.now()}`,
-        receiptNo: `REC-${Date.now().toString().slice(-4)}`,
-        time: timeStr,
-        mode: 'CASH',
-        type: 'IN',
-        amount: amt,
-        guestName: cashInOutForm.paidTo || 'Cash Inward Deposit',
-        source: cashInOutForm.category,
-        referenceNote: cashInOutForm.notes || 'Cash deposit into active till'
-      };
-      setTransactions((prev) => [newTx, ...prev]);
-      showToast(`Logged Cash Inward of ₹ ${amt.toLocaleString('en-IN')}!`);
-    } else {
-      const newPayout = {
-        id: `py-${Date.now()}`,
-        voucherNo: refNo,
-        time: timeStr,
-        amount: amt,
-        paidTo: cashInOutForm.paidTo || 'Petty Payout',
-        category: cashInOutForm.category,
-        authorizedBy: cashInOutForm.authorizedBy,
-        notes: cashInOutForm.notes || 'Cash paid out from active till'
-      };
-      setPayoutsList((prev) => [newPayout, ...prev]);
-      showToast(`Logged Cash Outward of ₹ ${amt.toLocaleString('en-IN')}!`);
-    }
+    const newTx = {
+      id: nextId,
+      receiptNo: recNo,
+      time: timeStr,
+      mode: 'CASH',
+      type: cashInOutForm.type,
+      amount: amt,
+      guestName: cashInOutForm.type === 'IN' ? 'Cash In (Till Top-up)' : 'Cash Out (Safe Drop)',
+      roomOrTable: 'Front Desk Till',
+      source: 'Drawer ' + (cashInOutForm.type === 'IN' ? 'Addition' : 'Withdrawal') + ' - ' + cashInOutForm.reason,
+      referenceNote: 'Authorized by ' + cashInOutForm.authorizedBy + (cashInOutForm.reference ? ' (' + cashInOutForm.reference + ')' : '')
+    };
 
-    setIsCashInOutSheetOpen(false);
+    setTransactions(prev => [newTx, ...prev]);
+    if (notify) notify('Recorded Cash ' + (cashInOutForm.type === 'IN' ? 'In' : 'Out') + ' of ₹' + amt.toLocaleString('en-IN'), 'success');
+    setIsCashInOutOpen(false);
+    setCashInOutForm({
+      type: 'IN',
+      amount: '',
+      reason: 'Change from Safe',
+      authorizedBy: 'Pooja Verma (Lead Cashier)',
+      reference: ''
+    });
   };
 
-  // Keyboard Navigation & Shortcuts
+  const handleSubmitPayout = (e) => {
+    if (e) e.preventDefault();
+    const amt = parseFloat(payoutForm.amount);
+    if (!amt || amt <= 0) {
+      if (notify) notify('Please enter a valid payout amount', 'error');
+      return;
+    }
+    if (!payoutForm.paidTo.trim()) {
+      if (notify) notify('Please specify vendor or recipient name', 'error');
+      return;
+    }
+
+    const nextId = 'py-' + (payouts.length + 1);
+    const voucherNo = 'VCH-' + (100 + payouts.length + 1);
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    const newPayout = {
+      id: nextId,
+      voucherNo,
+      time: timeStr,
+      amount: amt,
+      paidTo: payoutForm.paidTo.trim(),
+      category: payoutForm.category,
+      authorizedBy: payoutForm.authorizedBy,
+      notes: payoutForm.notes.trim() || 'Petty cash disbursement'
+    };
+
+    setPayouts(prev => [newPayout, ...prev]);
+    if (notify) notify('Recorded payout of ₹' + amt.toLocaleString('en-IN') + ' to ' + payoutForm.paidTo, 'success');
+    setIsRecordPayoutOpen(false);
+    setPayoutForm({
+      paidTo: '',
+      amount: '',
+      category: 'Kitchen Groceries',
+      authorizedBy: 'Rajesh Sharma (Manager)',
+      notes: ''
+    });
+  };
+
+  const handleFinalizeShiftClose = () => {
+    setIsShiftClosingOpen(false);
+    setIsPrintSummaryOpen(true);
+    if (notify) notify('Shift successfully closed & audited. Generating thermal slip.', 'success');
+  };
+
+  // =========================================================================
+  // 100% MOUSE-FREE ERGONOMIC KEYBOARD LISTENER
+  // =========================================================================
   useEffect(() => {
     const handleKeyDown = (e) => {
+      const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+
+      // Escape: Close open modals
       if (e.key === 'Escape') {
-        if (isHandoverSheetOpen) {
-          e.preventDefault();
-          setIsHandoverSheetOpen(false);
-          return;
-        }
-        if (isCashInOutSheetOpen) {
-          e.preventDefault();
-          setIsCashInOutSheetOpen(false);
-          return;
-        }
+        if (isCashInOutOpen) { setIsCashInOutOpen(false); return; }
+        if (isRecordPayoutOpen) { setIsRecordPayoutOpen(false); return; }
+        if (isShiftClosingOpen) { setIsShiftClosingOpen(false); return; }
+        if (isPrintSummaryOpen) { setIsPrintSummaryOpen(false); return; }
+        if (selectedTxForReceipt) { setSelectedTxForReceipt(null); return; }
+        if (searchQuery) { setSearchQuery(''); return; }
       }
 
-      // F12 to close shift / handover
-      if (e.key === 'F12') {
+      // F2: Cash In / Out
+      if (e.key === 'F2') {
         e.preventDefault();
-        setIsHandoverSheetOpen(true);
+        setIsCashInOutOpen(true);
         return;
       }
 
-      // F10 for cash outward
+      // F10: Record Payout
       if (e.key === 'F10') {
         e.preventDefault();
-        setCashInOutForm({
-          type: 'OUT',
-          amount: '',
-          category: 'Kitchen Groceries',
-          paidTo: '',
-          referenceNo: `VCH-${Date.now().toString().slice(-4)}`,
-          authorizedBy: 'Pooja Verma (Cashier)',
-          notes: ''
-        });
-        setIsCashInOutSheetOpen(true);
+        setIsRecordPayoutOpen(true);
         return;
       }
 
-      // F5 to Print
-      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P'))) {
+      // F5: Print Shift Summary
+      if (e.key === 'F5') {
         e.preventDefault();
-        window.print();
+        setIsPrintSummaryOpen(true);
+        return;
+      }
+
+      // F12: Close Shift
+      if (e.key === 'F12') {
+        e.preventDefault();
+        setIsShiftClosingOpen(true);
+        return;
+      }
+
+      // Alt+R: Reset Denominations
+      if (e.altKey && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        handleResetDenominations();
+        return;
+      }
+
+      // Alt+A: All Filter
+      if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        setPaymentModeFilter('ALL');
+        return;
+      }
+
+      // Alt+C: Cash Filter
+      if (e.altKey && (e.key === 'c' || e.key === 'C')) {
+        e.preventDefault();
+        setPaymentModeFilter('CASH');
+        return;
+      }
+
+      // Alt+U: UPI Filter
+      if (e.altKey && (e.key === 'u' || e.key === 'U')) {
+        e.preventDefault();
+        setPaymentModeFilter('UPI');
+        return;
+      }
+
+      // Alt+D: Card Filter
+      if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+        e.preventDefault();
+        setPaymentModeFilter('CARD');
         return;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isHandoverSheetOpen, isCashInOutSheetOpen]);
+  }, [
+    isCashInOutOpen,
+    isRecordPayoutOpen,
+    isShiftClosingOpen,
+    isPrintSummaryOpen,
+    selectedTxForReceipt,
+    searchQuery,
+    handleResetDenominations
+  ]);
+
+  const handleDenomKeyDown = (e, index) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const nextConfig = DENOMINATION_CONFIG[index + 1];
+      if (nextConfig && denomRefs.current[nextConfig.key]) {
+        denomRefs.current[nextConfig.key].focus();
+        denomRefs.current[nextConfig.key].select();
+      }
+    }
+  };
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-4 right-4 z-[99999] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <Sparkles className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
+    <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
       {/* =========================================================================
-       * 1. DESKTOP WORKSTATION VIEW (>= 1024px)
-       * Complete zero-scroll executive multi-panel workstation preserved untouched
+       * STEP 1: FIX HERO BAR BUTTON OVERLAP & REDUCE TEXT BLOAT
        * ========================================================================= */}
-      <div className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] p-0 gap-2.5 font-sans text-slate-800 select-none">
-        {/* Executive Header */}
-        <header className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-black">
-              <Banknote className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-slate-900 tracking-tight">
-                  Cash Register &amp; Shift Handover
-                </h1>
-                <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 leading-none ${
-                    isShiftClosed
-                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isShiftClosed ? 'bg-rose-500' : 'bg-emerald-500 animate-pulse'
-                    }`}
-                  />
-                  {isShiftClosed ? 'REGISTER LOCKED' : 'SHIFT ACTIVE'}
-                </span>
-                <kbd className="text-[10px] font-mono font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded">
-                  F12
-                </kbd>
-              </div>
-              <p className="text-[11px] text-slate-400 font-medium leading-none mt-1">
-                Active cashier shift cash count, denomination balancing &amp; register closing
-              </p>
-            </div>
+      <header className="h-12 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10">
+        {/* Left Section: Icon + Title + Live Status Pill */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+            <Banknote className="w-4 h-4" />
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl text-xs">
-              <User className="w-3.5 h-3.5 text-slate-500" />
-              <span className="text-slate-500 font-medium">Cashier:</span>
-              <strong className="text-slate-900">{cashierName}</strong>
-            </div>
-
-            <div className="w-44">
-              <MoliaanSelect
-                value={selectedRegister}
-                onChange={(val) => setSelectedRegister(val)}
-                options={[
-                  { value: 'REG-01', label: 'POS-01 (Main Counter)' },
-                  { value: 'REG-02', label: 'POS-02 (Restaurant Desk)' },
-                  { value: 'REG-03', label: 'POS-03 (Banquet Hall)' }
-                ]}
-                size="sm"
-              />
-            </div>
-
-            <div className="w-44">
-              <MoliaanSelect
-                value={selectedShift}
-                onChange={(val) => setSelectedShift(val)}
-                options={[
-                  { value: 'MORNING', label: 'Morning (07:00 - 15:00)' },
-                  { value: 'EVENING', label: 'Evening (15:00 - 23:00)' },
-                  { value: 'NIGHT', label: 'Night Audit (23:00 - 07:00)' }
-                ]}
-                size="sm"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCashInOutForm({
-                  type: 'IN',
-                  amount: '',
-                  category: 'Guest Advance Deposit',
-                  paidTo: 'Front Desk Cashier',
-                  referenceNo: `VCH-${Date.now().toString().slice(-4)}`,
-                  authorizedBy: 'Pooja Verma (Cashier)',
-                  notes: ''
-                });
-                setIsCashInOutSheetOpen(true);
-              }}
-              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Cash In/Out</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="h-8 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-              title="Print Thermal Shift Report (F5)"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-500" />
-              <span>Print (F5)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsHandoverSheetOpen(true)}
-              className="h-8 px-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95 transition-all"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Close Shift (F12)</span>
-            </button>
-          </div>
-        </header>
-
-        {/* Top Financial KPI Ribbon */}
-        <div className="grid grid-cols-4 gap-3 shrink-0">
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Expected Drawer Cash
-            </span>
-            <p className="text-xl font-black text-emerald-950 font-mono mt-0.5">
-              ₹ {expectedCash.toLocaleString('en-IN')}
-            </p>
-            <span className="text-[10px] text-emerald-700 font-medium">
-              Opening Float: ₹ {openingFloat.toLocaleString('en-IN')}
-            </span>
-          </div>
-
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Total Shift Cash Inward
-            </span>
-            <p className="text-xl font-black text-slate-900 font-mono mt-0.5">
-              + ₹ {totalCashInward.toLocaleString('en-IN')}
-            </p>
-            <span className="text-[10px] text-slate-500 font-medium">
-              Front Desk &amp; POS Cash collections
-            </span>
-          </div>
-
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Petty Cash Payouts
-            </span>
-            <p className="text-xl font-black text-rose-900 font-mono mt-0.5">
-              - ₹ {totalCashOutward.toLocaleString('en-IN')}
-            </p>
-            <span className="text-[10px] text-rose-600 font-medium">
-              {payoutsList.length} expenses logged from drawer
-            </span>
-          </div>
-
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Gross Shift Revenue
-            </span>
-            <p className="text-xl font-black text-blue-950 font-mono mt-0.5">
-              ₹ {totalShiftRevenue.toLocaleString('en-IN')}
-            </p>
-            <span className="text-[10px] text-blue-700 font-medium">
-              UPI: ₹{(digitalCollections.upi / 1000).toFixed(1)}k • Card: ₹{(digitalCollections.card / 1000).toFixed(1)}k
-            </span>
+          <span className="font-bold text-sm tracking-tight text-slate-900">
+            Cash Register
+          </span>
+          <div className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>● Active Shift</span>
           </div>
         </div>
 
-        {/* 3-Column Enterprise Workspace */}
-        <div className="flex-1 grid grid-cols-12 gap-3 min-h-0 overflow-hidden">
-          {/* Column 1: Denominations Counter Table (4 cols) */}
-          <div className="col-span-4 bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs flex flex-col justify-between overflow-y-auto">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                    Physical Cash Count (F12)
-                  </h3>
-                  <p className="text-[10px] text-slate-400">
-                    Enter physical banknote and coin counts in till
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleResetCounts}
-                  className="text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200 font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Reset</span>
-                </button>
-              </div>
-
-              {/* Note Rows Table */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
-                <table className="w-full text-left">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
-                    <tr>
-                      <th className="py-2 px-3">Note</th>
-                      <th className="py-2 px-2 text-center">Qty</th>
-                      <th className="py-2 px-3 text-right">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {[
-                      { note: 500, count: note500, setter: setNote500 },
-                      { note: 200, count: note200, setter: setNote200 },
-                      { note: 100, count: note100, setter: setNote100 },
-                      { note: 50, count: note50, setter: setNote50 },
-                      { note: 20, count: note20, setter: setNote20 },
-                      { note: 10, count: note10, setter: setNote10 },
-                      { note: 1, label: 'Coins', count: coinsTotal, setter: setCoinsTotal }
-                    ].map((item) => (
-                      <tr key={item.note} className="hover:bg-slate-50/80">
-                        <td className="py-1.5 px-3 font-mono font-bold text-slate-700">
-                          {item.label ? 'Coins' : `₹ ${item.note}`}
-                        </td>
-                        <td className="py-1.5 px-2 text-center">
-                          <input
-                            type="number"
-                            min="0"
-                            value={item.count || ''}
-                            onChange={(e) => item.setter(Number(e.target.value) || 0)}
-                            className="w-16 h-7 text-center font-bold bg-white border border-slate-200 rounded-lg outline-none focus:border-emerald-500"
-                          />
-                        </td>
-                        <td className="py-1.5 px-3 text-right font-mono font-black text-slate-900">
-                          ₹ {((item.count || 0) * item.note).toLocaleString('en-IN')}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Total & Discrepancy Card */}
-              <div
-                className={`p-3 rounded-xl border flex items-center justify-between text-xs font-bold ${
-                  cashDiscrepancy === 0
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                    : cashDiscrepancy > 0
-                    ? 'bg-blue-50 border-blue-200 text-blue-900'
-                    : 'bg-rose-50 border-rose-200 text-rose-900'
-                }`}
-              >
-                <div>
-                  <span className="block">Total Physical Counted:</span>
-                  <span className="text-[10px] font-normal">
-                    {cashDiscrepancy === 0
-                      ? 'Drawer exactly matches system balance'
-                      : cashDiscrepancy > 0
-                      ? `Excess Cash: +₹${cashDiscrepancy.toLocaleString('en-IN')}`
-                      : `Missing Cash / Shortage: -₹${Math.abs(cashDiscrepancy).toLocaleString('en-IN')}`}
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-base font-black font-mono block">
-                    ₹ {countedCashTotal.toLocaleString('en-IN')}
-                  </span>
-                  <span className="text-[10px] font-mono">
-                    {cashDiscrepancy >= 0 ? `+₹${cashDiscrepancy}` : `-₹${Math.abs(cashDiscrepancy)}`}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsHandoverSheetOpen(true)}
-              className="w-full mt-3 h-9 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-97 cursor-pointer"
-            >
-              <Lock className="w-4 h-4" />
-              <span>Verify &amp; Close Shift (F12)</span>
-            </button>
+        {/* Center Badges: Simplified, Zero Overlap */}
+        <div className="hidden md:flex items-center gap-2 text-xs font-semibold shrink-0">
+          <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
+            <User className="w-3.5 h-3.5 text-slate-500" />
+            <span>{shiftMeta.cashierName}</span>
           </div>
-
-          {/* Column 2: Payment Transactions Ledger (5 cols) */}
-          <div className="col-span-5 bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs flex flex-col justify-between overflow-hidden">
-            <div className="space-y-2.5 flex-1 min-h-0 flex flex-col">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                    Payment Transactions Feed
-                  </h3>
-                  <p className="text-[10px] text-slate-400">
-                    Live settled payments across Cash, UPI, Cards &amp; Bank
-                  </p>
-                </div>
-                <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                  {filteredTransactions.length} records
-                </span>
-              </div>
-
-              {/* Search & Mode Filter */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search receipt, guest or room..."
-                    className="w-full h-8 pl-8 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[10px] font-bold">
-                  {['ALL', 'CASH', 'UPI', 'CARD'].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setTxFilterMode(m)}
-                      className={`px-2 py-1 rounded-lg transition-all ${
-                        txFilterMode === m ? 'bg-white text-emerald-800 shadow-2xs' : 'text-slate-600'
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Transactions List */}
-              <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-                {filteredTransactions.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="p-2.5 bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl flex items-center justify-between text-xs transition-colors"
-                  >
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-slate-900">{tx.guestName}</span>
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
-                            tx.mode === 'CASH'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : tx.mode === 'UPI'
-                              ? 'bg-purple-100 text-purple-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}
-                        >
-                          {tx.mode}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                        {tx.receiptNo} • {tx.time} • {tx.source}
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="font-mono font-black text-emerald-700 block">
-                        + ₹ {tx.amount.toLocaleString('en-IN')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => showToast(`Printing receipt ${tx.receiptNo}...`)}
-                        className="text-[10px] font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-0.5 mt-0.5 cursor-pointer"
-                      >
-                        <Printer className="w-3 h-3" />
-                        <span>Print</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
+            <Building className="w-3.5 h-3.5 text-slate-500" />
+            <span>Terminal POS-01</span>
           </div>
-
-          {/* Column 3: Daily Expenses & Petty Payouts (3 cols) */}
-          <div className="col-span-3 bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-2xs flex flex-col justify-between overflow-y-auto">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                    Petty Payouts Log
-                  </h3>
-                  <p className="text-[10px] text-slate-400">Cash expenses paid from drawer</p>
-                </div>
-                <span className="text-xs font-black text-rose-700 font-mono bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100">
-                  - ₹ {totalCashOutward.toLocaleString('en-IN')}
-                </span>
-              </div>
-
-              {/* Payouts Feed */}
-              <div className="space-y-2">
-                {payoutsList.map((py) => (
-                  <div
-                    key={py.id}
-                    className="p-2.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1 text-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900 truncate max-w-[130px]">
-                        {py.paidTo}
-                      </span>
-                      <span className="font-mono font-black text-rose-700">
-                        - ₹ {py.amount.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-slate-500">{py.notes}</p>
-                    <div className="flex items-center justify-between text-[9px] text-slate-400 font-mono pt-1 border-t border-slate-100">
-                      <span>{py.voucherNo} • {py.time}</span>
-                      <span className="text-slate-600 font-sans font-semibold">{py.category}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCashInOutForm({
-                  type: 'OUT',
-                  amount: '',
-                  category: 'Kitchen Groceries',
-                  paidTo: '',
-                  referenceNo: `VCH-${Date.now().toString().slice(-4)}`,
-                  authorizedBy: 'Pooja Verma (Cashier)',
-                  notes: ''
-                });
-                setIsCashInOutSheetOpen(true);
-              }}
-              className="w-full mt-3 h-9 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>+ Record Payout (F10)</span>
-            </button>
+          <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-slate-500" />
+            <span>Morning (07:00 - 15:00)</span>
           </div>
         </div>
-      </div>
 
-      {/* =========================================================================
-       * 2. NATIVE MOBILE APP PAYMENTS VIEW (< 1024px)
-       * Stacks vertically with zero horizontal scroll & 3 native segmented tabs
-       * ========================================================================= */}
-      <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 text-slate-900 select-none pb-20">
-        {/* Universal Standard Hero Header - 2-Tier Flexible Layout */}
-      <MobileHeroSection
-        title="Cash Register & Payments"
-        subtitle="Terminal #FD-01 • Shift Active"
-        badgeText="Live Drawer"
-        badgeColor="bg-emerald-100 text-emerald-800"
-        icon={CreditCard}
-        onBack={() => navigate('/dashboard')}
-        actions={
+        {/* Right Action Buttons: Clear Spacing, Proper Hotkey Badges */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Cash In/Out (F2) */}
           <button
             type="button"
-            onClick={() => {
-              setCashInOutForm({
-                type: 'IN',
-                amount: '',
-                category: 'Guest Advance Deposit',
-                paidTo: 'Front Desk Cashier',
-                referenceNo: `VCH-${Date.now().toString().slice(-4)}`,
-                authorizedBy: 'Pooja Verma (Cashier)',
-                notes: ''
-              });
-              setIsCashInOutSheetOpen(true);
-            }}
-            className="w-full h-8 px-3 bg-emerald-600 active:bg-emerald-700 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer"
+            onClick={() => setIsCashInOutOpen(true)}
+            className="h-8 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ Record Cash In / Out (F12)</span>
+            <ArrowDownLeft className="w-3.5 h-3.5 text-slate-300" />
+            <span>Cash In/Out</span>
+            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono">F2</kbd>
           </button>
-        }
-      />
 
-        {/* Top Financial KPI Strip */}
-        <div className="w-full px-3.5 py-2.5 bg-white border-b border-slate-200 space-y-2">
-          <div className="grid grid-cols-2 gap-2 text-left">
-            <div className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl">
-              <span className="text-[10px] text-emerald-800 font-semibold block">Expected Cash in Drawer</span>
-              <span className="text-base font-black text-emerald-950 block mt-0.5 font-mono">
-                ₹ {expectedCash.toLocaleString('en-IN')}
-              </span>
-              <span className="text-[9px] text-emerald-700 font-bold">
-                ● Shift Opened: ₹ {openingFloat.toLocaleString('en-IN')}
-              </span>
-            </div>
+          {/* Add Payout (F10) */}
+          <button
+            type="button"
+            onClick={() => setIsRecordPayoutOpen(true)}
+            className="h-8 px-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <Minus className="w-3.5 h-3.5" />
+            <span>Add Payout</span>
+            <kbd className="bg-amber-700 text-amber-200 text-[10px] px-1 py-0.5 rounded font-mono">F10</kbd>
+          </button>
 
-            <div className="p-2.5 bg-blue-50/70 border border-blue-200 rounded-xl">
-              <span className="text-[10px] text-blue-800 font-semibold block">Total Shift Revenue</span>
-              <span className="text-base font-black text-blue-950 block mt-0.5 font-mono">
-                ₹ {totalShiftRevenue.toLocaleString('en-IN')}
-              </span>
-              <span className="text-[9px] text-blue-700 font-bold">
-                UPI: ₹{(digitalCollections.upi / 1000).toFixed(1)}k • Card: ₹{(digitalCollections.card / 1000).toFixed(1)}k
-              </span>
-            </div>
-          </div>
+          {/* Print Summary (F5) */}
+          <button
+            type="button"
+            onClick={() => setIsPrintSummaryOpen(true)}
+            className="h-8 px-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            <span>Print Summary</span>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F5</kbd>
+          </button>
+
+          {/* Close Shift (F12) */}
+          <button
+            type="button"
+            onClick={() => setIsShiftClosingOpen(true)}
+            className="h-8 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Close Shift</span>
+            <kbd className="bg-indigo-700 text-indigo-200 text-[10px] px-1 py-0.5 rounded font-mono">F12</kbd>
+          </button>
         </div>
+      </header>
 
-        {/* 3 Native Segmented Tabs (Grid - Zero Overflow) */}
-        <div className="w-full px-3 py-2 bg-white border-b border-slate-200">
-          <div className="w-full grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setActiveTab('HANDOVER')}
-              className={`py-1.5 rounded-lg transition-all text-center cursor-pointer ${
-                activeTab === 'HANDOVER' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600'
-              }`}
-            >
-              Denominations
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('LEDGER')}
-              className={`py-1.5 rounded-lg transition-all text-center cursor-pointer ${
-                activeTab === 'LEDGER' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600'
-              }`}
-            >
-              Transactions
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('PAYOUTS')}
-              className={`py-1.5 rounded-lg transition-all text-center cursor-pointer ${
-                activeTab === 'PAYOUTS' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600'
-              }`}
-            >
-              Payouts
-            </button>
-          </div>
-        </div>
-
-        {/* TAB 1: Live Interactive Denomination Counter */}
-        {activeTab === 'HANDOVER' && (
-          <div className="w-full flex-1 px-3 py-2 space-y-3">
-            <div className="p-3 bg-white border border-slate-200 rounded-2xl shadow-2xs space-y-2">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900">Physical Cash Count (F12)</h3>
-                  <p className="text-[10px] text-slate-500">Count physical currency notes before handover</p>
-                </div>
-                <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 font-mono">
-                  Total: ₹ {countedCashTotal.toLocaleString('en-IN')}
-                </span>
+      {/* =========================================================================
+       * STEP 2: CLEAN SINGLE-ROW FINANCIAL METRIC CARDS (HEIGHT 56PX)
+       * ========================================================================= */}
+      <section className="shrink-0 px-4 my-2">
+        <div className="grid grid-cols-5 gap-2.5">
+          {/* Card 1: Opening Float */}
+          <div className="h-14 bg-white rounded-xl px-3 py-1.5 border border-slate-200 shadow-2xs flex items-center justify-between min-w-0">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">Opening Float</div>
+              <div className="text-base font-black text-slate-800 leading-tight">
+                ₹{financialMetrics.openingFloat.toLocaleString('en-IN')}
               </div>
+            </div>
+            <span className="text-[10px] font-medium text-slate-400 truncate shrink-0">Starting Cash</span>
+          </div>
 
-              {/* Note Rows with Touch Steppers */}
-              <div className="space-y-1.5">
-                {[
-                  { note: 500, count: note500, setter: setNote500 },
-                  { note: 200, count: note200, setter: setNote200 },
-                  { note: 100, count: note100, setter: setNote100 },
-                  { note: 50, count: note50, setter: setNote50 },
-                  { note: 20, count: note20, setter: setNote20 },
-                  { note: 10, count: note10, setter: setNote10 },
-                  { note: 1, label: 'Coins', count: coinsTotal, setter: setCoinsTotal }
-                ].map((item) => (
-                  <div
-                    key={item.note}
-                    className="flex items-center justify-between p-2 bg-slate-50 border border-slate-200/80 rounded-xl text-xs gap-1.5"
-                  >
-                    <span className="font-mono font-bold text-slate-700 w-14 shrink-0">
-                      {item.label ? 'Coins' : `₹ ${item.note}`}
-                    </span>
-                    <span className="text-slate-400 shrink-0">×</span>
+          {/* Card 2: Cash Inward */}
+          <div className="h-14 bg-emerald-50/60 rounded-xl px-3 py-1.5 border border-emerald-200 shadow-2xs flex items-center justify-between min-w-0">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 truncate">Cash Inward (+)</div>
+              <div className="text-base font-black text-emerald-700 leading-tight">
+                + ₹{financialMetrics.cashInward.toLocaleString('en-IN')}
+              </div>
+            </div>
+            <span className="text-[10px] font-medium text-emerald-700 truncate shrink-0">Front Desk &amp; POS</span>
+          </div>
 
-                    {/* Stepper Controls for Mobile */}
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => item.setter(Math.max(0, (item.count || 0) - 1))}
-                        className="w-7 h-7 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-600 active:bg-slate-100 font-bold"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
+          {/* Card 3: Petty Outflows */}
+          <div className="h-14 bg-amber-50/70 border border-amber-300 rounded-xl px-3 py-1.5 shadow-2xs flex items-center justify-between min-w-0">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900 truncate">Petty Payouts (-)</div>
+              <div className="text-base font-black text-amber-900 leading-tight">
+                - ₹{financialMetrics.pettyPayouts.toLocaleString('en-IN')}
+              </div>
+            </div>
+            <span className="text-[10px] font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded truncate shrink-0">
+              {payouts.length} Vouchers Paid
+            </span>
+          </div>
+
+          {/* Card 4: Expected Cash */}
+          <div className="h-14 bg-indigo-50/60 rounded-xl px-3 py-1.5 border border-indigo-200 shadow-2xs flex items-center justify-between min-w-0">
+            <div className="min-w-0">
+              <div className="text-[10px] font-black uppercase tracking-wider text-indigo-950 truncate">Expected Drawer Cash</div>
+              <div className="text-base font-black text-indigo-900 leading-tight">
+                ₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}
+              </div>
+            </div>
+            <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded truncate shrink-0">
+              Formula Match
+            </span>
+          </div>
+
+          {/* Card 5: Total Shift Revenue */}
+          <div className="h-14 bg-slate-900 text-white rounded-xl px-3 py-1.5 shadow-xs flex items-center justify-between min-w-0">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">Gross Shift Revenue</div>
+              <div className="text-base font-black text-white leading-tight">
+                ₹{financialMetrics.grossRevenue.toLocaleString('en-IN')}
+              </div>
+            </div>
+            <span className="text-[10px] font-medium text-slate-400 truncate shrink-0">
+              UPI, Card &amp; Cash Total
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+       * STEP 3 & 4: 3-PANEL SEAMLESS RECONCILIATION WORKSPACE
+       * ========================================================================= */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* =====================================================================
+         * 1. LEFT PANEL: PHYSICAL CURRENCY DENOMINATION COUNTER (w-72)
+         * ===================================================================== */}
+        <aside className="w-72 shrink-0 border-r border-slate-200 bg-white p-3 flex flex-col justify-between overflow-y-auto">
+          <div className="space-y-2.5">
+            {/* Header with Alt+R Reset */}
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-900 block">Denomination Balancing</span>
+                <span className="text-[10px] text-slate-400">Physical banknote count</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetDenominations}
+                title="Reset Counts (Alt+R)"
+                className="text-[10px] font-bold text-slate-600 hover:text-rose-600 flex items-center gap-1 bg-slate-100 hover:bg-rose-50 px-2 py-1 rounded transition-all"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset</span>
+                <kbd className="text-[9px] font-mono text-slate-400">Alt+R</kbd>
+              </button>
+            </div>
+
+            {/* Denomination Table */}
+            <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+              {DENOMINATION_CONFIG.map((d, index) => {
+                const count = denominations[d.key] || 0;
+                const subtotal = count * d.value;
+                return (
+                  <div key={d.key} className="flex items-center justify-between px-3 py-1.5 bg-white hover:bg-slate-50 transition-colors">
+                    <span className="font-bold text-xs text-slate-800 w-12">{d.label}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] text-slate-400 font-mono">×</span>
                       <input
+                        ref={el => (denomRefs.current[d.key] = el)}
                         type="number"
                         min="0"
-                        value={item.count || ''}
-                        onChange={(e) => item.setter(Number(e.target.value) || 0)}
+                        value={count === 0 ? '' : count}
+                        onChange={(e) => handleDenomChange(d.key, e.target.value)}
+                        onKeyDown={(e) => handleDenomKeyDown(e, index)}
                         placeholder="0"
-                        className="w-14 h-7 text-center font-bold bg-white border border-slate-200 rounded-lg outline-none focus:border-emerald-500 text-xs font-mono"
+                        className="w-16 h-7 text-center font-mono font-bold bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-xs text-slate-900"
                       />
-                      <button
-                        type="button"
-                        onClick={() => item.setter((item.count || 0) + 1)}
-                        className="w-7 h-7 bg-white border border-slate-200 rounded-lg flex items-center justify-center text-slate-600 active:bg-slate-100 font-bold"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
                     </div>
-
-                    <span className="font-mono font-black text-slate-900 w-18 text-right shrink-0">
-                      ₹ {((item.count || 0) * item.note).toLocaleString('en-IN')}
+                    <span className="font-mono font-black text-slate-900 text-xs w-20 text-right">
+                      ₹{subtotal.toLocaleString('en-IN')}
                     </span>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Discrepancy Status Card */}
-            <div
-              className={`p-3 rounded-2xl border flex items-center justify-between text-xs font-bold ${
-                cashDiscrepancy === 0
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : cashDiscrepancy > 0
-                  ? 'bg-blue-50 border-blue-200 text-blue-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}
-            >
-              <div>
-                <span>Cash Reconciliation:</span>
-                <p className="text-[10px] font-normal mt-0.5">
-                  {cashDiscrepancy === 0
-                    ? 'Drawer exactly matches system balance'
-                    : cashDiscrepancy > 0
-                    ? `Excess Cash: +₹${cashDiscrepancy.toLocaleString('en-IN')}`
-                    : `Shortage / Missing Cash: -₹${Math.abs(cashDiscrepancy).toLocaleString('en-IN')}`}
-                </p>
-              </div>
-              <span className="text-sm font-black font-mono">
-                {cashDiscrepancy >= 0 ? `+₹${cashDiscrepancy}` : `-₹${Math.abs(cashDiscrepancy)}`}
-              </span>
-            </div>
-
-            {/* Primary Action Buttons */}
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsHandoverSheetOpen(true)}
-                className="h-11 bg-slate-900 active:bg-slate-800 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md active:scale-97 transition-all cursor-pointer"
-              >
-                <Lock className="w-4 h-4" />
-                <span>Close Shift &amp; Handover</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  window.print();
-                  showToast('Printing thermal shift summary...');
-                }}
-                className="h-11 bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 active:scale-97 cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Print Summary (F5)</span>
-              </button>
+                );
+              })}
             </div>
           </div>
-        )}
 
-        {/* TAB 2: All Payment Transactions Feed */}
-        {activeTab === 'LEDGER' && (
-          <div className="w-full flex-1 px-3 py-2 space-y-2">
-            <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search receipt no, guest, room..."
-                className="w-full h-9 pl-8.5 pr-3 text-xs bg-white border border-slate-200 rounded-xl outline-none focus:border-emerald-500 font-medium"
-              />
+          {/* Bottom Total Physical Count & Dynamic Variance Alert */}
+          <div className="space-y-2 pt-3 border-t border-slate-200 mt-2">
+            <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Total Counted</span>
+                <span className="text-base font-black text-slate-900">
+                  ₹{totalPhysicalCounted.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-slate-400 block">System Expected</span>
+                <span className="text-xs font-mono font-bold text-slate-700">
+                  ₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}
+                </span>
+              </div>
             </div>
 
-            {/* Mode Filters */}
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
-              {['ALL', 'CASH', 'UPI', 'CARD', 'BANK'].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setTxFilterMode(m)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                    txFilterMode === m
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'bg-white text-slate-600 border border-slate-200'
-                  }`}
+            {/* Dynamic Cash Discrepancy (Variance Alert) */}
+            {cashVariance === 0 ? (
+              <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-xl p-2.5 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div>
+                  <span className="font-bold text-xs block">Balanced: ₹0 Diff</span>
+                  <span className="text-[10px] text-emerald-700">Physical drawer matches system ledger perfectly.</span>
+                </div>
+              </div>
+            ) : cashVariance > 0 ? (
+              <div className="bg-sky-50 text-sky-800 border border-sky-300 rounded-xl p-2.5 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-sky-600 shrink-0" />
+                <div>
+                  <span className="font-bold text-xs block">Excess Cash: +₹{cashVariance.toLocaleString('en-IN')}</span>
+                  <span className="text-[10px] text-sky-700">Surplus cash counted in drawer. Log explanation in notes.</span>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-rose-50 text-rose-800 border border-rose-300 rounded-xl p-2.5 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <div>
+                  <span className="font-bold text-xs block">Cash Shortage: -₹{Math.abs(cashVariance).toLocaleString('en-IN')}</span>
+                  <span className="text-[10px] text-rose-700">Dispute required before manager sign-off.</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* =====================================================================
+         * 2. CENTER PANEL: STREAMLINED TRANSACTIONS & PAGINATION (flex-1)
+         * ===================================================================== */}
+        <main className="flex-1 flex flex-col overflow-hidden bg-white border-r border-slate-200">
+          {/* Filter & Search Toolbar (h-9 px-2) */}
+          <div className="h-9 px-2 flex items-center justify-between gap-2 border-b border-slate-200 bg-white shrink-0">
+            {/* Mode Filter Chips */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPaymentModeFilter('ALL')}
+                className={'px-2 py-0.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ' + (
+                  paymentModeFilter === 'ALL'
+                    ? 'bg-slate-900 text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                )}
+              >
+                <span>All</span>
+                <kbd className="text-[9px] font-mono opacity-70">Alt+A</kbd>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentModeFilter('CASH')}
+                className={'px-2 py-0.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ' + (
+                  paymentModeFilter === 'CASH'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                )}
+              >
+                <span>Cash</span>
+                <kbd className="text-[9px] font-mono opacity-70">Alt+C</kbd>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentModeFilter('UPI')}
+                className={'px-2 py-0.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ' + (
+                  paymentModeFilter === 'UPI'
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                )}
+              >
+                <span>UPI</span>
+                <kbd className="text-[9px] font-mono opacity-70">Alt+U</kbd>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentModeFilter('CARD')}
+                className={'px-2 py-0.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ' + (
+                  paymentModeFilter === 'CARD'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                )}
+              >
+                <span>Card</span>
+                <kbd className="text-[9px] font-mono opacity-70">Alt+D</kbd>
+              </button>
+            </div>
+
+            {/* Search Input & Rows Selector */}
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Search Input */}
+              <div className="relative w-48">
+                <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Receipt, Guest, Room..."
+                  className="w-48 h-7 text-xs bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-6 focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white text-slate-800 placeholder-slate-400"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-1.5 top-1.5 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* Rows Selector Dropdown */}
+              <div className="flex items-center gap-1 text-xs text-slate-500 font-semibold">
+                <span className="text-[11px] text-slate-400">Show:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => setPageSize(Number(e.target.value))}
+                  className="h-7 px-1.5 bg-slate-50 border border-slate-200 rounded-md text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:ring-1 focus:ring-slate-900"
                 >
-                  {m}
-                </button>
-              ))}
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
             </div>
+          </div>
 
-            <div className="space-y-2 pt-1">
-              {filteredTransactions.map((tx) => (
+          {/* Transaction Items: Crisp, High-Contrast Rows */}
+          <div className="flex-1 overflow-y-auto bg-white divide-y divide-slate-100">
+            {paginatedTransactions.length === 0 ? (
+              <div className="py-16 text-center text-slate-400">
+                <Receipt className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
+                <div className="text-sm font-bold text-slate-600">No payment transactions match this filter</div>
+                <div className="text-xs text-slate-400 mt-0.5">Try switching payment modes or clearing the search box</div>
+              </div>
+            ) : (
+              paginatedTransactions.map((tx) => (
                 <div
                   key={tx.id}
-                  className="p-3 bg-white border border-slate-200 rounded-2xl shadow-2xs flex items-center justify-between"
+                  className="flex items-center justify-between py-2 px-2.5 border-b border-slate-100 hover:bg-slate-50 transition-colors"
                 >
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-900">{tx.guestName || tx.source}</span>
-                      <span
-                        className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
-                          tx.mode === 'CASH'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : tx.mode === 'UPI'
-                            ? 'bg-purple-100 text-purple-800'
-                            : 'bg-blue-100 text-blue-800'
-                        }`}
-                      >
-                        {tx.mode}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-slate-500 font-mono mt-0.5">
-                      {tx.receiptNo} • {tx.time}
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-medium">{tx.referenceNote}</p>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={'px-1.5 py-0.5 rounded text-[9px] font-bold font-mono ' + (modeStyle[tx.mode] || 'bg-slate-100 text-slate-700')}>
+                      {tx.mode}
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 truncate">{tx.guestName}</span>
+                    <span className="text-[11px] text-slate-400 font-medium truncate">({tx.roomOrTable || tx.source})</span>
+                    <span className="text-[10px] text-slate-400 font-mono shrink-0">{tx.receiptNo}</span>
                   </div>
-                  <div className="text-right">
-                    <span
-                      className={`text-xs font-black block font-mono ${
-                        tx.type === 'IN' ? 'text-emerald-700' : 'text-rose-700'
-                      }`}
-                    >
-                      {tx.type === 'IN' ? '+' : '-'} ₹ {tx.amount.toLocaleString('en-IN')}
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={'font-mono font-black text-xs ' + (tx.type === 'OUT' ? 'text-rose-600' : 'text-slate-900')}>
+                      {tx.type === 'OUT' ? '- ' : '+ '}₹{Number(tx.amount).toLocaleString('en-IN')}
                     </span>
                     <button
                       type="button"
-                      onClick={() => showToast(`Reprinting receipt ${tx.receiptNo}`)}
-                      className="text-[10px] font-bold text-slate-500 hover:text-slate-800 flex items-center gap-0.5 justify-end mt-1 cursor-pointer"
+                      onClick={() => setSelectedTxForReceipt(tx)}
+                      className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100 transition-colors"
+                      title="Print Thermal Slip"
                     >
-                      <Printer className="w-3 h-3" /> Print
+                      <Printer className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
-              ))}
-            </div>
+              ))
+            )}
           </div>
-        )}
 
-        {/* TAB 3: Petty Cash & Payouts */}
-        {activeTab === 'PAYOUTS' && (
-          <div className="w-full flex-1 px-3 py-2 space-y-2">
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold text-amber-900 block">Petty Cash &amp; Vendor Payouts</span>
-                <span className="text-[10px] text-amber-700 font-medium">Logged cash expenses paid from active drawer</span>
+          {/* Bottom Pagination Controls */}
+          <footer className="h-9 px-3 shrink-0 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600 select-none">
+            {/* Left: Telemetry */}
+            <span className="text-[11px] font-medium text-slate-500">
+              Showing <span className="font-bold text-slate-800">{filteredTransactions.length === 0 ? 0 : startIndex + 1}–{endIndex}</span> of {filteredTransactions.length} transactions
+            </span>
+
+            {/* Center/Right: Quick Page Size Buttons & Navigation */}
+            <div className="flex items-center gap-3">
+              {/* Quick Rows Buttons: [ 10 ]  [ 20 ]  [ 50 ] */}
+              <div className="flex items-center gap-1">
+                {[10, 20, 50].map((size) => (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setPageSize(size)}
+                    className={'h-6 px-2 rounded text-[11px] font-bold transition-all ' + (
+                      pageSize === size
+                        ? 'bg-slate-900 text-white shadow-2xs'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                    )}
+                  >
+                    {size}
+                  </button>
+                ))}
               </div>
-              <span className="text-xs font-black text-rose-700 bg-white px-2 py-1 rounded-lg border border-amber-200 font-mono">
-                - ₹ {totalCashOutward.toLocaleString('en-IN')}
+
+              {/* Page Controls: < Prev  Page 1 of 3  Next > */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  className="h-6 px-2 rounded border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                >
+                  &lt; Prev
+                </button>
+                <span className="text-[11px] font-bold text-slate-700 px-1">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                  className="h-6 px-2 rounded border border-slate-200 bg-white text-slate-700 text-[11px] font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                >
+                  Next &gt;
+                </button>
+              </div>
+            </div>
+          </footer>
+        </main>
+
+        {/* =====================================================================
+         * 3. RIGHT PANEL: PETTY PAYOUTS LOG (w-80)
+         * ===================================================================== */}
+        <aside className="w-80 shrink-0 bg-white p-3 flex flex-col justify-between overflow-y-auto">
+          <div className="space-y-3">
+            {/* Header: Petty Payouts + Total - ₹4,200 badge */}
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-900 block">Petty Payouts</span>
+                <span className="text-[10px] text-slate-400">Direct drawer disbursements</span>
+              </div>
+              <span className="font-mono text-xs font-black text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                - ₹{financialMetrics.pettyPayouts.toLocaleString('en-IN')}
               </span>
             </div>
 
+            {/* List Items: Vendor Name, Reason, Time, Amount */}
             <div className="space-y-2">
-              {payoutsList.map((payout) => (
-                <div
-                  key={payout.id}
-                  className="p-3 bg-white border border-slate-200 rounded-2xl shadow-2xs flex items-center justify-between"
-                >
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 block">{payout.paidTo}</span>
-                    <span className="text-[10px] text-slate-500 font-medium">
-                      {payout.category} • By: {payout.authorizedBy}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
-                      {payout.time} • Voucher #{payout.voucherNo}
+              {payouts.map(p => (
+                <div key={p.id} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-50 space-y-1 transition-all">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 truncate">{p.paidTo}</span>
+                    <span className="font-mono font-bold text-xs text-rose-700 shrink-0">
+                      - ₹{Number(p.amount).toLocaleString('en-IN')}
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs font-black text-rose-700 block font-mono">
-                      - ₹ {payout.amount.toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded inline-block mt-1">
-                      Paid Cash
-                    </span>
+
+                  <p className="text-[10px] text-slate-500 truncate">{p.notes || p.category}</p>
+
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 text-[10px] text-slate-400 font-mono">
+                    <span>{p.time}</span>
+                    <span className="text-slate-500">{p.voucherNo}</span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        )}
+
+          {/* Bottom Action: Single neat full-width button */}
+          <div className="pt-3 border-t border-slate-200 mt-2">
+            <button
+              type="button"
+              onClick={() => setIsRecordPayoutOpen(true)}
+              className="w-full h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs flex items-center justify-between transition-all"
+            >
+              <span className="flex items-center gap-1.5">
+                <Minus className="w-3.5 h-3.5" />
+                <span>+ Record Payout</span>
+              </span>
+              <kbd className="bg-amber-700 text-amber-200 text-[10px] px-1 py-0.2 rounded font-mono">F10</kbd>
+            </button>
+          </div>
+        </aside>
       </div>
 
       {/* =========================================================================
-       * 3. 92VH SLIDE-UP BOTTOM SHEET 1: SHIFT HANDOVER (F12)
+       * STEP 4: SHIFT HANDOVER & CLOSING MODAL (F12)
        * ========================================================================= */}
-      {isHandoverSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsHandoverSheetOpen(false);
-          }}
-        >
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
-            {/* Drag Handle for mobile */}
-            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
-
-            {/* Header */}
-            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold flex-shrink-0">
-                  <Lock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                    Shift Close &amp; Handover (F12)
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Terminal {selectedRegister} • {cashierName}
-                  </p>
-                </div>
+      {isShiftClosingOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Lock className="w-4 h-4 text-indigo-400" />
+                <span className="font-bold text-sm">Shift Handover &amp; Register Close</span>
               </div>
               <button
                 type="button"
-                onClick={() => setIsHandoverSheetOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                onClick={() => setIsShiftClosingOpen(false)}
+                className="text-slate-400 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
-            </div>
+            </header>
 
-            {/* Content Body */}
-            <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
-              {/* Reconciliation Card */}
-              <div
-                className={`p-3.5 rounded-2xl border space-y-2 ${
-                  cashDiscrepancy === 0
-                    ? 'bg-emerald-50/80 border-emerald-200'
-                    : cashDiscrepancy > 0
-                    ? 'bg-blue-50/80 border-blue-200'
-                    : 'bg-rose-50/80 border-rose-200'
-                }`}
-              >
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600 font-semibold">System Expected Cash:</span>
-                  <span className="font-mono font-bold text-slate-900 text-sm">
-                    ₹ {expectedCash.toLocaleString('en-IN')}
+            <div className="p-5 space-y-4 text-xs">
+              {/* Telemetry Summary Card */}
+              <div className="grid grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                  <span className="text-slate-400 block text-[10px] font-bold">SYSTEM EXPECTED:</span>
+                  <span className="text-sm font-black text-slate-900">
+                    ₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600 font-semibold">Physical Counted Cash:</span>
-                  <span className="font-mono font-black text-emerald-700 text-sm">
-                    ₹ {countedCashTotal.toLocaleString('en-IN')}
+                <div>
+                  <span className="text-slate-400 block text-[10px] font-bold">PHYSICAL COUNTED:</span>
+                  <span className="text-sm font-black text-slate-900">
+                    ₹{totalPhysicalCounted.toLocaleString('en-IN')}
                   </span>
                 </div>
-                <div className="pt-2 border-t border-slate-200/80 flex justify-between items-center font-bold">
-                  <span>Reconciliation Discrepancy:</span>
-                  <span
-                    className={`font-mono text-sm ${
-                      cashDiscrepancy === 0
-                        ? 'text-emerald-700'
-                        : cashDiscrepancy > 0
-                        ? 'text-blue-700'
-                        : 'text-rose-700'
-                    }`}
-                  >
-                    {cashDiscrepancy === 0
-                      ? '₹ 0 (Exact Match)'
-                      : cashDiscrepancy > 0
-                      ? `+ ₹ ${cashDiscrepancy.toLocaleString('en-IN')} (Excess)`
-                      : `- ₹ ${Math.abs(cashDiscrepancy).toLocaleString('en-IN')} (Shortage)`}
+                <div>
+                  <span className="text-slate-400 block text-[10px] font-bold">CASH VARIANCE:</span>
+                  <span className={'text-sm font-black ' + (
+                    cashVariance === 0 ? 'text-emerald-700' : cashVariance > 0 ? 'text-sky-700' : 'text-rose-700'
+                  )}>
+                    {cashVariance >= 0 ? '+₹' + cashVariance.toLocaleString('en-IN') : '-₹' + Math.abs(cashVariance).toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>
 
-              {/* Next Cashier Selector */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Relieving Cashier (Handover To) <span className="text-rose-500">*</span>
+              {/* Handover Checklist */}
+              <div className="space-y-2 bg-white border border-slate-200 rounded-xl p-3">
+                <span className="font-bold text-slate-800 block text-xs">Closing Handover Checklist</span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={handoverForm.cashFloatHanded}
+                    onChange={(e) => setHandoverForm(prev => ({ ...prev, cashFloatHanded: e.target.checked }))}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                  />
+                  <span className="text-slate-700">Physical Cash Float handed over to Next Cashier (<strong>{handoverForm.nextCashier}</strong>)</span>
                 </label>
-                <MoliaanSelect
-                  value={nextCashier}
-                  onChange={(val) => setNextCashier(val)}
-                  options={[
-                    'Ramesh Sharma (Evening Cashier)',
-                    'Karan Mehta (Night Auditor)',
-                    'General Manager Vault Deposit'
-                  ]}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Retained Float */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Float Retained in Till for Next Shift (₹)
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={handoverForm.upiSettled}
+                    onChange={(e) => setHandoverForm(prev => ({ ...prev, upiSettled: e.target.checked }))}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                  />
+                  <span className="text-slate-700">UPI soundbox &amp; QR merchant portal settlement confirmed (<strong>₹{financialMetrics.upiTotal.toLocaleString('en-IN')}</strong>)</span>
                 </label>
-                <input
-                  type="number"
-                  value={retainedFloat}
-                  onChange={(e) => setRetainedFloat(Number(e.target.value) || 0)}
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 font-mono font-bold"
-                />
-                <span className="text-[10px] text-slate-400 mt-0.5 block">
-                  Remaining ₹ {(countedCashTotal - retainedFloat).toLocaleString('en-IN')} transferred to general hotel safe vault
-                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={handoverForm.cardEdcSettled}
+                    onChange={(e) => setHandoverForm(prev => ({ ...prev, cardEdcSettled: e.target.checked }))}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
+                  />
+                  <span className="text-slate-700">Credit Card POS EDC machine batch settlement completed (<strong>₹{financialMetrics.cardTotal.toLocaleString('en-IN')}</strong>)</span>
+                </label>
               </div>
 
-              {/* Handover Notes */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Handover Notes &amp; Observations</label>
+              {/* Handover Remarks */}
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Handover Remarks / Notes</label>
                 <textarea
+                  value={handoverForm.notes}
+                  onChange={(e) => setHandoverForm(prev => ({ ...prev, notes: e.target.value }))}
                   rows={2}
-                  value={handoverNotes}
-                  onChange={(e) => setHandoverNotes(e.target.value)}
-                  placeholder="Note any key handovers, pending guest checks, or remarks..."
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 resize-none"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs focus:ring-1 focus:ring-slate-900"
                 />
               </div>
 
-              {/* Actions Footer */}
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+              {/* Action Buttons */}
+              <div className="pt-2 flex items-center justify-between border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsHandoverSheetOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                  onClick={() => setIsShiftClosingOpen(false)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
                 >
                   Cancel (Esc)
                 </button>
                 <button
                   type="button"
-                  onClick={handleExecuteShiftHandover}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  onClick={handleFinalizeShiftClose}
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
                 >
-                  <Lock className="w-4 h-4" />
-                  <span>Lock &amp; Close Shift (F12)</span>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Finalize &amp; Print Shift Report (Enter)</span>
                 </button>
               </div>
             </div>
@@ -1391,200 +1188,425 @@ export default function CashRegisterModule() {
       )}
 
       {/* =========================================================================
-       * 4. 92VH SLIDE-UP BOTTOM SHEET 2: CASH IN / OUT
+       * CASH IN / OUT MODAL (F2)
        * ========================================================================= */}
-      {isCashInOutSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsCashInOutSheetOpen(false);
-          }}
-        >
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
-            {/* Drag Handle for mobile */}
-            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
-
-            {/* Header */}
-            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold flex-shrink-0">
-                  <Plus className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                    Record Cash Movement
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Log cash inward deposit or petty cash payout
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCashInOutSheetOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
+      {isCashInOutOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
+              <span className="font-bold text-sm">Cash In / Cash Out (Drawer Adjustment)</span>
+              <button type="button" onClick={() => setIsCashInOutOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-4 h-4" />
               </button>
-            </div>
+            </header>
 
-            {/* Form */}
-            <form onSubmit={handleSaveCashInOut} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
-              {/* Type Switcher */}
-              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl text-xs font-bold">
+            <form onSubmit={handleSubmitCashInOut} className="p-5 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg">
                 <button
                   type="button"
-                  onClick={() => setCashInOutForm({ ...cashInOutForm, type: 'IN', category: 'Guest Advance Deposit' })}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    cashInOutForm.type === 'IN'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600'
-                  }`}
+                  onClick={() => setCashInOutForm(prev => ({ ...prev, type: 'IN' }))}
+                  className={'py-1.5 rounded-md text-xs font-bold transition-all ' + (
+                    cashInOutForm.type === 'IN' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  )}
                 >
-                  <ArrowDownLeft className="w-4 h-4" />
-                  <span>Cash Inward (Deposit)</span>
+                  + Cash In (Deposit)
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCashInOutForm({ ...cashInOutForm, type: 'OUT', category: 'Kitchen Groceries' })}
-                  className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    cashInOutForm.type === 'OUT'
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'text-slate-600'
-                  }`}
+                  onClick={() => setCashInOutForm(prev => ({ ...prev, type: 'OUT' }))}
+                  className={'py-1.5 rounded-md text-xs font-bold transition-all ' + (
+                    cashInOutForm.type === 'OUT' ? 'bg-rose-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                  )}
                 >
-                  <ArrowUpRight className="w-4 h-4" />
-                  <span>Cash Outward (Payout)</span>
+                  - Cash Out (Safe Drop)
                 </button>
               </div>
 
-              {/* Amount */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Amount (₹) <span className="text-rose-500">*</span>
-                </label>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Amount (₹) *</label>
                 <input
                   type="number"
-                  required
                   min="1"
+                  step="any"
                   value={cashInOutForm.amount}
-                  onChange={(e) => setCashInOutForm({ ...cashInOutForm, amount: e.target.value })}
-                  placeholder="e.g. 2500"
-                  className="w-full text-base font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900"
+                  onChange={(e) => setCashInOutForm(prev => ({ ...prev, amount: e.target.value }))}
+                  placeholder="e.g. 5000"
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-bold"
+                  autoFocus
+                  required
                 />
               </div>
 
-              {/* Category */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Category <span className="text-rose-500">*</span>
-                </label>
-                <MoliaanSelect
-                  value={cashInOutForm.category}
-                  onChange={(val) => setCashInOutForm({ ...cashInOutForm, category: val })}
-                  options={
-                    cashInOutForm.type === 'IN'
-                      ? [
-                          'Guest Advance Deposit',
-                          'Room Bill Cash Settlement',
-                          'Restaurant POS Cash Deposit',
-                          'Foreign Currency Exchange',
-                          'Other Cash Receipt'
-                        ]
-                      : [
-                          'Kitchen Groceries & Vegetables',
-                          'Housekeeping Supplies & Linen',
-                          'Maintenance & Plumbing Spares',
-                          'Vendor Advance Payout',
-                          'Staff Emergency Advance',
-                          'Office Petty Cash'
-                        ]
-                  }
-                  size="md"
-                  className="w-full"
-                />
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Reason / Category</label>
+                <select
+                  value={cashInOutForm.reason}
+                  onChange={(e) => setCashInOutForm(prev => ({ ...prev, reason: e.target.value }))}
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                >
+                  <option value="Change from Safe">Change from Safe</option>
+                  <option value="Mid-Shift Safe Drop">Mid-Shift Safe Drop</option>
+                  <option value="Opening Float Top-up">Opening Float Top-up</option>
+                  <option value="Manager Emergency Cash Injection">Manager Emergency Cash Injection</option>
+                </select>
               </div>
 
-              {/* Paid To / Received From */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  {cashInOutForm.type === 'IN' ? 'Received From (Guest / Staff)' : 'Paid To (Vendor / Person)'}
-                </label>
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Authorized By</label>
                 <input
                   type="text"
-                  value={cashInOutForm.paidTo}
-                  onChange={(e) => setCashInOutForm({ ...cashInOutForm, paidTo: e.target.value })}
-                  placeholder={cashInOutForm.type === 'IN' ? 'e.g. Rahul Sharma (Room 102)' : 'e.g. Sanchi Dairy Supplier'}
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800"
+                  value={cashInOutForm.authorizedBy}
+                  onChange={(e) => setCashInOutForm(prev => ({ ...prev, authorizedBy: e.target.value }))}
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
                 />
               </div>
 
-              {/* Reference / Voucher No & Authorized By */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Voucher / Ref #</label>
-                  <input
-                    type="text"
-                    value={cashInOutForm.referenceNo}
-                    onChange={(e) => setCashInOutForm({ ...cashInOutForm, referenceNo: e.target.value })}
-                    placeholder="e.g. VCH-8821"
-                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Authorized By</label>
-                  <MoliaanSelect
-                    value={cashInOutForm.authorizedBy}
-                    onChange={(val) => setCashInOutForm({ ...cashInOutForm, authorizedBy: val })}
-                    options={[
-                      'Pooja Verma (Cashier)',
-                      'Rajesh Sharma (Manager)',
-                      'General Manager'
-                    ]}
-                    size="md"
-                    className="w-full"
-                  />
-                </div>
-              </div>
-
-              {/* Remarks */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Remarks / Note</label>
-                <textarea
-                  rows={2}
-                  value={cashInOutForm.notes}
-                  onChange={(e) => setCashInOutForm({ ...cashInOutForm, notes: e.target.value })}
-                  placeholder="Details regarding this cash transaction..."
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 resize-none"
-                />
-              </div>
-
-              {/* Actions Footer */}
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsCashInOutSheetOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                  onClick={() => setIsCashInOutOpen(false)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
                 >
-                  Cancel (Esc)
+                  Cancel
                 </button>
                 <button
                   type="submit"
-                  className={`px-4 py-2.5 rounded-xl font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5 text-white ${
-                    cashInOutForm.type === 'IN'
-                      ? 'bg-emerald-600 hover:bg-emerald-700'
-                      : 'bg-rose-600 hover:bg-rose-700'
-                  }`}
+                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
                 >
-                  <Check className="w-4 h-4" />
-                  <span>Save Cash Record</span>
+                  Confirm Entry
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+       * RECORD PAYOUT MODAL (F10)
+       * ========================================================================= */}
+      {isRecordPayoutOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
+              <span className="font-bold text-sm">Record Petty Cash Payout</span>
+              <button type="button" onClick={() => setIsRecordPayoutOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </header>
+
+            <form onSubmit={handleSubmitPayout} className="p-5 space-y-3.5 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Paid To / Recipient *</label>
+                <input
+                  type="text"
+                  value={payoutForm.paidTo}
+                  onChange={(e) => setPayoutForm(prev => ({ ...prev, paidTo: e.target.value }))}
+                  placeholder="e.g. Sanchi Dairy Supply, Plumber Repair"
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Amount (₹) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    value={payoutForm.amount}
+                    onChange={(e) => setPayoutForm(prev => ({ ...prev, amount: e.target.value }))}
+                    placeholder="e.g. 1500"
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-bold"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Category *</label>
+                  <select
+                    value={payoutForm.category}
+                    onChange={(e) => setPayoutForm(prev => ({ ...prev, category: e.target.value }))}
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                  >
+                    <option value="Kitchen Groceries">Kitchen Groceries</option>
+                    <option value="Maintenance & Repairs">Maintenance &amp; Repairs</option>
+                    <option value="Housekeeping Supplies">Housekeeping Supplies</option>
+                    <option value="Office Petty Cash">Office Petty Cash</option>
+                    <option value="Staff Food / Welfare">Staff Food / Welfare</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Authorized By</label>
+                <input
+                  type="text"
+                  value={payoutForm.authorizedBy}
+                  onChange={(e) => setPayoutForm(prev => ({ ...prev, authorizedBy: e.target.value }))}
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Expense Notes / Purpose</label>
+                <textarea
+                  value={payoutForm.notes}
+                  onChange={(e) => setPayoutForm(prev => ({ ...prev, notes: e.target.value }))}
+                  placeholder="Record invoice or delivery receipt details..."
+                  rows={2}
+                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsRecordPayoutOpen(false)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-8 px-4 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs"
+                >
+                  Record Disbursement
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * STEP 5: THERMAL RECEIPT PRINT ENGINE (80mm Shift Summary Print Modal)
+       * ========================================================================= */}
+      {isPrintSummaryOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-[85mm] rounded-2xl shadow-2xl border border-slate-300 p-5 space-y-3 font-mono text-[11px] leading-tight">
+            {/* Slip Header */}
+            <div className="text-center border-b border-dashed border-slate-400 pb-2.5">
+              <h2 className="font-black text-sm text-slate-900">{shiftMeta.hotelName}</h2>
+              <div className="text-[10px] text-slate-600">GSTIN: {shiftMeta.gstin}</div>
+              <div className="font-bold text-slate-800 mt-1">*** SHIFT HANDOVER REPORT ***</div>
+            </div>
+
+            {/* Shift Metadata */}
+            <div className="space-y-0.5 text-[10px] border-b border-dashed border-slate-400 pb-2">
+              <div className="flex justify-between">
+                <span>TERMINAL:</span>
+                <span className="font-bold">{shiftMeta.terminalId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>CASHIER:</span>
+                <span className="font-bold">{shiftMeta.cashierName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>DATE:</span>
+                <span>{shiftMeta.shiftDate}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>SHIFT:</span>
+                <span>{shiftMeta.shiftName}</span>
+              </div>
+            </div>
+
+            {/* Collections by Payment Mode */}
+            <div className="space-y-1 border-b border-dashed border-slate-400 pb-2">
+              <div className="font-bold text-[10px] uppercase">COLLECTIONS BY MODE:</div>
+              <div className="flex justify-between">
+                <span>Cash Inward:</span>
+                <span className="font-bold">₹{financialMetrics.cashInward.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>UPI Merchant:</span>
+                <span className="font-bold">₹{financialMetrics.upiTotal.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Cards EDC:</span>
+                <span className="font-bold">₹{financialMetrics.cardTotal.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Corporate Bank:</span>
+                <span className="font-bold">₹{financialMetrics.bankTotal.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between border-t border-dotted border-slate-300 pt-1 font-bold">
+                <span>GROSS REVENUE:</span>
+                <span>₹{financialMetrics.grossRevenue.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            {/* Cash Drawer Balancing Formula */}
+            <div className="space-y-1 border-b border-dashed border-slate-400 pb-2 text-[10px]">
+              <div className="font-bold uppercase">CASH DRAWER RECONCILIATION:</div>
+              <div className="flex justify-between">
+                <span>(+) Opening Float:</span>
+                <span>₹{financialMetrics.openingFloat.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>(+) Cash Inward:</span>
+                <span>₹{financialMetrics.cashInward.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>(-) Petty Payouts:</span>
+                <span>₹{financialMetrics.pettyPayouts.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between font-bold border-t border-dotted border-slate-300 pt-1">
+                <span>(=) EXPECTED CASH:</span>
+                <span>₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between font-bold">
+                <span>PHYSICAL COUNTED:</span>
+                <span>₹{totalPhysicalCounted.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between font-bold text-slate-900 border-t border-slate-400 pt-1">
+                <span>VARIANCE / DIFF:</span>
+                <span>{cashVariance >= 0 ? '+₹' + cashVariance : '-₹' + Math.abs(cashVariance)} {cashVariance === 0 ? '(BALANCED)' : '(DISCREPANCY)'}</span>
+              </div>
+            </div>
+
+            {/* Denomination Breakdown */}
+            <div className="space-y-0.5 border-b border-dashed border-slate-400 pb-2 text-[9px]">
+              <div className="font-bold uppercase text-[10px]">DENOMINATIONS:</div>
+              {DENOMINATION_CONFIG.map(d => {
+                const count = denominations[d.key] || 0;
+                if (count === 0) return null;
+                return (
+                  <div key={d.key} className="flex justify-between">
+                    <span>{d.label} × {count}</span>
+                    <span>= ₹{(count * d.value).toLocaleString('en-IN')}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Sign-off Lines */}
+            <div className="pt-3 pb-1 grid grid-cols-2 gap-3 text-[9px] text-center">
+              <div>
+                <div className="border-b border-slate-400 h-6 mb-1" />
+                <span>Cashier Signature</span>
+              </div>
+              <div>
+                <div className="border-b border-slate-400 h-6 mb-1" />
+                <span>Auditor / Manager</span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setIsPrintSummaryOpen(false)}
+                className="h-7 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-7 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Thermal Slip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * INDIVIDUAL 80mm TRANSACTION RECEIPT MODAL
+       * ========================================================================= */}
+      {selectedTxForReceipt && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-[80mm] rounded-2xl shadow-2xl border border-slate-300 p-5 space-y-3 font-mono text-[11px] leading-tight">
+            <div className="text-center border-b border-dashed border-slate-400 pb-2">
+              <h2 className="font-black text-sm text-slate-900">{shiftMeta.hotelName}</h2>
+              <div className="text-[10px] text-slate-600">PAYMENT RECEIPT</div>
+              <div className="font-bold text-slate-800 mt-1">{selectedTxForReceipt.receiptNo}</div>
+            </div>
+
+            <div className="space-y-1 text-[10px]">
+              <div className="flex justify-between">
+                <span>TIME:</span>
+                <span>{selectedTxForReceipt.time}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>GUEST:</span>
+                <span className="font-bold">{selectedTxForReceipt.guestName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>ROOM / TABLE:</span>
+                <span>{selectedTxForReceipt.roomOrTable || selectedTxForReceipt.source}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>PAYMENT MODE:</span>
+                <span className="font-bold">{selectedTxForReceipt.mode}</span>
+              </div>
+            </div>
+
+            <div className="border-t border-b border-dashed border-slate-400 py-2 flex justify-between text-xs font-black">
+              <span>AMOUNT PAID:</span>
+              <span>₹{Number(selectedTxForReceipt.amount).toLocaleString('en-IN')}</span>
+            </div>
+
+            <div className="text-[9px] text-slate-500 text-center pt-1">
+              Thank you for choosing {shiftMeta.hotelName}. Have a pleasant stay!
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setSelectedTxForReceipt(null)}
+                className="h-7 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-7 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold flex items-center gap-1"
+              >
+                <Printer className="w-3 h-3" />
+                <span>Print</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * STEP 6: BOTTOM HOTKEY TELEMETRY BAR
+       * ========================================================================= */}
+      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none">
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F2</kbd> Cash In/Out
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F10</kbd> Add Payout
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F5</kbd> Print Summary
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F12</kbd> Close Shift
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+R</kbd> Reset Counts
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+A/C/U/D</kbd> Mode Filters
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span>Register Till Reconciled</span>
+          <span className="text-emerald-400">● POS-01</span>
+        </div>
+      </footer>
     </div>
   );
 }

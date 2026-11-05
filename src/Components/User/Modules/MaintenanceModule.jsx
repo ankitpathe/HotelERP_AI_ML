@@ -1,8 +1,6 @@
-import MobileHeroSection from '../../Common/MobileHeroSection';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { useHotelContext } from '../../../Context/HotelContext';
 import { useNavigate } from 'react-router-dom';
+import { useHotelContext } from '../../../Context/HotelContext';
 import {
   Wrench,
   AlertTriangle,
@@ -47,1205 +45,1257 @@ import {
   Package,
   PhoneCall,
   DollarSign,
-  User
+  User,
+  Download,
+  Flame,
+  Zap,
+  Droplets,
+  DoorOpen,
+  Cpu,
+  Tv,
+  Wind
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
 /* =========================================================================
- * 18 REALISTIC MAINTENANCE REQUESTS DATASET
+ * 18 REALISTIC MAINTENANCE REQUESTS DATASET (PERSISTED)
  * ========================================================================= */
 const INITIAL_MAINTENANCE_REQUESTS = [
   {
-    id: 1,
-    code: '#MR-20260918-001',
-    date: '18 Sep 2026',
-    time: '10:30 AM',
-    area: 'Guest Rooms',
-    room: '101',
-    roomType: 'Deluxe Room',
-    floor: '1st Floor',
-    requestType: 'AC / Cooling',
-    assetType: 'AC / Cooling',
-    brand: 'Daikin',
-    model: 'FTKC50',
-    serialNo: 'DN5P12345',
-    title: 'AC not cooling properly',
-    description: 'Room 101 guest reported AC unit blowing warm air despite temperature set at 20°C. Compressor making low humming sound.',
-    priority: 'High',
-    status: 'Pending',
-    assignedTo: 'Amit Kumar',
-    assignedRole: 'Maintenance Staff',
-    avatar: 'AK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '01:00 PM',
-    photos: ['AC Unit', 'Remote', 'Compressor'],
-    progressNotes: '',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [
-      { id: 1, name: 'AC Gas (R32)', qty: '1', action: 'Refilled' },
-      { id: 2, name: 'Air Filter', qty: '1', action: 'Cleaned' }
+    "id": 1,
+    "code": "#MR-20260918-001",
+    "date": "18 Sep 2026",
+    "time": "10:30 AM",
+    "area": "Guest Rooms",
+    "room": "101",
+    "roomType": "Deluxe Room",
+    "floor": "1st Floor",
+    "requestType": "AC / Cooling",
+    "assetType": "AC / Cooling",
+    "brand": "Daikin",
+    "model": "FTKC50",
+    "serialNo": "DN5P12345",
+    "title": "AC not cooling properly",
+    "description": "Room 101 guest reported AC unit blowing warm air despite temperature set at 20°C. Compressor making low humming sound.",
+    "priority": "High",
+    "status": "Pending",
+    "assignedTo": "Amit Kumar",
+    "assignedRole": "Maintenance Staff",
+    "avatar": "AK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "01:00 PM",
+    "photos": [
+      "AC Unit",
+      "Remote",
+      "Compressor"
+    ],
+    "progressNotes": "",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "AC Gas (R32)",
+        "qty": "1",
+        "action": "Refilled"
+      },
+      {
+        "id": 2,
+        "name": "Air Filter",
+        "qty": "1",
+        "action": "Cleaned"
+      }
     ]
   },
   {
-    id: 2,
-    code: '#MR-20260918-002',
-    date: '18 Sep 2026',
-    time: '10:45 AM',
-    area: 'Guest Rooms',
-    room: '104',
-    roomType: 'Deluxe Room',
-    floor: '1st Floor',
-    requestType: 'Plumbing',
-    assetType: 'Plumbing',
-    brand: 'Jaquar',
-    model: 'Fusion FUS-CHR-29001',
-    serialNo: 'JQ-88210',
-    title: 'Bathroom shower tap leaking continuously',
-    description: 'Continuous dripping from shower mixer faucet causing water pooling around the drain basin. Washer needs replacement.',
-    priority: 'Medium',
-    status: 'In Progress',
-    assignedTo: 'Sunil Kumar',
-    assignedRole: 'HVAC & Plumbing Lead',
-    avatar: 'SK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '02:00 PM',
-    photos: ['Shower Mixer', 'Drain Pan'],
-    progressNotes: 'Technician on site, water supply turned off, replacing rubber washer and spindle cartridge.',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [{ id: 1, name: 'Rubber O-Ring Washer', qty: '2', action: 'Replaced' }]
+    "id": 2,
+    "code": "#MR-20260918-002",
+    "date": "18 Sep 2026",
+    "time": "10:45 AM",
+    "area": "Guest Rooms",
+    "room": "104",
+    "roomType": "Deluxe Room",
+    "floor": "1st Floor",
+    "requestType": "Plumbing",
+    "assetType": "Plumbing",
+    "brand": "Jaquar",
+    "model": "Fusion FUS-CHR-29001",
+    "serialNo": "JQ-88210",
+    "title": "Bathroom shower tap leaking continuously",
+    "description": "Continuous dripping from shower mixer faucet causing water pooling around the drain basin. Washer needs replacement.",
+    "priority": "Medium",
+    "status": "In Progress",
+    "assignedTo": "Sunil Kumar",
+    "assignedRole": "HVAC & Plumbing Lead",
+    "avatar": "SK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "02:00 PM",
+    "photos": [
+      "Shower Mixer",
+      "Drain Pan"
+    ],
+    "progressNotes": "Technician on site, water supply turned off, replacing rubber washer and spindle cartridge.",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Rubber O-Ring Washer",
+        "qty": "2",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 3,
-    code: '#MR-20260918-003',
-    date: '18 Sep 2026',
-    time: '11:15 AM',
-    area: 'Restaurant',
-    room: 'Restaurant',
-    roomType: 'Ground Floor Dining',
-    floor: 'Ground Floor',
-    requestType: 'Electrical',
-    assetType: 'Electrical',
-    brand: 'Bajaj Commercial',
-    model: 'BW-600W',
-    serialNo: 'BJ-E9942',
-    title: 'Buffet warmer heating element tripped',
-    description: 'Hot buffet Bain Marie heating element #3 tripped MCB breaker switch during breakfast service setup.',
-    priority: 'High',
-    status: 'Pending',
-    assignedTo: 'Rajesh Verma',
-    assignedRole: 'Senior Electrician',
-    avatar: 'RV',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '01:30 PM',
-    photos: ['Warmer Element', 'Breaker Box'],
-    progressNotes: '',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: []
+    "id": 3,
+    "code": "#MR-20260918-003",
+    "date": "18 Sep 2026",
+    "time": "11:15 AM",
+    "area": "Restaurant",
+    "room": "Restaurant",
+    "roomType": "Ground Floor Dining",
+    "floor": "Ground Floor",
+    "requestType": "Electrical",
+    "assetType": "Electrical",
+    "brand": "Bajaj Commercial",
+    "model": "BW-600W",
+    "serialNo": "BJ-E9942",
+    "title": "Buffet warmer heating element tripped",
+    "description": "Hot buffet Bain Marie heating element #3 tripped MCB breaker switch during breakfast service setup.",
+    "priority": "High",
+    "status": "Pending",
+    "assignedTo": "Rajesh Verma",
+    "assignedRole": "Senior Electrician",
+    "avatar": "RV",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "01:30 PM",
+    "photos": [
+      "Warmer Element",
+      "Breaker Box"
+    ],
+    "progressNotes": "",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": []
   },
   {
-    id: 4,
-    code: '#MR-20260918-004',
-    date: '18 Sep 2026',
-    time: '11:45 AM',
-    area: 'Guest Rooms',
-    room: '201',
-    roomType: 'Suite',
-    floor: '2nd Floor',
-    requestType: 'Furniture',
-    assetType: 'Furniture',
-    brand: 'Godrej Interio',
-    model: 'Sliding Pro 2',
-    serialNo: 'GI-45129',
-    title: 'Balcony sliding door roller jammed',
-    description: 'Heavy sliding glass balcony door is stiff and hard to slide. Bottom roller wheel track has dust buildup or bearing defect.',
-    priority: 'Low',
-    status: 'In Progress',
-    assignedTo: 'Amit Kumar',
-    assignedRole: 'Maintenance Staff',
-    avatar: 'AK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '03:00 PM',
-    photos: ['Door Track'],
-    progressNotes: 'Track cleaned and lubricated; replacing worn nylon roller bearings.',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [{ id: 1, name: 'Nylon Roller 32mm', qty: '2', action: 'Replaced' }]
+    "id": 4,
+    "code": "#MR-20260918-004",
+    "date": "18 Sep 2026",
+    "time": "11:45 AM",
+    "area": "Guest Rooms",
+    "room": "201",
+    "roomType": "Suite",
+    "floor": "2nd Floor",
+    "requestType": "Furniture",
+    "assetType": "Furniture",
+    "brand": "Godrej Interio",
+    "model": "Sliding Pro 2",
+    "serialNo": "GI-45129",
+    "title": "Balcony sliding door roller jammed",
+    "description": "Heavy sliding glass balcony door is stiff and hard to slide. Bottom roller wheel track has dust buildup or bearing defect.",
+    "priority": "Low",
+    "status": "In Progress",
+    "assignedTo": "Amit Kumar",
+    "assignedRole": "Maintenance Staff",
+    "avatar": "AK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "03:00 PM",
+    "photos": [
+      "Door Track"
+    ],
+    "progressNotes": "Track cleaned and lubricated; replacing worn nylon roller bearings.",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Nylon Roller 32mm",
+        "qty": "2",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 5,
-    code: '#MR-20260918-005',
-    date: '18 Sep 2026',
-    time: '12:10 PM',
-    area: 'Guest Rooms',
-    room: '205',
-    roomType: 'Standard Room',
-    floor: '2nd Floor',
-    requestType: 'Electrical',
-    assetType: 'Electrical',
-    brand: 'Philips',
-    model: 'Hue Smart Desk',
-    serialNo: 'PH-77123',
-    title: 'Bedside lamp switch loose contact',
-    description: 'Left bedside reading light flickering intermittently when touched. Socket terminal tightened and bulb tested ok.',
-    priority: 'Medium',
-    status: 'Completed',
-    assignedTo: 'Sunil Kumar',
-    assignedRole: 'HVAC & Electrical Lead',
-    avatar: 'SK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '01:00 PM',
-    photos: ['Bedside Lamp'],
-    progressNotes: 'Inspected switch wiring.',
-    completionNotes: 'Wiring secured, terminal screw tightened, lamp tested 100% operational.',
-    resolutionDetails: 'Re-seated internal copper contact and replaced terminal screw.',
-    timeTaken: '45 Minutes',
-    partsUsed: [{ id: 1, name: 'Brass Contact Screw', qty: '1', action: 'Replaced' }]
+    "id": 5,
+    "code": "#MR-20260918-005",
+    "date": "18 Sep 2026",
+    "time": "12:10 PM",
+    "area": "Guest Rooms",
+    "room": "205",
+    "roomType": "Standard Room",
+    "floor": "2nd Floor",
+    "requestType": "Electrical",
+    "assetType": "Electrical",
+    "brand": "Philips",
+    "model": "Hue Smart Desk",
+    "serialNo": "PH-77123",
+    "title": "Bedside lamp switch loose contact",
+    "description": "Left bedside reading light flickering intermittently when touched. Socket terminal tightened and bulb tested ok.",
+    "priority": "Medium",
+    "status": "Completed",
+    "assignedTo": "Sunil Kumar",
+    "assignedRole": "HVAC & Electrical Lead",
+    "avatar": "SK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "01:00 PM",
+    "photos": [
+      "Bedside Lamp"
+    ],
+    "progressNotes": "Inspected switch wiring.",
+    "completionNotes": "Wiring secured, terminal screw tightened, lamp tested 100% operational.",
+    "resolutionDetails": "Re-seated internal copper contact and replaced terminal screw.",
+    "timeTaken": "45 Minutes",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Brass Contact Screw",
+        "qty": "1",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 6,
-    code: '#MR-20260918-006',
-    date: '18 Sep 2026',
-    time: '01:00 PM',
-    area: 'Kitchen',
-    room: 'Kitchen',
-    roomType: 'Main Galley',
-    floor: 'Ground Floor',
-    requestType: 'Kitchen Equipment',
-    assetType: 'Kitchen Equipment',
-    brand: 'Blue Star Pro',
-    model: 'DF-28L Commercial',
-    serialNo: 'BS-99120',
-    title: 'Deep fryer temperature thermostat faulty',
-    description: 'Fryer oil heating continuously beyond 190°C without shutting off. High-limit thermostat cutoff safety test needed.',
-    priority: 'High',
-    status: 'In Progress',
-    assignedTo: 'Rajesh Verma',
-    assignedRole: 'Senior Technician',
-    avatar: 'RV',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '03:30 PM',
-    photos: ['Thermostat Probe', 'Control Board'],
-    progressNotes: 'Calibration check ongoing; spare Robertshaw thermostat ordered from engineering store.',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [{ id: 1, name: 'High-limit Thermostat', qty: '1', action: 'Installing' }]
+    "id": 6,
+    "code": "#MR-20260918-006",
+    "date": "18 Sep 2026",
+    "time": "01:00 PM",
+    "area": "Kitchen",
+    "room": "Kitchen",
+    "roomType": "Main Galley",
+    "floor": "Ground Floor",
+    "requestType": "Kitchen Equipment",
+    "assetType": "Kitchen Equipment",
+    "brand": "Blue Star Pro",
+    "model": "DF-28L Commercial",
+    "serialNo": "BS-99120",
+    "title": "Deep fryer temperature thermostat faulty",
+    "description": "Fryer oil heating continuously beyond 190°C without shutting off. High-limit thermostat cutoff safety test needed.",
+    "priority": "High",
+    "status": "In Progress",
+    "assignedTo": "Rajesh Verma",
+    "assignedRole": "Senior Technician",
+    "avatar": "RV",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "03:30 PM",
+    "photos": [
+      "Thermostat Probe",
+      "Control Board"
+    ],
+    "progressNotes": "Calibration check ongoing; spare Robertshaw thermostat ordered from engineering store.",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "High-limit Thermostat",
+        "qty": "1",
+        "action": "Installing"
+      }
+    ]
   },
   {
-    id: 7,
-    code: '#MR-20260918-007',
-    date: '18 Sep 2026',
-    time: '01:30 PM',
-    area: 'Guest Rooms',
-    room: '302',
-    roomType: 'Suite',
-    floor: '3rd Floor',
-    requestType: 'AC / Cooling',
-    assetType: 'AC / Cooling',
-    brand: 'Voltas',
-    model: 'Vertis 1.5T',
-    serialNo: 'VT-44019',
-    title: 'Water dripping from indoor split unit',
-    description: 'Condensed water overflowing from drip tray and wetting wallpaper underneath unit.',
-    priority: 'High',
-    status: 'Pending',
-    assignedTo: 'Amit Kumar',
-    assignedRole: 'Maintenance Staff',
-    avatar: 'AK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '04:00 PM',
-    photos: ['Indoor Unit', 'Wall Moisture'],
-    progressNotes: '',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: []
+    "id": 7,
+    "code": "#MR-20260918-007",
+    "date": "18 Sep 2026",
+    "time": "01:30 PM",
+    "area": "Guest Rooms",
+    "room": "302",
+    "roomType": "Suite",
+    "floor": "3rd Floor",
+    "requestType": "AC / Cooling",
+    "assetType": "AC / Cooling",
+    "brand": "Voltas",
+    "model": "Vertis 1.5T",
+    "serialNo": "VT-44019",
+    "title": "Water dripping from indoor split unit",
+    "description": "Condensed water overflowing from drip tray and wetting wallpaper underneath unit.",
+    "priority": "High",
+    "status": "Pending",
+    "assignedTo": "Amit Kumar",
+    "assignedRole": "Maintenance Staff",
+    "avatar": "AK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "04:00 PM",
+    "photos": [
+      "Indoor Unit",
+      "Wall Moisture"
+    ],
+    "progressNotes": "",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": []
   },
   {
-    id: 8,
-    code: '#MR-20260918-008',
-    date: '18 Sep 2026',
-    time: '02:00 PM',
-    area: 'Lobby',
-    room: 'Lobby',
-    roomType: 'Reception Area',
-    floor: 'Ground Floor',
-    requestType: 'Plumbing',
-    assetType: 'Plumbing',
-    brand: 'Kohler',
-    model: 'Touchless Pro Sens',
-    serialNo: 'KH-81203',
-    title: 'Restroom sensor flush not actuating',
-    description: 'Guest restroom urinal #2 infrared sensor not triggering flush solenoid.',
-    priority: 'Medium',
-    status: 'Completed',
-    assignedTo: 'Sunil Kumar',
-    assignedRole: 'HVAC & Plumbing Lead',
-    avatar: 'SK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '03:15 PM',
-    photos: ['Flush Valve'],
-    progressNotes: 'Replaced AA lithium battery pack and cleaned sensor eye.',
-    completionNotes: 'Sensor recalibrated to 55cm range; working properly.',
-    resolutionDetails: 'Cleaned sensor optical glass and replaced 4x AA lithium cells.',
-    timeTaken: '30 Minutes',
-    partsUsed: [{ id: 1, name: 'AA Lithium Cells', qty: '4', action: 'Replaced' }]
+    "id": 8,
+    "code": "#MR-20260918-008",
+    "date": "18 Sep 2026",
+    "time": "02:00 PM",
+    "area": "Lobby",
+    "room": "Lobby",
+    "roomType": "Reception Area",
+    "floor": "Ground Floor",
+    "requestType": "Plumbing",
+    "assetType": "Plumbing",
+    "brand": "Kohler",
+    "model": "Touchless Pro Sens",
+    "serialNo": "KH-81203",
+    "title": "Restroom sensor flush not actuating",
+    "description": "Guest restroom urinal #2 infrared sensor not triggering flush solenoid.",
+    "priority": "Medium",
+    "status": "Completed",
+    "assignedTo": "Sunil Kumar",
+    "assignedRole": "HVAC & Plumbing Lead",
+    "avatar": "SK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "03:15 PM",
+    "photos": [
+      "Flush Valve"
+    ],
+    "progressNotes": "Replaced AA lithium battery pack and cleaned sensor eye.",
+    "completionNotes": "Sensor recalibrated to 55cm range; working properly.",
+    "resolutionDetails": "Cleaned sensor optical glass and replaced 4x AA lithium cells.",
+    "timeTaken": "30 Minutes",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "AA Lithium Cells",
+        "qty": "4",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 9,
-    code: '#MR-20260918-009',
-    date: '18 Sep 2026',
-    time: '02:15 PM',
-    area: 'Guest Rooms',
-    room: '103',
-    roomType: 'Deluxe Room',
-    floor: '1st Floor',
-    requestType: 'Electrical',
-    assetType: 'Electrical',
-    brand: 'Haier',
-    model: 'MiniChiller 50L',
-    serialNo: 'HR-12890',
-    title: 'Mini bar refrigerator not chilling',
-    description: 'Beverages inside mini bar at room temperature. Defrost heating cycle check.',
-    priority: 'Low',
-    status: 'Completed',
-    assignedTo: 'Rajesh Verma',
-    assignedRole: 'Senior Electrician',
-    avatar: 'RV',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '03:30 PM',
-    photos: ['Mini Fridge'],
-    progressNotes: 'Cleaned condenser coil and reset overload protector.',
-    completionNotes: 'Temperature dropped to 4°C after 40 minutes runtime.',
-    resolutionDetails: 'Dust removed from rear coils and thermostat set to Level 3.',
-    timeTaken: '40 Minutes',
-    partsUsed: []
+    "id": 9,
+    "code": "#MR-20260918-009",
+    "date": "18 Sep 2026",
+    "time": "02:15 PM",
+    "area": "Guest Rooms",
+    "room": "103",
+    "roomType": "Deluxe Room",
+    "floor": "1st Floor",
+    "requestType": "Electrical",
+    "assetType": "Electrical",
+    "brand": "Haier",
+    "model": "MiniChiller 50L",
+    "serialNo": "HR-12890",
+    "title": "Mini bar refrigerator not chilling",
+    "description": "Beverages inside mini bar at room temperature. Defrost heating cycle check.",
+    "priority": "Low",
+    "status": "Completed",
+    "assignedTo": "Rajesh Verma",
+    "assignedRole": "Senior Electrician",
+    "avatar": "RV",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "03:30 PM",
+    "photos": [
+      "Mini Fridge"
+    ],
+    "progressNotes": "Cleaned condenser coil and reset overload protector.",
+    "completionNotes": "Temperature dropped to 4°C after 40 minutes runtime.",
+    "resolutionDetails": "Dust removed from rear coils and thermostat set to Level 3.",
+    "timeTaken": "40 Minutes",
+    "partsUsed": []
   },
   {
-    id: 10,
-    code: '#MR-20260918-010',
-    date: '18 Sep 2026',
-    time: '02:45 PM',
-    area: 'Guest Rooms',
-    room: '203',
-    roomType: 'Standard Room',
-    floor: '2nd Floor',
-    requestType: 'Plumbing',
-    assetType: 'Plumbing',
-    brand: 'Jaquar',
-    model: 'Waste Coupling 32mm',
-    serialNo: 'JQ-33012',
-    title: 'Washbasin drain pipe blocked slowly',
-    description: 'Water drains very slowly in guest bathroom washbasin sink. Trap cleanout required.',
-    priority: 'Medium',
-    status: 'In Progress',
-    assignedTo: 'Amit Kumar',
-    assignedRole: 'Maintenance Staff',
-    avatar: 'AK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '04:30 PM',
-    photos: ['Basin Trap'],
-    progressNotes: 'P-trap removed; clearing hair obstruction and limescale.',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [{ id: 1, name: 'Trap Seal Ring', qty: '1', action: 'Replaced' }]
+    "id": 10,
+    "code": "#MR-20260918-010",
+    "date": "18 Sep 2026",
+    "time": "02:45 PM",
+    "area": "Guest Rooms",
+    "room": "203",
+    "roomType": "Standard Room",
+    "floor": "2nd Floor",
+    "requestType": "Plumbing",
+    "assetType": "Plumbing",
+    "brand": "Jaquar",
+    "model": "Waste Coupling 32mm",
+    "serialNo": "JQ-33012",
+    "title": "Washbasin drain pipe blocked slowly",
+    "description": "Water drains very slowly in guest bathroom washbasin sink. Trap cleanout required.",
+    "priority": "Medium",
+    "status": "In Progress",
+    "assignedTo": "Amit Kumar",
+    "assignedRole": "Maintenance Staff",
+    "avatar": "AK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "04:30 PM",
+    "photos": [
+      "Basin Trap"
+    ],
+    "progressNotes": "P-trap removed; clearing hair obstruction and limescale.",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Trap Seal Ring",
+        "qty": "1",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 11,
-    code: '#MR-20260918-011',
-    date: '18 Sep 2026',
-    time: '03:00 PM',
-    area: 'Guest Rooms',
-    room: '305',
-    roomType: 'Suite',
-    floor: '3rd Floor',
-    requestType: 'Furniture',
-    assetType: 'Furniture',
-    brand: 'Hettich',
-    model: 'SoftClose Sensys 110',
-    serialNo: 'HT-55102',
-    title: 'Wardrobe hinge loose on left panel',
-    description: 'Wardrobe door misaligned and rubbing against lower frame when closing.',
-    priority: 'Low',
-    status: 'Completed',
-    assignedTo: 'Sunil Kumar',
-    assignedRole: 'Technician',
-    avatar: 'SK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '04:00 PM',
-    photos: ['Cabinet Hinge'],
-    progressNotes: 'Hinge mounting screws plugged with hardwood dowel and re-fastened.',
-    completionNotes: 'Door aligned and soft-close damper tested.',
-    resolutionDetails: 'Reinforced hinge screw holes and adjusted 3D leveling screws.',
-    timeTaken: '35 Minutes',
-    partsUsed: [{ id: 1, name: 'Euro Wood Screws', qty: '4', action: 'Installed' }]
+    "id": 11,
+    "code": "#MR-20260918-011",
+    "date": "18 Sep 2026",
+    "time": "03:00 PM",
+    "area": "Guest Rooms",
+    "room": "305",
+    "roomType": "Suite",
+    "floor": "3rd Floor",
+    "requestType": "Furniture",
+    "assetType": "Furniture",
+    "brand": "Hettich",
+    "model": "SoftClose Sensys 110",
+    "serialNo": "HT-55102",
+    "title": "Wardrobe hinge loose on left panel",
+    "description": "Wardrobe door misaligned and rubbing against lower frame when closing.",
+    "priority": "Low",
+    "status": "Completed",
+    "assignedTo": "Sunil Kumar",
+    "assignedRole": "Technician",
+    "avatar": "SK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "04:00 PM",
+    "photos": [
+      "Cabinet Hinge"
+    ],
+    "progressNotes": "Hinge mounting screws plugged with hardwood dowel and re-fastened.",
+    "completionNotes": "Door aligned and soft-close damper tested.",
+    "resolutionDetails": "Reinforced hinge screw holes and adjusted 3D leveling screws.",
+    "timeTaken": "35 Minutes",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Euro Wood Screws",
+        "qty": "4",
+        "action": "Installed"
+      }
+    ]
   },
   {
-    id: 12,
-    code: '#MR-20260918-012',
-    date: '18 Sep 2026',
-    time: '03:20 PM',
-    area: 'Parking',
-    room: 'Parking',
-    roomType: 'Basement B1',
-    floor: 'Basement',
-    requestType: 'Electrical',
-    assetType: 'Electrical',
-    brand: 'Crompton Heavy',
-    model: 'IndVent 600',
-    serialNo: 'CR-77291',
-    title: 'Exhaust ventilation fan #2 noisy bearing',
-    description: 'Basement parking exhaust fan unit producing grinding metal noise during high ventilation cycle.',
-    priority: 'Medium',
-    status: 'In Progress',
-    assignedTo: 'Rajesh Verma',
-    assignedRole: 'Senior Electrician',
-    avatar: 'RV',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '05:30 PM',
-    photos: ['Exhaust Motor'],
-    progressNotes: 'Fan isolated from power grid, belt drive inspected, bearing greasing underway.',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [{ id: 1, name: 'Lithium EP2 Grease', qty: '1', action: 'Applied' }]
+    "id": 12,
+    "code": "#MR-20260918-012",
+    "date": "18 Sep 2026",
+    "time": "03:20 PM",
+    "area": "Parking",
+    "room": "Parking",
+    "roomType": "Basement B1",
+    "floor": "Basement",
+    "requestType": "Electrical",
+    "assetType": "Electrical",
+    "brand": "Crompton Heavy",
+    "model": "IndVent 600",
+    "serialNo": "CR-77291",
+    "title": "Exhaust ventilation fan #2 noisy bearing",
+    "description": "Basement parking exhaust fan unit producing grinding metal noise during high ventilation cycle.",
+    "priority": "Medium",
+    "status": "In Progress",
+    "assignedTo": "Rajesh Verma",
+    "assignedRole": "Senior Electrician",
+    "avatar": "RV",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "05:30 PM",
+    "photos": [
+      "Exhaust Motor"
+    ],
+    "progressNotes": "Fan isolated from power grid, belt drive inspected, bearing greasing underway.",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Lithium EP2 Grease",
+        "qty": "1",
+        "action": "Applied"
+      }
+    ]
   },
   {
-    id: 13,
-    code: '#MR-20260918-013',
-    date: '18 Sep 2026',
-    time: '03:45 PM',
-    area: 'Guest Rooms',
-    room: '202',
-    roomType: 'Deluxe Room',
-    floor: '2nd Floor',
-    requestType: 'AC / Cooling',
-    assetType: 'AC / Cooling',
-    brand: 'Daikin',
-    model: 'Inverter FTKG35',
-    serialNo: 'DK-00912',
-    title: 'Thermostat display error code E4',
-    description: 'Digital wall controller blinking error code E4 (drain pan level float switch triggered).',
-    priority: 'High',
-    status: 'Pending',
-    assignedTo: 'Amit Kumar',
-    assignedRole: 'Maintenance Staff',
-    avatar: 'AK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '05:00 PM',
-    photos: ['Controller Display'],
-    progressNotes: '',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: []
+    "id": 13,
+    "code": "#MR-20260918-013",
+    "date": "18 Sep 2026",
+    "time": "03:45 PM",
+    "area": "Guest Rooms",
+    "room": "202",
+    "roomType": "Deluxe Room",
+    "floor": "2nd Floor",
+    "requestType": "AC / Cooling",
+    "assetType": "AC / Cooling",
+    "brand": "Daikin",
+    "model": "Inverter FTKG35",
+    "serialNo": "DK-00912",
+    "title": "Thermostat display error code E4",
+    "description": "Digital wall controller blinking error code E4 (drain pan level float switch triggered).",
+    "priority": "High",
+    "status": "Pending",
+    "assignedTo": "Amit Kumar",
+    "assignedRole": "Maintenance Staff",
+    "avatar": "AK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "05:00 PM",
+    "photos": [
+      "Controller Display"
+    ],
+    "progressNotes": "",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": []
   },
   {
-    id: 14,
-    code: '#MR-20260918-014',
-    date: '18 Sep 2026',
-    time: '04:00 PM',
-    area: 'Lobby',
-    room: 'Lobby',
-    roomType: 'Main Entrance',
-    floor: 'Ground Floor',
-    requestType: 'Furniture',
-    assetType: 'Furniture',
-    brand: 'Dorma Automatics',
-    model: 'ES 200 Easy',
-    serialNo: 'DM-99432',
-    title: 'Automatic sliding glass door jerky movement',
-    description: 'Main lobby entrance door stutters midway through closing cycle when pedestrian walks through.',
-    priority: 'High',
-    status: 'In Progress',
-    assignedTo: 'Sunil Kumar',
-    assignedRole: 'HVAC & Maintenance Lead',
-    avatar: 'SK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '05:45 PM',
-    photos: ['Door Controller'],
-    progressNotes: 'Toothed drive belt tension checked and floor guide pin adjusted.',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: [{ id: 1, name: 'Floor Guide Bushing', qty: '1', action: 'Replaced' }]
+    "id": 14,
+    "code": "#MR-20260918-014",
+    "date": "18 Sep 2026",
+    "time": "04:00 PM",
+    "area": "Lobby",
+    "room": "Lobby",
+    "roomType": "Main Entrance",
+    "floor": "Ground Floor",
+    "requestType": "Furniture",
+    "assetType": "Furniture",
+    "brand": "Dorma Automatics",
+    "model": "ES 200 Easy",
+    "serialNo": "DM-99432",
+    "title": "Automatic sliding glass door jerky movement",
+    "description": "Main lobby entrance door stutters midway through closing cycle when pedestrian walks through.",
+    "priority": "High",
+    "status": "In Progress",
+    "assignedTo": "Sunil Kumar",
+    "assignedRole": "HVAC & Maintenance Lead",
+    "avatar": "SK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "05:45 PM",
+    "photos": [
+      "Door Controller"
+    ],
+    "progressNotes": "Toothed drive belt tension checked and floor guide pin adjusted.",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Floor Guide Bushing",
+        "qty": "1",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 15,
-    code: '#MR-20260918-015',
-    date: '18 Sep 2026',
-    time: '04:15 PM',
-    area: 'Guest Rooms',
-    room: '105',
-    roomType: 'Standard Room',
-    floor: '1st Floor',
-    requestType: 'Electrical',
-    assetType: 'Electrical',
-    brand: 'Samsung',
-    model: 'Crystal 4K 43"',
-    serialNo: 'SM-43K990',
-    title: 'Smart TV HDMI port loose connection',
-    description: 'Set-top box video feeds flicker black intermittently when TV bracket is angled.',
-    priority: 'Low',
-    status: 'Completed',
-    assignedTo: 'Rajesh Verma',
-    assignedRole: 'Senior Technician',
-    avatar: 'RV',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '05:00 PM',
-    photos: ['TV Wall Mount'],
-    progressNotes: 'Inspected HDMI cable.',
-    completionNotes: 'Defective HDMI braided cable replaced; cable management tied securely behind bracket.',
-    resolutionDetails: 'Replaced damaged HDMI 2.0 cable with high-speed gold plated lead.',
-    timeTaken: '20 Minutes',
-    partsUsed: [{ id: 1, name: 'Gold-Plated HDMI 2.0 Cable', qty: '1', action: 'Replaced' }]
+    "id": 15,
+    "code": "#MR-20260918-015",
+    "date": "18 Sep 2026",
+    "time": "04:15 PM",
+    "area": "Guest Rooms",
+    "room": "105",
+    "roomType": "Standard Room",
+    "floor": "1st Floor",
+    "requestType": "Electrical",
+    "assetType": "Electrical",
+    "brand": "Samsung",
+    "model": "Crystal 4K 43\"",
+    "serialNo": "SM-43K990",
+    "title": "Smart TV HDMI port loose connection",
+    "description": "Set-top box video feeds flicker black intermittently when TV bracket is angled.",
+    "priority": "Low",
+    "status": "Completed",
+    "assignedTo": "Rajesh Verma",
+    "assignedRole": "Senior Technician",
+    "avatar": "RV",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "05:00 PM",
+    "photos": [
+      "TV Wall Mount"
+    ],
+    "progressNotes": "Inspected HDMI cable.",
+    "completionNotes": "Defective HDMI braided cable replaced; cable management tied securely behind bracket.",
+    "resolutionDetails": "Replaced damaged HDMI 2.0 cable with high-speed gold plated lead.",
+    "timeTaken": "20 Minutes",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Gold-Plated HDMI 2.0 Cable",
+        "qty": "1",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 16,
-    code: '#MR-20260918-016',
-    date: '18 Sep 2026',
-    time: '04:30 PM',
-    area: 'Guest Rooms',
-    room: '204',
-    roomType: 'Standard Room',
-    floor: '2nd Floor',
-    requestType: 'Plumbing',
-    assetType: 'Plumbing',
-    brand: 'Racold',
-    model: 'Omnis Lux Plus 25L',
-    serialNo: 'RC-25091',
-    title: 'Geyser hot water low pressure',
-    description: 'Water pressure from hot water line is noticeably lower than cold inlet pipe.',
-    priority: 'Medium',
-    status: 'Completed',
-    assignedTo: 'Amit Kumar',
-    assignedRole: 'Maintenance Staff',
-    avatar: 'AK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '05:15 PM',
-    photos: ['Water Heater Inlet'],
-    progressNotes: 'Pressure relief valve and inlet filter checked.',
-    completionNotes: 'Cleaned inlet strainer of limescale sediment; normal 2.2 bar pressure restored.',
-    resolutionDetails: 'Sediment flush carried out and copper braided inlet hose renewed.',
-    timeTaken: '45 Minutes',
-    partsUsed: [{ id: 1, name: 'Braided Stainless Hose 1/2"', qty: '1', action: 'Replaced' }]
+    "id": 16,
+    "code": "#MR-20260918-016",
+    "date": "18 Sep 2026",
+    "time": "04:30 PM",
+    "area": "Guest Rooms",
+    "room": "204",
+    "roomType": "Standard Room",
+    "floor": "2nd Floor",
+    "requestType": "Plumbing",
+    "assetType": "Plumbing",
+    "brand": "Racold",
+    "model": "Omnis Lux Plus 25L",
+    "serialNo": "RC-25091",
+    "title": "Geyser hot water low pressure",
+    "description": "Water pressure from hot water line is noticeably lower than cold inlet pipe.",
+    "priority": "Medium",
+    "status": "Completed",
+    "assignedTo": "Amit Kumar",
+    "assignedRole": "Maintenance Staff",
+    "avatar": "AK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "05:15 PM",
+    "photos": [
+      "Water Heater Inlet"
+    ],
+    "progressNotes": "Pressure relief valve and inlet filter checked.",
+    "completionNotes": "Cleaned inlet strainer of limescale sediment; normal 2.2 bar pressure restored.",
+    "resolutionDetails": "Sediment flush carried out and copper braided inlet hose renewed.",
+    "timeTaken": "45 Minutes",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "Braided Stainless Hose 1/2\"",
+        "qty": "1",
+        "action": "Replaced"
+      }
+    ]
   },
   {
-    id: 17,
-    code: '#MR-20260918-017',
-    date: '18 Sep 2026',
-    time: '04:45 PM',
-    area: 'Kitchen',
-    room: 'Kitchen',
-    roomType: 'Bakery Section',
-    floor: 'Ground Floor',
-    requestType: 'Kitchen Equipment',
-    assetType: 'Kitchen Equipment',
-    brand: 'Sinmag',
-    model: 'Deck Oven SK-202',
-    serialNo: 'SG-22019',
-    title: 'Deck oven door seal gasket damaged',
-    description: 'Silicone heat gasket on lower chamber door cracked, causing hot air leak and uneven baking temperature.',
-    priority: 'High',
-    status: 'Pending',
-    assignedTo: 'Rajesh Verma',
-    assignedRole: 'Senior Technician',
-    avatar: 'RV',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '06:00 PM',
-    photos: ['Oven Door Gasket'],
-    progressNotes: '',
-    completionNotes: '',
-    resolutionDetails: '',
-    timeTaken: '',
-    partsUsed: []
+    "id": 17,
+    "code": "#MR-20260918-017",
+    "date": "18 Sep 2026",
+    "time": "04:45 PM",
+    "area": "Kitchen",
+    "room": "Kitchen",
+    "roomType": "Bakery Section",
+    "floor": "Ground Floor",
+    "requestType": "Kitchen Equipment",
+    "assetType": "Kitchen Equipment",
+    "brand": "Sinmag",
+    "model": "Deck Oven SK-202",
+    "serialNo": "SG-22019",
+    "title": "Deck oven door seal gasket damaged",
+    "description": "Silicone heat gasket on lower chamber door cracked, causing hot air leak and uneven baking temperature.",
+    "priority": "High",
+    "status": "Pending",
+    "assignedTo": "Rajesh Verma",
+    "assignedRole": "Senior Technician",
+    "avatar": "RV",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "06:00 PM",
+    "photos": [
+      "Oven Door Gasket"
+    ],
+    "progressNotes": "",
+    "completionNotes": "",
+    "resolutionDetails": "",
+    "timeTaken": "",
+    "partsUsed": []
   },
   {
-    id: 18,
-    code: '#MR-20260918-018',
-    date: '18 Sep 2026',
-    time: '05:00 PM',
-    area: 'Guest Rooms',
-    room: '301',
-    roomType: 'Suite',
-    floor: '3rd Floor',
-    requestType: 'AC / Cooling',
-    assetType: 'AC / Cooling',
-    brand: 'Hitachi',
-    model: 'Kashikoi 300 2T',
-    serialNo: 'HT-30018',
-    title: 'Remote control battery compartment oxidized',
-    description: 'AC wireless remote not turning on. Battery spring terminals corroded due to old leak.',
-    priority: 'Low',
-    status: 'Completed',
-    assignedTo: 'Sunil Kumar',
-    assignedRole: 'HVAC & Maintenance Lead',
-    avatar: 'SK',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '05:30 PM',
-    photos: ['AC Remote'],
-    progressNotes: 'Terminals cleaned with isopropyl alcohol and new alkaline batteries installed.',
-    completionNotes: 'Remote tested with infrared camera sensor; signals firing crisply.',
-    resolutionDetails: 'Cleaned copper contacts and installed 2x Duracell AAA batteries.',
-    timeTaken: '15 Minutes',
-    partsUsed: [{ id: 1, name: 'AAA Alkaline Batteries', qty: '2', action: 'Replaced' }]
+    "id": 18,
+    "code": "#MR-20260918-018",
+    "date": "18 Sep 2026",
+    "time": "05:00 PM",
+    "area": "Guest Rooms",
+    "room": "301",
+    "roomType": "Suite",
+    "floor": "3rd Floor",
+    "requestType": "AC / Cooling",
+    "assetType": "AC / Cooling",
+    "brand": "Hitachi",
+    "model": "Kashikoi 300 2T",
+    "serialNo": "HT-30018",
+    "title": "Remote control battery compartment oxidized",
+    "description": "AC wireless remote not turning on. Battery spring terminals corroded due to old leak.",
+    "priority": "Low",
+    "status": "Completed",
+    "assignedTo": "Sunil Kumar",
+    "assignedRole": "HVAC & Maintenance Lead",
+    "avatar": "SK",
+    "expectedDate": "18 Sep 2026",
+    "expectedTime": "05:30 PM",
+    "photos": [
+      "AC Remote"
+    ],
+    "progressNotes": "Terminals cleaned with isopropyl alcohol and new alkaline batteries installed.",
+    "completionNotes": "Remote tested with infrared camera sensor; signals firing crisply.",
+    "resolutionDetails": "Cleaned copper contacts and installed 2x Duracell AAA batteries.",
+    "timeTaken": "15 Minutes",
+    "partsUsed": [
+      {
+        "id": 1,
+        "name": "AAA Alkaline Batteries",
+        "qty": "2",
+        "action": "Replaced"
+      }
+    ]
   }
 ];
 
 /* =========================================================================
- * STATIC FILTER & SELECT DROPDOWN OPTIONS
+ * HOTEL ASSET REGISTRY (ALT+2)
  * ========================================================================= */
-const AREA_FILTER_OPTIONS = [
-  'All Areas',
-  'Guest Rooms',
-  'Lobby',
-  'Restaurant',
-  'Kitchen',
-  'Parking'
-];
-
-const ASSET_TYPE_FILTER_OPTIONS = [
-  'All Asset Types',
-  'AC / Cooling',
-  'Electrical',
-  'Plumbing',
-  'Furniture',
-  'Kitchen Equipment'
-];
-
-const PRIORITY_FILTER_OPTIONS = [
-  'All Priorities',
-  { label: 'High', value: 'High', badgeClass: 'bg-rose-100 text-rose-800' },
-  { label: 'Medium', value: 'Medium', badgeClass: 'bg-amber-100 text-amber-800' },
-  { label: 'Low', value: 'Low', badgeClass: 'bg-emerald-100 text-emerald-800' }
-];
-
-const STATUS_FILTER_OPTIONS = [
-  'All Status',
-  { label: 'Pending', value: 'Pending', badgeClass: 'bg-amber-100 text-amber-800' },
-  { label: 'In Progress', value: 'In Progress', badgeClass: 'bg-blue-100 text-blue-800' },
-  { label: 'Completed', value: 'Completed', badgeClass: 'bg-emerald-100 text-emerald-800' },
-  { label: 'Cancelled', value: 'Cancelled', badgeClass: 'bg-slate-100 text-slate-700' }
-];
-
-const STAFF_OPTIONS = [
-  { label: 'Amit Kumar (Maintenance Staff)', value: 'Amit Kumar', avatar: 'AK' },
-  { label: 'Sunil Kumar (HVAC Lead)', value: 'Sunil Kumar', avatar: 'SK' },
-  { label: 'Rajesh Verma (Senior Plumber)', value: 'Rajesh Verma', avatar: 'RV' },
-  { label: 'Suresh Patil (General Maintenance)', value: 'Suresh Patil', avatar: 'SP' },
-  { label: 'Pooja Sharma (Coordinator)', value: 'Pooja Sharma', avatar: 'PS' }
-];
-
-const STAFF_FILTER_OPTIONS = [
-  'All Staff',
-  { label: 'Amit Kumar (Maintenance Staff)', value: 'Amit Kumar', avatar: 'AK' },
-  { label: 'Sunil Kumar (HVAC Lead)', value: 'Sunil Kumar', avatar: 'SK' },
-  { label: 'Rajesh Verma (Senior Plumber)', value: 'Rajesh Verma', avatar: 'RV' },
-  { label: 'Suresh Patil (General Maintenance)', value: 'Suresh Patil', avatar: 'SP' }
-];
-
-const ROOM_OPTIONS = [
-  '101', '102', '103', '104', '105',
-  '201', '202', '203', '204', '205',
-  '301', '302', '305',
-  'Lobby', 'Restaurant', 'Kitchen', 'Parking'
-];
-
-const REQUEST_TYPE_OPTIONS = [
-  'AC / Cooling',
-  'Electrical',
-  'Plumbing',
-  'Furniture',
-  'Kitchen Equipment'
-];
-
-const LOCATION_OPTIONS = [
-  'Room',
-  'Lobby',
-  'Kitchen',
-  'Restaurant',
-  'Parking',
-  'Common Area'
-];
-
-const TIME_OPTIONS = [
-  '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
-  '11:00 AM', '11:15 AM', '11:30 AM', '12:00 PM',
-  '12:30 PM', '01:00 PM', '01:30 PM', '02:00 PM',
-  '02:30 PM', '03:00 PM', '03:30 PM', '04:00 PM',
-  '04:30 PM', '05:00 PM', '05:30 PM', '06:00 PM'
-];
-
-const PRINT_REPORT_TEMPLATES = [
-  'Task List Report',
-  'Detailed Asset Report',
-  'Staff Work Order'
-];
-
-const PRINT_SORT_OPTIONS = [
-  'Date & Time',
-  'Room / Area',
-  'Priority',
-  'Status'
-];
-
-/* =========================================================================
- * MAIN MAINTENANCE MODULE COMPONENT
- * ========================================================================= */
-export default function MaintenanceModule() {
-  const { hotelInfo, rooms, setRooms } = useHotelContext();
-  const navigate = useNavigate();
-
-  // Primary dataset state
-  const [requests, setRequests] = useState(INITIAL_MAINTENANCE_REQUESTS);
-
-  // Active top navigation view tab ('task-list' | 'assets' | 'reports')
-  const [activeTab, setActiveTab] = useState('task-list');
-
-  // Filter bar states
-  const [dateRange, setDateRange] = useState('18 Sep 2026 - 18 Sep 2026');
-  const [filterArea, setFilterArea] = useState('All Areas');
-  const [filterAssetType, setFilterAssetType] = useState('All Asset Types');
-  const [filterPriority, setFilterPriority] = useState('All Priorities');
-  const [filterStatus, setFilterStatus] = useState('All Status');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Table selection & pagination state
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
-
-  // Active highlighted row index for 2D spatial keyboard navigation
-  const [highlightedRowIdx, setHighlightedRowIdx] = useState(0);
-
-  // Active Modal Dialog State ('ADD' | 'PROGRESS' | 'COMPLETE' | 'BULK' | 'PRINT' | 'VIEW' | null)
-  const [activeModal, setActiveModal] = useState(null);
-  const [activeRequest, setActiveRequest] = useState(null);
-
-  // Toast feedback state
-  const [toastMessage, setToastMessage] = useState(null);
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
-
-  /* -------------------------------------------------------------------------
-   * MOBILE WORKFLOW & BOTTOM SHEET STATES (< 1024px)
-   * ------------------------------------------------------------------------- */
-  const [isNewTicketSheetOpen, setIsNewTicketSheetOpen] = useState(false);
-  const [isAssignCostSheetOpen, setIsAssignCostSheetOpen] = useState(false);
-  const [mobileActionType, setMobileActionType] = useState('ASSIGN'); // 'ASSIGN' | 'COST'
-  const [selectedMobileTicket, setSelectedMobileTicket] = useState(null);
-  const [mobileStageFilter, setMobileStageFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'IN_PROGRESS' | 'AWAITING_PARTS' | 'RESOLVED'
-  const [mobileCategoryFilter, setMobileCategoryFilter] = useState('All Categories');
-  const [mobileSearchQuery, setMobileSearchQuery] = useState('');
-
-  // Mobile New Ticket Form State
-  const [mobileTicketForm, setMobileTicketForm] = useState({
-    room: 'Room 101 (Deluxe Room)',
+const ASSETS_DATA = [
+  {
+    id: 'AST-AC-101',
+    name: 'Daikin 1.5T Inverter Split AC',
     category: 'AC / Cooling',
-    priority: 'High',
-    title: '',
-    description: '',
-    assignedTo: 'Amit Kumar (AC & HVAC Specialist)',
-    outOfOrder: true,
-    estimatedCost: ''
-  });
-
-  // Mobile Assign & Spare Parts Cost Form State
-  const [mobileAssignCostForm, setMobileAssignCostForm] = useState({
-    technician: 'Amit Kumar (AC & HVAC Specialist)',
-    turnaroundTime: '2 Hours (Standard Fix)',
-    partName: '',
-    partQty: '1',
-    partCost: '',
-    notes: '',
-    partsList: []
-  });
-
-  // Select Options for MoliaanSelect on Mobile
-  const MOBILE_ROOM_OPTIONS = useMemo(() => {
-    const list = rooms && rooms.length > 0
-      ? rooms.map((r) => `Room ${r.roomNo} (${r.roomType || 'Room'})`)
-      : [
-          'Room 101 (Deluxe Room)',
-          'Room 102 (Deluxe Room)',
-          'Room 103 (Super Deluxe)',
-          'Room 104 (Executive Suite)',
-          'Room 105 (Deluxe Room)',
-          'Room 201 (Deluxe Room)',
-          'Room 202 (Super Deluxe)',
-          'Room 203 (Executive Suite)',
-          'Room 204 (Presidential Suite)',
-          'Room 205 (Deluxe Room)',
-          'Room 301 (Deluxe Room)',
-          'Room 302 (Super Deluxe)',
-          'Room 305 (Executive Suite)'
-        ];
-    return [
-      ...list,
-      'Lobby (Ground Floor)',
-      'Restaurant (Ground Floor)',
-      'Kitchen (Ground Floor)',
-      'Parking (Basement B1)'
-    ];
-  }, [rooms]);
-
-  const MOBILE_CATEGORIES = [
-    'All Categories',
-    'AC & HVAC',
-    'Plumbing',
-    'Electrical',
-    'Carpentry',
-    'TV & Network',
-    'Painting'
-  ];
-
-  const MOBILE_CATEGORY_OPTIONS = [
-    'AC / Cooling',
-    'Plumbing',
-    'Electrical',
-    'Carpentry',
-    'TV & Network',
-    'Painting & Finish',
-    'General Maintenance'
-  ];
-
-  const MOBILE_TECHNICIANS = [
-    'Amit Kumar (AC & HVAC Specialist)',
-    'Rajesh Sharma (Senior Electrician)',
-    'Vikram Singh (Plumbing Engineer)',
-    'Ramesh Patel (Carpentry & Hardware)',
-    'Suresh Verma (TV & Networking)',
-    'Dinesh Kumar (Painter & Finisher)',
-    'External Contractor (HVAC Daikin)'
-  ];
-
-  const MOBILE_TURNAROUND_OPTIONS = [
-    '30 min (Express Quick Fix)',
-    '1 Hour (Standard Repair)',
-    '2 Hours (Major Fix / Overhaul)',
-    '4+ Hours (Awaiting Parts)'
-  ];
-
-  // Mobile KPIs & Filtered List
-  const mobileMetrics = useMemo(() => {
-    const activeRepairs = requests.filter((r) => r.status === 'Pending' || r.status === 'In Progress').length;
-    const urgentCritical = requests.filter(
-      (r) => (r.priority === 'High' || r.priority === 'Critical') && r.status !== 'Completed'
-    ).length;
-    const inProgress = requests.filter((r) => r.status === 'In Progress').length;
-    const resolvedToday = requests.filter((r) => r.status === 'Completed').length;
-    return { activeRepairs, urgentCritical, inProgress, resolvedToday };
-  }, [requests]);
-
-  const mobileFilteredRequests = useMemo(() => {
-    return requests.filter((req) => {
-      // Stage Filter
-      if (mobileStageFilter === 'PENDING' && req.status !== 'Pending') return false;
-      if (mobileStageFilter === 'IN_PROGRESS' && req.status !== 'In Progress') return false;
-      if (mobileStageFilter === 'AWAITING_PARTS' && req.status !== 'Awaiting Parts') return false;
-      if (mobileStageFilter === 'RESOLVED' && req.status !== 'Completed') return false;
-
-      // Category Filter
-      if (mobileCategoryFilter !== 'All Categories' && mobileCategoryFilter !== 'All') {
-        const cat = mobileCategoryFilter.toLowerCase();
-        const reqCat = (req.requestType || req.assetType || '').toLowerCase();
-        if (!reqCat.includes(cat) && !cat.includes(reqCat)) return false;
-      }
-
-      // Search Query
-      if (mobileSearchQuery.trim()) {
-        const q = mobileSearchQuery.toLowerCase();
-        const match =
-          req.code?.toLowerCase().includes(q) ||
-          req.room?.toLowerCase().includes(q) ||
-          req.title?.toLowerCase().includes(q) ||
-          req.description?.toLowerCase().includes(q) ||
-          req.assignedTo?.toLowerCase().includes(q) ||
-          req.requestType?.toLowerCase().includes(q);
-        if (!match) return false;
-      }
-
-      return true;
-    });
-  }, [requests, mobileStageFilter, mobileCategoryFilter, mobileSearchQuery]);
-
-  // Mobile Action Handlers
-  const handleOpenMobileNewTicket = () => {
-    setMobileTicketForm({
-      room: 'Room 101 (Deluxe Room)',
-      category: 'AC / Cooling',
-      priority: 'High',
-      title: '',
-      description: '',
-      assignedTo: 'Amit Kumar (AC & HVAC Specialist)',
-      outOfOrder: true,
-      estimatedCost: ''
-    });
-    setIsNewTicketSheetOpen(true);
-  };
-
-  const handleSaveMobileNewTicket = (e) => {
-    if (e) e.preventDefault();
-    if (!mobileTicketForm.title.trim()) {
-      showToast('Please enter an issue title or subject');
-      return;
-    }
-    const newId = requests.length ? Math.max(...requests.map((r) => r.id)) + 1 : 1;
-    const formattedCode = `#MR-20260918-${String(newId).padStart(3, '0')}`;
-    
-    // Extract room number
-    let roomStr = mobileTicketForm.room;
-    let roomTypeStr = 'Guest Room';
-    const roomMatch = mobileTicketForm.room.match(/Room\s*([0-9]+)/i);
-    if (roomMatch) {
-      roomStr = roomMatch[1];
-    } else if (mobileTicketForm.room.includes('Lobby')) {
-      roomStr = 'Lobby';
-    } else if (mobileTicketForm.room.includes('Restaurant')) {
-      roomStr = 'Restaurant';
-    } else if (mobileTicketForm.room.includes('Kitchen')) {
-      roomStr = 'Kitchen';
-    } else if (mobileTicketForm.room.includes('Parking')) {
-      roomStr = 'Parking';
-    }
-
-    const todayStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-
-    const newReq = {
-      id: newId,
-      code: formattedCode,
-      date: todayStr,
-      time: timeStr,
-      area: mobileTicketForm.room.includes('Room') ? 'Guest Rooms' : 'Public Area',
-      room: roomStr,
-      roomType: roomTypeStr,
-      floor: roomStr.startsWith('2') ? '2nd Floor' : roomStr.startsWith('3') ? '3rd Floor' : '1st Floor',
-      requestType: mobileTicketForm.category,
-      assetType: mobileTicketForm.category,
-      brand: 'Standard',
-      model: 'OEM-2026',
-      serialNo: `SN-${newId}099`,
-      title: mobileTicketForm.title.trim(),
-      description: mobileTicketForm.description.trim() || 'Reported via mobile maintenance quick ticket',
-      priority: mobileTicketForm.priority,
-      status: 'Pending',
-      assignedTo: mobileTicketForm.assignedTo.split('(')[0].trim(),
-      assignedRole: 'Technician',
-      avatar: mobileTicketForm.assignedTo.slice(0, 2).toUpperCase(),
-      expectedDate: todayStr,
-      expectedTime: '02:00 PM',
-      photos: [],
-      outOfOrder: mobileTicketForm.outOfOrder,
-      progressNotes: '',
-      completionNotes: '',
-      resolutionDetails: '',
-      timeTaken: '',
-      partsUsed: []
-    };
-
-    // If outOfOrder is true and room belongs to hotel rooms, mark room as Out of Order
-    if (mobileTicketForm.outOfOrder && setRooms && roomStr) {
-      setRooms((prevRooms) =>
-        prevRooms.map((r) =>
-          r.roomNo === roomStr
-            ? { ...r, status: 'Out of Order', maintenanceReason: `${mobileTicketForm.category}: ${mobileTicketForm.title.trim()}` }
-            : r
-        )
-      );
-    }
-
-    setRequests((prev) => [newReq, ...prev]);
-    setIsNewTicketSheetOpen(false);
-    showToast(`Repair ticket ${formattedCode} created for Room ${roomStr}!`);
-  };
-
-  const handleMobileStartWork = (ticket) => {
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === ticket.id
-          ? {
-              ...r,
-              status: 'In Progress',
-              progressNotes: r.progressNotes || 'Work started on-site by technician.'
-            }
-          : r
-      )
-    );
-    showToast(`Work started on ticket ${ticket.code}!`);
-  };
-
-  const handleMobileCompleteAndRelease = (ticket) => {
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === ticket.id
-          ? {
-              ...r,
-              status: 'Completed',
-              outOfOrder: false,
-              resolutionDetails: r.resolutionDetails || 'Repairs completed and tested operational.'
-            }
-          : r
-      )
-    );
-
-    // Release Out of Order room if applicable
-    if (setRooms && ticket.room) {
-      setRooms((prevRooms) =>
-        prevRooms.map((r) =>
-          r.roomNo === ticket.room
-            ? { ...r, status: 'Clean', maintenanceReason: '' }
-            : r
-        )
-      );
-    }
-
-    showToast(`Room ${ticket.room} fixed & released back to Front Desk inventory! ✨`);
-  };
-
-  const handleMobileOpenAssign = (ticket) => {
-    setSelectedMobileTicket(ticket);
-    setMobileActionType('ASSIGN');
-    setMobileAssignCostForm({
-      technician: ticket.assignedTo
-        ? MOBILE_TECHNICIANS.find((t) => t.toLowerCase().includes(ticket.assignedTo.toLowerCase())) || ticket.assignedTo
-        : 'Amit Kumar (AC & HVAC Specialist)',
-      turnaroundTime: '2 Hours (Standard Fix)',
-      partName: '',
-      partQty: '1',
-      partCost: '',
-      notes: ticket.progressNotes || '',
-      partsList: ticket.partsUsed && ticket.partsUsed.length > 0 ? [...ticket.partsUsed] : []
-    });
-    setIsAssignCostSheetOpen(true);
-  };
-
-  const handleMobileOpenCost = (ticket) => {
-    setSelectedMobileTicket(ticket);
-    setMobileActionType('COST');
-    setMobileAssignCostForm({
-      technician: ticket.assignedTo || 'Amit Kumar (AC & HVAC Specialist)',
-      turnaroundTime: '2 Hours (Standard Fix)',
-      partName: '',
-      partQty: '1',
-      partCost: '',
-      notes: ticket.progressNotes || '',
-      partsList: ticket.partsUsed && ticket.partsUsed.length > 0 ? [...ticket.partsUsed] : []
-    });
-    setIsAssignCostSheetOpen(true);
-  };
-
-  const handleAddMobilePart = () => {
-    if (!mobileAssignCostForm.partName.trim()) return;
-    const newPart = {
-      id: Date.now(),
-      name: mobileAssignCostForm.partName.trim(),
-      qty: mobileAssignCostForm.partQty || '1',
-      cost: mobileAssignCostForm.partCost ? Number(mobileAssignCostForm.partCost) : 0,
-      action: 'Replaced'
-    };
-    setMobileAssignCostForm((prev) => ({
-      ...prev,
-      partsList: [...prev.partsList, newPart],
-      partName: '',
-      partQty: '1',
-      partCost: ''
-    }));
-  };
-
-  const handleRemoveMobilePart = (id) => {
-    setMobileAssignCostForm((prev) => ({
-      ...prev,
-      partsList: prev.partsList.filter((p) => p.id !== id)
-    }));
-  };
-
-  const handleSaveMobileAssignCost = (e) => {
-    if (e) e.preventDefault();
-    if (!selectedMobileTicket) return;
-    const techName = mobileAssignCostForm.technician.split('(')[0].trim();
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === selectedMobileTicket.id
-          ? {
-              ...r,
-              assignedTo: techName,
-              progressNotes: mobileAssignCostForm.notes || r.progressNotes,
-              partsUsed: mobileAssignCostForm.partsList
-            }
-          : r
-      )
-    );
-    setIsAssignCostSheetOpen(false);
-    showToast(`Updated technician and spare parts for ${selectedMobileTicket.code}!`);
-  };
-
-  /* -------------------------------------------------------------------------
-   * KPI METRIC CALCULATIONS
-   * ------------------------------------------------------------------------- */
-  const kpiMetrics = useMemo(() => {
-    const total = requests.length;
-    const pending = requests.filter((r) => r.status === 'Pending').length;
-    const inProgress = requests.filter((r) => r.status === 'In Progress').length;
-    const completed = requests.filter((r) => r.status === 'Completed').length;
-    const cancelled = requests.filter((r) => r.status === 'Cancelled').length;
-    return { total, pending, inProgress, completed, cancelled };
-  }, [requests]);
-
-  /* -------------------------------------------------------------------------
-   * FILTERED & PAGINATED DATA
-   * ------------------------------------------------------------------------- */
-  const filteredRequests = useMemo(() => {
-    return requests.filter((req) => {
-      if (filterArea !== 'All Areas' && req.area !== filterArea) return false;
-      if (filterAssetType !== 'All Asset Types' && req.assetType !== filterAssetType) return false;
-      if (filterPriority !== 'All Priorities' && req.priority !== filterPriority) return false;
-      if (filterStatus !== 'All Status' && req.status !== filterStatus) return false;
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const match =
-          req.code.toLowerCase().includes(query) ||
-          req.room.toLowerCase().includes(query) ||
-          req.title.toLowerCase().includes(query) ||
-          req.description.toLowerCase().includes(query) ||
-          req.assignedTo.toLowerCase().includes(query) ||
-          req.requestType.toLowerCase().includes(query);
-        if (!match) return false;
-      }
-      return true;
-    });
-  }, [requests, filterArea, filterAssetType, filterPriority, filterStatus, searchQuery]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRequests.length / pageSize));
-  const paginatedRequests = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredRequests.slice(start, start + pageSize);
-  }, [filteredRequests, currentPage, pageSize]);
-
-  // Keep pagination in bounds
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [totalPages, currentPage]);
-
-  /* -------------------------------------------------------------------------
-   * SELECTION HANDLERS
-   * ------------------------------------------------------------------------- */
-  const isAllCurrentSelected =
-    paginatedRequests.length > 0 &&
-    paginatedRequests.every((r) => selectedIds.includes(r.id));
-
-  const handleToggleSelectAll = () => {
-    if (isAllCurrentSelected) {
-      const currentIds = paginatedRequests.map((r) => r.id);
-      setSelectedIds((prev) => prev.filter((id) => !currentIds.includes(id)));
-    } else {
-      const currentIds = paginatedRequests.map((r) => r.id);
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...currentIds])));
-    }
-  };
-
-  const handleToggleRowSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleDeleteSelected = () => {
-    if (selectedIds.length === 0) return;
-    if (window.confirm(`Are you sure you want to delete ${selectedIds.length} selected request(s)?`)) {
-      setRequests((prev) => prev.filter((r) => !selectedIds.includes(r.id)));
-      setSelectedIds([]);
-      showToast('Selected maintenance requests deleted');
-    }
-  };
-
-  /* -------------------------------------------------------------------------
-   * MODAL 1: ADD REQUEST STATE
-   * ------------------------------------------------------------------------- */
-  const [addForm, setAddForm] = useState({
-    requestType: 'AC / Cooling',
-    assetLocation: 'Room',
-    roomNo: '101',
-    priority: 'High',
-    requestDate: '18 Sep 2026',
-    requestTime: '10:30 AM',
-    title: 'AC not cooling properly',
-    description: 'Room 101 guest reported AC unit blowing warm air despite temperature set at 20°C. Compressor making low humming sound.',
-    assignTo: 'Amit Kumar',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '02:00 PM',
-    autoTask: true,
-    floor: '1st Floor',
-    area: 'Guest Room',
-    assetType: 'AC / Cooling',
+    area: 'Room 101',
     brand: 'Daikin',
     model: 'FTKC50',
     serialNo: 'DN5P12345',
-    remarks: '',
-    photos: ['AC Unit', 'Remote', 'Compressor']
+    status: 'Under Repair',
+    installDate: '12 Jan 2024',
+    lastService: '12 Aug 2026',
+    nextPM: '20 Sep 2026',
+    healthScore: 68
+  },
+  {
+    id: 'AST-PL-104',
+    name: 'Jaquar Fusion Concealed Shower Mixer',
+    category: 'Plumbing',
+    area: 'Room 104',
+    brand: 'Jaquar',
+    model: 'Fusion FUS-CHR-29001',
+    serialNo: 'JQ-88210',
+    status: 'In Progress',
+    installDate: '15 Mar 2023',
+    lastService: '04 Jul 2026',
+    nextPM: '04 Oct 2026',
+    healthScore: 74
+  },
+  {
+    id: 'AST-EL-RES1',
+    name: 'Bajaj Commercial Bain Marie Warmer 600W',
+    category: 'Electrical',
+    area: 'Restaurant',
+    brand: 'Bajaj Commercial',
+    model: 'BW-600W',
+    serialNo: 'BJ-E9942',
+    status: 'Fault Reported',
+    installDate: '20 Nov 2023',
+    lastService: '15 May 2026',
+    nextPM: '15 Sep 2026',
+    healthScore: 55
+  },
+  {
+    id: 'AST-LIFT-01',
+    name: 'Otis Gen2 Commercial Passenger Elevator #1',
+    category: 'Machinery / Elevators',
+    area: 'Main Lobby',
+    brand: 'Otis',
+    model: 'Gen2-8P',
+    serialNo: 'OT-98442',
+    status: 'Operational (PM Due)',
+    installDate: '10 Feb 2022',
+    lastService: '01 Aug 2026',
+    nextPM: '22 Sep 2026',
+    healthScore: 89
+  },
+  {
+    id: 'AST-REF-KT1',
+    name: 'Carrier Walk-In Deep Chiller 500L',
+    category: 'Refrigeration',
+    area: 'Main Kitchen',
+    brand: 'Carrier Commercial',
+    model: 'CR-500-CHL',
+    serialNo: 'CR-K9921',
+    status: 'Operational',
+    installDate: '05 Aug 2023',
+    lastService: '20 Aug 2026',
+    nextPM: '20 Oct 2026',
+    healthScore: 92
+  },
+  {
+    id: 'AST-TV-105',
+    name: 'Samsung 43\" Hospitality Smart LED TV',
+    category: 'Appliances',
+    area: 'Room 105',
+    brand: 'Samsung',
+    model: 'HG43AU800',
+    serialNo: 'SM-77412',
+    status: 'Operational',
+    installDate: '14 May 2024',
+    lastService: '10 Jun 2026',
+    nextPM: '10 Dec 2026',
+    healthScore: 96
+  },
+  {
+    id: 'AST-GEY-204',
+    name: 'Racold 25L Vertical Storage Geyser',
+    category: 'Plumbing / HVAC',
+    area: 'Room 204',
+    brand: 'Racold',
+    model: 'Omnis Lux Plus 25L',
+    serialNo: 'RC-G4421',
+    status: 'Operational',
+    installDate: '18 Nov 2023',
+    lastService: '18 Jul 2026',
+    nextPM: '18 Oct 2026',
+    healthScore: 90
+  },
+  {
+    id: 'AST-GEN-01',
+    name: 'Kirloskar 125kVA Silent Diesel Generator',
+    category: 'Power & Utility',
+    area: 'Utility Yard',
+    brand: 'Kirloskar',
+    model: 'KG1-125WS',
+    serialNo: 'KG-88319',
+    status: 'Operational (Standby)',
+    installDate: '05 Jan 2022',
+    lastService: '28 Aug 2026',
+    nextPM: '28 Sep 2026',
+    healthScore: 94
+  }
+];
+
+/* =========================================================================
+ * PREVENTIVE MAINTENANCE SCHEDULES (ALT+3)
+ * ========================================================================= */
+const PM_SCHEDULES = [
+  {
+    id: 'PM-2026-001',
+    title: 'HVAC Air Filter & Coil Deep Cleaning (Rooms 101-110)',
+    area: 'Guest Rooms (Floor 1)',
+    category: 'AC / Cooling',
+    frequency: 'Monthly',
+    nextDue: '20 Sep 2026',
+    assignedTo: 'Amit Kumar',
+    status: 'Due Soon',
+    tasks: ['Vacuum indoor filters', 'Wash condensing coils', 'Inspect condensate drain line', 'Check refrigerant pressures']
+  },
+  {
+    id: 'PM-2026-002',
+    title: 'Passenger Elevator #1 Safety Governor & Cable Inspection',
+    area: 'Main Lobby',
+    category: 'Machinery',
+    frequency: 'Quarterly',
+    nextDue: '22 Sep 2026',
+    assignedTo: 'Otis AMC Engineer',
+    status: 'Scheduled',
+    tasks: ['Test emergency governor switch', 'Inspect wire rope tension', 'Check pit buffer oil', 'Test car door interlocks']
+  },
+  {
+    id: 'PM-2026-003',
+    title: 'Overhead 20,000L Water Tank Disinfection & Chlorination',
+    area: 'Rooftop Utility',
+    category: 'Plumbing',
+    frequency: 'Bi-Monthly',
+    nextDue: '25 Sep 2026',
+    assignedTo: 'Rajesh Verma',
+    status: 'Scheduled',
+    tasks: ['Empty & scrub inner tank sediment', 'Apply food-grade UV/chlorine dose', 'Test TDS & hardness at outlet']
+  },
+  {
+    id: 'PM-2026-004',
+    title: '125kVA Diesel Generator 50-Hour Load Run & Battery Check',
+    area: 'Utility Yard',
+    category: 'Power & Utility',
+    frequency: 'Monthly',
+    nextDue: '28 Sep 2026',
+    assignedTo: 'Sunil Kumar',
+    status: 'Upcoming',
+    tasks: ['Check lube oil viscosity & level', 'Measure battery specific gravity', 'Run under 50% load for 20 mins']
+  },
+  {
+    id: 'PM-2026-005',
+    title: 'Commercial Kitchen Exhaust Hood & Grease Trap Degreasing',
+    area: 'Main Kitchen',
+    category: 'Fire Safety & Exhaust',
+    frequency: 'Bi-Weekly',
+    nextDue: '19 Sep 2026',
+    assignedTo: 'Deepak Service',
+    status: 'Due Soon',
+    tasks: ['Scrape baffle filters', 'Degrease plenum chamber', 'Inspect rooftop exhaust fan motor & belt']
+  }
+];
+
+/* =========================================================================
+ * SPARE PARTS & MATERIALS CATALOG (INVENTORY INTEGRATION)
+ * ========================================================================= */
+const SPARE_PARTS_CATALOG = [
+  { id: 'PART-01', name: 'AC Capacitor 45uF (Daikin/Carrier)', unitPrice: 280, unit: 'Pcs', inStock: 14 },
+  { id: 'PART-02', name: 'AC Gas R32 Canister (1 Kg)', unitPrice: 850, unit: 'Can', inStock: 8 },
+  { id: 'PART-03', name: 'Jaquar Ceramic Disc Spindle Cartridge 35mm', unitPrice: 450, unit: 'Pcs', inStock: 12 },
+  { id: 'PART-04', name: 'Heavy-Duty Teflon Tape (Pack of 5)', unitPrice: 40, unit: 'Roll', inStock: 35 },
+  { id: 'PART-05', name: 'Rubber O-Ring Washer Assortment Kit', unitPrice: 35, unit: 'Set', inStock: 22 },
+  { id: 'PART-06', name: 'Schneider 16A Single Pole MCB Breaker', unitPrice: 190, unit: 'Pcs', inStock: 18 },
+  { id: 'PART-07', name: 'LED Bulb 9W Warm White B22 (Philips)', unitPrice: 120, unit: 'Pcs', inStock: 40 },
+  { id: 'PART-08', name: 'WD-40 Specialist Penetrant Spray 400ml', unitPrice: 380, unit: 'Can', inStock: 9 },
+  { id: 'PART-09', name: 'Wardrobe Hydraulic Soft-Close Hinge', unitPrice: 160, unit: 'Pair', inStock: 15 },
+  { id: 'PART-10', name: 'High-Temp Oven Silicone Door Gasket (1m)', unitPrice: 650, unit: 'Metre', inStock: 6 }
+];
+
+/* =========================================================================
+ * TECHNICIANS & ENGINEERING STAFF
+ * ========================================================================= */
+const STAFF_OPTIONS = [
+  { label: 'Amit Kumar (AC / HVAC Specialist)', value: 'Amit Kumar', role: 'HVAC Specialist', avatar: 'AK', phone: '+91 98101 22334' },
+  { label: 'Sunil Kumar (HVAC & Mechanical Lead)', value: 'Sunil Kumar', role: 'HVAC & Mechanical Lead', avatar: 'SK', phone: '+91 98112 33445' },
+  { label: 'Rajesh Verma (Senior Electrician)', value: 'Rajesh Verma', role: 'Senior Electrician', avatar: 'RV', phone: '+91 98223 44556' },
+  { label: 'Suresh Patil (Plumbing & Sanitation)', value: 'Suresh Patil', role: 'Plumbing Specialist', avatar: 'SP', phone: '+91 98334 55667' },
+  { label: 'Vikram Singh (Carpentry & Civil)', value: 'Vikram Singh', role: 'General Maintenance', avatar: 'VS', phone: '+91 98445 66778' }
+];
+
+const AREA_OPTIONS = [
+  'All Areas',
+  'Guest Rooms',
+  'Restaurant & F&B',
+  'Kitchen',
+  'Lobby & Public',
+  'Parking & Exterior'
+];
+
+const PRIORITY_OPTIONS = [
+  'All Priorities',
+  'Low',
+  'Medium',
+  'High',
+  'Critical / Emergency'
+];
+
+const STATUS_OPTIONS = [
+  'All Status',
+  'Pending',
+  'In Progress',
+  'Completed'
+];
+
+export default function MaintenanceModule() {
+  const navigate = useNavigate();
+  const { notify, updateRoomCleaning, updateRoomStatus, rooms } = useHotelContext();
+
+  // 1. Core State with LocalStorage Persistence
+  const [requests, setRequests] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_erp_maintenance_requests');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not read saved maintenance requests', e);
+    }
+    return INITIAL_MAINTENANCE_REQUESTS;
   });
 
-  const handleRoomNoChange = (newRoom) => {
-    let floor = '1st Floor';
-    let area = 'Guest Rooms';
-    if (['201', '202', '203', '204', '205'].includes(newRoom)) floor = '2nd Floor';
-    if (['301', '302', '305'].includes(newRoom)) floor = '3rd Floor';
-    if (newRoom === 'Lobby') { floor = 'Ground Floor'; area = 'Lobby'; }
-    if (newRoom === 'Restaurant') { floor = 'Ground Floor'; area = 'Restaurant'; }
-    if (newRoom === 'Kitchen') { floor = 'Ground Floor'; area = 'Kitchen'; }
-    if (newRoom === 'Parking') { floor = 'Basement B1'; area = 'Parking'; }
+  // Sync state to LocalStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_erp_maintenance_requests', JSON.stringify(requests));
+    } catch (e) {
+      console.warn('Could not persist maintenance requests', e);
+    }
+  }, [requests]);
 
-    setAddForm((prev) => ({
-      ...prev,
-      roomNo: newRoom,
-      floor,
-      area
+  // 2. Active Tab & Views ('task-list', 'assets', 'pm-schedule', 'reports')
+  const [activeTab, setActiveTab] = useState('task-list');
+
+  // 3. Selection & Keyboard Navigation
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [focusedIndex, setFocusedIndex] = useState(0);
+
+  // 4. Filters & Search Toolbar
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterArea, setFilterArea] = useState('All Areas');
+  const [filterPriority, setFilterPriority] = useState('All Priorities');
+  const [filterStatus, setFilterStatus] = useState('All Status');
+  const [dateRange, setDateRange] = useState('All Time'); // 'Today', 'This Week', 'All Time'
+
+  // 5. Modals State
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [isPrintSlipOpen, setIsPrintSlipOpen] = useState(false);
+  const [printSlipTicket, setPrintSlipTicket] = useState(null);
+
+  // Modal Editing Draft State
+  const [draftTechnician, setDraftTechnician] = useState('');
+  const [draftNotes, setDraftNotes] = useState('');
+  const [draftParts, setDraftParts] = useState([]);
+  const [releaseRoomChecked, setReleaseRoomChecked] = useState(false);
+  const [selectedPartToAdd, setSelectedPartToAdd] = useState('');
+  const [partQtyToAdd, setPartQtyToAdd] = useState(1);
+
+  // New Request Form State
+  const [newForm, setNewForm] = useState({
+    area: 'Guest Rooms',
+    room: '101',
+    requestType: 'AC / Cooling',
+    priority: 'Medium',
+    title: '',
+    description: '',
+    assignedTo: 'Amit Kumar',
+    expectedDate: '18 Sep 2026',
+    expectedTime: '02:00 PM'
+  });
+
+  // Bulk Assign Tech State
+  const [bulkTech, setBulkTech] = useState('Amit Kumar');
+
+  // Search input ref
+  const searchInputRef = useRef(null);
+  const tableRef = useRef(null);
+
+  // 6. Metrics Calculation
+  const metrics = useMemo(() => {
+    const total = requests.length;
+    const pending = requests.filter(r => r.status === 'Pending').length;
+    const inProgress = requests.filter(r => r.status === 'In Progress').length;
+    const completed = requests.filter(r => r.status === 'Completed').length;
+    return { total, pending, inProgress, completed };
+  }, [requests]);
+
+  // 7. Filtered Requests Pipeline
+  const filteredRequests = useMemo(() => {
+    return requests.filter(req => {
+      // Area Filter
+      if (filterArea !== 'All Areas') {
+        if (filterArea === 'Guest Rooms' && req.area !== 'Guest Rooms') return false;
+        if (filterArea === 'Restaurant & F&B' && !['Restaurant', 'F&B'].includes(req.area)) return false;
+        if (filterArea === 'Kitchen' && req.area !== 'Kitchen') return false;
+        if (filterArea === 'Lobby & Public' && !['Lobby', 'Common Area', 'Public'].includes(req.area)) return false;
+        if (filterArea === 'Parking & Exterior' && !['Parking', 'Utility Yard'].includes(req.area)) return false;
+      }
+
+      // Priority Filter
+      if (filterPriority !== 'All Priorities') {
+        if (filterPriority === 'Critical / Emergency') {
+          if (!['Critical', 'Emergency'].includes(req.priority)) return false;
+        } else if (req.priority !== filterPriority) {
+          return false;
+        }
+      }
+
+      // Status Filter
+      if (filterStatus !== 'All Status' && req.status !== filterStatus) {
+        return false;
+      }
+
+      // Search Query Filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesCode = req.code?.toLowerCase().includes(q);
+        const matchesRoom = req.room?.toLowerCase().includes(q);
+        const matchesArea = req.area?.toLowerCase().includes(q);
+        const matchesTitle = req.title?.toLowerCase().includes(q);
+        const matchesDesc = req.description?.toLowerCase().includes(q);
+        const matchesTech = req.assignedTo?.toLowerCase().includes(q);
+        const matchesAsset = (req.brand + ' ' + req.model + ' ' + req.assetType).toLowerCase().includes(q);
+        if (!matchesCode && !matchesRoom && !matchesArea && !matchesTitle && !matchesDesc && !matchesTech && !matchesAsset) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [requests, filterArea, filterPriority, filterStatus, searchQuery]);
+
+  // Keep focused index within bounds
+  useEffect(() => {
+    if (focusedIndex >= filteredRequests.length) {
+      setFocusedIndex(Math.max(0, filteredRequests.length - 1));
+    }
+  }, [filteredRequests.length, focusedIndex]);
+
+  // 8. Open Ticket Detail Modal
+  const handleOpenDetail = useCallback((ticket) => {
+    setSelectedTicket(ticket);
+    setDraftTechnician(ticket.assignedTo || 'Amit Kumar');
+    setDraftNotes(ticket.progressNotes || ticket.completionNotes || '');
+    setDraftParts(ticket.partsUsed || []);
+    setReleaseRoomChecked(ticket.area === 'Guest Rooms');
+    setIsDetailModalOpen(true);
+  }, []);
+
+  // 9. Fast-Forward Status (Inline 'U' or button)
+  const handleFastForwardStatus = useCallback((id) => {
+    setRequests(prev => prev.map(item => {
+      if (item.id === id) {
+        let nextStatus = 'Pending';
+        if (item.status === 'Pending') nextStatus = 'In Progress';
+        else if (item.status === 'In Progress') nextStatus = 'Completed';
+        else if (item.status === 'Completed') nextStatus = 'Pending';
+
+        if (notify) notify(`Ticket ${item.code} updated to ${nextStatus}`, 'info');
+        return {
+          ...item,
+          status: nextStatus,
+          completionNotes: nextStatus === 'Completed' ? (item.completionNotes || 'Work verified & completed.') : item.completionNotes
+        };
+      }
+      return item;
     }));
+  }, [notify]);
+
+  // 10. Quick Assign Tech
+  const handleAssignTech = useCallback((ticketId, techName) => {
+    setRequests(prev => prev.map(item => {
+      if (item.id === ticketId) {
+        const staffObj = STAFF_OPTIONS.find(s => s.value === techName);
+        return {
+          ...item,
+          assignedTo: techName,
+          assignedRole: staffObj?.role || 'Maintenance Staff',
+          avatar: staffObj?.avatar || 'ST'
+        };
+      }
+      return item;
+    }));
+    if (notify) notify(`Assigned to ${techName}`, 'success');
+  }, [notify]);
+
+  // 11. Add Part to Detail Draft
+  const handleAddPartToDraft = () => {
+    if (!selectedPartToAdd) return;
+    const catalogItem = SPARE_PARTS_CATALOG.find(p => p.id === selectedPartToAdd);
+    if (!catalogItem) return;
+
+    setDraftParts(prev => [
+      ...prev,
+      {
+        id: Date.now(),
+        partId: catalogItem.id,
+        name: catalogItem.name,
+        qty: String(partQtyToAdd || 1),
+        unitPrice: catalogItem.unitPrice,
+        action: 'Installed & Tested'
+      }
+    ]);
+    setSelectedPartToAdd('');
+    setPartQtyToAdd(1);
   };
 
-  const handleSaveAddRequest = () => {
-    if (!addForm.title.trim()) {
-      alert('Please provide a title/subject for the request.');
+  // Remove Part from Draft
+  const handleRemoveDraftPart = (idx) => {
+    setDraftParts(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  // 12. Save & Close Ticket Modal
+  const handleSaveTicketDetail = (markAsCompleted = false) => {
+    if (!selectedTicket) return;
+
+    const newStatus = markAsCompleted ? 'Completed' : selectedTicket.status;
+    const staffObj = STAFF_OPTIONS.find(s => s.value === draftTechnician);
+
+    // If room release checked and area is guest room, sync to Front Desk as DIRTY
+    if (markAsCompleted && releaseRoomChecked && selectedTicket.room) {
+      if (updateRoomCleaning) {
+        updateRoomCleaning(selectedTicket.room, 'Dirty');
+      }
+      if (updateRoomStatus) {
+        updateRoomStatus(selectedTicket.room, 'Dirty', { note: 'Released from maintenance' });
+      }
+      try {
+        const cleaningState = JSON.parse(localStorage.getItem('moliaan_erp_room_cleaning') || '{}');
+        cleaningState[selectedTicket.room] = 'Dirty';
+        localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningState));
+      } catch (e) {
+        console.warn('Room cleaning localStorage sync', e);
+      }
+      if (notify) notify(`Room ${selectedTicket.room} released to Front Desk (Status: DIRTY)`, 'success');
+    }
+
+    // Deduct inventory parts if any
+    if (draftParts.length > 0) {
+      try {
+        const inventoryStr = localStorage.getItem('moliaan_inventory_items');
+        if (inventoryStr) {
+          const invList = JSON.parse(inventoryStr);
+          if (Array.isArray(invList)) {
+            const updatedInv = invList.map(invItem => {
+              const matchedPart = draftParts.find(dp => dp.name.toLowerCase().includes(invItem.name?.toLowerCase()) || invItem.name?.toLowerCase().includes(dp.name.toLowerCase()));
+              if (matchedPart) {
+                const deduction = Number(matchedPart.qty) || 1;
+                return {
+                  ...invItem,
+                  currentStock: Math.max(0, (Number(invItem.currentStock) || 0) - deduction)
+                };
+              }
+              return invItem;
+            });
+            localStorage.setItem('moliaan_inventory_items', JSON.stringify(updatedInv));
+          }
+        }
+      } catch (err) {
+        console.warn('Inventory deduction error', err);
+      }
+    }
+
+    setRequests(prev => prev.map(item => {
+      if (item.id === selectedTicket.id) {
+        return {
+          ...item,
+          status: newStatus,
+          assignedTo: draftTechnician,
+          assignedRole: staffObj?.role || item.assignedRole,
+          avatar: staffObj?.avatar || item.avatar,
+          progressNotes: draftNotes,
+          completionNotes: markAsCompleted ? (draftNotes || 'Maintenance verified and resolved.') : item.completionNotes,
+          partsUsed: draftParts
+        };
+      }
+      return item;
+    }));
+
+    if (notify) {
+      notify(markAsCompleted ? `Ticket ${selectedTicket.code} closed successfully` : `Ticket ${selectedTicket.code} updated`, 'success');
+    }
+
+    setIsDetailModalOpen(false);
+    setSelectedTicket(null);
+  };
+
+  // 13. Create New Maintenance Request (F1)
+  const handleCreateNewRequest = (e) => {
+    if (e) e.preventDefault();
+    if (!newForm.title.trim()) {
+      if (notify) notify('Please provide an issue title', 'error');
       return;
     }
-    const newId = requests.length ? Math.max(...requests.map((r) => r.id)) + 1 : 1;
-    const formattedCode = `#MR-20260918-${String(newId).padStart(3, '0')}`;
-    const newReq = {
-      id: newId,
-      code: formattedCode,
-      date: addForm.requestDate,
-      time: addForm.requestTime,
-      area: addForm.area,
-      room: addForm.roomNo,
-      roomType: addForm.area === 'Guest Rooms' ? 'Deluxe Room' : addForm.roomNo,
-      floor: addForm.floor,
-      requestType: addForm.requestType,
-      assetType: addForm.assetType,
-      brand: addForm.brand || 'Standard',
-      model: addForm.model || 'OEM-2026',
-      serialNo: addForm.serialNo || `SN-${newId}099`,
-      title: addForm.title,
-      description: addForm.description,
-      priority: addForm.priority,
+
+    const nextId = requests.length > 0 ? Math.max(...requests.map(r => r.id || 0)) + 1 : 1;
+    const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const code = `#MR-20260918-${String(nextId).padStart(3, '0')}`;
+    const staffObj = STAFF_OPTIONS.find(s => s.value === newForm.assignedTo);
+
+    const newTicket = {
+      id: nextId,
+      code,
+      date: dateStr,
+      time: timeStr,
+      area: newForm.area,
+      room: newForm.room,
+      roomType: newForm.area === 'Guest Rooms' ? `Room ${newForm.room}` : newForm.area,
+      floor: newForm.room.startsWith('1') ? '1st Floor' : newForm.room.startsWith('2') ? '2nd Floor' : 'Ground Floor',
+      requestType: newForm.requestType,
+      assetType: newForm.requestType,
+      brand: 'Standard Asset',
+      model: 'General Unit',
+      serialNo: `AST-${Date.now().toString().slice(-5)}`,
+      title: newForm.title,
+      description: newForm.description || newForm.title,
+      priority: newForm.priority,
       status: 'Pending',
-      assignedTo: addForm.assignTo,
-      assignedRole: 'Maintenance Staff',
-      avatar: addForm.assignTo ? addForm.assignTo.split(' ').map((n) => n[0]).join('') : 'ST',
-      expectedDate: addForm.expectedDate,
-      expectedTime: addForm.expectedTime,
-      photos: addForm.photos,
+      assignedTo: newForm.assignedTo,
+      assignedRole: staffObj?.role || 'Maintenance Staff',
+      avatar: staffObj?.avatar || 'AK',
+      expectedDate: newForm.expectedDate,
+      expectedTime: newForm.expectedTime,
+      photos: [],
       progressNotes: '',
       completionNotes: '',
       resolutionDetails: '',
@@ -1253,366 +1303,273 @@ export default function MaintenanceModule() {
       partsUsed: []
     };
 
-    setRequests((prev) => [newReq, ...prev]);
-    setActiveModal(null);
-    showToast(`Request ${formattedCode} created successfully!`);
-  };
-
-  /* -------------------------------------------------------------------------
-   * MODAL 2: MARK AS IN PROGRESS STATE
-   * ------------------------------------------------------------------------- */
-  const [progressForm, setProgressForm] = useState({
-    startDate: '18 Sep 2026',
-    startTime: '11:15 AM',
-    assignedStaff: 'Amit Kumar',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '02:00 PM',
-    notes: 'Technician on site, water supply turned off, replacing rubber washer and spindle cartridge.',
-    photos: []
-  });
-
-  const handleOpenInProgress = (req) => {
-    const target = req || (selectedIds.length > 0 ? requests.find((r) => r.id === selectedIds[0]) : requests[0]);
-    if (!target) return;
-    setActiveRequest(target);
-    setProgressForm({
-      startDate: '18 Sep 2026',
-      startTime: '11:15 AM',
-      assignedStaff: target.assignedTo || 'Amit Kumar',
-      expectedDate: target.expectedDate || '18 Sep 2026',
-      expectedTime: '02:00 PM',
-      notes: target.progressNotes || 'Technician on site inspecting equipment and starting maintenance overhaul.',
-      photos: target.photos || []
+    setRequests(prev => [newTicket, ...prev]);
+    if (notify) notify(`Created maintenance ticket ${code}`, 'success');
+    setIsNewModalOpen(false);
+    setNewForm({
+      area: 'Guest Rooms',
+      room: '101',
+      requestType: 'AC / Cooling',
+      priority: 'Medium',
+      title: '',
+      description: '',
+      assignedTo: 'Amit Kumar',
+      expectedDate: '18 Sep 2026',
+      expectedTime: '02:00 PM'
     });
-    setActiveModal('PROGRESS');
   };
 
-  const handleSaveInProgress = () => {
-    if (!activeRequest) return;
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === activeRequest.id
-          ? {
-              ...r,
-              status: 'In Progress',
-              assignedTo: progressForm.assignedStaff,
-              progressNotes: progressForm.notes,
-              expectedDate: progressForm.expectedDate,
-              expectedTime: progressForm.expectedTime
-            }
-          : r
-      )
-    );
-    setActiveModal(null);
-    showToast(`Request ${activeRequest.code} marked as In Progress!`);
-  };
-
-  /* -------------------------------------------------------------------------
-   * MODAL 3: MARK AS COMPLETED STATE
-   * ------------------------------------------------------------------------- */
-  const [completeForm, setCompleteForm] = useState({
-    compDate: '18 Sep 2026',
-    compTime: '02:30 PM',
-    completedBy: 'Amit Kumar',
-    resolutionDetails: 'Inspected condenser coil, cleared debris, refilled R32 refrigerant, and verified cold airflow at 16°C vent output.',
-    timeTaken: '1 Hours 30 Minutes',
-    partsUsed: [
-      { id: 1, name: 'AC Gas (R32)', qty: '1', action: 'Refilled' },
-      { id: 2, name: 'Air Filter', qty: '1', action: 'Cleaned' }
-    ],
-    newPartName: '',
-    newPartQty: '1',
-    newPartAction: 'Replaced',
-    checklist: {
-      issueResolved: true,
-      assetWorking: true,
-      departmentConfirmed: true,
-      areaCleaned: true
-    },
-    additionalNotes: 'Maintenance completed according to standard hotel engineering procedures. Logged in central asset book.',
-    photos: []
-  });
-
-  const handleOpenCompleted = (req) => {
-    const target = req || (selectedIds.length > 0 ? requests.find((r) => r.id === selectedIds[0]) : requests[0]);
-    if (!target) return;
-    setActiveRequest(target);
-    setCompleteForm({
-      compDate: '18 Sep 2026',
-      compTime: '02:30 PM',
-      completedBy: target.assignedTo || 'Amit Kumar',
-      resolutionDetails: target.resolutionDetails || 'Inspected issue, cleaned components, tested electrical continuity, and verified operational state.',
-      timeTaken: target.timeTaken || '1 Hours 30 Minutes',
-      partsUsed: target.partsUsed && target.partsUsed.length > 0 ? [...target.partsUsed] : [
-        { id: 1, name: 'AC Gas (R32)', qty: '1', action: 'Refilled' },
-        { id: 2, name: 'Air Filter', qty: '1', action: 'Cleaned' }
-      ],
-      newPartName: '',
-      newPartQty: '1',
-      newPartAction: 'Replaced',
-      checklist: {
-        issueResolved: true,
-        assetWorking: true,
-        departmentConfirmed: true,
-        areaCleaned: true
-      },
-      additionalNotes: target.completionNotes || 'Work inspected and tested according to hotel engineering safety checklist.',
-      photos: target.photos || []
-    });
-    setActiveModal('COMPLETE');
-  };
-
-  const handleAddPartItem = () => {
-    if (!completeForm.newPartName.trim()) return;
-    const newPart = {
-      id: Date.now(),
-      name: completeForm.newPartName.trim(),
-      qty: completeForm.newPartQty || '1',
-      action: completeForm.newPartAction || 'Used'
-    };
-    setCompleteForm((prev) => ({
-      ...prev,
-      partsUsed: [...prev.partsUsed, newPart],
-      newPartName: '',
-      newPartQty: '1',
-      newPartAction: 'Replaced'
-    }));
-  };
-
-  const handleRemovePartItem = (partId) => {
-    setCompleteForm((prev) => ({
-      ...prev,
-      partsUsed: prev.partsUsed.filter((p) => p.id !== partId)
-    }));
-  };
-
-  const handleSaveCompleted = () => {
-    if (!activeRequest) return;
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === activeRequest.id
-          ? {
-              ...r,
-              status: 'Completed',
-              assignedTo: completeForm.completedBy,
-              resolutionDetails: completeForm.resolutionDetails,
-              timeTaken: completeForm.timeTaken,
-              partsUsed: completeForm.partsUsed,
-              completionNotes: completeForm.additionalNotes
-            }
-          : r
-      )
-    );
-    setActiveModal(null);
-    showToast(`Request ${activeRequest.code} marked as Completed!`);
-  };
-
-  /* -------------------------------------------------------------------------
-   * MODAL 4: BULK ASSIGN STATE
-   * ------------------------------------------------------------------------- */
-  const [bulkFilter, setBulkFilter] = useState({
-    dateRange: '18 Sep 2026 - 18 Sep 2026',
-    area: 'All Areas',
-    requestType: 'All Asset Types',
-    priority: 'All Priorities',
-    status: 'All Status',
-    assignTo: 'Amit Kumar',
-    notes: 'Prioritize guest room complaints before 02:00 PM check-in peak.',
-    expectedDate: '18 Sep 2026',
-    expectedTime: '04:00 PM',
-    notifyStaff: true
-  });
-  const [bulkSelectedIds, setBulkSelectedIds] = useState([1, 2, 3, 4, 6]);
-
-  const handleOpenBulkAssign = () => {
-    if (selectedIds.length > 0) {
-      setBulkSelectedIds(selectedIds);
-    } else {
-      setBulkSelectedIds([1, 2, 3, 4, 6]);
-    }
-    setActiveModal('BULK');
-  };
-
-  const handleToggleBulkRow = (id) => {
-    setBulkSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectAllBulk = () => {
-    setBulkSelectedIds(requests.slice(0, 8).map((r) => r.id));
-  };
-
-  const handleSelectNoneBulk = () => {
-    setBulkSelectedIds([]);
-  };
-
-  const handleSaveBulkAssign = () => {
-    if (bulkSelectedIds.length === 0) {
-      alert('Please select at least one task to assign.');
+  // 14. Bulk Actions
+  const handleBulkAssign = () => {
+    if (selectedIds.size === 0) {
+      if (notify) notify('No requests selected', 'error');
       return;
     }
-    setRequests((prev) =>
-      prev.map((r) =>
-        bulkSelectedIds.includes(r.id)
-          ? {
-              ...r,
-              assignedTo: bulkFilter.assignTo,
-              expectedDate: bulkFilter.expectedDate,
-              expectedTime: bulkFilter.expectedTime,
-              progressNotes: bulkFilter.notes ? `${bulkFilter.notes} (Bulk Assigned)` : r.progressNotes
-            }
-          : r
-      )
-    );
-    setActiveModal(null);
-    showToast(`${bulkSelectedIds.length} requests assigned to ${bulkFilter.assignTo}!`);
+    const staffObj = STAFF_OPTIONS.find(s => s.value === bulkTech);
+    setRequests(prev => prev.map(item => {
+      if (selectedIds.has(item.id)) {
+        return {
+          ...item,
+          assignedTo: bulkTech,
+          assignedRole: staffObj?.role || item.assignedRole,
+          avatar: staffObj?.avatar || item.avatar
+        };
+      }
+      return item;
+    }));
+    if (notify) notify(`Assigned ${selectedIds.size} request(s) to ${bulkTech}`, 'success');
+    setIsAssignModalOpen(false);
   };
 
-  /* -------------------------------------------------------------------------
-   * MODAL 5: PRINT TASK LIST STATE
-   * ------------------------------------------------------------------------- */
-  const [printFilter, setPrintFilter] = useState({
-    dateRange: '18 Sep 2026 - 18 Sep 2026',
-    area: 'All Areas',
-    assetType: 'All Asset Types',
-    priority: 'All Priorities',
-    status: 'All Status',
-    assignedTo: 'All Staff',
-    template: 'Task List Report',
-    sortBy: 'Date & Time',
-    orientation: 'Portrait', // 'Portrait' | 'Landscape'
-    includeLogo: true,
-    includeFilters: true,
-    includeStaff: true,
-    includeDesc: true,
-    includePhotos: false
-  });
-  const [printPage, setPrintPage] = useState(1);
-
-  const handleOpenPrintModal = () => {
-    setActiveModal('PRINT');
+  const handleBulkStatusChange = (newStatus) => {
+    if (selectedIds.size === 0) {
+      if (notify) notify('No requests selected', 'error');
+      return;
+    }
+    setRequests(prev => prev.map(item => {
+      if (selectedIds.has(item.id)) {
+        return {
+          ...item,
+          status: newStatus,
+          completionNotes: newStatus === 'Completed' ? (item.completionNotes || 'Resolved in bulk update') : item.completionNotes
+        };
+      }
+      return item;
+    }));
+    if (notify) notify(`Updated ${selectedIds.size} request(s) to ${newStatus}`, 'success');
   };
 
-  const printableRequests = useMemo(() => {
-    return requests.filter((req) => {
-      if (printFilter.area !== 'All Areas' && req.area !== printFilter.area) return false;
-      if (printFilter.assetType !== 'All Asset Types' && req.assetType !== printFilter.assetType) return false;
-      if (printFilter.priority !== 'All Priorities' && req.priority !== printFilter.priority) return false;
-      if (printFilter.status !== 'All Status' && req.status !== printFilter.status) return false;
-      if (printFilter.assignedTo !== 'All Staff' && req.assignedTo !== printFilter.assignedTo) return false;
-      return true;
-    });
-  }, [requests, printFilter]);
+  // 15. Export CSV
+  const handleExportCSV = useCallback(() => {
+    const rows = filteredRequests.map(r => ({
+      'REQ ID': r.code,
+      'DATE': r.date,
+      'TIME': r.time,
+      'AREA': r.area,
+      'ROOM': r.room,
+      'CATEGORY': r.requestType,
+      'TITLE': r.title,
+      'DESCRIPTION': r.description?.replace(/\n/g, ' '),
+      'TECHNICIAN': r.assignedTo,
+      'PRIORITY': r.priority,
+      'STATUS': r.status
+    }));
 
-  const pagedPrintItems = useMemo(() => {
-    const start = (printPage - 1) * 8;
-    return printableRequests.slice(start, start + 8);
-  }, [printableRequests, printPage]);
+    if (rows.length === 0) {
+      if (notify) notify('No data to export', 'error');
+      return;
+    }
 
-  const totalPrintPages = Math.max(1, Math.ceil(printableRequests.length / 8));
+    const headers = Object.keys(rows[0]).join(',');
+    const csvContent = 'data:text/csv;charset=utf-8,' +
+      [headers, ...rows.map(row => Object.values(row).map(v => `"${v || ''}"`).join(','))].join('\n');
 
-  /* -------------------------------------------------------------------------
-   * VIEW DETAILS MODAL
-   * ------------------------------------------------------------------------- */
-  const handleOpenViewDetails = (req) => {
-    setActiveRequest(req);
-    setActiveModal('VIEW');
-  };
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Hotel_Maintenance_WorkOrders_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
 
-  /* -------------------------------------------------------------------------
-   * 2D SPATIAL ARROW KEYBOARD ENGINE & GLOBAL HOTKEYS
-   * ------------------------------------------------------------------------- */
+    if (notify) notify(`Exported ${rows.length} work orders to CSV`, 'success');
+  }, [filteredRequests, notify]);
+
+  // 16. Print Slip
+  const handlePrintSlip = useCallback((ticket) => {
+    setPrintSlipTicket(ticket || filteredRequests[focusedIndex] || requests[0]);
+    setIsPrintSlipOpen(true);
+  }, [filteredRequests, focusedIndex, requests]);
+
+  // 17. 100% Mouse-Free Keyboard Ergonomics (useEffect)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Hotkey Alt + N: Add Request
-      if (e.altKey && (e.key === 'n' || e.key === 'N')) {
+      // If typing inside an input/textarea and not Escape/Enter
+      const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+
+      if (e.key === 'Escape') {
+        if (isDetailModalOpen) {
+          setIsDetailModalOpen(false);
+          return;
+        }
+        if (isNewModalOpen) {
+          setIsNewModalOpen(false);
+          return;
+        }
+        if (isAssignModalOpen) {
+          setIsAssignModalOpen(false);
+          return;
+        }
+        if (isPrintSlipOpen) {
+          setIsPrintSlipOpen(false);
+          return;
+        }
+        if (searchQuery) {
+          setSearchQuery('');
+          return;
+        }
+        if (selectedIds.size > 0) {
+          setSelectedIds(new Set());
+          return;
+        }
+      }
+
+      // F1: New Work Order
+      if (e.key === 'F1') {
         e.preventDefault();
-        setActiveModal('ADD');
+        setIsNewModalOpen(true);
         return;
       }
-      // Hotkey Alt + B: Bulk Assign
-      if (e.altKey && (e.key === 'b' || e.key === 'B')) {
+
+      // F5: Print Slip
+      if (e.key === 'F5') {
         e.preventDefault();
-        handleOpenBulkAssign();
+        handlePrintSlip();
         return;
       }
-      // Hotkey Alt + P: Print Task List
-      if (e.altKey && (e.key === 'p' || e.key === 'P')) {
+
+      // Ctrl+P: Print Duty Slips
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
         e.preventDefault();
-        handleOpenPrintModal();
+        handlePrintSlip();
         return;
       }
-      // Hotkey Alt + C: Mark Completed
-      if (e.altKey && (e.key === 'c' || e.key === 'C')) {
+
+      // Tabs: Alt+1, Alt+2, Alt+3, Alt+4
+      if (e.altKey && e.key === '1') {
         e.preventDefault();
-        handleOpenCompleted();
+        setActiveTab('task-list');
         return;
       }
-      // Hotkey Alt + I: Mark In Progress
+      if (e.altKey && e.key === '2') {
+        e.preventDefault();
+        setActiveTab('assets');
+        return;
+      }
+      if (e.altKey && e.key === '3') {
+        e.preventDefault();
+        setActiveTab('pm-schedule');
+        return;
+      }
+      if (e.altKey && e.key === '4') {
+        e.preventDefault();
+        setActiveTab('reports');
+        return;
+      }
+
+      // Alt+A: Assign Technician Modal
+      if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        setIsAssignModalOpen(true);
+        return;
+      }
+
+      // Alt+I: Mark Selected In-Progress
       if (e.altKey && (e.key === 'i' || e.key === 'I')) {
         e.preventDefault();
-        handleOpenInProgress();
+        handleBulkStatusChange('In Progress');
         return;
       }
 
-      // F2 to New Ticket
-      if (e.key === 'F2') {
+      // Alt+C: Mark Selected Completed
+      if (e.altKey && (e.key === 'c' || e.key === 'C')) {
         e.preventDefault();
-        handleOpenMobileNewTicket();
+        handleBulkStatusChange('Completed');
         return;
       }
 
-      // Escape to close active modal or mobile bottom sheets
-      if (e.key === 'Escape') {
-        if (isNewTicketSheetOpen) {
-          e.preventDefault();
-          setIsNewTicketSheetOpen(false);
-          return;
-        }
-        if (isAssignCostSheetOpen) {
-          e.preventDefault();
-          setIsAssignCostSheetOpen(false);
-          return;
-        }
-        if (activeModal) {
-          e.preventDefault();
-          setActiveModal(null);
-          return;
-        }
-      }
-
-      // F8 to Save in any modal
-      if (e.key === 'F8') {
+      // Alt+E: Export CSV
+      if (e.altKey && (e.key === 'e' || e.key === 'E')) {
         e.preventDefault();
-        if (activeModal === 'ADD') handleSaveAddRequest();
-        if (activeModal === 'PROGRESS') handleSaveInProgress();
-        if (activeModal === 'COMPLETE') handleSaveCompleted();
-        if (activeModal === 'BULK') handleSaveBulkAssign();
-        if (activeModal === 'PRINT') window.print();
+        handleExportCSV();
         return;
       }
 
-      // Navigation when no modal is open
-      if (!activeModal) {
+      // Don't intercept table navigation if inside form inputs
+      if (isInput) {
+        if (e.key === 'Enter' && e.ctrlKey && isDetailModalOpen) {
+          handleSaveTicketDetail(true);
+        }
+        return;
+      }
+
+      // ↑ / ↓ : Row selection
+      if (activeTab === 'task-list' && !isDetailModalOpen && !isNewModalOpen && !isAssignModalOpen && !isPrintSlipOpen) {
         if (e.key === 'ArrowDown') {
           e.preventDefault();
-          setHighlightedRowIdx((prev) =>
-            prev < paginatedRequests.length - 1 ? prev + 1 : 0
-          );
-        } else if (e.key === 'ArrowUp') {
+          setFocusedIndex(prev => Math.min(filteredRequests.length - 1, prev + 1));
+          return;
+        }
+        if (e.key === 'ArrowUp') {
           e.preventDefault();
-          setHighlightedRowIdx((prev) =>
-            prev > 0 ? prev - 1 : Math.max(0, paginatedRequests.length - 1)
-          );
-        } else if (e.key === ' ' && paginatedRequests[highlightedRowIdx]) {
-          // Space toggles selection
+          setFocusedIndex(prev => Math.max(0, prev - 1));
+          return;
+        }
+
+        // Space: Toggle Checkbox of focused row
+        if (e.key === ' ') {
           e.preventDefault();
-          handleToggleRowSelect(paginatedRequests[highlightedRowIdx].id);
-        } else if (e.key === 'Enter' && paginatedRequests[highlightedRowIdx]) {
-          // Enter opens details
+          const targetItem = filteredRequests[focusedIndex];
+          if (targetItem) {
+            setSelectedIds(prev => {
+              const next = new Set(prev);
+              if (next.has(targetItem.id)) next.delete(targetItem.id);
+              else next.add(targetItem.id);
+              return next;
+            });
+          }
+          return;
+        }
+
+        // Enter: Open Details Modal of focused row
+        if (e.key === 'Enter') {
           e.preventDefault();
-          handleOpenViewDetails(paginatedRequests[highlightedRowIdx]);
+          const targetItem = filteredRequests[focusedIndex];
+          if (targetItem) {
+            handleOpenDetail(targetItem);
+          }
+          return;
+        }
+
+        // 'u' or 'U': Fast-Forward Status
+        if (e.key === 'u' || e.key === 'U') {
+          e.preventDefault();
+          const targetItem = filteredRequests[focusedIndex];
+          if (targetItem) {
+            handleFastForwardStatus(targetItem.id);
+          }
+          return;
+        }
+
+        // 'a' or 'A': Assign Modal for focused row
+        if (e.key === 'a' || e.key === 'A') {
+          e.preventDefault();
+          const targetItem = filteredRequests[focusedIndex];
+          if (targetItem) {
+            setSelectedIds(new Set([targetItem.id]));
+            setIsAssignModalOpen(true);
+          }
+          return;
         }
       }
     };
@@ -1620,3166 +1577,1526 @@ export default function MaintenanceModule() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    activeModal,
-    highlightedRowIdx,
-    paginatedRequests,
+    activeTab,
+    isDetailModalOpen,
+    isNewModalOpen,
+    isAssignModalOpen,
+    isPrintSlipOpen,
+    filteredRequests,
+    focusedIndex,
     selectedIds,
-    addForm,
-    progressForm,
-    completeForm,
-    bulkFilter,
-    bulkSelectedIds
+    searchQuery,
+    handleOpenDetail,
+    handleFastForwardStatus,
+    handleExportCSV,
+    handlePrintSlip
   ]);
 
-  /* =========================================================================
-   * RENDER: MAIN MAINTENANCE WORKSTATION (Screen 1)
-   * ========================================================================= */
+  // Select all toggle
+  const isAllSelected = filteredRequests.length > 0 && filteredRequests.every(r => selectedIds.has(r.id));
+  const toggleSelectAll = () => {
+    if (isAllSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredRequests.map(r => r.id)));
+    }
+  };
+
+  // Technician Workload calculation
+  const techWorkload = useMemo(() => {
+    const counts = {};
+    STAFF_OPTIONS.forEach(s => { counts[s.value] = 0; });
+    requests.forEach(r => {
+      if (r.status !== 'Completed' && counts[r.assignedTo] !== undefined) {
+        counts[r.assignedTo]++;
+      }
+    });
+    return counts;
+  }, [requests]);
+
   return (
-    <div className="w-full max-w-full overflow-x-hidden">
-      {/* Universal Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-4 right-4 z-[99999] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <Sparkles className="w-4 h-4 text-amber-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
+    <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
       {/* =========================================================================
-       * 1. DESKTOP WORKSTATION VIEW (>= 1024px)
-       * Complete zero-scroll executive grid workstation preserved untouched
+       * STEP 1: HERO ACTION BAR (h-12)
        * ========================================================================= */}
-      <div className="hidden lg:flex h-[calc(100vh-4.25rem)] overflow-hidden flex-col justify-between bg-slate-50/70 p-3">
-
-      {/* TOP HEADER & NAVIGATION (Height: 48px) */}
-      <div className="h-12 flex items-center justify-between px-1 mb-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-900 leading-tight">Maintenance</h1>
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-              Live Workstation
-            </span>
+      <header className="h-12 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between z-10">
+        {/* Left: Icon + Title + Live Badge */}
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-xs">
+            <Wrench className="w-4 h-4" />
           </div>
-          <p className="text-xs text-slate-500">
-            Manage maintenance requests, track tasks, and maintain hotel assets
-          </p>
+          <span className="font-bold text-sm tracking-tight text-slate-900">
+            Repairs &amp; Maintenance
+          </span>
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span>{metrics.pending} OPEN TICKETS</span>
+          </div>
         </div>
 
-        {/* Right Utility Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Center: Navigation Tabs with Hotkey Badges */}
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
           <button
             type="button"
             onClick={() => setActiveTab('task-list')}
-            className={`font-semibold text-xs px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === 'task-list'
-                ? 'bg-blue-600 text-white shadow-sm ring-1 ring-blue-700'
-                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
             <ListTodo className="w-3.5 h-3.5" />
             <span>Task List</span>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'task-list' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+              Alt+1
+            </kbd>
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveModal('ADD')}
-            className="border border-blue-200 text-blue-600 bg-white hover:bg-blue-50 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs"
-            title="Alt + N"
-          >
-            <Plus className="w-3.5 h-3.5 text-blue-600" />
-            <span>+ Add Request</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('assets');
-              showToast('Switched to Hotel Assets Overview');
-            }}
-            className={`border border-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs ${
+            onClick={() => setActiveTab('assets')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === 'assets'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <Wrench className="w-3.5 h-3.5" />
-            <span>Assets</span>
+            <Building className="w-3.5 h-3.5" />
+            <span>Asset Registry</span>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'assets' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+              Alt+2
+            </kbd>
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setActiveTab('reports');
-              setActiveModal('PRINT');
-            }}
-            className={`border border-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs ${
+            onClick={() => setActiveTab('pm-schedule')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'pm-schedule'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span>PM Schedule</span>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'pm-schedule' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+              Alt+3
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('reports')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
               activeTab === 'reports'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-slate-700 hover:bg-slate-50'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
             <span>Reports</span>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'reports' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+              Alt+4
+            </kbd>
           </button>
         </div>
-      </div>
 
-      {/* 4 KPI STATUS SUMMARY CARDS */}
-      <div className="grid grid-cols-4 gap-3 mb-2.5">
-        {/* Card 1: Total Requests */}
+        {/* Right: Actions Buttons with Clean Hotkeys */}
+        <div className="flex items-center gap-2">
+          {/* Print Checklist (F5) */}
+          <button
+            type="button"
+            onClick={() => handlePrintSlip()}
+            className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            <span>Print Checklist</span>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F5</kbd>
+          </button>
+
+          {/* + New Request (F1) */}
+          <button
+            type="button"
+            onClick={() => setIsNewModalOpen(true)}
+            className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ New Request</span>
+            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono">F1</kbd>
+          </button>
+        </div>
+      </header>
+
+      {/* =========================================================================
+       * STEP 1: COMPACT TELEMETRY STRIP (Single Row, Height 56px)
+       * ========================================================================= */}
+      <section className="h-14 shrink-0 px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-3">
+        {/* Total Requests */}
         <div
           onClick={() => { setFilterStatus('All Status'); setFilterPriority('All Priorities'); }}
-          className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs flex items-center justify-between cursor-pointer hover:border-slate-300 transition-all"
+          className="bg-white rounded-xl px-3 py-1.5 border border-slate-200 shadow-2xs flex items-center justify-between cursor-pointer hover:border-slate-300 transition-all"
         >
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Total Requests
-            </div>
-            <div className="text-2xl font-bold text-slate-900 mt-0.5">
-              {kpiMetrics.total}
-            </div>
-            <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-0.5 mt-0.5">
-              <span>↑ 12% vs previous month</span>
-            </div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Requests</div>
+            <div className="text-lg font-black text-slate-900 leading-tight">{metrics.total}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-2xs">
-            <Wrench className="w-5 h-5" />
+          <div className="text-right">
+            <span className="text-[10px] font-medium text-slate-400">All active &amp; closed</span>
           </div>
         </div>
 
-        {/* Card 2: Pending */}
+        {/* Pending (Amber) */}
         <div
-          onClick={() => setFilterStatus('Pending')}
-          className="bg-white rounded-xl p-3 border border-rose-200/90 shadow-2xs flex items-center justify-between cursor-pointer hover:border-rose-300 transition-all"
+          onClick={() => { setFilterStatus('Pending'); }}
+          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between ${
+            filterStatus === 'Pending' ? 'bg-amber-100/70 border-amber-400 ring-1 ring-amber-400' : 'bg-amber-50 border-amber-300 text-amber-900'
+          }`}
         >
           <div>
-            <div className="text-[11px] font-semibold text-rose-600 uppercase tracking-wider">
-              Pending
-            </div>
-            <div className="text-2xl font-bold text-rose-900 mt-0.5">
-              {kpiMetrics.pending}
-            </div>
-            <div className="text-[11px] text-rose-600 font-semibold flex items-center gap-0.5 mt-0.5">
-              <span>↑ 2 new today</span>
-            </div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Pending</div>
+            <div className="text-lg font-black text-amber-900 leading-tight">{metrics.pending}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-2xs">
-            <AlertTriangle className="w-5 h-5" />
+          <div className="text-right">
+            <span className="text-[10px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.5 rounded">
+              Awaiting technician
+            </span>
           </div>
         </div>
 
-        {/* Card 3: In Progress */}
+        {/* In Progress (Indigo) */}
         <div
-          onClick={() => setFilterStatus('In Progress')}
-          className="bg-white rounded-xl p-3 border border-blue-200/90 shadow-2xs flex items-center justify-between cursor-pointer hover:border-blue-300 transition-all"
+          onClick={() => { setFilterStatus('In Progress'); }}
+          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between ${
+            filterStatus === 'In Progress' ? 'bg-indigo-100/70 border-indigo-400 ring-1 ring-indigo-400' : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+          }`}
         >
           <div>
-            <div className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">
-              In Progress
-            </div>
-            <div className="text-2xl font-bold text-blue-900 mt-0.5">
-              {kpiMetrics.inProgress}
-            </div>
-            <div className="text-[11px] text-blue-600 font-semibold flex items-center gap-0.5 mt-0.5">
-              <span>2 assigned</span>
-            </div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">In Progress</div>
+            <div className="text-lg font-black text-indigo-900 leading-tight">{metrics.inProgress}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs">
-            <Play className="w-5 h-5 fill-blue-600" />
+          <div className="text-right">
+            <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded">
+              Work underway
+            </span>
           </div>
         </div>
 
-        {/* Card 4: Completed */}
+        {/* Completed (Emerald) */}
         <div
-          onClick={() => setFilterStatus('Completed')}
-          className="bg-white rounded-xl p-3 border border-emerald-200/90 shadow-2xs flex items-center justify-between cursor-pointer hover:border-emerald-300 transition-all"
+          onClick={() => { setFilterStatus('Completed'); }}
+          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between ${
+            filterStatus === 'Completed' ? 'bg-emerald-100/70 border-emerald-400 ring-1 ring-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
         >
           <div>
-            <div className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">
-              Completed
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Completed</div>
+            <div className="text-lg font-black text-emerald-900 leading-tight">{metrics.completed}</div>
+          </div>
+          <div className="text-right">
+            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
+              Verified &amp; closed
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+       * STEP 2: STREAMLINED FILTER TOOLBAR (Single Row)
+       * ========================================================================= */}
+      {activeTab === 'task-list' && (
+        <section className="h-10 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-1">
+            {/* Date Range Selector */}
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600">
+              {['Today', 'This Week', 'All Time'].map(d => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setDateRange(d)}
+                  className={`px-2 py-0.5 rounded-md transition-all ${dateRange === d ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'}`}
+                >
+                  {d}
+                </button>
+              ))}
             </div>
-            <div className="text-2xl font-bold text-emerald-900 mt-0.5">
-              {kpiMetrics.completed}
-            </div>
-            <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-0.5 mt-0.5">
-              <span>This month</span>
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shadow-2xs">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
 
-      {/* COMPACT MULTI-FILTER BAR (MoliaanSelect Engine) */}
-      <div className="p-2.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs mb-2.5 flex items-center gap-2 text-xs">
-        {/* Date Range Input */}
-        <div className="w-48 relative shrink-0">
-          <div className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-1.5 text-xs text-slate-700 font-medium shadow-2xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="truncate">{dateRange}</span>
-          </div>
-        </div>
-
-        {/* Area / Location MoliaanSelect */}
-        <div className="w-36 shrink-0">
-          <MoliaanSelect
-            value={filterArea}
-            onChange={setFilterArea}
-            options={AREA_FILTER_OPTIONS}
-            placeholder="Area / Location"
-            icon={Building}
-          />
-        </div>
-
-        {/* Asset Type MoliaanSelect */}
-        <div className="w-40 shrink-0">
-          <MoliaanSelect
-            value={filterAssetType}
-            onChange={setFilterAssetType}
-            options={ASSET_TYPE_FILTER_OPTIONS}
-            placeholder="Asset Type"
-            icon={Wrench}
-          />
-        </div>
-
-        {/* Priority MoliaanSelect */}
-        <div className="w-36 shrink-0">
-          <MoliaanSelect
-            value={filterPriority}
-            onChange={setFilterPriority}
-            options={PRIORITY_FILTER_OPTIONS}
-            placeholder="Priority"
-            icon={SlidersHorizontal}
-          />
-        </div>
-
-        {/* Status MoliaanSelect */}
-        <div className="w-36 shrink-0">
-          <MoliaanSelect
-            value={filterStatus}
-            onChange={setFilterStatus}
-            options={STATUS_FILTER_OPTIONS}
-            placeholder="Status"
-            icon={CheckCircle2}
-          />
-        </div>
-
-        {/* Search Input Box */}
-        <div className="flex-1 relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search code, room, description, staff..."
-            className="w-full h-9 pl-8 pr-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 shadow-2xs"
-          />
-        </div>
-
-        {/* Search CTA Button */}
-        <button
-          type="button"
-          onClick={() => showToast(`Filtered ${filteredRequests.length} maintenance tickets`)}
-          className="h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center gap-1.5 shadow-xs transition-all shrink-0 cursor-pointer"
-        >
-          <Search className="w-3.5 h-3.5" />
-          <span>Search</span>
-        </button>
-
-        {/* Reset Filter Button */}
-        <button
-          type="button"
-          onClick={() => {
-            setFilterArea('All Areas');
-            setFilterAssetType('All Asset Types');
-            setFilterPriority('All Priorities');
-            setFilterStatus('All Status');
-            setSearchQuery('');
-            showToast('Filters cleared');
-          }}
-          className="h-9 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl flex items-center justify-center transition-all shrink-0"
-          title="Reset All Filters"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* MAIN TWO-COLUMN SPLIT LAYOUT (~77% Table | ~23% Operations Deck) */}
-      <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
-        {/* COLUMN 1: MAINTENANCE REGISTRY TABLE (~77%) */}
-        <div className="flex-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex flex-col justify-between overflow-hidden">
-          {/* Table Container */}
-          <div className="flex-1 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50/90 backdrop-blur-xs border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="py-2.5 px-3 w-10 text-center">
-                    <input
-                      type="checkbox"
-                      checked={isAllCurrentSelected}
-                      onChange={handleToggleSelectAll}
-                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                    />
-                  </th>
-                  <th className="py-2.5 px-3 w-28"># Req ID</th>
-                  <th className="py-2.5 px-3 w-32">Date & Time</th>
-                  <th className="py-2.5 px-3 w-28">Room / Area</th>
-                  <th className="py-2.5 px-3 w-28">Request Type</th>
-                  <th className="py-2.5 px-3">Description</th>
-                  <th className="py-2.5 px-3 w-20 text-center">Priority</th>
-                  <th className="py-2.5 px-3 w-24 text-center">Status</th>
-                  <th className="py-2.5 px-3 w-32">Assigned To</th>
-                  <th className="py-2.5 px-3 w-20 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {paginatedRequests.length === 0 ? (
-                  <tr>
-                    <td colSpan={10} className="py-12 text-center text-slate-400">
-                      <FolderOpen className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                      No maintenance tickets found matching the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedRequests.map((req, idx) => {
-                    const isSelected = selectedIds.includes(req.id);
-                    const isHighlighted = idx === highlightedRowIdx;
-                    return (
-                      <tr
-                        key={req.id}
-                        onClick={() => setHighlightedRowIdx(idx)}
-                        onDoubleClick={() => handleOpenViewDetails(req)}
-                        className={`transition-colors cursor-pointer group ${
-                          isSelected
-                            ? 'bg-blue-50/60'
-                            : isHighlighted
-                            ? 'bg-slate-50'
-                            : 'hover:bg-slate-50/70'
-                        }`}
-                      >
-                        {/* Checkbox */}
-                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleToggleRowSelect(req.id)}
-                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                          />
-                        </td>
-
-                        {/* Request ID */}
-                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 truncate">
-                          {req.code}
-                        </td>
-
-                        {/* Date & Time */}
-                        <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
-                          <div>{req.date}</div>
-                          <div className="text-[10px] text-slate-400">{req.time}</div>
-                        </td>
-
-                        {/* Room / Area */}
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-bold">
-                            {req.room}
-                          </span>
-                          <span className="block text-[10px] text-slate-500 mt-0.5 font-normal truncate">
-                            {req.roomType || req.area}
-                          </span>
-                        </td>
-
-                        {/* Request Type */}
-                        <td className="py-2.5 px-3 font-medium text-slate-700">
-                          {req.requestType}
-                        </td>
-
-                        {/* Description */}
-                        <td className="py-2.5 px-3 max-w-xs truncate" title={req.description}>
-                          <div className="font-semibold text-slate-800 truncate">{req.title}</div>
-                          <div className="text-[11px] text-slate-500 truncate">{req.description}</div>
-                        </td>
-
-                        {/* Priority */}
-                        <td className="py-2.5 px-3 text-center">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              req.priority === 'High'
-                                ? 'bg-rose-100 text-rose-800'
-                                : req.priority === 'Medium'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            {req.priority}
-                          </span>
-                        </td>
-
-                        {/* Status */}
-                        <td className="py-2.5 px-3 text-center">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              req.status === 'Pending'
-                                ? 'bg-amber-100 text-amber-800'
-                                : req.status === 'In Progress'
-                                ? 'bg-blue-100 text-blue-800'
-                                : req.status === 'Completed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {req.status}
-                          </span>
-                        </td>
-
-                        {/* Assigned To */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          {req.assignedTo ? (
-                            <div className="flex items-center gap-1.5">
-                              <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold text-[9px] flex items-center justify-center shrink-0">
-                                {req.avatar}
-                              </span>
-                              <span className="text-slate-800 font-medium truncate max-w-[100px]">
-                                {req.assignedTo.split(' ')[0]}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 italic text-[11px]">Unassigned</span>
-                          )}
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenViewDetails(req)}
-                              className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-all"
-                              title="View Details"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (req.status === 'Pending') handleOpenInProgress(req);
-                                else if (req.status === 'In Progress') handleOpenCompleted(req);
-                                else handleOpenViewDetails(req);
-                              }}
-                              className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-all"
-                              title={req.status === 'Pending' ? 'Start Task' : req.status === 'In Progress' ? 'Complete Task' : 'Inspect Details'}
-                            >
-                              {req.status === 'Pending' ? (
-                                <Play className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                              ) : req.status === 'In Progress' ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                              ) : (
-                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* TABLE BOTTOM BAR: Delete Selected, Showing entries, Pagination (Height: 40px) */}
-          <div className="h-10 px-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600 shrink-0">
-            {/* Delete Selected Button */}
-            <div>
-              {selectedIds.length > 0 ? (
+            {/* Real-time Search Input */}
+            <div className="relative w-72">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search Req ID, Room, Asset, Technician..."
+                className="w-full h-8 pl-8 pr-7 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white text-slate-800 placeholder-slate-400"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={handleDeleteSelected}
-                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 text-xs transition-all shadow-2xs"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
                 >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Delete Selected ({selectedIds.length})</span>
+                  <X className="w-3.5 h-3.5" />
                 </button>
-              ) : (
-                <span className="text-[11px] text-slate-400 italic">
-                  Tip: Use ↑/↓ to browse, Space to select, Enter to view
-                </span>
               )}
             </div>
 
-            {/* Showing Entries Label */}
-            <div className="text-[11px] text-slate-500 font-medium">
-              Showing {filteredRequests.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to{' '}
-              {Math.min(currentPage * pageSize, filteredRequests.length)} of {filteredRequests.length} entries
-            </div>
+            {/* Area Filter */}
+            <select
+              value={filterArea}
+              onChange={(e) => setFilterArea(e.target.value)}
+              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+            >
+              {AREA_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+            </select>
 
-            {/* Pagination Controls */}
-            <div className="flex items-center gap-1">
+            {/* Priority Filter */}
+            <select
+              value={filterPriority}
+              onChange={(e) => setFilterPriority(e.target.value)}
+              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+            >
+              {PRIORITY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+            </select>
+
+            {/* Status Filter */}
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+            >
+              {STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+            </select>
+
+            {/* Clear Filters Button */}
+            {(filterArea !== 'All Areas' || filterPriority !== 'All Priorities' || filterStatus !== 'All Status' || searchQuery) && (
               <button
                 type="button"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                title="Previous Page"
+                onClick={() => {
+                  setFilterArea('All Areas');
+                  setFilterPriority('All Priorities');
+                  setFilterStatus('All Status');
+                  setSearchQuery('');
+                }}
+                className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-rose-50"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <FilterX className="w-3 h-3" />
+                <span>Reset</span>
               </button>
+            )}
+          </div>
 
-              {Array.from({ length: totalPages }).map((_, i) => {
-                const pageNumber = i + 1;
-                const isActive = pageNumber === currentPage;
-                return (
+          {/* Right: Showing Counter */}
+          <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+            Showing <span className="font-bold text-slate-800">{filteredRequests.length}</span> of {requests.length}
+            {selectedIds.size > 0 && (
+              <span className="ml-1.5 text-indigo-600 font-bold">({selectedIds.size} selected)</span>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================================
+       * MAIN CONTENT WORKSPACE (FLEX-1)
+       * ========================================================================= */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* =====================================================================
+         * TAB 1: TASK LIST TABLE (LEFT WORKSPACE)
+         * ===================================================================== */}
+        {activeTab === 'task-list' && (
+          <div className="flex-1 flex overflow-hidden">
+            {/* Table Container */}
+            <div ref={tableRef} className="flex-1 overflow-auto bg-white">
+              <table className="w-full text-left border-collapse text-xs">
+                {/* Sticky Header */}
+                <thead className="sticky top-0 bg-slate-100/90 backdrop-blur-xs text-[11px] font-bold text-slate-600 border-b border-slate-200 z-10 select-none">
+                  <tr>
+                    <th className="py-2.5 px-3 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={isAllSelected}
+                        onChange={toggleSelectAll}
+                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                      />
+                    </th>
+                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight"># REQ ID</th>
+                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight">DATE &amp; TIME</th>
+                    <th className="py-2.5 px-2.5 w-36 font-bold tracking-tight">ROOM / AREA</th>
+                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight">CATEGORY</th>
+                    <th className="py-2.5 px-3 font-bold tracking-tight">ISSUE DESCRIPTION</th>
+                    <th className="py-2.5 px-2.5 w-36 font-bold tracking-tight">ASSIGNED TO</th>
+                    <th className="py-2.5 px-2.5 w-24 font-bold tracking-tight">PRIORITY</th>
+                    <th className="py-2.5 px-2.5 w-28 font-bold tracking-tight">STATUS</th>
+                    <th className="py-2.5 px-3 w-40 text-right font-bold tracking-tight">ACTIONS</th>
+                  </tr>
+                </thead>
+
+                {/* Table Body */}
+                <tbody className="divide-y divide-slate-100">
+                  {filteredRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="py-16 text-center text-slate-400">
+                        <Wrench className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
+                        <div className="text-sm font-bold text-slate-600">No maintenance requests found</div>
+                        <div className="text-xs text-slate-400 mt-0.5">Try adjusting your filters or search keyword</div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRequests.map((req, idx) => {
+                      const isSelected = selectedIds.has(req.id);
+                      const isFocused = focusedIndex === idx;
+
+                      // 4px Left Accent Border based on status
+                      let borderStatusClass = 'border-l-4 border-l-slate-300';
+                      let rowBgClass = 'hover:bg-slate-50/80';
+
+                      if (req.status === 'Pending') {
+                        borderStatusClass = 'border-l-4 border-l-amber-500';
+                        rowBgClass = 'bg-amber-50/20 hover:bg-amber-50/40';
+                      } else if (req.status === 'In Progress') {
+                        borderStatusClass = 'border-l-4 border-l-indigo-600';
+                        rowBgClass = 'bg-indigo-50/20 hover:bg-indigo-50/40';
+                      } else if (req.status === 'Completed') {
+                        borderStatusClass = 'border-l-4 border-l-emerald-500';
+                        rowBgClass = 'bg-white hover:bg-slate-50/70';
+                      }
+
+                      // Priority Badge
+                      let priorityBadge = (
+                        <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded">
+                          {req.priority}
+                        </span>
+                      );
+                      if (req.priority === 'Medium') {
+                        priorityBadge = (
+                          <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded">
+                            Medium
+                          </span>
+                        );
+                      } else if (req.priority === 'High') {
+                        priorityBadge = (
+                          <span className="bg-orange-100 text-orange-900 text-[10px] font-bold px-2 py-0.5 rounded border border-orange-300">
+                            High
+                          </span>
+                        );
+                      } else if (req.priority === 'Critical' || req.priority === 'Critical / Emergency') {
+                        priorityBadge = (
+                          <span className="bg-rose-100 text-rose-800 text-[10px] font-black px-2 py-0.5 rounded border border-rose-300 animate-pulse">
+                            Critical
+                          </span>
+                        );
+                      }
+
+                      // Status Badge
+                      let statusBadge = (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                          <Clock className="w-3 h-3 text-amber-600" />
+                          Pending
+                        </span>
+                      );
+                      if (req.status === 'In Progress') {
+                        statusBadge = (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                            <RefreshCw className="w-3 h-3 text-indigo-600 animate-spin" />
+                            In Progress
+                          </span>
+                        );
+                      } else if (req.status === 'Completed') {
+                        statusBadge = (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            Completed
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <tr
+                          key={req.id}
+                          onClick={() => setFocusedIndex(idx)}
+                          onDoubleClick={() => handleOpenDetail(req)}
+                          className={`${borderStatusClass} ${rowBgClass} transition-colors cursor-pointer ${
+                            isFocused ? 'ring-1 ring-inset ring-indigo-500 bg-indigo-50/30' : ''
+                          } ${isSelected ? 'bg-indigo-50/50' : ''}`}
+                        >
+                          {/* Checkbox */}
+                          <td className="py-2 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {
+                                setSelectedIds(prev => {
+                                  const next = new Set(prev);
+                                  if (next.has(req.id)) next.delete(req.id);
+                                  else next.add(req.id);
+                                  return next;
+                                });
+                              }}
+                              className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                            />
+                          </td>
+
+                          {/* REQ ID */}
+                          <td className="py-2 px-2.5 font-mono text-[11px] font-bold text-slate-900">
+                            {req.code}
+                          </td>
+
+                          {/* Date & Time */}
+                          <td className="py-2 px-2.5 text-slate-600 whitespace-nowrap">
+                            <div className="font-semibold text-slate-800">{req.date}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">{req.time}</div>
+                          </td>
+
+                          {/* Room / Area */}
+                          <td className="py-2 px-2.5">
+                            <div className="font-bold text-slate-900 flex items-center gap-1">
+                              {req.area === 'Guest Rooms' ? (
+                                <DoorOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                              ) : (
+                                <Building className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              )}
+                              <span>{req.area === 'Guest Rooms' ? `Room ${req.room}` : req.room}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 truncate">{req.area}</div>
+                          </td>
+
+                          {/* Category */}
+                          <td className="py-2 px-2.5">
+                            <span className="font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
+                              {req.requestType}
+                            </span>
+                          </td>
+
+                          {/* Issue Description */}
+                          <td className="py-2 px-3 max-w-xs">
+                            <div className="font-bold text-slate-900 truncate">{req.title}</div>
+                            <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                              {req.description}
+                            </div>
+                          </td>
+
+                          {/* Assigned To */}
+                          <td className="py-2 px-2.5 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                                {req.avatar || 'TC'}
+                              </div>
+                              <span className="font-medium text-slate-800 text-[11px] truncate max-w-[100px]">
+                                {req.assignedTo}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Priority */}
+                          <td className="py-2 px-2.5">{priorityBadge}</td>
+
+                          {/* Status */}
+                          <td className="py-2 px-2.5">{statusBadge}</td>
+
+                          {/* Actions */}
+                          <td className="py-2 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center gap-1">
+                              {/* Assign (A) */}
+                              <button
+                                type="button"
+                                title="Assign Technician (A)"
+                                onClick={() => {
+                                  setSelectedIds(new Set([req.id]));
+                                  setIsAssignModalOpen(true);
+                                }}
+                                className="h-6 px-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all flex items-center gap-0.5"
+                              >
+                                <span>Assign</span>
+                                <kbd className="text-[9px] font-mono text-slate-400">A</kbd>
+                              </button>
+
+                              {/* Update Status (U) */}
+                              <button
+                                type="button"
+                                title="Fast-forward status (U)"
+                                onClick={() => handleFastForwardStatus(req.id)}
+                                className="h-6 px-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all flex items-center gap-0.5"
+                              >
+                                <span>Status</span>
+                                <kbd className="text-[9px] font-mono text-slate-400">U</kbd>
+                              </button>
+
+                              {/* View Ticket (Enter) */}
+                              <button
+                                type="button"
+                                title="View Ticket Details (Enter)"
+                                onClick={() => handleOpenDetail(req)}
+                                className="h-6 px-2 rounded bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition-all flex items-center gap-1 shadow-2xs"
+                              >
+                                <span>View</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* =====================================================================
+             * STEP 4: FUNCTIONAL RIGHT-SIDE QUICK ACTIONS WORKSPACE (w-72)
+             * ===================================================================== */}
+            <aside className="w-72 shrink-0 border-l border-slate-200 bg-slate-50/70 p-3 space-y-3 flex flex-col justify-between overflow-y-auto">
+              <div className="space-y-3">
+                {/* Workspace Title */}
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Quick Actions
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-400 bg-slate-200/80 px-1.5 py-0.5 rounded">
+                    Workstation
+                  </span>
+                </div>
+
+                {/* Primary Action Buttons with Keyboard Badges */}
+                <div className="space-y-1.5">
                   <button
-                    key={pageNumber}
                     type="button"
-                    onClick={() => setCurrentPage(pageNumber)}
-                    className={`w-7 h-7 rounded-lg text-xs font-semibold flex items-center justify-center transition-all ${
-                      isActive
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
+                    onClick={() => setIsNewModalOpen(true)}
+                    className="w-full h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center justify-between transition-all"
                   >
-                    {pageNumber}
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                title="Next Page"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* COLUMN 2: RIGHT OPERATIONS DECK (~23%) */}
-        <div className="w-64 flex flex-col gap-2.5 shrink-0 overflow-y-auto">
-          {/* Card 1: Quick Actions */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-2xs">
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-              Quick Actions
-            </h3>
-            <div className="space-y-1.5 text-xs">
-              {/* + Add Maintenance Request (Solid Blue CTA) */}
-              <button
-                type="button"
-                onClick={() => setActiveModal('ADD')}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                title="Alt + N"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Add Request</span>
-                <span className="text-[10px] bg-blue-500/60 px-1 py-0.5 rounded font-mono ml-auto">Alt+N</span>
-              </button>
-
-              {/* Assign Task */}
-              <button
-                type="button"
-                onClick={() => handleOpenBulkAssign()}
-                className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-1.5 px-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-              >
-                <UserPlus className="w-3.5 h-3.5 text-slate-500" />
-                <span>Assign Task</span>
-              </button>
-
-              {/* Mark as In Progress */}
-              <button
-                type="button"
-                onClick={() => handleOpenInProgress()}
-                className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-1.5 px-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-                title="Alt + I"
-              >
-                <Play className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                <span>Mark In Progress</span>
-                <span className="text-[9px] text-slate-400 font-mono ml-auto">Alt+I</span>
-              </button>
-
-              {/* Mark as Completed */}
-              <button
-                type="button"
-                onClick={() => handleOpenCompleted()}
-                className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-1.5 px-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-                title="Alt + C"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Mark Completed</span>
-                <span className="text-[9px] text-slate-400 font-mono ml-auto">Alt+C</span>
-              </button>
-
-              {/* Bulk Assign */}
-              <button
-                type="button"
-                onClick={() => handleOpenBulkAssign()}
-                className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-1.5 px-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-                title="Alt + B"
-              >
-                <Users className="w-3.5 h-3.5 text-purple-600" />
-                <span>Bulk Assign</span>
-                <span className="text-[9px] text-slate-400 font-mono ml-auto">Alt+B</span>
-              </button>
-
-              {/* Print Task List */}
-              <button
-                type="button"
-                onClick={() => handleOpenPrintModal()}
-                className="w-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold py-1.5 px-3 rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-                title="Alt + P"
-              >
-                <Printer className="w-3.5 h-3.5 text-slate-600" />
-                <span>Print Task List</span>
-                <span className="text-[9px] text-slate-400 font-mono ml-auto">Alt+P</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Card 2: Request Summary */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-2xs text-xs">
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2 flex items-center justify-between">
-              <span>Request Summary</span>
-              <span className="text-[11px] font-bold text-blue-600">{kpiMetrics.total} Total</span>
-            </h3>
-
-            {/* Visual Multi-Segment Bar */}
-            <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex mb-2.5">
-              <div
-                style={{ width: `${(kpiMetrics.pending / kpiMetrics.total) * 100}%` }}
-                className="bg-amber-400 h-full"
-                title={`Pending: ${kpiMetrics.pending}`}
-              />
-              <div
-                style={{ width: `${(kpiMetrics.inProgress / kpiMetrics.total) * 100}%` }}
-                className="bg-blue-500 h-full"
-                title={`In Progress: ${kpiMetrics.inProgress}`}
-              />
-              <div
-                style={{ width: `${(kpiMetrics.completed / kpiMetrics.total) * 100}%` }}
-                className="bg-emerald-500 h-full"
-                title={`Completed: ${kpiMetrics.completed}`}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
-                  Pending
-                </span>
-                <span className="font-bold text-slate-800">{kpiMetrics.pending}</span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
-                  In Progress
-                </span>
-                <span className="font-bold text-slate-800">{kpiMetrics.inProgress}</span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Completed
-                </span>
-                <span className="font-bold text-slate-800">{kpiMetrics.completed}</span>
-              </div>
-              <div className="flex items-center justify-between text-slate-600 pt-1 border-t border-slate-100">
-                <span className="flex items-center gap-1.5 text-slate-400">
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                  Cancelled
-                </span>
-                <span className="font-bold text-slate-500">{kpiMetrics.cancelled}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Card 3: Recent Requests */}
-          <div className="bg-white rounded-xl border border-slate-200/90 p-3 shadow-2xs text-xs flex-1 min-h-0 flex flex-col">
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2 flex items-center justify-between">
-              <span>Recent Requests</span>
-              <span className="text-[10px] text-slate-400">Latest 4</span>
-            </h3>
-            <div className="divide-y divide-slate-100 overflow-y-auto flex-1">
-              {requests.slice(0, 4).map((r) => (
-                <div
-                  key={r.id}
-                  onClick={() => handleOpenViewDetails(r)}
-                  className="py-1.5 hover:bg-slate-50 rounded-lg px-1 cursor-pointer transition-all"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900 truncate max-w-[120px]">
-                      {r.title}
+                    <span className="flex items-center gap-1.5">
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ New Work Order</span>
                     </span>
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        r.priority === 'High'
-                          ? 'bg-rose-500'
-                          : r.priority === 'Medium'
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                      }`}
+                    <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.2 rounded font-mono">F1</kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsAssignModalOpen(true)}
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <UserPlus className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Assign Technician</span>
+                    </span>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+A</kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleBulkStatusChange('In Progress')}
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Play className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Mark In-Progress</span>
+                    </span>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+I</kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleBulkStatusChange('Completed')}
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Mark Completed</span>
+                    </span>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+C</kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportCSV}
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Download className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Export CSV</span>
+                    </span>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+E</kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrintSlip()}
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      <span>Print Duty Slips</span>
+                    </span>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Ctrl+P</kbd>
+                  </button>
+                </div>
+
+                {/* Status Breakdown Progress Bar */}
+                <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-700">Status Distribution</span>
+                    <span className="text-[10px] font-semibold text-slate-400">{requests.length} Total</span>
+                  </div>
+
+                  {/* Multi-Segment Bar */}
+                  <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                    <div
+                      style={{ width: `${(metrics.pending / (metrics.total || 1)) * 100}%` }}
+                      className="bg-amber-500 h-full transition-all"
+                      title={`Pending: ${metrics.pending}`}
+                    />
+                    <div
+                      style={{ width: `${(metrics.inProgress / (metrics.total || 1)) * 100}%` }}
+                      className="bg-indigo-600 h-full transition-all"
+                      title={`In Progress: ${metrics.inProgress}`}
+                    />
+                    <div
+                      style={{ width: `${(metrics.completed / (metrics.total || 1)) * 100}%` }}
+                      className="bg-emerald-500 h-full transition-all"
+                      title={`Completed: ${metrics.completed}`}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
-                    <span>Room {r.room} • {r.requestType}</span>
-                    <span>{r.time}</span>
+
+                  {/* Legend */}
+                  <div className="grid grid-cols-3 gap-1 pt-1 text-[10px]">
+                    <div className="flex items-center gap-1 text-amber-800 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <span>{metrics.pending} Pend</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-indigo-800 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                      <span>{metrics.inProgress} Active</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-emerald-800 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span>{metrics.completed} Done</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Technician Workload Distribution */}
+                <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-700">Technician Load</span>
+                    <span className="text-[10px] font-semibold text-slate-400">Active Jobs</span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {STAFF_OPTIONS.map(staff => {
+                      const activeCount = techWorkload[staff.value] || 0;
+                      return (
+                        <div key={staff.value} className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-1.5 truncate max-w-[160px]">
+                            <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 text-[9px] font-bold flex items-center justify-center shrink-0">
+                              {staff.avatar}
+                            </span>
+                            <span className="text-slate-700 font-medium truncate text-[11px]">{staff.value}</span>
+                          </div>
+                          <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
+                            activeCount >= 3 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+                          }`}>
+                            {activeCount} active
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Quick Advice */}
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-2.5 text-[11px] text-amber-900 flex items-start gap-2">
+                <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Tip: Press <kbd className="font-mono bg-amber-100 px-1 py-0.2 rounded font-bold">Space</kbd> to select rows, <kbd className="font-mono bg-amber-100 px-1 py-0.2 rounded font-bold">Enter</kbd> to view details.
+                </span>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* =====================================================================
+         * TAB 2: ASSET REGISTRY VIEW (ALT+2)
+         * ===================================================================== */}
+        {activeTab === 'assets' && (
+          <div className="flex-1 p-4 overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Hotel Equipment &amp; Asset Registry</h2>
+                <p className="text-xs text-slate-500">Centralized database of HVAC, plumbing, electrical, and commercial kitchen assets</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewModalOpen(true)}
+                className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ Register New Asset</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {ASSETS_DATA.map(asset => (
+                <div key={asset.id} className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs space-y-2 hover:border-slate-300 transition-all">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <span className="text-[10px] font-mono font-bold text-slate-400">{asset.id}</span>
+                      <h3 className="font-bold text-xs text-slate-900 mt-0.5">{asset.name}</h3>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      asset.status === 'Operational' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
+                      asset.status === 'Under Repair' ? 'bg-rose-50 text-rose-800 border border-rose-200' :
+                      'bg-amber-50 text-amber-800 border border-amber-200'
+                    }`}>
+                      {asset.status}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 text-xs text-slate-600 pt-1 border-t border-slate-100">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Location:</span>
+                      <span className="font-bold text-slate-800">{asset.area}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Brand / Model:</span>
+                      <span className="font-medium text-slate-700">{asset.brand} • {asset.model}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Last Service:</span>
+                      <span className="font-medium text-slate-700">{asset.lastService}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Next PM Due:</span>
+                      <span className="font-bold text-amber-800">{asset.nextPM}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewForm(prev => ({
+                        ...prev,
+                        area: asset.area.includes('Room') ? 'Guest Rooms' : asset.area,
+                        room: asset.area.replace(/[^0-9]/g, '') || asset.area,
+                        requestType: asset.category,
+                        title: `Inspection / Service for ${asset.name}`
+                      }));
+                      setIsNewModalOpen(true);
+                    }}
+                    className="w-full mt-2 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1 transition-all"
+                  >
+                    <Wrench className="w-3 h-3 text-slate-600" />
+                    <span>Create Ticket</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* =====================================================================
+         * TAB 3: PM SCHEDULE VIEW (ALT+3)
+         * ===================================================================== */}
+        {activeTab === 'pm-schedule' && (
+          <div className="flex-1 p-4 overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Preventive Maintenance (PM) Calendar</h2>
+                <p className="text-xs text-slate-500">Scheduled inspections to prevent equipment downtime and extend hotel asset lifecycle</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (notify) notify('PM plan exported to engineering supervisor', 'success');
+                }}
+                className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs hover:bg-slate-50"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-600" />
+                <span>Export PM Plan</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {PM_SCHEDULES.map(pm => (
+                <div key={pm.id} className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs flex items-center justify-between gap-4 hover:border-slate-300 transition-all">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold text-slate-400">{pm.id}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {pm.frequency}
+                      </span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        pm.status === 'Due Soon' ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {pm.status}
+                      </span>
+                    </div>
+
+                    <h3 className="text-sm font-bold text-slate-900">{pm.title}</h3>
+                    <div className="text-xs text-slate-500 flex items-center gap-4">
+                      <span>Area: <strong className="text-slate-800">{pm.area}</strong></span>
+                      <span>Assigned: <strong className="text-slate-800">{pm.assignedTo}</strong></span>
+                      <span>Next Due: <strong className="text-amber-700">{pm.nextDue}</strong></span>
+                    </div>
+
+                    {/* Checkpoints */}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {pm.tasks.map((task, idx) => (
+                        <span key={idx} className="text-[10px] bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md text-slate-600">
+                          ✓ {task}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (notify) notify(`Executed ${pm.title}. Logged to service history.`, 'success');
+                      }}
+                      className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Execute PM Now</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintSlip()}
+                      className="h-7 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1"
+                    >
+                      <Printer className="w-3 h-3 text-slate-500" />
+                      <span>Print Checklist</span>
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      </div>
-    </div>
+        )}
 
-    {/* =========================================================================
-     * 2. NATIVE MOBILE APP WORKFLOW (< 1024px)
-     * Stacks vertically with zero horizontal scroll, status KPIs & 4 direct card actions
-     * ========================================================================= */}
-    <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-[#f8fafc] text-slate-900 select-none pb-20">
-      {/* Standardized Mobile Hero Section - 2-Tier Flexible Layout */}
-      <MobileHeroSection
-        title="Repairs & Fixes"
-        subtitle={`${mobileMetrics.activeRepairs} Active • ${mobileMetrics.urgentCritical} Urgent`}
-        badgeText={`${mobileMetrics.activeRepairs} Active`}
-        badgeColor="bg-blue-100 text-blue-700"
-        icon={Wrench}
-        onBack={() => navigate('/dashboard')}
-        actions={
-          <button
-            type="button"
-            onClick={handleOpenMobileNewTicket}
-            className="w-full h-8 px-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98 transition-all"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ New Repair Ticket (F2)</span>
-          </button>
-        }
-      />
-
-      {/* Main Content Body */}
-      <div className="p-3 space-y-3">
-        {/* 4 Status KPI Summary Cards (2x2 Grid) */}
-        <div className="grid grid-cols-2 gap-2">
-          {/* Card 1: Active Repairs */}
-          <button
-            type="button"
-            onClick={() => { setMobileStageFilter('ALL'); setMobileCategoryFilter('All Categories'); }}
-            className="bg-blue-50/70 p-2.5 rounded-xl border border-blue-200 text-left transition-all active:scale-98"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Active Repairs</span>
-              <Wrench className="w-3.5 h-3.5 text-blue-600" />
-            </div>
-            <p className="text-base font-bold text-blue-950 font-mono mt-1">{mobileMetrics.activeRepairs} Tickets</p>
-            <p className="text-[10px] text-blue-600 font-medium">Pending &amp; working</p>
-          </button>
-
-          {/* Card 2: Urgent / Critical */}
-          <button
-            type="button"
-            onClick={() => setMobileStageFilter('PENDING')}
-            className="bg-rose-50/70 p-2.5 rounded-xl border border-rose-200 text-left transition-all active:scale-98"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Urgent / Critical</span>
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-            </div>
-            <p className="text-base font-bold text-rose-950 font-mono mt-1">{mobileMetrics.urgentCritical} Critical</p>
-            <p className="text-[10px] text-rose-600 font-medium">High priority fixes</p>
-          </button>
-
-          {/* Card 3: In-Progress */}
-          <button
-            type="button"
-            onClick={() => setMobileStageFilter('IN_PROGRESS')}
-            className="bg-amber-50/70 p-2.5 rounded-xl border border-amber-200 text-left transition-all active:scale-98"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">In-Progress</span>
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-            </div>
-            <p className="text-base font-bold text-amber-950 font-mono mt-1">{mobileMetrics.inProgress} Working</p>
-            <p className="text-[10px] text-amber-600 font-medium">Technicians on-site</p>
-          </button>
-
-          {/* Card 4: Resolved Today */}
-          <button
-            type="button"
-            onClick={() => setMobileStageFilter('RESOLVED')}
-            className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200 text-left transition-all active:scale-98"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Resolved Today</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            </div>
-            <p className="text-base font-bold text-emerald-950 font-mono mt-1">{mobileMetrics.resolvedToday} Fixed</p>
-            <p className="text-[10px] text-emerald-600 font-medium">Released to Front Desk</p>
-          </button>
-        </div>
-
-        {/* Quick Search Bar */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={mobileSearchQuery}
-            onChange={(e) => setMobileSearchQuery(e.target.value)}
-            placeholder="Search room, ticket #, equipment or issue..."
-            className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs"
-          />
-          {mobileSearchQuery && (
-            <button
-              type="button"
-              onClick={() => setMobileSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* Pipeline Stage Filters */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          {[
-            { id: 'ALL', label: `All (${requests.length})` },
-            { id: 'PENDING', label: `Pending (${kpiMetrics.pending})` },
-            { id: 'IN_PROGRESS', label: `In Progress (${kpiMetrics.inProgress})` },
-            { id: 'AWAITING_PARTS', label: `Awaiting Parts (${requests.filter((r) => r.status === 'Awaiting Parts').length})` },
-            { id: 'RESOLVED', label: `Resolved (${kpiMetrics.completed})` }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setMobileStageFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                mobileStageFilter === tab.id
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Category Horizontal Pill Strip */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          {MOBILE_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setMobileCategoryFilter(cat)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                mobileCategoryFilter === cat
-                  ? 'bg-slate-900 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {/* Repair Tickets List */}
-        <div className="space-y-3 pt-1">
-          {mobileFilteredRequests.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-                <Wrench className="w-6 h-6" />
-              </div>
+        {/* =====================================================================
+         * TAB 4: REPORTS VIEW (ALT+4)
+         * ===================================================================== */}
+        {activeTab === 'reports' && (
+          <div className="flex-1 p-4 overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200">
               <div>
-                <p className="text-sm font-bold text-slate-800">No repair tickets found</p>
-                <p className="text-xs text-slate-500 mt-0.5">Try clearing filters or search term</p>
+                <h2 className="text-sm font-bold text-slate-900">Engineering &amp; Maintenance Analytics</h2>
+                <p className="text-xs text-slate-500">Asset downtime metrics, spare parts consumption, and technician resolution velocity</p>
               </div>
               <button
                 type="button"
-                onClick={handleOpenMobileNewTicket}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 shadow-xs"
+                onClick={handleExportCSV}
+                className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Create New Ticket</span>
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Audit Report</span>
               </button>
             </div>
-          ) : (
-            mobileFilteredRequests.map((ticket) => (
-              <div
-                key={ticket.id}
-                className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-3.5 space-y-2.5 transition-all"
-              >
-                {/* Card Header */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono font-bold text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 shrink-0">
-                      {ticket.code}
-                    </span>
-                    <span className="text-[11px] text-slate-400 truncate">
-                      {ticket.date} • {ticket.time}
-                    </span>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        ticket.priority === 'Critical' || ticket.priority === 'High'
-                          ? 'bg-rose-100 text-rose-700 border border-rose-200'
-                          : ticket.priority === 'Medium'
-                          ? 'bg-amber-100 text-amber-700 border border-amber-200'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200'
-                      }`}
-                    >
-                      {ticket.priority}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
-                        ticket.status === 'Completed'
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                          : ticket.status === 'In Progress'
-                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                          : ticket.status === 'Awaiting Parts'
-                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                          : 'bg-amber-100 text-amber-800 border border-amber-200'
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          ticket.status === 'Completed'
-                            ? 'bg-emerald-600'
-                            : ticket.status === 'In Progress'
-                            ? 'bg-blue-600 animate-pulse'
-                            : 'bg-amber-600'
-                        }`}
-                      />
-                      <span>{ticket.status}</span>
-                    </span>
-                  </div>
-                </div>
+            {/* KPI Metric Cards */}
+            <div className="grid grid-cols-4 gap-3">
+              <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Total Spend (Month)</div>
+                <div className="text-xl font-black text-slate-900 mt-1">₹48,250</div>
+                <div className="text-[10px] font-semibold text-emerald-600 mt-1">↓ 8% vs last month</div>
+              </div>
+              <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Avg Turnaround Time</div>
+                <div className="text-xl font-black text-slate-900 mt-1">2.4 hrs</div>
+                <div className="text-[10px] font-semibold text-indigo-600 mt-1">94% within SLA</div>
+              </div>
+              <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Out-Of-Order Rooms</div>
+                <div className="text-xl font-black text-amber-700 mt-1">2 Rooms</div>
+                <div className="text-[10px] font-semibold text-amber-700 mt-1">Room 101, Room 104</div>
+              </div>
+              <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
+                <div className="text-[10px] font-bold uppercase text-slate-400">Equipment Uptime</div>
+                <div className="text-xl font-black text-emerald-700 mt-1">99.2%</div>
+                <div className="text-[10px] font-semibold text-emerald-600 mt-1">Exceeding 98% target</div>
+              </div>
+            </div>
 
-                {/* Title & Room Badge */}
-                <div>
-                  <h3 className="font-bold text-slate-900 text-sm leading-snug">
-                    {ticket.title}
-                  </h3>
-                  <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 flex-wrap">
-                    <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                      Room {ticket.room}
-                    </span>
-                    <span>•</span>
-                    <span>{ticket.floor || ticket.area}</span>
-                    <span>•</span>
-                    <span className="text-blue-600 font-medium">{ticket.requestType}</span>
-                  </div>
-                </div>
-
-                {/* Out of Order Room Block Banner (if ticket is active and marked OOO) */}
-                {(ticket.outOfOrder !== false && ticket.status !== 'Completed' && (ticket.area === 'Guest Rooms' || /^\d+$/.test(ticket.room))) && (
-                  <div className="p-2 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span className="truncate">Out-of-Order: Room locked from Front Desk</span>
+            {/* Category Cost Breakdown & Tech Leaderboard */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Maintenance Cost By Category</h3>
+                <div className="space-y-2">
+                  {[
+                    { label: 'AC / HVAC Cooling', pct: 42, amount: '₹20,265', color: 'bg-indigo-600' },
+                    { label: 'Plumbing & Water Systems', pct: 24, amount: '₹11,580', color: 'bg-cyan-500' },
+                    { label: 'Electrical & Warmer Elements', pct: 18, amount: '₹8,685', color: 'bg-amber-500' },
+                    { label: 'Carpentry & Doors', pct: 10, amount: '₹4,825', color: 'bg-slate-600' },
+                    { label: 'Kitchen Chillers & Ovens', pct: 6, amount: '₹2,895', color: 'bg-emerald-500' }
+                  ].map(cat => (
+                    <div key={cat.label} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="font-medium text-slate-700">{cat.label}</span>
+                        <span className="font-bold text-slate-900">{cat.amount} ({cat.pct}%)</span>
+                      </div>
+                      <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div style={{ width: `${cat.pct}%` }} className={`${cat.color} h-full`} />
+                      </div>
                     </div>
-                    <span className="text-[10px] font-mono uppercase bg-rose-200/80 px-1.5 py-0.5 rounded font-bold text-rose-900 shrink-0 ml-1">
-                      OOO Active
-                    </span>
-                  </div>
-                )}
-
-                {/* Description */}
-                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed bg-slate-50 p-2 rounded-xl border border-slate-100">
-                  {ticket.description}
-                </p>
-
-                {/* Technician & Parts Information Strip */}
-                <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center">
-                      {ticket.avatar || 'TC'}
-                    </div>
-                    <span className="font-medium text-slate-800 truncate max-w-[140px]">
-                      {ticket.assignedTo || 'Unassigned'}
-                    </span>
-                  </div>
-
-                  {ticket.partsUsed && ticket.partsUsed.length > 0 ? (
-                    <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-semibold border border-amber-200 flex items-center gap-1">
-                      <Package className="w-3 h-3" />
-                      <span>{ticket.partsUsed.length} parts logged</span>
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      {ticket.timeTaken || 'Estimated 1-2h'}
-                    </span>
-                  )}
-                </div>
-
-                {/* 4 Card Action Buttons */}
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                  {/* 1. Assign Technician */}
-                  <button
-                    type="button"
-                    onClick={() => handleMobileOpenAssign(ticket)}
-                    className="py-2 px-2 bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-slate-600" />
-                    <span>Assign Tech</span>
-                  </button>
-
-                  {/* 2. Start Work or In Progress */}
-                  {ticket.status === 'In Progress' ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="py-2 px-2 bg-blue-50 text-blue-700 border border-blue-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 opacity-90"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-blue-600 animate-spin" />
-                      <span>In Progress</span>
-                    </button>
-                  ) : ticket.status === 'Completed' ? (
-                    <button
-                      type="button"
-                      disabled
-                      className="py-2 px-2 bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 opacity-90"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Completed</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleMobileStartWork(ticket)}
-                      className="py-2 px-2 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-white" />
-                      <span>Start Work</span>
-                    </button>
-                  )}
-
-                  {/* 3. Complete & Release Room */}
-                  <button
-                    type="button"
-                    onClick={() => handleMobileCompleteAndRelease(ticket)}
-                    disabled={ticket.status === 'Completed'}
-                    className={`py-2 px-2 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                      ticket.status === 'Completed'
-                        ? 'bg-slate-50 text-slate-400 border border-slate-200 cursor-not-allowed'
-                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs active:scale-98'
-                    }`}
-                  >
-                    <Check className="w-4 h-4 stroke-[2.5]" />
-                    <span>{ticket.status === 'Completed' ? 'Released' : 'Release Room'}</span>
-                  </button>
-
-                  {/* 4. Spare Parts Cost */}
-                  <button
-                    type="button"
-                    onClick={() => handleMobileOpenCost(ticket)}
-                    className="py-2 px-2 bg-amber-50 hover:bg-amber-100 active:scale-98 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <Package className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Parts &amp; Cost</span>
-                  </button>
+                  ))}
                 </div>
               </div>
-            ))
-          )}
-        </div>
+
+              <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Staff Performance &amp; Closed Tickets</h3>
+                <div className="space-y-2.5">
+                  {STAFF_OPTIONS.map((staff, i) => {
+                    const closedCount = requests.filter(r => r.assignedTo === staff.value && r.status === 'Completed').length;
+                    return (
+                      <div key={staff.value} className="flex items-center justify-between text-xs p-2 bg-slate-50 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-400">#{i + 1}</span>
+                          <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-[10px]">
+                            {staff.avatar}
+                          </span>
+                          <div>
+                            <div className="font-bold text-slate-800">{staff.value}</div>
+                            <div className="text-[10px] text-slate-400">{staff.role}</div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-bold text-emerald-700">{closedCount} Resolved</div>
+                          <div className="text-[10px] text-slate-400">100% Quality Pass</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* =========================================================================
-       * MOBILE BOTTOM SHEET 1: 92VH NEW REPAIR TICKET
+       * STEP 5: INTERACTIVE WORK ORDER DETAIL & SPARE PARTS MODAL
        * ========================================================================= */}
-      {isNewTicketSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsNewTicketSheetOpen(false);
-          }}
-        >
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
-            {/* Drag Handle for mobile */}
-            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
-
-            {/* Header */}
-            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
+      {isDetailModalOpen && selectedTicket && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold flex-shrink-0">
-                  <Wrench className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center font-bold">
+                  <Wrench className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                    + New Repair Ticket
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Log maintenance issue, assign staff &amp; block room if needed
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsNewTicketSheetOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSaveMobileNewTicket} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
-              {/* Room / Area Selector */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Select Room or Area <span className="text-rose-500">*</span>
-                </label>
-                <MoliaanSelect
-                  value={mobileTicketForm.room}
-                  onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, room: val })}
-                  options={MOBILE_ROOM_OPTIONS}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Category & Urgency */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Issue Category</label>
-                  <MoliaanSelect
-                    value={mobileTicketForm.category}
-                    onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, category: val })}
-                    options={MOBILE_CATEGORY_OPTIONS}
-                    size="md"
-                    className="w-full"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Urgency Priority</label>
-                  <MoliaanSelect
-                    value={mobileTicketForm.priority}
-                    onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, priority: val })}
-                    options={['Critical', 'High', 'Medium', 'Low']}
-                    size="md"
-                    className="w-full"
-                  />
-                </div>
-              </div>
-
-              {/* Issue Title */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Issue Title <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={mobileTicketForm.title}
-                  onChange={(e) => setMobileTicketForm({ ...mobileTicketForm, title: e.target.value })}
-                  placeholder="e.g. AC compressor tripping breaker, water leak under sink"
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
-                />
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Description / Notes</label>
-                <textarea
-                  rows={2}
-                  value={mobileTicketForm.description}
-                  onChange={(e) => setMobileTicketForm({ ...mobileTicketForm, description: e.target.value })}
-                  placeholder="Provide detailed symptoms or guest remarks..."
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 resize-none"
-                />
-              </div>
-
-              {/* Out-of-Order (OOO) Room Blocker Toggle */}
-              <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-2xl flex items-center justify-between gap-3">
-                <div className="min-w-0 pr-2">
-                  <div className="flex items-center gap-1.5">
-                    <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
-                    <span className="text-xs font-bold text-amber-950 block">Out-of-Order (OOO) Room Block</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-sm text-amber-400">{selectedTicket.code}</span>
+                    <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-semibold">
+                      {selectedTicket.area === 'Guest Rooms' ? `Room ${selectedTicket.room}` : selectedTicket.room}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                      selectedTicket.status === 'Completed' ? 'bg-emerald-500 text-white' :
+                      selectedTicket.status === 'In Progress' ? 'bg-indigo-500 text-white' : 'bg-amber-500 text-slate-900'
+                    }`}>
+                      {selectedTicket.status}
+                    </span>
                   </div>
-                  <span className="text-[11px] text-amber-800 leading-tight block mt-0.5">
-                    Block room from Front Desk booking while under repair
+                  <div className="text-xs text-slate-400 mt-0.5">{selectedTicket.title}</div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-400 font-mono">Esc to close</span>
+                <button
+                  type="button"
+                  onClick={() => setIsDetailModalOpen(false)}
+                  className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </header>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+              {/* Reported Defect Card */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Defect Details</span>
+                  <span className="font-mono text-slate-400 text-[10px]">{selectedTicket.date} • {selectedTicket.time}</span>
+                </div>
+                <div className="font-bold text-slate-900 text-sm">{selectedTicket.title}</div>
+                <p className="text-slate-700 leading-relaxed">{selectedTicket.description}</p>
+                <div className="flex items-center gap-4 text-slate-500 pt-1 text-[11px]">
+                  <span>Asset: <strong className="text-slate-800">{selectedTicket.brand} {selectedTicket.model}</strong></span>
+                  <span>Serial: <strong className="font-mono text-slate-800">{selectedTicket.serialNo}</strong></span>
+                  <span>Priority: <strong className="text-amber-700">{selectedTicket.priority}</strong></span>
+                </div>
+              </div>
+
+              {/* Technician Assignment */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700">Assigned Technician</label>
+                  <select
+                    value={draftTechnician}
+                    onChange={(e) => setDraftTechnician(e.target.value)}
+                    className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:ring-1 focus:ring-slate-900"
+                  >
+                    {STAFF_OPTIONS.map(staff => (
+                      <option key={staff.value} value={staff.value}>{staff.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="font-bold text-slate-700">Estimated SLA / Time</label>
+                  <input
+                    type="text"
+                    defaultValue={selectedTicket.expectedTime || '02:00 PM'}
+                    className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+                    readOnly
+                  />
+                </div>
+              </div>
+
+              {/* Spare Parts & Materials Consumption (Inventory Sync) */}
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-bold text-slate-800 text-xs">Spare Parts &amp; Materials Consumed</span>
+                    <p className="text-[10px] text-slate-400">Directly syncs with and deducts stock from Stock &amp; Inventory</p>
+                  </div>
+                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-xs">
+                    Parts Total: ₹{draftParts.reduce((acc, p) => acc + ((Number(p.qty) || 1) * (Number(p.unitPrice) || 0)), 0)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileTicketForm((prev) => ({ ...prev, outOfOrder: !prev.outOfOrder }))}
-                  className={`w-12 h-6 rounded-full transition-colors flex items-center p-0.5 cursor-pointer shrink-0 ${
-                    mobileTicketForm.outOfOrder ? 'bg-rose-600' : 'bg-slate-300'
-                  }`}
-                >
-                  <div
-                    className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform ${
-                      mobileTicketForm.outOfOrder ? 'translate-x-6' : 'translate-x-0'
-                    }`}
+
+                {/* Add Part Form */}
+                <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                  <select
+                    value={selectedPartToAdd}
+                    onChange={(e) => setSelectedPartToAdd(e.target.value)}
+                    className="flex-1 h-7 px-2 rounded border border-slate-200 bg-white text-xs font-medium"
+                  >
+                    <option value="">-- Select Spare Part from Inventory --</option>
+                    {SPARE_PARTS_CATALOG.map(p => (
+                      <option key={p.id} value={p.id}>{p.name} (₹{p.unitPrice} / {p.unit} • {p.inStock} in stock)</option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="1"
+                    value={partQtyToAdd}
+                    onChange={(e) => setPartQtyToAdd(Number(e.target.value))}
+                    className="w-16 h-7 px-2 rounded border border-slate-200 bg-white text-xs font-bold text-center"
+                    placeholder="Qty"
                   />
-                </button>
-              </div>
-
-              {/* Assigned Technician */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Assign Technician (Optional)</label>
-                <MoliaanSelect
-                  value={mobileTicketForm.assignedTo}
-                  onChange={(val) => setMobileTicketForm({ ...mobileTicketForm, assignedTo: val })}
-                  options={MOBILE_TECHNICIANS}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Actions Footer */}
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsNewTicketSheetOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
-                >
-                  Cancel (Esc)
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Create Ticket (F2)</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-       * MOBILE BOTTOM SHEET 2: 92VH TECHNICIAN ASSIGNMENT & SPARE PARTS COST
-       * ========================================================================= */}
-      {isAssignCostSheetOpen && selectedMobileTicket && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsAssignCostSheetOpen(false);
-          }}
-        >
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
-            {/* Drag Handle for mobile */}
-            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
-
-            {/* Header */}
-            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center font-bold flex-shrink-0">
-                  <Package className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                    Technician &amp; Spare Parts • {selectedMobileTicket.code}
-                  </h3>
-                  <p className="text-xs text-slate-300 mt-0.5 truncate max-w-[240px]">
-                    Room {selectedMobileTicket.room} • {selectedMobileTicket.title}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAssignCostSheetOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSaveMobileAssignCost} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
-              {/* Select Technician */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Assigned Technician <span className="text-rose-500">*</span>
-                </label>
-                <MoliaanSelect
-                  value={mobileAssignCostForm.technician}
-                  onChange={(val) => setMobileAssignCostForm({ ...mobileAssignCostForm, technician: val })}
-                  options={MOBILE_TECHNICIANS}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Turnaround Time Estimate */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Turnaround Time Estimate</label>
-                <MoliaanSelect
-                  value={mobileAssignCostForm.turnaroundTime}
-                  onChange={(val) => setMobileAssignCostForm({ ...mobileAssignCostForm, turnaroundTime: val })}
-                  options={MOBILE_TURNAROUND_OPTIONS}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Spare Parts Entry */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-                <span className="font-bold text-slate-800 block text-xs">
-                  Log Spare Parts &amp; Material Expense
-                </span>
-                <div className="grid grid-cols-12 gap-2">
-                  <div className="col-span-6">
-                    <input
-                      type="text"
-                      value={mobileAssignCostForm.partName}
-                      onChange={(e) => setMobileAssignCostForm({ ...mobileAssignCostForm, partName: e.target.value })}
-                      placeholder="Part (e.g. Copper Pipe, Valve)"
-                      className="w-full text-xs px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg outline-none"
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <input
-                      type="number"
-                      value={mobileAssignCostForm.partCost}
-                      onChange={(e) => setMobileAssignCostForm({ ...mobileAssignCostForm, partCost: e.target.value })}
-                      placeholder="Cost (₹)"
-                      className="w-full text-xs px-2 py-1.5 bg-white border border-slate-300 rounded-lg outline-none"
-                    />
-                  </div>
-                  <div className="col-span-3">
-                    <button
-                      type="button"
-                      onClick={handleAddMobilePart}
-                      className="w-full h-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs flex items-center justify-center cursor-pointer shadow-2xs"
-                    >
-                      + Add
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddPartToDraft}
+                    className="h-7 px-3 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                  >
+                    + Add Part
+                  </button>
                 </div>
 
-                {/* List of Added Parts */}
-                {mobileAssignCostForm.partsList.length > 0 && (
-                  <div className="space-y-1.5 pt-1.5 border-t border-slate-200">
-                    {mobileAssignCostForm.partsList.map((p) => (
-                      <div key={p.id} className="flex items-center justify-between bg-white p-2 rounded-lg border border-slate-200 text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <Package className="w-3.5 h-3.5 text-amber-600" />
-                          <span className="font-semibold text-slate-800">{p.name}</span>
-                          <span className="text-[10px] text-slate-500 font-mono">({p.qty}x)</span>
+                {/* Consumed Parts List */}
+                {draftParts.length > 0 ? (
+                  <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg overflow-hidden">
+                    {draftParts.map((part, idx) => (
+                      <div key={idx} className="flex items-center justify-between py-1.5 px-3 bg-white text-xs">
+                        <div>
+                          <span className="font-bold text-slate-800">{part.name}</span>
+                          <span className="text-slate-400 ml-2">Qty: {part.qty}</span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 font-mono">₹{p.cost || 0}</span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold text-slate-700">₹{(Number(part.qty) || 1) * (Number(part.unitPrice) || 280)}</span>
                           <button
                             type="button"
-                            onClick={() => handleRemoveMobilePart(p.id)}
-                            className="text-rose-500 hover:text-rose-700 p-0.5"
+                            onClick={() => handleRemoveDraftPart(idx)}
+                            className="text-slate-400 hover:text-rose-600"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
                     ))}
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 px-1 pt-1">
-                      <span>Total Material Expense:</span>
-                      <span className="text-emerald-700 font-mono text-sm">
-                        ₹{mobileAssignCostForm.partsList.reduce((acc, curr) => acc + (curr.cost || 0), 0)}
-                      </span>
-                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-2 text-slate-400 text-[11px] italic">
+                    No spare parts billed to this work order yet.
                   </div>
                 )}
               </div>
 
-              {/* Technician Notes */}
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Technician Notes &amp; Observations</label>
+              {/* Progress / Completion Notes */}
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-700">Resolution &amp; Technician Notes</label>
                 <textarea
+                  value={draftNotes}
+                  onChange={(e) => setDraftNotes(e.target.value)}
+                  placeholder="Record defect root cause, replacement details, and testing notes..."
                   rows={2}
-                  value={mobileAssignCostForm.notes}
-                  onChange={(e) => setMobileAssignCostForm({ ...mobileAssignCostForm, notes: e.target.value })}
-                  placeholder="Notes on equipment status, warranty, or required follow-ups..."
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 resize-none"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white text-xs focus:ring-1 focus:ring-slate-900 text-slate-800"
                 />
               </div>
 
-              {/* Actions Footer */}
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+              {/* Room Release Toggle */}
+              {selectedTicket.area === 'Guest Rooms' && (
+                <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="releaseRoom"
+                    checked={releaseRoomChecked}
+                    onChange={(e) => setReleaseRoomChecked(e.target.checked)}
+                    className="mt-0.5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer"
+                  />
+                  <label htmlFor="releaseRoom" className="cursor-pointer">
+                    <span className="font-bold text-indigo-950 block">
+                      Release room back to Front Desk as DIRTY (ready for Housekeeping turnaround)
+                    </span>
+                    <span className="text-[11px] text-indigo-800 block mt-0.5">
+                      Clears the maintenance block on Room {selectedTicket.room} so Front Desk and Housekeeping can proceed with guest prep.
+                    </span>
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer Actions */}
+            <footer className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => handlePrintSlip(selectedTicket)}
+                className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Work Order (F5)</span>
+              </button>
+
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsAssignCostSheetOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                  onClick={() => setIsDetailModalOpen(false)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-200/60 text-xs font-bold"
                 >
                   Cancel (Esc)
                 </button>
                 <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  type="button"
+                  onClick={() => handleSaveTicketDetail(false)}
+                  className="h-8 px-3.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-bold shadow-2xs"
                 >
-                  <Check className="w-4 h-4" />
-                  <span>Save Assignment</span>
+                  Update Details
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveTicketDetail(true)}
+                  className="h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Save &amp; Close Ticket (Enter)</span>
+                </button>
+              </div>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * STEP 1: NEW WORK ORDER MODAL (F1)
+       * ========================================================================= */}
+      {isNewModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Plus className="w-4 h-4 text-amber-400" />
+                <span className="font-bold text-sm">Create New Maintenance Request</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewModalOpen(false)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </header>
+
+            <form onSubmit={handleCreateNewRequest} className="p-5 space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Target Area *</label>
+                  <select
+                    value={newForm.area}
+                    onChange={(e) => setNewForm(prev => ({ ...prev, area: e.target.value }))}
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                  >
+                    <option value="Guest Rooms">Guest Rooms</option>
+                    <option value="Restaurant">Restaurant</option>
+                    <option value="Kitchen">Kitchen</option>
+                    <option value="Lobby">Lobby</option>
+                    <option value="Parking">Parking</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Room / Location ID *</label>
+                  <input
+                    type="text"
+                    value={newForm.room}
+                    onChange={(e) => setNewForm(prev => ({ ...prev, room: e.target.value }))}
+                    placeholder="e.g. 101, Buffet Bar"
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Category / Asset Type *</label>
+                  <select
+                    value={newForm.requestType}
+                    onChange={(e) => setNewForm(prev => ({ ...prev, requestType: e.target.value }))}
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                  >
+                    <option value="AC / Cooling">AC / Cooling</option>
+                    <option value="Plumbing">Plumbing</option>
+                    <option value="Electrical">Electrical</option>
+                    <option value="Carpentry">Carpentry</option>
+                    <option value="Appliances">Appliances</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-700">Priority Level *</label>
+                  <select
+                    value={newForm.priority}
+                    onChange={(e) => setNewForm(prev => ({ ...prev, priority: e.target.value }))}
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold"
+                  >
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                    <option value="Critical / Emergency">Critical / Emergency</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Issue Title *</label>
+                <input
+                  type="text"
+                  value={newForm.title}
+                  onChange={(e) => setNewForm(prev => ({ ...prev, title: e.target.value }))}
+                  placeholder="e.g. AC compressor humming loud, water dripping"
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Detailed Description</label>
+                <textarea
+                  value={newForm.description}
+                  onChange={(e) => setNewForm(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Add specific defect indicators, guest remarks, or breaker switch IDs..."
+                  rows={2}
+                  className="w-full p-2 rounded-lg border border-slate-200 bg-white text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Assign Technician</label>
+                <select
+                  value={newForm.assignedTo}
+                  onChange={(e) => setNewForm(prev => ({ ...prev, assignedTo: e.target.value }))}
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium"
+                >
+                  {STAFF_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsNewModalOpen(false)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
+                >
+                  Create Work Order
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-    </div>
-
-    {/* =========================================================================
-     * 3. PORTALED MODAL DIALOGS (SHARED / DESKTOP)
-     * ========================================================================= */}
-    {/* =========================================================================
-     * MODAL 1: "+ Add Maintenance Request" (Screen 2) - Portaled
-       * MODAL 1: "+ Add Maintenance Request" (Screen 2) - Portaled
-       * ========================================================================= */}
-      {activeModal === 'ADD' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setActiveModal(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col justify-between">
-              {/* Header (Height: 56px) */}
-              <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                    <Wrench className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      Add Maintenance Request
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Create a new maintenance request for hotel assets
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1.5 rounded-lg transition-all"
-                  title="Close (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Body: Two-Column Split Layout */}
-              <div className="flex-1 overflow-y-auto p-5 grid grid-cols-12 gap-5 text-xs">
-                {/* Left Panel: Primary Form (Col 1-7) */}
-                <div className="col-span-7 space-y-3.5 pr-2 border-r border-slate-100">
-                  {/* Row 1: Request Type, Asset / Location, Room No */}
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Request Type *
-                      </label>
-                      <MoliaanSelect
-                        value={addForm.requestType}
-                        onChange={(v) =>
-                          setAddForm((prev) => ({
-                            ...prev,
-                            requestType: v,
-                            assetType: v
-                          }))
-                        }
-                        options={REQUEST_TYPE_OPTIONS}
-                        icon={Wrench}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Asset / Location *
-                      </label>
-                      <MoliaanSelect
-                        value={addForm.assetLocation}
-                        onChange={(v) =>
-                          setAddForm((prev) => ({ ...prev, assetLocation: v }))
-                        }
-                        options={LOCATION_OPTIONS}
-                        icon={Building}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Room No. *
-                      </label>
-                      <MoliaanSelect
-                        value={addForm.roomNo}
-                        onChange={handleRoomNoChange}
-                        options={ROOM_OPTIONS}
-                        icon={Layers}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Row 2: Priority, Request Date & Time */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Priority *
-                      </label>
-                      <MoliaanSelect
-                        value={addForm.priority}
-                        onChange={(v) =>
-                          setAddForm((prev) => ({ ...prev, priority: v }))
-                        }
-                        options={[
-                          { label: 'High', value: 'High', badgeClass: 'bg-rose-100 text-rose-800' },
-                          { label: 'Medium', value: 'Medium', badgeClass: 'bg-amber-100 text-amber-800' },
-                          { label: 'Low', value: 'Low', badgeClass: 'bg-emerald-100 text-emerald-800' }
-                        ]}
-                        icon={SlidersHorizontal}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Request Date & Time *
-                      </label>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={addForm.requestDate}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, requestDate: e.target.value }))
-                          }
-                          className="w-1/2 h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800"
-                        />
-                        <div className="w-1/2">
-                          <MoliaanSelect
-                            value={addForm.requestTime}
-                            onChange={(v) =>
-                              setAddForm((prev) => ({ ...prev, requestTime: v }))
-                            }
-                            options={TIME_OPTIONS}
-                            icon={Clock}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Field 3: Title / Subject */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Title / Subject *
-                    </label>
-                    <input
-                      type="text"
-                      value={addForm.title}
-                      onChange={(e) =>
-                        setAddForm((prev) => ({ ...prev, title: e.target.value }))
-                      }
-                      placeholder="e.g. AC not cooling properly in room 101"
-                      className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 shadow-2xs font-medium"
-                    />
-                  </div>
-
-                  {/* Field 4: Description with Character Limit Counter */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Description *
-                      </label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {addForm.description.length}/500
-                      </span>
-                    </div>
-                    <textarea
-                      rows={3}
-                      value={addForm.description}
-                      maxLength={500}
-                      onChange={(e) =>
-                        setAddForm((prev) => ({ ...prev, description: e.target.value }))
-                      }
-                      placeholder="Detailed breakdown of the issue observed..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 shadow-2xs resize-none"
-                    />
-                  </div>
-
-                  {/* Row 5: Assign To (Optional) & Expected Completion */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Assign To (Optional)
-                      </label>
-                      <MoliaanSelect
-                        value={addForm.assignTo}
-                        onChange={(v) =>
-                          setAddForm((prev) => ({ ...prev, assignTo: v }))
-                        }
-                        options={STAFF_OPTIONS}
-                        placeholder="Choose staff..."
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Expected Completion (Optional)
-                      </label>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={addForm.expectedDate}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, expectedDate: e.target.value }))
-                          }
-                          className="w-1/2 h-9 px-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800"
-                        />
-                        <div className="w-1/2">
-                          <MoliaanSelect
-                            value={addForm.expectedTime}
-                            onChange={(v) =>
-                              setAddForm((prev) => ({ ...prev, expectedTime: v }))
-                            }
-                            options={TIME_OPTIONS}
-                            icon={Clock}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Toggle: Create Task Automatically */}
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                    <div>
-                      <div className="font-semibold text-slate-900 text-[11px]">
-                        Create task automatically
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        Dispatch job directly to engineering mobile roster
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setAddForm((prev) => ({ ...prev, autoTask: !prev.autoTask }))
-                      }
-                      className={`w-11 h-6 rounded-full transition-colors p-0.5 flex items-center ${
-                        addForm.autoTask ? 'bg-blue-600 justify-end' : 'bg-slate-300 justify-start'
-                      }`}
-                    >
-                      <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
-                    </button>
-                  </div>
-
-                  {/* Notification Info Pill */}
-                  <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-700 text-[11px] flex items-center gap-2">
-                    <Info className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span>
-                      Notification: Assigned staff and relevant team members will be notified automatically.
-                    </span>
-                  </div>
-                </div>
-
-                {/* Right Panel: Media & Additional Details (Col 8-12) */}
-                <div className="col-span-5 space-y-3.5">
-                  {/* Attach Photos (Optional) */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Attach Photos (Optional)
-                    </label>
-                    <div className="border border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/50 rounded-xl p-3 text-center cursor-pointer transition-all">
-                      <UploadCloud className="w-6 h-6 text-slate-400 mx-auto mb-1" />
-                      <p className="text-[11px] font-medium text-slate-700">
-                        Drop images here or <span className="text-blue-600">browse</span>
-                      </p>
-                      <p className="text-[9px] text-slate-400 mt-0.5">PNG, JPG up to 10MB</p>
-                    </div>
-
-                    {/* Uploaded Thumbnails */}
-                    <div className="grid grid-cols-4 gap-2 mt-2">
-                      {addForm.photos.map((item, i) => (
-                        <div
-                          key={i}
-                          className="relative p-2 bg-slate-100 rounded-lg border border-slate-200 text-center group"
-                        >
-                          <span className="text-[9px] font-bold text-slate-700 block truncate">
-                            {item}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAddForm((prev) => ({
-                                ...prev,
-                                photos: prev.photos.filter((_, idx) => idx !== i)
-                              }))
-                            }
-                            className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newName = prompt('Enter photo label (e.g. Valve leak, Motor test):');
-                          if (newName) {
-                            setAddForm((prev) => ({ ...prev, photos: [...prev.photos, newName] }));
-                          }
-                        }}
-                        className="p-2 border border-dashed border-slate-300 hover:border-blue-500 rounded-lg text-slate-400 hover:text-blue-600 flex items-center justify-center text-sm font-bold"
-                        title="Add photo slot"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Additional Details (Optional) */}
-                  <div className="p-3 bg-slate-50/70 border border-slate-200 rounded-xl space-y-2">
-                    <div className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">
-                      Additional Details (Optional)
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Floor</span>
-                        <input
-                          type="text"
-                          value={addForm.floor}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, floor: e.target.value }))
-                          }
-                          className="w-full h-7 px-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Area</span>
-                        <input
-                          type="text"
-                          value={addForm.area}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, area: e.target.value }))
-                          }
-                          className="w-full h-7 px-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Brand</span>
-                        <input
-                          type="text"
-                          value={addForm.brand}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, brand: e.target.value }))
-                          }
-                          className="w-full h-7 px-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Model</span>
-                        <input
-                          type="text"
-                          value={addForm.model}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, model: e.target.value }))
-                          }
-                          className="w-full h-7 px-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">Serial No</span>
-                        <input
-                          type="text"
-                          value={addForm.serialNo}
-                          onChange={(e) =>
-                            setAddForm((prev) => ({ ...prev, serialNo: e.target.value }))
-                          }
-                          className="w-full h-7 px-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 font-medium"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-0.5">
-                        <span className="text-[10px] text-slate-500">Remarks</span>
-                        <span className="text-[9px] text-slate-400 font-mono">
-                          {addForm.remarks.length}/300
-                        </span>
-                      </div>
-                      <textarea
-                        rows={2}
-                        value={addForm.remarks}
-                        maxLength={300}
-                        onChange={(e) =>
-                          setAddForm((prev) => ({ ...prev, remarks: e.target.value }))
-                        }
-                        placeholder="Internal engineering notes..."
-                        className="w-full p-2 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 resize-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer: Cancel & Save CTA (F8) */}
-              <div className="h-14 px-5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400 italic">
-                  Press F8 to Save Request, Esc to cancel
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal(null)}
-                    className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 text-xs transition-all"
-                  >
-                    ✕ Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveAddRequest}
-                    className="h-9 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <span>💾 Save Request (F8)</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
 
       {/* =========================================================================
-       * MODAL 2: "Mark as In Progress" (Screen 3) - Portaled
+       * QUICK ASSIGN MODAL (Alt+A)
        * ========================================================================= */}
-      {activeModal === 'PROGRESS' && activeRequest &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setActiveModal(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-2xl w-full max-h-[88vh] overflow-hidden flex flex-col justify-between">
-              {/* Header */}
-              <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                    <Play className="w-5 h-5 fill-white" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      Mark as In Progress
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Update task status to In Progress and add progress details
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1.5 rounded-lg transition-all"
-                  title="Close (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+      {isAssignModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-sm text-slate-900">Assign Technician</span>
+              <button type="button" onClick={() => setIsAssignModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Assign {selectedIds.size > 0 ? `${selectedIds.size} selected ticket(s)` : 'highlighted ticket'} to an on-duty technician:
+            </p>
+            <select
+              value={bulkTech}
+              onChange={(e) => setBulkTech(e.target.value)}
+              className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800"
+            >
+              {STAFF_OPTIONS.map(s => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsAssignModalOpen(false)}
+                className="h-7 px-3 rounded-lg text-slate-600 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkAssign}
+                className="h-7 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              >
+                Confirm Assignment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * PRINTABLE DUTY SLIP MODAL (F5)
+       * ========================================================================= */}
+      {isPrintSlipOpen && printSlipTicket && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
+            <div className="border-b border-slate-200 pb-3 flex justify-between items-start">
+              <div>
+                <div className="text-xs font-mono font-bold text-slate-400">HOTEL ENGINEERING &amp; PMS</div>
+                <h2 className="text-base font-black text-slate-900">MAINTENANCE WORK ORDER</h2>
               </div>
+              <span className="font-mono font-bold text-xs bg-slate-100 px-2 py-1 rounded text-slate-800">
+                {printSlipTicket.code}
+              </span>
+            </div>
 
-              {/* Body */}
-              <div className="p-5 overflow-y-auto space-y-4 text-xs">
-                {/* Read-Only Context Strip */}
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-mono font-bold text-slate-900 text-xs">
-                        {activeRequest.code}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Room {activeRequest.room} ({activeRequest.roomType || activeRequest.area})
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-700">{activeRequest.requestType}</span>
-                    <span
-                      className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
-                        activeRequest.priority === 'High'
-                          ? 'bg-rose-100 text-rose-800'
-                          : activeRequest.priority === 'Medium'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {activeRequest.priority}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Form Inputs */}
-                {/* Row 1: Actual Start Date & Time */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Actual Start Date *
-                    </label>
-                    <input
-                      type="text"
-                      value={progressForm.startDate}
-                      onChange={(e) =>
-                        setProgressForm((prev) => ({ ...prev, startDate: e.target.value }))
-                      }
-                      className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-medium"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Start Time *
-                    </label>
-                    <MoliaanSelect
-                      value={progressForm.startTime}
-                      onChange={(v) =>
-                        setProgressForm((prev) => ({ ...prev, startTime: v }))
-                      }
-                      options={TIME_OPTIONS}
-                      icon={Clock}
-                    />
-                  </div>
-                </div>
-
-                {/* Row 2: Assigned Staff & Estimated Completion */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Assigned Staff *
-                    </label>
-                    <MoliaanSelect
-                      value={progressForm.assignedStaff}
-                      onChange={(v) =>
-                        setProgressForm((prev) => ({ ...prev, assignedStaff: v }))
-                      }
-                      options={STAFF_OPTIONS}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Estimated Completion Time (Optional)
-                    </label>
-                    <MoliaanSelect
-                      value={progressForm.expectedTime}
-                      onChange={(v) =>
-                        setProgressForm((prev) => ({ ...prev, expectedTime: v }))
-                      }
-                      options={TIME_OPTIONS}
-                      icon={Clock}
-                    />
-                  </div>
-                </div>
-
-                {/* Field 3: Progress Notes */}
+            <div className="space-y-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold text-slate-700">
-                      Progress Notes *
-                    </label>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      {progressForm.notes.length}/500
-                    </span>
-                  </div>
-                  <textarea
-                    rows={3}
-                    maxLength={500}
-                    value={progressForm.notes}
-                    onChange={(e) =>
-                      setProgressForm((prev) => ({ ...prev, notes: e.target.value }))
-                    }
-                    placeholder="Enter diagnostic findings, current action underway..."
-                    className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 shadow-2xs resize-none"
-                  />
+                  <span className="text-slate-400 block text-[10px]">TARGET LOCATION:</span>
+                  <strong className="text-slate-800 text-sm">
+                    {printSlipTicket.area === 'Guest Rooms' ? `Room ${printSlipTicket.room}` : printSlipTicket.room}
+                  </strong>
                 </div>
-
-                {/* Field 4: Add Photos (Optional) */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Add Photos (Optional)
-                  </label>
-                  <div className="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50">
-                    <UploadCloud className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                    <span className="text-[11px] text-slate-600 font-medium">
-                      Click to upload diagnostic photos (PNG, JPG up to 10MB)
-                    </span>
-                  </div>
+                  <span className="text-slate-400 block text-[10px]">CATEGORY:</span>
+                  <strong className="text-slate-800">{printSlipTicket.requestType}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">ASSIGNED TECHNICIAN:</span>
+                  <strong className="text-slate-800">{printSlipTicket.assignedTo}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">PRIORITY:</span>
+                  <strong className="text-amber-800">{printSlipTicket.priority}</strong>
                 </div>
               </div>
 
-              {/* Footer */}
-              <div className="h-14 px-5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400 italic">
-                  Press F8 to Mark In Progress
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal(null)}
-                    className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 text-xs transition-all"
-                  >
-                    ✕ Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveInProgress}
-                    className="h-9 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>Mark as In Progress (F8)</span>
-                  </button>
+              <div className="space-y-1">
+                <span className="text-slate-400 text-[10px] font-bold uppercase">Reported Defect:</span>
+                <div className="p-2.5 bg-slate-50 rounded-lg text-slate-800 font-medium">
+                  {printSlipTicket.description || printSlipTicket.title}
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-dashed border-slate-300 grid grid-cols-2 gap-4 text-[10px] text-slate-500">
+                <div>
+                  <div className="border-b border-slate-400 h-6 mb-1" />
+                  <span>Technician Signature</span>
+                </div>
+                <div>
+                  <div className="border-b border-slate-400 h-6 mb-1" />
+                  <span>Supervisor Sign-Off</span>
                 </div>
               </div>
             </div>
-          </div>,
-          document.body
-        )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsPrintSlipOpen(false)}
+                className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Document</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
-       * MODAL 3: "Mark as Completed" (Screen 4) - Portaled
+       * STEP 6: BOTTOM HOTKEY TELEMETRY BAR
        * ========================================================================= */}
-      {activeModal === 'COMPLETE' && activeRequest &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setActiveModal(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col justify-between">
-              {/* Header */}
-              <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                    <Check className="w-5 h-5 stroke-[2.5]" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      Mark as Completed
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Update task status to Completed and add completion details
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1.5 rounded-lg transition-all"
-                  title="Close (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none">
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">↑/↓</kbd> Select Row
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Space</kbd> Check
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Enter</kbd> Details
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F1</kbd> New Request
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+1..4</kbd> Views
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+A</kbd> Assign
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+I</kbd> In-Prog
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+C</kbd> Done
+          </span>
+        </div>
 
-              {/* Read-Only Context Strip */}
-              <div className="px-5 pt-3">
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono font-bold text-slate-900">{activeRequest.code}</span>
-                    <span className="text-slate-400">•</span>
-                    <span className="font-semibold text-slate-800">Room {activeRequest.room}</span>
-                    <span className="text-slate-400">•</span>
-                    <span className="text-slate-600">{activeRequest.requestType}</span>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${
-                      activeRequest.priority === 'High'
-                        ? 'bg-rose-100 text-rose-800'
-                        : activeRequest.priority === 'Medium'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {activeRequest.priority} Priority
-                  </span>
-                </div>
-              </div>
-
-              {/* Body: Two Column Form */}
-              <div className="flex-1 overflow-y-auto p-5 grid grid-cols-12 gap-5 text-xs">
-                {/* Left Panel: Completion details & Parts used (Col 1-7) */}
-                <div className="col-span-7 space-y-3.5 pr-2 border-r border-slate-100">
-                  {/* Completion Date & Time + Completed By */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Completion Date & Time *
-                      </label>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={completeForm.compDate}
-                          onChange={(e) =>
-                            setCompleteForm((prev) => ({ ...prev, compDate: e.target.value }))
-                          }
-                          className="w-1/2 h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800"
-                        />
-                        <div className="w-1/2">
-                          <MoliaanSelect
-                            value={completeForm.compTime}
-                            onChange={(v) =>
-                              setCompleteForm((prev) => ({ ...prev, compTime: v }))
-                            }
-                            options={TIME_OPTIONS}
-                            icon={Clock}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Completed By *
-                      </label>
-                      <MoliaanSelect
-                        value={completeForm.completedBy}
-                        onChange={(v) =>
-                          setCompleteForm((prev) => ({ ...prev, completedBy: v }))
-                        }
-                        options={STAFF_OPTIONS}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Resolution Details */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Resolution Details *
-                      </label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {completeForm.resolutionDetails.length}/500
-                      </span>
-                    </div>
-                    <textarea
-                      rows={3}
-                      maxLength={500}
-                      value={completeForm.resolutionDetails}
-                      onChange={(e) =>
-                        setCompleteForm((prev) => ({
-                          ...prev,
-                          resolutionDetails: e.target.value
-                        }))
-                      }
-                      placeholder="Specify the engineering actions taken to solve the root problem..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 shadow-2xs resize-none"
-                    />
-                  </div>
-
-                  {/* Actual Time Taken */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Actual Time Taken (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={completeForm.timeTaken}
-                      onChange={(e) =>
-                        setCompleteForm((prev) => ({ ...prev, timeTaken: e.target.value }))
-                      }
-                      placeholder="e.g. 1 Hours 30 Minutes"
-                      className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-800"
-                    />
-                  </div>
-
-                  {/* Parts / Material Used (Optional) Table */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Parts / Material Used (Optional)
-                      </label>
-                      <span className="text-[10px] text-slate-400">
-                        {completeForm.partsUsed.length} item(s) logged
-                      </span>
-                    </div>
-
-                    <div className="border border-slate-200 rounded-xl overflow-hidden mb-2">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[9px]">
-                          <tr>
-                            <th className="py-1.5 px-2.5">Part / Material</th>
-                            <th className="py-1.5 px-2.5 w-16 text-center">Qty</th>
-                            <th className="py-1.5 px-2.5 w-24">Action</th>
-                            <th className="py-1.5 px-2.5 w-10 text-center">Remove</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {completeForm.partsUsed.map((p) => (
-                            <tr key={p.id} className="hover:bg-slate-50">
-                              <td className="py-1.5 px-2.5 font-medium text-slate-800">
-                                {p.name}
-                              </td>
-                              <td className="py-1.5 px-2.5 text-center font-bold text-slate-700">
-                                {p.qty}
-                              </td>
-                              <td className="py-1.5 px-2.5 text-slate-600">
-                                <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium text-[10px]">
-                                  {p.action}
-                                </span>
-                              </td>
-                              <td className="py-1.5 px-2.5 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemovePartItem(p.id)}
-                                  className="text-slate-400 hover:text-rose-600 p-0.5"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Inline Add Item Bar */}
-                    <div className="flex gap-2 items-center">
-                      <input
-                        type="text"
-                        value={completeForm.newPartName}
-                        onChange={(e) =>
-                          setCompleteForm((prev) => ({ ...prev, newPartName: e.target.value }))
-                        }
-                        placeholder="Part name (e.g. Copper Washer)..."
-                        className="flex-1 h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={completeForm.newPartQty}
-                        onChange={(e) =>
-                          setCompleteForm((prev) => ({ ...prev, newPartQty: e.target.value }))
-                        }
-                        placeholder="Qty"
-                        className="w-14 h-8 px-2 bg-white border border-slate-200 rounded-lg text-xs text-center"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddPartItem}
-                        className="h-8 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs transition-all shrink-0 cursor-pointer"
-                      >
-                        + Add Items
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Panel: Checklist, Notes & Photos (Col 8-12) */}
-                <div className="col-span-5 space-y-3.5">
-                  {/* Completion Checklist */}
-                  <div className="p-3 bg-slate-50/70 border border-slate-200 rounded-xl space-y-2">
-                    <div className="text-[11px] font-bold text-slate-800 uppercase tracking-wider mb-1">
-                      Completion Checklist
-                    </div>
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={completeForm.checklist.issueResolved}
-                        onChange={(e) =>
-                          setCompleteForm((prev) => ({
-                            ...prev,
-                            checklist: { ...prev.checklist, issueResolved: e.target.checked }
-                          }))
-                        }
-                        className="rounded border-slate-300 text-blue-600"
-                      />
-                      <span>Issue has been resolved</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={completeForm.checklist.assetWorking}
-                        onChange={(e) =>
-                          setCompleteForm((prev) => ({
-                            ...prev,
-                            checklist: { ...prev.checklist, assetWorking: e.target.checked }
-                          }))
-                        }
-                        className="rounded border-slate-300 text-blue-600"
-                      />
-                      <span>Asset is working properly</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={completeForm.checklist.departmentConfirmed}
-                        onChange={(e) =>
-                          setCompleteForm((prev) => ({
-                            ...prev,
-                            checklist: { ...prev.checklist, departmentConfirmed: e.target.checked }
-                          }))
-                        }
-                        className="rounded border-slate-300 text-blue-600"
-                      />
-                      <span>Guest / Department confirmed</span>
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={completeForm.checklist.areaCleaned}
-                        onChange={(e) =>
-                          setCompleteForm((prev) => ({
-                            ...prev,
-                            checklist: { ...prev.checklist, areaCleaned: e.target.checked }
-                          }))
-                        }
-                        className="rounded border-slate-300 text-blue-600"
-                      />
-                      <span>Area cleaned after work</span>
-                    </label>
-                  </div>
-
-                  {/* Additional Notes (Optional) with 0/300 Counter */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Additional Notes (Optional)
-                      </label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {completeForm.additionalNotes.length}/300
-                      </span>
-                    </div>
-                    <textarea
-                      rows={3}
-                      maxLength={300}
-                      value={completeForm.additionalNotes}
-                      onChange={(e) =>
-                        setCompleteForm((prev) => ({
-                          ...prev,
-                          additionalNotes: e.target.value
-                        }))
-                      }
-                      placeholder="Notes for housekeeping or shift handover..."
-                      className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  {/* Attach Photos Dropzone */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Attach Completion Photos
-                    </label>
-                    <div className="border border-dashed border-slate-300 rounded-xl p-3 text-center bg-slate-50/50">
-                      <UploadCloud className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                      <span className="text-[11px] text-slate-600 font-medium">
-                        Upload resolved work photos
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="h-14 px-5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400 italic">
-                  Press F8 to complete task
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal(null)}
-                    className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 text-xs transition-all"
-                  >
-                    ✕ Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveCompleted}
-                    className="h-9 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <Check className="w-4 h-4 stroke-[2.5]" />
-                    <span>✓ Mark as Completed (F8)</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* =========================================================================
-       * MODAL 4: "Bulk Assign" (Screen 5) - Portaled
-       * ========================================================================= */}
-      {activeModal === 'BULK' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setActiveModal(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col justify-between">
-              {/* Header */}
-              <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      Bulk Assign
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Assign multiple maintenance requests to a staff member at once
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1.5 rounded-lg transition-all"
-                  title="Close (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Body */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-3.5 text-xs">
-                {/* Top Criteria Strip (MoliaanSelect) */}
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Date Range</label>
-                      <input
-                        type="text"
-                        value={bulkFilter.dateRange}
-                        onChange={(e) => setBulkFilter((prev) => ({ ...prev, dateRange: e.target.value }))}
-                        className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Area / Location</label>
-                      <MoliaanSelect
-                        size="sm"
-                        value={bulkFilter.area}
-                        onChange={(v) => setBulkFilter((prev) => ({ ...prev, area: v }))}
-                        options={AREA_FILTER_OPTIONS}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Request Type</label>
-                      <MoliaanSelect
-                        size="sm"
-                        value={bulkFilter.requestType}
-                        onChange={(v) => setBulkFilter((prev) => ({ ...prev, requestType: v }))}
-                        options={ASSET_TYPE_FILTER_OPTIONS}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Priority</label>
-                      <MoliaanSelect
-                        size="sm"
-                        value={bulkFilter.priority}
-                        onChange={(v) => setBulkFilter((prev) => ({ ...prev, priority: v }))}
-                        options={PRIORITY_FILTER_OPTIONS}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Status</label>
-                      <MoliaanSelect
-                        size="sm"
-                        value={bulkFilter.status}
-                        onChange={(v) => setBulkFilter((prev) => ({ ...prev, status: v }))}
-                        options={STATUS_FILTER_OPTIONS}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Assign To (Staff Member) *</label>
-                      <MoliaanSelect
-                        size="sm"
-                        value={bulkFilter.assignTo}
-                        onChange={(v) => setBulkFilter((prev) => ({ ...prev, assignTo: v }))}
-                        options={STAFF_OPTIONS}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Notice Banner */}
-                <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-blue-800 text-[11px] flex items-center gap-2">
-                  <Info className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>
-                    All selected requests will be assigned to the selected staff member and scheduled with priority tracking.
-                  </span>
-                </div>
-
-                {/* Multi-Select Table Controls */}
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 font-bold text-slate-900">
-                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-md">
-                      {bulkSelectedIds.length} requests selected
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleSelectAllBulk}
-                      className="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
-                    >
-                      ✓ Select All (Filtered)
-                    </button>
-                    <span className="text-slate-300">|</span>
-                    <button
-                      type="button"
-                      onClick={handleSelectNoneBulk}
-                      className="text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
-                    >
-                      Select None
-                    </button>
-                  </div>
-                </div>
-
-                {/* Compact Table */}
-                <div className="border border-slate-200 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
-                      <tr>
-                        <th className="py-2 px-3 w-10 text-center">✓</th>
-                        <th className="py-2 px-3">Date & Time</th>
-                        <th className="py-2 px-3">Room / Area</th>
-                        <th className="py-2 px-3">Type</th>
-                        <th className="py-2 px-3">Description</th>
-                        <th className="py-2 px-3 text-center">Priority</th>
-                        <th className="py-2 px-3 text-center">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {requests.slice(0, 7).map((r) => {
-                        const isChecked = bulkSelectedIds.includes(r.id);
-                        return (
-                          <tr
-                            key={r.id}
-                            onClick={() => handleToggleBulkRow(r.id)}
-                            className={`cursor-pointer transition-colors ${
-                              isChecked ? 'bg-blue-50/60' : 'hover:bg-slate-50'
-                            }`}
-                          >
-                            <td className="py-2 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => handleToggleBulkRow(r.id)}
-                                className="rounded border-slate-300 text-blue-600 cursor-pointer"
-                              />
-                            </td>
-                            <td className="py-2 px-3 whitespace-nowrap text-slate-600">
-                              {r.date} {r.time}
-                            </td>
-                            <td className="py-2 px-3 font-bold text-slate-800">
-                              {r.room}
-                            </td>
-                            <td className="py-2 px-3 text-slate-700">
-                              {r.requestType}
-                            </td>
-                            <td className="py-2 px-3 max-w-xs truncate text-slate-600">
-                              {r.title}
-                            </td>
-                            <td className="py-2 px-3 text-center">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                  r.priority === 'High'
-                                    ? 'bg-rose-100 text-rose-800'
-                                    : r.priority === 'Medium'
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                }`}
-                              >
-                                {r.priority}
-                              </span>
-                            </td>
-                            <td className="py-2 px-3 text-center">
-                              <span className="px-2 py-0.5 rounded bg-slate-100 font-bold text-[10px] text-slate-700">
-                                {r.status}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Bottom Details: Notes, Expected date & Notification toggle */}
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-bold text-slate-700">
-                        Assignment Notes (Optional)
-                      </label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {bulkFilter.notes.length}/300
-                      </span>
-                    </div>
-                    <textarea
-                      rows={2}
-                      maxLength={300}
-                      value={bulkFilter.notes}
-                      onChange={(e) => setBulkFilter((prev) => ({ ...prev, notes: e.target.value }))}
-                      className="w-full p-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Expected Completion Date & Time (Optional)
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={bulkFilter.expectedDate}
-                          onChange={(e) => setBulkFilter((prev) => ({ ...prev, expectedDate: e.target.value }))}
-                          className="w-1/2 h-8 px-2 bg-white border border-slate-200 rounded-lg text-xs"
-                        />
-                        <div className="w-1/2">
-                          <MoliaanSelect
-                            size="sm"
-                            value={bulkFilter.expectedTime}
-                            onChange={(v) => setBulkFilter((prev) => ({ ...prev, expectedTime: v }))}
-                            options={TIME_OPTIONS}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-xl">
-                      <span className="text-[11px] font-medium text-slate-700">
-                        Send Notification to Staff
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setBulkFilter((prev) => ({ ...prev, notifyStaff: !prev.notifyStaff }))}
-                        className={`w-9 h-5 rounded-full transition-colors p-0.5 flex items-center ${
-                          bulkFilter.notifyStaff ? 'bg-blue-600 justify-end' : 'bg-slate-300 justify-start'
-                        }`}
-                      >
-                        <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="h-14 px-5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400 italic">
-                  Press F8 to confirm bulk assignment
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal(null)}
-                    className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 text-xs transition-all"
-                  >
-                    ✕ Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveBulkAssign}
-                    className="h-9 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Assign Selected Tasks ({bulkSelectedIds.length})</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* =========================================================================
-       * MODAL 5: "Print Task List" (Screen 6) - Portaled
-       * ========================================================================= */}
-      {activeModal === 'PRINT' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setActiveModal(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-hidden flex flex-col justify-between">
-              {/* Header */}
-              <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                    <Printer className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      Print Task List
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Generate and print maintenance task list with filters and formatting options
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1.5 rounded-lg transition-all"
-                  title="Close (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Body: Two-Column Split (Left Options ~30% | Right Live Sheet ~70%) */}
-              <div className="flex-1 overflow-hidden grid grid-cols-12 min-h-0 text-xs">
-                {/* Left Panel: Filter Data & Print Options */}
-                <div className="col-span-4 p-4 border-r border-slate-200 overflow-y-auto space-y-4 bg-slate-50/50">
-                  {/* Section: Filter Data */}
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
-                      1. Filter Data
-                    </h3>
-                    <div className="space-y-2">
-                      <div>
-                        <span className="text-[10px] text-slate-500 block mb-0.5">Area / Location</span>
-                        <MoliaanSelect
-                          size="sm"
-                          value={printFilter.area}
-                          onChange={(v) => setPrintFilter((prev) => ({ ...prev, area: v }))}
-                          options={AREA_FILTER_OPTIONS}
-                        />
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block mb-0.5">Asset Type</span>
-                        <MoliaanSelect
-                          size="sm"
-                          value={printFilter.assetType}
-                          onChange={(v) => setPrintFilter((prev) => ({ ...prev, assetType: v }))}
-                          options={ASSET_TYPE_FILTER_OPTIONS}
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <span className="text-[10px] text-slate-500 block mb-0.5">Priority</span>
-                          <MoliaanSelect
-                            size="sm"
-                            value={printFilter.priority}
-                            onChange={(v) => setPrintFilter((prev) => ({ ...prev, priority: v }))}
-                            options={PRIORITY_FILTER_OPTIONS}
-                          />
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-slate-500 block mb-0.5">Status</span>
-                          <MoliaanSelect
-                            size="sm"
-                            value={printFilter.status}
-                            onChange={(v) => setPrintFilter((prev) => ({ ...prev, status: v }))}
-                            options={STATUS_FILTER_OPTIONS}
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block mb-0.5">Assigned To</span>
-                        <MoliaanSelect
-                          size="sm"
-                          value={printFilter.assignedTo}
-                          onChange={(v) => setPrintFilter((prev) => ({ ...prev, assignedTo: v }))}
-                          options={STAFF_FILTER_OPTIONS}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Section: Print Options */}
-                  <div className="pt-3 border-t border-slate-200">
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
-                      2. Print Options
-                    </h3>
-                    <div className="space-y-2.5">
-                      <div>
-                        <span className="text-[10px] text-slate-500 block mb-0.5">Report Template</span>
-                        <MoliaanSelect
-                          size="sm"
-                          value={printFilter.template}
-                          onChange={(v) => setPrintFilter((prev) => ({ ...prev, template: v }))}
-                          options={PRINT_REPORT_TEMPLATES}
-                        />
-                      </div>
-
-                      <div>
-                        <span className="text-[10px] text-slate-500 block mb-0.5">Page Orientation</span>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPrintFilter((prev) => ({ ...prev, orientation: 'Portrait' }))}
-                            className={`py-1.5 rounded-lg border text-xs font-semibold ${
-                              printFilter.orientation === 'Portrait'
-                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                                : 'bg-white border-slate-200 text-slate-700'
-                            }`}
-                          >
-                            Portrait
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPrintFilter((prev) => ({ ...prev, orientation: 'Landscape' }))}
-                            className={`py-1.5 rounded-lg border text-xs font-semibold ${
-                              printFilter.orientation === 'Landscape'
-                                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                                : 'bg-white border-slate-200 text-slate-700'
-                            }`}
-                          >
-                            Landscape
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Checkboxes: Include options */}
-                      <div className="space-y-1.5 pt-1">
-                        <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={printFilter.includeLogo}
-                            onChange={(e) => setPrintFilter((prev) => ({ ...prev, includeLogo: e.target.checked }))}
-                            className="rounded border-slate-300 text-blue-600"
-                          />
-                          <span>Show Hotel Logo & Name</span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={printFilter.includeFilters}
-                            onChange={(e) => setPrintFilter((prev) => ({ ...prev, includeFilters: e.target.checked }))}
-                            className="rounded border-slate-300 text-blue-600"
-                          />
-                          <span>Show Filter Criteria</span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={printFilter.includeStaff}
-                            onChange={(e) => setPrintFilter((prev) => ({ ...prev, includeStaff: e.target.checked }))}
-                            className="rounded border-slate-300 text-blue-600"
-                          />
-                          <span>Show Assigned Staff</span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer font-medium text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={printFilter.includeDesc}
-                            onChange={(e) => setPrintFilter((prev) => ({ ...prev, includeDesc: e.target.checked }))}
-                            className="rounded border-slate-300 text-blue-600"
-                          />
-                          <span>Show Description</span>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Panel: Live A4 Printable Sheet Preview */}
-                <div className="col-span-8 p-4 bg-slate-100 overflow-y-auto flex flex-col items-center justify-between">
-                  {/* Top Pagination controls */}
-                  <div className="w-full flex items-center justify-between mb-2 px-2 text-xs">
-                    <span className="font-semibold text-slate-600">
-                      Print Preview • {printableRequests.length} tasks matching
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-500 font-mono">
-                        Page {printPage} of {totalPrintPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={printPage === 1}
-                        onClick={() => setPrintPage((p) => Math.max(1, p - 1))}
-                        className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        ‹
-                      </button>
-                      <button
-                        type="button"
-                        disabled={printPage === totalPrintPages}
-                        onClick={() => setPrintPage((p) => Math.min(totalPrintPages, p + 1))}
-                        className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        ›
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Printable A4 White Sheet */}
-                  <div
-                    className={`bg-white shadow-md border border-slate-300 p-6 rounded-lg text-slate-900 w-full transition-all ${
-                      printFilter.orientation === 'Landscape' ? 'max-w-[760px]' : 'max-w-[560px]'
-                    }`}
-                  >
-                    {/* Header */}
-                    <div className="border-b border-slate-300 pb-3 mb-3 text-center">
-                      {printFilter.includeLogo && (
-                        <div className="text-base font-bold tracking-tight text-slate-900 uppercase">
-                          {hotelInfo?.name || 'ABC Grand Hotel'}
-                        </div>
-                      )}
-                      <div className="text-[10px] text-slate-500">
-                        {hotelInfo?.city || 'Chhindwara, MP'} • Engineering & Maintenance Department
-                      </div>
-                      <div className="text-sm font-bold text-blue-900 mt-1 uppercase tracking-wider">
-                        Maintenance Task List Report
-                      </div>
-                      {printFilter.includeFilters && (
-                        <div className="text-[9px] text-slate-500 mt-0.5">
-                          Date: {printFilter.dateRange} | Area: {printFilter.area} | Status: {printFilter.status}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Table */}
-                    <table className="w-full text-left text-[10px] border-collapse">
-                      <thead>
-                        <tr className="border-b border-slate-300 text-slate-700 font-bold uppercase">
-                          <th className="py-1 px-1.5 w-6 text-center">#</th>
-                          <th className="py-1 px-1.5 w-16">Room</th>
-                          <th className="py-1 px-1.5 w-20">Type</th>
-                          <th className="py-1 px-1.5">Description</th>
-                          <th className="py-1 px-1.5 w-14 text-center">Priority</th>
-                          <th className="py-1 px-1.5 w-16 text-center">Status</th>
-                          {printFilter.includeStaff && <th className="py-1 px-1.5 w-20">Staff</th>}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {pagedPrintItems.map((r, i) => (
-                          <tr key={r.id}>
-                            <td className="py-1 px-1.5 text-center text-slate-500 font-mono">
-                              {(printPage - 1) * 8 + i + 1}
-                            </td>
-                            <td className="py-1 px-1.5 font-bold">{r.room}</td>
-                            <td className="py-1 px-1.5">{r.requestType}</td>
-                            <td className="py-1 px-1.5">
-                              <span className="font-semibold block">{r.title}</span>
-                              {printFilter.includeDesc && (
-                                <span className="text-[9px] text-slate-500 line-clamp-1">
-                                  {r.description}
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-1 px-1.5 text-center font-bold">
-                              {r.priority}
-                            </td>
-                            <td className="py-1 px-1.5 text-center">{r.status}</td>
-                            {printFilter.includeStaff && (
-                              <td className="py-1 px-1.5 text-slate-700 font-medium truncate">
-                                {r.assignedTo || '-'}
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-
-                    {/* Footer Sign-off Block */}
-                    <div className="mt-6 pt-4 border-t border-slate-300 flex items-center justify-between text-[10px] text-slate-600">
-                      <div>
-                        <span>Generated on: 18 Sep 2026 05:30 PM</span>
-                      </div>
-                      <div className="flex gap-8">
-                        <div className="text-center">
-                          <div className="w-24 border-b border-slate-400 mb-1" />
-                          <span>Technician Sign</span>
-                        </div>
-                        <div className="text-center">
-                          <div className="w-24 border-b border-slate-400 mb-1" />
-                          <span>Supervisor Sign</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="h-14 px-5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400 italic">
-                  Press F8 or Enter to Print
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal(null)}
-                    className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 text-xs transition-all"
-                  >
-                    ✕ Close
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="h-9 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>Print Now (F8)</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* =========================================================================
-       * MODAL 6: "View Request Details" (Inspector) - Portaled
-       * ========================================================================= */}
-      {activeModal === 'VIEW' && activeRequest &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setActiveModal(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xl max-w-2xl w-full max-h-[88vh] overflow-hidden flex flex-col justify-between">
-              {/* Header */}
-              <div className="h-14 px-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-slate-800 text-white flex items-center justify-center shadow-xs">
-                    <Eye className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900 leading-tight">
-                      Maintenance Request Details
-                    </h2>
-                    <p className="text-[11px] text-slate-500 font-mono">
-                      {activeRequest.code} • Room {activeRequest.room}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 p-1.5 rounded-lg transition-all"
-                  title="Close (Esc)"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Body */}
-              <div className="p-5 overflow-y-auto space-y-4 text-xs">
-                {/* Status Strip */}
-                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Status</span>
-                    <span className="font-bold text-sm text-slate-900">{activeRequest.status}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Priority</span>
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-md font-bold text-xs ${
-                        activeRequest.priority === 'High'
-                          ? 'bg-rose-100 text-rose-800'
-                          : activeRequest.priority === 'Medium'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {activeRequest.priority}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Assigned To</span>
-                    <span className="font-semibold text-slate-800">{activeRequest.assignedTo || 'Unassigned'}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Scheduled</span>
-                    <span className="font-semibold text-slate-800">{activeRequest.date} {activeRequest.time}</span>
-                  </div>
-                </div>
-
-                {/* Title & Description */}
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-slate-900">{activeRequest.title}</h3>
-                  <p className="text-xs text-slate-600 leading-relaxed bg-slate-50/50 p-3 rounded-xl border border-slate-200">
-                    {activeRequest.description}
-                  </p>
-                </div>
-
-                {/* Asset Specifications */}
-                <div className="p-3 bg-slate-50/70 border border-slate-200 rounded-xl space-y-2">
-                  <div className="font-bold text-slate-800 uppercase tracking-wider text-[10px]">
-                    Asset Specifications
-                  </div>
-                  <div className="grid grid-cols-4 gap-2 text-[11px]">
-                    <div>
-                      <span className="text-slate-400 block text-[10px]">Brand</span>
-                      <span className="font-semibold text-slate-800">{activeRequest.brand || 'Daikin'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px]">Model</span>
-                      <span className="font-semibold text-slate-800">{activeRequest.model || 'FTKC50'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px]">Serial No</span>
-                      <span className="font-mono text-slate-800">{activeRequest.serialNo || 'DN5P12345'}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px]">Floor / Area</span>
-                      <span className="font-semibold text-slate-800">{activeRequest.floor}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Progress or Completion Notes if available */}
-                {activeRequest.progressNotes && (
-                  <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl">
-                    <span className="font-bold text-blue-900 block text-[10px] uppercase tracking-wider mb-0.5">
-                      Progress Notes
-                    </span>
-                    <p className="text-blue-800">{activeRequest.progressNotes}</p>
-                  </div>
-                )}
-
-                {activeRequest.resolutionDetails && (
-                  <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl">
-                    <span className="font-bold text-emerald-900 block text-[10px] uppercase tracking-wider mb-0.5">
-                      Resolution Details ({activeRequest.timeTaken})
-                    </span>
-                    <p className="text-emerald-800">{activeRequest.resolutionDetails}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="h-14 px-5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2">
-                  {activeRequest.status === 'Pending' && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenInProgress(activeRequest)}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold text-xs transition-all flex items-center gap-1.5"
-                    >
-                      <Play className="w-3 h-3 fill-white" />
-                      <span>Start Task</span>
-                    </button>
-                  )}
-                  {activeRequest.status === 'In Progress' && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenCompleted(activeRequest)}
-                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-xs transition-all flex items-center gap-1.5"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Complete Task</span>
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveModal(null)}
-                  className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 text-xs transition-all"
-                >
-                  ✕ Close
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+        <div className="flex items-center gap-2">
+          <span>Maintenance KDS Workstation</span>
+          <span className="text-emerald-400">● LIVE</span>
+        </div>
+      </footer>
     </div>
   );
 }

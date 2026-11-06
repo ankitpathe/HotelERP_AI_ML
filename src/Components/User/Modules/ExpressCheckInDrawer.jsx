@@ -12,7 +12,8 @@ import {
   RefreshCw,
   ShieldCheck,
   BedDouble,
-  Hash
+  Hash,
+  Clock
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
@@ -32,13 +33,24 @@ export const ID_PROOF_OPTIONS = [
 export default function ExpressCheckInDrawer({
   isOpen,
   onClose,
-  selectedRoom,
+  selectedRoom: initialSelectedRoom,
+  allRooms = [],
   reservedBooking = null,
   onConfirmCheckIn,
   notify = () => {}
 }) {
   const drawerRef = useRef(null);
   const primaryInputRef = useRef(null);
+
+  const [currentRoom, setCurrentRoom] = useState(initialSelectedRoom);
+
+  useEffect(() => {
+    if (initialSelectedRoom) {
+      setCurrentRoom(initialSelectedRoom);
+    }
+  }, [initialSelectedRoom, isOpen]);
+
+  const selectedRoom = currentRoom || initialSelectedRoom;
 
   const [instantForm, setInstantForm] = useState({
     source: 'Walk-In',
@@ -124,7 +136,7 @@ export default function ExpressCheckInDrawer({
     setTimeout(() => {
       primaryInputRef.current?.focus();
     }, 150);
-  }, [isOpen, selectedRoom, reservedBooking]);
+  }, [isOpen]);
 
   // Dynamic calculations
   const instantCalculation = useMemo(() => {
@@ -271,7 +283,7 @@ export default function ExpressCheckInDrawer({
       adults: adultCount,
       children: childCount,
       channel: instantForm.source === 'Walk-In' ? 'Walk-In' : instantForm.channelName || 'MakeMyTrip',
-      voucherNo: instantForm.voucherNo.trim() || `BK-${roomNumDisplay}-${Date.now().toString().slice(-4)}`,
+      voucherNo: instantForm.source === 'Walk-In' ? `WALK-${roomNumDisplay}-${Date.now().toString().slice(-4)}` : (instantForm.voucherNo.trim() || `BK-${roomNumDisplay}-${Date.now().toString().slice(-4)}`),
       checkInDate: instantForm.checkInDate,
       checkInTime: inTime,
       checkOutDate: instantForm.checkOutDate,
@@ -360,7 +372,7 @@ export default function ExpressCheckInDrawer({
 
         {/* Drawer Body - Scrollable Form Content */}
         <div className="p-5 overflow-y-auto space-y-4 flex-1 text-xs text-slate-700">
-          <form id="express-checkin-drawer-form" onSubmit={handleSubmitCheckIn} className="space-y-4">
+          <form id="express-checkin-drawer-form" noValidate onSubmit={handleSubmitCheckIn} className="space-y-4">
             {/* 1. Top Channel Mode Selector */}
             <div className="space-y-2">
               <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
@@ -395,6 +407,55 @@ export default function ExpressCheckInDrawer({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Room Assignment Switcher */}
+              <div className="flex items-center justify-between p-2.5 bg-blue-50/60 rounded-xl border border-blue-200 mt-2">
+                <span className="font-bold text-blue-900 text-xs flex items-center gap-1.5">
+                  <BedDouble className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Assign Room:</span>
+                </span>
+                <select
+                  id="drawer-room-assignment-select"
+                  aria-label="Assign Room"
+                  value={String(roomNum)}
+                  onChange={(e) => {
+                    const targetNum = e.target.value;
+                    const found = (allRooms || []).find((r) => String(r.roomNo || r.roomNumber || r.id) === String(targetNum));
+                    if (found) {
+                      setCurrentRoom(found);
+                    } else {
+                      setCurrentRoom((prev) => ({ ...prev, roomNo: targetNum, roomNumber: targetNum, id: targetNum }));
+                    }
+                  }}
+                  className="h-7 px-2.5 text-xs font-mono font-bold border border-blue-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  {(allRooms && allRooms.length > 0
+                    ? allRooms
+                    : [
+                        { id: '101', roomNo: '101', type: 'Deluxe King', rate: 3200 },
+                        { id: '102', roomNo: '102', type: 'Deluxe King', rate: 3200 },
+                        { id: '103', roomNo: '103', type: 'Executive Suite', rate: 4500 },
+                        { id: '104', roomNo: '104', type: 'Deluxe King', rate: 3200 },
+                        { id: '105', roomNo: '105', type: 'Deluxe King', rate: 3200 },
+                        { id: '106', roomNo: '106', type: 'Standard Single', rate: 2200 },
+                        { id: '201', roomNo: '201', type: 'Deluxe King', rate: 3200 },
+                        { id: '202', roomNo: '202', type: 'Deluxe King', rate: 3200 },
+                        { id: '203', roomNo: '203', type: 'Executive Suite', rate: 4500 },
+                        { id: '204', roomNo: '204', type: 'Deluxe King', rate: 3200 },
+                        { id: '205', roomNo: '205', type: 'Deluxe King', rate: 3200 }
+                      ]
+                  ).map((r) => {
+                    const num = String(r.roomNo || r.roomNumber || r.id);
+                    const type = r.type || r.roomType || 'Deluxe Room';
+                    const rate = r.rate || r.defaultRate || 3200;
+                    return (
+                      <option key={num} value={num}>
+                        Room {num} ({type} - ₹{rate}/N)
+                      </option>
+                    );
+                  })}
+                </select>
               </div>
 
               {/* Express Instant Check-In Banner for Pre-Verified Reservations */}
@@ -483,6 +544,7 @@ export default function ExpressCheckInDrawer({
                   </label>
                   <input
                     ref={primaryInputRef}
+                    id="drawer-guest-name-input"
                     type="text"
                     required
                     value={instantForm.guestName}
@@ -692,6 +754,7 @@ export default function ExpressCheckInDrawer({
                     Payment Status
                   </label>
                   <MoliaanSelect
+                    id="drawer-payment-status-select"
                     value={instantForm.paymentStatus}
                     onChange={(val) => setInstantForm((prev) => ({ ...prev, paymentStatus: val }))}
                     options={[
@@ -709,6 +772,7 @@ export default function ExpressCheckInDrawer({
                       Payment Mode
                     </label>
                     <MoliaanSelect
+                      id="drawer-payment-mode-select"
                       value={instantForm.paymentMode}
                       onChange={(val) => setInstantForm((prev) => ({ ...prev, paymentMode: val }))}
                       options={[
@@ -796,7 +860,9 @@ export default function ExpressCheckInDrawer({
             </button>
             <button
               type="submit"
+              id="confirm-checkin-drawer-btn"
               form="express-checkin-drawer-form"
+              onClick={handleSubmitCheckIn}
               className={`flex-1 ${
                 isReserved || instantForm.source !== 'Walk-In'
                   ? 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800'

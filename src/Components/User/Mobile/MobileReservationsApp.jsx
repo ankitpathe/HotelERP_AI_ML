@@ -957,10 +957,10 @@ export const MobileReservationsApp = ({
                   </button>
                 </div>
               ) : (
-                currentActiveList.map((res) => {
+                currentActiveList.map((res, resIdx) => {
                   return (
                     <div
-                      key={res.id}
+                      key={`${res.id || "res"}-${resIdx}`}
                       className="p-3.5 bg-white border border-slate-200/90 rounded-2xl shadow-2xs space-y-2.5 hover:border-slate-300 transition-all"
                     >
                       {/* Header row: Room Number badge (left) + Guest Name with VIP crown (center) + Booking ID (right) */}

@@ -415,8 +415,24 @@ export const KitchenKOTModule = () => {
   const navigate = useNavigate();
   const { notify } = useHotelContext();
 
-  // Core State
-  const [tickets, setTickets] = useState(INITIAL_KOT_TICKETS);
+  // Core State with localStorage persistence
+  const [tickets, setTickets] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Failed to parse moliaan_kitchen_kot_tickets', e);
+    }
+    return INITIAL_KOT_TICKETS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify(tickets));
+    } catch (e) {
+      console.warn('Failed to persist moliaan_kitchen_kot_tickets', e);
+    }
+  }, [tickets]);
   const [selectedKotId, setSelectedKotId] = useState('KOT-00234');
   const [selectedOutlet, setSelectedOutlet] = useState('ALL');
   const [kotSearch, setKotSearch] = useState('');

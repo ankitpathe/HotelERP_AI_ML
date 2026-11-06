@@ -1,80 +1,785 @@
-import React from 'react';
-import { 
-  Menu, Search, Bell, Clock, Calendar, 
-  ChevronDown, ShieldCheck, CreditCard, ChevronLeft, ChevronRight
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useHotelContext } from '../../Context/HotelContext';
+import { useAuthContext } from '../../Context/AuthProvider';
+import {
+  Menu,
+  Search,
+  Bell,
+  Clock,
+  Calendar,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+  CreditCard,
+  Building,
+  Building2,
+  Check,
+  X,
+  Plus,
+  ArrowRight,
+  Settings,
+  LogOut,
+  RefreshCw,
+  Utensils,
+  Receipt,
+  BedDouble,
+  Users,
+  AlertTriangle,
+  Package,
+  Wrench,
+  DollarSign,
+  TrendingUp,
+  Wallet,
+  Sparkles,
+  ExternalLink,
+  MapPin,
+  Sliders
 } from 'lucide-react';
 
-export default function TopHeader({ isSidebarCollapsed, toggleSidebar, propertyName = "ABC Grand Hotel" }) {
+/* =========================================================================
+ * ALL REGISTERED PROPERTIES LIST
+ * ========================================================================= */
+const INITIAL_PROPERTIES = [
+  { id: 'prop-1', name: 'ABC Grand Hotel (Dhar, MP)', location: 'VIP Road, Dhar, Madhya Pradesh', rooms: 60, status: 'Active Primary' },
+  { id: 'prop-2', name: 'ABC Express Inn (Indore)', location: 'Vijay Nagar, Indore, Madhya Pradesh', rooms: 36, status: 'Active Branch' }
+];
+
+/* =========================================================================
+ * COMPREHENSIVE OMNI-SEARCH INDEX (Guests, Invoices, Rooms, Food, Nav)
+ * ========================================================================= */
+const OMNI_SEARCH_INDEX = [
+  // Guests
+  { type: 'Guest', label: 'Vikramaditya Roy', sub: 'Room 104 • Executive Suite • MakeMyTrip', target: '/reservations', action: 'GUEST_PROFILE' },
+  { type: 'Guest', label: 'Dr. Sunita Deshmukh', sub: 'Room 208 • Deluxe King • Due on Desk', target: '/reservations', action: 'GUEST_PROFILE' },
+  { type: 'Guest', label: 'Rajesh Agrawal', sub: 'Room 204 • Deluxe King • Due: ₹1,450', target: '/payments', action: 'GUEST_FOLIO' },
+  { type: 'Guest', label: 'Col. Sanjeev Bakshi', sub: 'Room 108 • Executive Suite • Cleared', target: '/payments', action: 'GUEST_FOLIO' },
+  { type: 'Guest', label: 'Amitabh Sen & Family', sub: 'Room 305 • Family Suite • Booking.com', target: '/reservations', action: 'GUEST_PROFILE' },
+  { type: 'Guest', label: 'Pooja Jain', sub: 'Front Desk Staff • Morning Shift', target: '/roles', action: 'STAFF_PROFILE' },
+
+  // Rooms
+  { type: 'Room', label: 'Room 101', sub: 'Ground Floor • Standard Twin • Maintenance OOO', target: '/front-desk', action: 'ROOM_VIEW' },
+  { type: 'Room', label: 'Room 104', sub: 'Ground Floor • Executive Suite • Reserved (Vikramaditya)', target: '/front-desk', action: 'ROOM_VIEW' },
+  { type: 'Room', label: 'Room 204', sub: 'First Floor • Deluxe King • Dirty Turnover Pending', target: '/housekeeping', action: 'ROOM_VIEW' },
+  { type: 'Room', label: 'Room 208', sub: 'First Floor • Deluxe King • Expected Arrival', target: '/front-desk', action: 'ROOM_VIEW' },
+  { type: 'Room', label: 'Room 305', sub: 'Second Floor • Family Suite • Reserved', target: '/front-desk', action: 'ROOM_VIEW' },
+
+  // Invoices & Billing
+  { type: 'Invoice', label: 'INV-2026/101', sub: '₹4,500 • Cash Settlement • Room 102', target: '/payments', action: 'INVOICE_VIEW' },
+  { type: 'Invoice', label: 'POS-2026/8821', sub: '₹5,200 • HDFC EDC Card • Table #4', target: '/restaurant-pos', action: 'INVOICE_VIEW' },
+  { type: 'Invoice', label: 'REC-2026-8828', sub: '₹4,500 • Front Desk Check-in Advance', target: '/payments', action: 'RECEIPT_VIEW' },
+
+  // Food & POS
+  { type: 'Food', label: 'Paneer Butter Masala', sub: 'North Indian Main • Kitchen KDS Station 1', target: '/restaurant-pos', action: 'MENU_ITEM' },
+  { type: 'Food', label: 'Dal Makhani Special', sub: 'North Indian Main • Kitchen KDS Station 1', target: '/restaurant-pos', action: 'MENU_ITEM' },
+  { type: 'Food', label: 'Tandoori Roti Butter', sub: 'Tandoor Station • Fast Dispatch', target: '/kitchen-kot', action: 'MENU_ITEM' },
+  { type: 'Food', label: 'Masala Dosa with Chutney', sub: 'South Indian Breakfast • Station 2', target: '/kitchen-kot', action: 'MENU_ITEM' },
+  { type: 'Food', label: 'South Indian Filter Coffee', sub: 'Beverage Bar • Table Orders', target: '/restaurant-pos', action: 'MENU_ITEM' },
+
+  // Navigation
+  { type: 'Navigation', label: 'Front Desk & Tape Chart', sub: 'Room rack matrix, check-ins and keycards', target: '/front-desk', action: 'NAV' },
+  { type: 'Navigation', label: 'Reservations & Booking Calendar', sub: 'OTA bookings, advance payments and calendar', target: '/reservations', action: 'NAV' },
+  { type: 'Navigation', label: 'Restaurant POS & Table Billing', sub: 'Dine-in tables, KOT generation and settle', target: '/restaurant-pos', action: 'NAV' },
+  { type: 'Navigation', label: 'Kitchen Display System (KDS)', sub: 'Live kitchen order tickets and preparation', target: '/kitchen-kot', action: 'NAV' },
+  { type: 'Navigation', label: 'Stock Items & Inventory', sub: 'Stock-in, stock-out and material audit', target: '/inventory', action: 'NAV' },
+  { type: 'Navigation', label: 'Suppliers & Purchase Ledger', sub: 'Vendors, purchase bills and payment ledger', target: '/purchase', action: 'NAV' },
+  { type: 'Navigation', label: 'Room Cleaning & Housekeeping', sub: 'Room turnaround KDS and inspection status', target: '/housekeeping', action: 'NAV' },
+  { type: 'Navigation', label: 'Repairs & Asset Maintenance', sub: 'Maintenance tickets, assets and AMC tracker', target: '/maintenance', action: 'NAV' },
+  { type: 'Navigation', label: 'Cash Register & Shift Handover', sub: 'Denominations, petty payouts and close slip', target: '/payments', action: 'NAV' },
+  { type: 'Navigation', label: 'Daily Expenses & Outflows', sub: 'Petty disbursements and expense daybook', target: '/expenses', action: 'NAV' },
+  { type: 'Navigation', label: 'Night Audit & Reports', sub: 'Revenue telemetry, GSTR and audit summaries', target: '/reports', action: 'NAV' },
+  { type: 'Navigation', label: 'Staff Directory & RBAC Security', sub: 'Employee profiles, security roles and matrix', target: '/roles', action: 'NAV' },
+  { type: 'Navigation', label: 'Hotel Master Settings', sub: 'GSTIN, OTA credentials, printers and rules', target: '/settings', action: 'NAV' }
+];
+
+export default function TopHeader({
+  isSidebarCollapsed,
+  toggleSidebar,
+  propertyName = "ABC Grand Hotel"
+}) {
+  const navigate = useNavigate();
+  const { notify = () => {} } = useHotelContext() || {};
+  const { user = null, logout = () => {} } = useAuthContext() || {};
+
+  // Current Clock Time
+  const [currentTime, setCurrentTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 1. Property Switcher State
+  const [properties, setProperties] = useState(INITIAL_PROPERTIES);
+  const [isPropertyDropdownOpen, setIsPropertyDropdownOpen] = useState(false);
+  const [isAddPropertyModalOpen, setIsAddPropertyModalOpen] = useState(false);
+  const [newPropertyForm, setNewPropertyForm] = useState({ name: '', location: '', rooms: 40 });
+
+  const [selectedProperty, setSelectedProperty] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_active_property');
+      if (saved) return saved;
+    } catch (e) {
+      console.warn(e);
+    }
+    return 'ABC Grand Hotel (Dhar, MP)';
+  });
+
+  const handleSelectProperty = (propName) => {
+    setSelectedProperty(propName);
+    try {
+      localStorage.setItem('moliaan_active_property', propName);
+    } catch (e) {
+      console.warn(e);
+    }
+    setIsPropertyDropdownOpen(false);
+    if (notify) notify('Switched active property context to ' + propName, 'success');
+  };
+
+  const handleCreateProperty = (e) => {
+    e.preventDefault();
+    if (!newPropertyForm.name.trim()) return;
+    const newProp = {
+      id: 'prop-' + Date.now(),
+      name: newPropertyForm.name.trim(),
+      location: newPropertyForm.location.trim() || 'Madhya Pradesh, India',
+      rooms: Number(newPropertyForm.rooms) || 30,
+      status: 'Active Branch'
+    };
+    setProperties(prev => [...prev, newProp]);
+    handleSelectProperty(newProp.name);
+    setIsAddPropertyModalOpen(false);
+    setNewPropertyForm({ name: '', location: '', rooms: 40 });
+  };
+
+  // 2. Omni-Search Command Palette State (Press '/' or 'Ctrl+K' or 'F5')
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [omniSearchQuery, setOmniSearchQuery] = useState('');
+  const [selectedResultIndex, setSelectedResultIndex] = useState(0);
+  const paletteInputRef = useRef(null);
+
+  // 3. Quick Cash Drawer Slide-Over State
+  const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
+
+  // 4. Notification Center State
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([
+    { id: 1, title: 'Room 101 AC repair pending', desc: 'Engineering ticket #102 assigned to Sunil Tech', time: '10m ago', urgent: true, target: '/maintenance' },
+    { id: 2, title: 'Low Stock: Amul Butter & Milk', desc: 'Central kitchen pantry is below 10% par level', time: '25m ago', urgent: true, target: '/inventory' },
+    { id: 3, title: 'VIP Arrival Due: Vikramaditya Roy', desc: 'MakeMyTrip VIP arrival expected at 12:30 PM (Room 104)', time: '40m ago', urgent: false, target: '/reservations' }
+  ]);
+
+  // 5. Manager Profile Dropdown State
+  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+
+  // Filtered Omni-Search Results
+  const filteredOmniResults = useMemo(() => {
+    const q = omniSearchQuery.toLowerCase().trim();
+    if (!q) {
+      return OMNI_SEARCH_INDEX.slice(0, 8);
+    }
+    return OMNI_SEARCH_INDEX.filter(item =>
+      item.label.toLowerCase().includes(q) ||
+      item.sub.toLowerCase().includes(q) ||
+      item.type.toLowerCase().includes(q)
+    ).slice(0, 10);
+  }, [omniSearchQuery]);
+
+  // Reset selected index on query change
+  useEffect(() => {
+    setSelectedResultIndex(0);
+  }, [omniSearchQuery]);
+
+  // Focus palette input when opened
+  useEffect(() => {
+    if (isCommandPaletteOpen) {
+      setTimeout(() => {
+        if (paletteInputRef.current) paletteInputRef.current.focus();
+      }, 50);
+    }
+  }, [isCommandPaletteOpen]);
+
+  // Global Keyboard Listener & Custom Event for Header Hotkeys (/ or Ctrl+K or F5)
+  useEffect(() => {
+    const handleOpenOmni = () => {
+      setIsCommandPaletteOpen(true);
+    };
+    window.addEventListener('moliaan_open_omni_search', handleOpenOmni);
+
+    const handleKeyDown = (e) => {
+      const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+
+      // Press '/' to open command palette
+      if (e.key === '/' && !isInput && !isCommandPaletteOpen) {
+        e.preventDefault();
+        setIsCommandPaletteOpen(true);
+        return;
+      }
+
+      // Ctrl+K / Cmd+K
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        setIsCommandPaletteOpen(prev => !prev);
+        return;
+      }
+
+      // Escape: Close all dropdowns & modals
+      if (e.key === 'Escape') {
+        if (isCommandPaletteOpen) { setIsCommandPaletteOpen(false); return; }
+        if (isPropertyDropdownOpen) { setIsPropertyDropdownOpen(false); return; }
+        if (isCashDrawerOpen) { setIsCashDrawerOpen(false); return; }
+        if (isNotificationOpen) { setIsNotificationOpen(false); return; }
+        if (isProfileDropdownOpen) { setIsProfileDropdownOpen(false); return; }
+        if (isAddPropertyModalOpen) { setIsAddPropertyModalOpen(false); return; }
+      }
+
+      // Navigation inside Command Palette
+      if (isCommandPaletteOpen) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSelectedResultIndex(prev => Math.min(filteredOmniResults.length - 1, prev + 1));
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSelectedResultIndex(prev => Math.max(0, prev - 1));
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const target = filteredOmniResults[selectedResultIndex];
+          if (target) {
+            setIsCommandPaletteOpen(false);
+            setOmniSearchQuery('');
+            navigate(target.target);
+          }
+          return;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('moliaan_open_omni_search', handleOpenOmni);
+    };
+  }, [
+    isCommandPaletteOpen,
+    isPropertyDropdownOpen,
+    isCashDrawerOpen,
+    isNotificationOpen,
+    isProfileDropdownOpen,
+    isAddPropertyModalOpen,
+    filteredOmniResults,
+    selectedResultIndex,
+    navigate
+  ]);
+
   return (
-    <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between select-none shrink-0 z-30 shadow-2xs">
-      
-      {/* Left: Sidebar Collapse Toggle + Property Switcher */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
-          title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-        >
-          {isSidebarCollapsed ? <ChevronRight className="w-4 h-4"/> : <ChevronLeft className="w-4 h-4"/>}
-        </button>
+    <>
+      <header className="h-12 bg-white border-b border-slate-200/90 px-3.5 flex items-center justify-between select-none shrink-0 z-30 shadow-2xs">
+        {/* Left: Sidebar Collapse Toggle + Property Switcher Dropdown */}
+        <div className="flex items-center gap-2.5 shrink-0 relative">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
+            title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+          >
+            {isSidebarCollapsed ? <ChevronRight className="w-4 h-4"/> : <ChevronLeft className="w-4 h-4"/>}
+          </button>
 
-        <div className="flex items-center gap-2 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors">
-          <div className="w-6 h-6 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
-            {propertyName[0]}
+          {/* Property Switcher Dropdown Trigger */}
+          <div
+            onClick={() => setIsPropertyDropdownOpen(prev => !prev)}
+            className="flex items-center gap-2 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-100/80 transition-all shadow-2xs active:scale-[0.99]"
+          >
+            <div className="w-6 h-6 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
+              <Building2 className="w-3.5 h-3.5" />
+            </div>
+            <span className="text-xs font-bold text-slate-900 max-w-[210px] truncate">{selectedProperty}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400"/>
           </div>
-          <span className="text-xs font-bold text-slate-900">{propertyName}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400"/>
-        </div>
-      </div>
 
-      {/* Center: Expanded Omni Search Input (Replaces Quick Action) */}
-      <div className="flex-1 max-w-xl mx-4">
-        <div className="relative w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"/>
-          <input
-            type="text"
-            placeholder="Omni Search: guest name, invoice number, room ID, food item (Press /)..."
-            className="w-full h-9 pl-9 pr-4 bg-slate-100 border border-slate-200/90 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-blue-500 shadow-2xs transition-all font-medium"
+          {/* Property Switcher Modal Dropdown */}
+          {isPropertyDropdownOpen && (
+            <div className="absolute left-10 top-11 w-76 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in zoom-in-95 duration-100">
+              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 flex items-center justify-between">
+                <span>Select Hotel Property</span>
+                <span className="text-indigo-600 font-bold">{properties.length} Active</span>
+              </div>
+              <div className="space-y-1">
+                {properties.map(prop => {
+                  const isActive = selectedProperty === prop.name;
+                  return (
+                    <div
+                      key={prop.id}
+                      onClick={() => handleSelectProperty(prop.name)}
+                      className={'p-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ' + (
+                        isActive
+                          ? 'bg-indigo-50 border border-indigo-200 text-indigo-950 font-bold'
+                          : 'hover:bg-slate-50 text-slate-700'
+                      )}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <span className="text-xs font-bold block truncate">{prop.name}</span>
+                        <span className="text-[10px] text-slate-500 block truncate">{prop.location} • {prop.rooms} Rooms</span>
+                      </div>
+                      {isActive && <Check className="w-4 h-4 text-indigo-600 shrink-0" />}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 mt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPropertyDropdownOpen(false);
+                    setIsAddPropertyModalOpen(true);
+                  }}
+                  className="w-full py-2 px-2.5 rounded-xl hover:bg-indigo-50 text-indigo-600 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add New Property</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Center: Omni Search Command Palette Trigger */}
+        <div className="flex-1 max-w-xl mx-4">
+          <div
+            onClick={() => setIsCommandPaletteOpen(true)}
+            className="relative w-full cursor-pointer group"
+          >
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-indigo-600 transition-colors"/>
+            <div className="w-full h-8 pl-9 pr-14 bg-slate-50 hover:bg-white border border-slate-200 hover:border-indigo-400 rounded-xl text-xs text-slate-500 flex items-center shadow-2xs transition-all font-medium">
+              <span>Omni Search: guest, invoice, room, food, routes...</span>
+            </div>
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <kbd className="bg-slate-200 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                /
+              </kbd>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Operational Telemetry & Profile */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Live Clock */}
+          <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-xl font-medium shadow-2xs">
+            <Calendar className="w-3.5 h-3.5 text-slate-400"/>
+            <span>{currentTime.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</span>
+            <span className="text-slate-300">|</span>
+            <Clock className="w-3.5 h-3.5 text-slate-400"/>
+            <span className="font-mono font-bold text-slate-800">{currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
+          </div>
+
+          {/* Live Shift Cash Pill (Click opens Quick Cash Drawer slide-over summary) */}
+          <div
+            onClick={() => setIsCashDrawerOpen(true)}
+            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 shadow-2xs active:scale-95"
+            title="Click to view Cash Register details"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/>
+            <span className="text-emerald-700">Shift Cash:</span>
+            <strong className="font-mono font-bold text-emerald-900">₹ 24,000</strong>
+          </div>
+
+          {/* Notification Center (Bell Icon) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setIsNotificationOpen(prev => !prev)}
+              className="relative p-2 text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95"
+              title="Notifications & Alerts"
+            >
+              <Bell className="w-3.5 h-3.5"/>
+              {notifications.length > 0 && (
+                <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white"/>
+              )}
+            </button>
+
+            {/* Notification Drawer Popover */}
+            {isNotificationOpen && (
+              <div className="absolute right-0 top-11 w-84 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-50 animate-in fade-in zoom-in-95 duration-100">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-900">Live Alerts & Tasks</span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      {notifications.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifications([]);
+                      if (notify) notify('All alerts marked as read', 'info');
+                    }}
+                    className="text-[10px] font-bold text-indigo-600 hover:underline"
+                  >
+                    Clear All
+                  </button>
+                </div>
+
+                <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="py-6 text-center text-slate-400 text-xs">
+                      <Check className="w-6 h-6 text-emerald-500 mx-auto mb-1" />
+                      All alerts cleared
+                    </div>
+                  ) : (
+                    notifications.map(n => (
+                      <div
+                        key={n.id}
+                        onClick={() => {
+                          setIsNotificationOpen(false);
+                          if (n.target) navigate(n.target);
+                        }}
+                        className="p-2.5 bg-slate-50 hover:bg-indigo-50/60 rounded-xl border border-slate-100 hover:border-indigo-200 transition-all cursor-pointer space-y-0.5"
+                      >
+                        <div className="flex items-start justify-between gap-1">
+                          <strong className="text-xs text-slate-800 leading-tight">{n.title}</strong>
+                          <span className="text-[9px] font-mono text-slate-400 shrink-0">{n.time}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-snug">{n.desc}</p>
+                        <div className="text-[10px] font-bold text-indigo-600 flex items-center gap-1 mt-1">
+                          <span>View Details</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Manager Profile Dropdown */}
+          <div className="relative pl-1 border-l border-slate-200">
+            <div
+              onClick={() => setIsProfileDropdownOpen(prev => !prev)}
+              className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded-xl transition-all active:scale-95"
+            >
+              <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
+                RS
+              </div>
+              <div className="hidden md:block leading-tight text-left">
+                <span className="text-xs font-bold text-slate-900 block">Rahul Sharma</span>
+                <span className="text-[10px] text-slate-500 font-medium">General Manager</span>
+              </div>
+              <ChevronDown className="w-3 h-3 text-slate-400 hidden md:block"/>
+            </div>
+
+            {/* Profile Dropdown Menu */}
+            {isProfileDropdownOpen && (
+              <div className="absolute right-0 top-11 w-56 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in zoom-in-95 duration-100 text-xs">
+                <div className="p-2 border-b border-slate-100 mb-1">
+                  <div className="font-bold text-slate-900">Rahul Sharma</div>
+                  <div className="text-[10px] text-slate-400">gm@abcgrandhotel.com</div>
+                  <span className="inline-block mt-1 text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    Administrator (Full Access)
+                  </span>
+                </div>
+
+                <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileDropdownOpen(false);
+                      navigate('/settings');
+                    }}
+                    className="w-full p-2 rounded-lg hover:bg-slate-50 text-left font-semibold text-slate-700 flex items-center gap-2 transition-colors"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Hotel Settings (Alt+S)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileDropdownOpen(false);
+                      navigate('/payments');
+                    }}
+                    className="w-full p-2 rounded-lg hover:bg-slate-50 text-left font-semibold text-slate-700 flex items-center gap-2 transition-colors"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Switch Shift (F12)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileDropdownOpen(false);
+                      logout();
+                      navigate('/login');
+                    }}
+                    className="w-full p-2 rounded-lg hover:bg-rose-50 text-left font-bold text-rose-600 flex items-center gap-2 transition-colors"
+                  >
+                    <LogOut className="w-3.5 h-3.5 text-rose-500" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* =========================================================================
+       * MODAL: ADD NEW PROPERTY MODAL
+       * ========================================================================= */}
+      {isAddPropertyModalOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-4">
+          <div
+            onClick={() => setIsAddPropertyModalOpen(false)}
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
           />
+          <form
+            onSubmit={handleCreateProperty}
+            className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden z-50 animate-in zoom-in-95 duration-150"
+          >
+            <div className="h-12 px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Building className="w-5 h-5 text-indigo-600" />
+                <h3 className="font-bold text-slate-900 text-sm">Add New Hotel Property</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddPropertyModalOpen(false)}
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Property Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newPropertyForm.name}
+                  onChange={(e) => setNewPropertyForm({ ...newPropertyForm, name: e.target.value })}
+                  placeholder="e.g. ABC Resort & Spa (Ujjain)"
+                  className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Location / Address</label>
+                <input
+                  type="text"
+                  value={newPropertyForm.location}
+                  onChange={(e) => setNewPropertyForm({ ...newPropertyForm, location: e.target.value })}
+                  placeholder="e.g. Mahakal Marg, Ujjain, MP"
+                  className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Total Rooms Count</label>
+                <input
+                  type="number"
+                  value={newPropertyForm.rooms}
+                  onChange={(e) => setNewPropertyForm({ ...newPropertyForm, rooms: e.target.value })}
+                  className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsAddPropertyModalOpen(false)}
+                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="h-8 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Register Property</span>
+              </button>
+            </div>
+          </form>
         </div>
-      </div>
+      )}
 
-      {/* Right: Operational Telemetry & Profile */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl font-medium">
-          <Calendar className="w-3.5 h-3.5 text-slate-400"/>
-          <span>Nov 03</span>
-          <span className="text-slate-300">|</span>
-          <Clock className="w-3.5 h-3.5 text-slate-400"/>
-          <span className="font-mono">11:45 AM</span>
-        </div>
+      {/* =========================================================================
+       * MODAL: OMNI-SEARCH COMMAND PALETTE (Press '/' or Ctrl+K or F5)
+       * ========================================================================= */}
+      {isCommandPaletteOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsCommandPaletteOpen(false)}
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity duration-150"
+          />
 
-        <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-xl font-medium">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/>
-          <span>Shift Cash:</span>
-          <strong className="font-mono font-bold text-emerald-800">₹ 24,000</strong>
-        </div>
+          {/* Centered Modal */}
+          <div className="fixed top-20 left-1/2 -translate-x-1/2 w-[550px] max-w-[95vw] bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-50 flex flex-col gap-2.5 animate-in fade-in zoom-in-95 duration-150">
+            {/* Search Input Bar */}
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+              <input
+                ref={paletteInputRef}
+                type="text"
+                value={omniSearchQuery}
+                onChange={(e) => setOmniSearchQuery(e.target.value)}
+                placeholder="Search Guests, Invoices, Rooms, Menu Items, Routes..."
+                className="w-full h-10 pl-9 pr-8 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-900 font-semibold placeholder-slate-400"
+              />
+              {omniSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setOmniSearchQuery('')}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
 
-        <button 
-          type="button"
-          className="relative p-2 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
-        >
-          <Bell className="w-4 h-4"/>
-          <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5"/>
-        </button>
+            {/* Results List */}
+            <div className="max-h-72 overflow-y-auto space-y-1 pr-1">
+              {filteredOmniResults.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  No matching records found for "{omniSearchQuery}"
+                </div>
+              ) : (
+                filteredOmniResults.map((item, idx) => {
+                  const isSelected = selectedResultIndex === idx;
+                  return (
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        setIsCommandPaletteOpen(false);
+                        setOmniSearchQuery('');
+                        navigate(item.target);
+                      }}
+                      className={'p-2 rounded-xl flex items-center justify-between cursor-pointer transition-colors ' + (
+                        isSelected
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'hover:bg-slate-50 text-slate-700'
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded font-mono uppercase ' + (
+                          isSelected ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-600'
+                        )}>
+                          {item.type}
+                        </span>
+                        <div className="min-w-0">
+                          <span className={'text-xs font-bold block truncate ' + (isSelected ? 'text-white' : 'text-slate-900')}>
+                            {item.label}
+                          </span>
+                          <span className={'text-[10px] block truncate ' + (isSelected ? 'text-indigo-200' : 'text-slate-400')}>
+                            {item.sub}
+                          </span>
+                        </div>
+                      </div>
 
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-700 to-indigo-600 text-white font-bold text-xs flex items-center justify-center">
-            RS
+                      <ChevronRight className={'w-3.5 h-3.5 shrink-0 ' + (isSelected ? 'text-white' : 'text-slate-400')} />
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Footer Telemetry */}
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+              <span>↑/↓ Navigate • Enter to Open • Esc to Close</span>
+              <span>HotelERP Universal Search</span>
+            </div>
           </div>
-          <div className="hidden md:block leading-tight text-left">
-            <span className="text-xs font-bold text-slate-900 block">Rahul Sharma</span>
-            <span className="text-[10px] text-slate-500 font-medium">Manager / Owner</span>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * SLIDE-OVER: QUICK CASH DRAWER SUMMARY (From Cash Pill Click)
+       * ========================================================================= */}
+      {isCashDrawerOpen && (
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          <div
+            onClick={() => setIsCashDrawerOpen(false)}
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity duration-150"
+          />
+
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10 z-50">
+            <div className="w-84 max-w-full bg-white border-l border-slate-200 shadow-2xl flex flex-col justify-between h-full p-4 animate-in slide-in-from-right duration-150 text-xs">
+              <div>
+                <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold">
+                      <Wallet className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-sm">Shift Cash Drawer</h3>
+                      <span className="text-[10px] text-emerald-700 font-semibold">● Active Morning Shift</span>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => setIsCashDrawerOpen(false)} className="text-slate-400 hover:text-slate-600">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Telemetry Summary */}
+                <div className="space-y-2.5 pt-4">
+                  <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between">
+                    <span className="text-slate-500">Opening Till Float:</span>
+                    <strong className="font-mono text-slate-900">₹ 5,000</strong>
+                  </div>
+
+                  <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 flex justify-between text-emerald-950">
+                    <span>Cash Inward (+):</span>
+                    <strong className="font-mono font-bold">+ ₹ 19,000</strong>
+                  </div>
+
+                  <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200 flex justify-between text-amber-950">
+                    <span>Petty Payouts (-):</span>
+                    <strong className="font-mono font-bold">- ₹ 0</strong>
+                  </div>
+
+                  <div className="p-3 bg-indigo-50 border-2 border-indigo-500 rounded-xl flex justify-between text-indigo-950 items-center">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase block text-indigo-800">Physical Net Cash:</span>
+                      <span className="text-base font-black font-mono">₹ 24,000</span>
+                    </div>
+                    <span className="text-[9px] font-bold bg-indigo-200 text-indigo-900 px-1.5 py-0.5 rounded">
+                      Balanced
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 bg-slate-900 text-white rounded-xl flex justify-between">
+                    <span className="text-slate-400">Total Shift Turnover:</span>
+                    <strong className="font-mono font-bold">₹ 47,320</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom CTA */}
+              <div className="pt-3 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCashDrawerOpen(false);
+                    navigate('/payments');
+                  }}
+                  className="w-full h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>Open Full Cash Register</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-    </header>
+      )}
+    </>
   );
 }

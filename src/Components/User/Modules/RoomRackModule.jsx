@@ -43,6 +43,7 @@ import {
   Key,
   Globe,
   Mail,
+  Clock,
   Hash,
   ShieldCheck,
   Check,
@@ -1022,7 +1023,10 @@ export const RoomRackModule = () => {
     adults: '1 Adult',
     children: '0 Children',
     checkInDate: new Date().toISOString().split('T')[0],
+    checkInTime: '12:00',
     checkOutDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+    checkOutTime: '11:00',
+    bookingCreatedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
     hasExtraBed: false,
     extraBedCharge: 500,
     paymentStatus: 'Full Advance Received',
@@ -1078,7 +1082,10 @@ export const RoomRackModule = () => {
         adults: selectedRoom.adults || (selectedRoom.guestCount ? `${selectedRoom.guestCount} Adults` : '2 Adults'),
         children: selectedRoom.children || '0 Children',
         checkInDate: today,
+        checkInTime: selectedRoom.checkInTime || '12:00',
         checkOutDate: tomorrow,
+        checkOutTime: selectedRoom.checkOutTime || '11:00',
+        bookingCreatedAt: selectedRoom.bookingCreatedAt || selectedRoom.createdAt || new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
         hasExtraBed: Boolean(selectedRoom.hasExtraBed),
         extraBedCharge: 500,
         paymentStatus: paid > 0 ? 'Full Advance Received' : 'Pay at Checkout / Direct Bill',
@@ -1101,7 +1108,10 @@ export const RoomRackModule = () => {
         adults: '1 Adult',
         children: '0 Children',
         checkInDate: today,
+        checkInTime: '12:00',
         checkOutDate: tomorrow,
+        checkOutTime: '11:00',
+        bookingCreatedAt: new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
         hasExtraBed: false,
         extraBedCharge: 500,
         paymentStatus: 'Full Advance Received',
@@ -1542,7 +1552,8 @@ export const RoomRackModule = () => {
     const targetRoom = room || selectedRoom;
     if (!targetRoom) return;
 
-    const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    const inTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${inTime}`;
     const roomNum = targetRoom.roomNumber || targetRoom.id;
     const guestName = targetRoom.guest || 'Reserved Guest';
 
@@ -1550,6 +1561,10 @@ export const RoomRackModule = () => {
       ...targetRoom,
       status: 'Occupied',
       checkIn: formattedCheckIn,
+      checkInTime: targetRoom.checkInTime || inTime,
+      checkOutTime: targetRoom.checkOutTime || '11:00 AM',
+      createdAt: targetRoom.createdAt || targetRoom.bookingCreatedAt || formattedCheckIn,
+      bookingCreatedAt: targetRoom.bookingCreatedAt || targetRoom.createdAt || formattedCheckIn,
       notes: `Arrival check-in confirmed from reservation for ${guestName} at ${formattedCheckIn}. Keycard issued.`
     };
 
@@ -1694,8 +1709,28 @@ export const RoomRackModule = () => {
     const roomNumDisplay = selectedRoom.roomNumber || selectedRoom.id;
     const targetRoomId = selectedRoom.id;
 
-    const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    const formattedCheckOut = `${new Date(instantForm.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, 11:00 AM`;
+    // Format 12-hour AM/PM time helper
+    const formatTime12h = (timeStr) => {
+      if (!timeStr) return '12:00 PM';
+      if (timeStr.includes('AM') || timeStr.includes('PM')) return timeStr;
+      const parts = timeStr.split(':');
+      let hour = parseInt(parts[0], 10) || 12;
+      const min = parts[1] || '00';
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      hour = hour % 12 || 12;
+      return `${hour.toString().padStart(2, '0')}:${min} ${ampm}`;
+    };
+
+    const inTime = formatTime12h(instantForm.checkInTime || '12:00');
+    const outTime = formatTime12h(instantForm.checkOutTime || '11:00');
+    const inDateObj = new Date(instantForm.checkInDate || Date.now());
+    const outDateObj = new Date(instantForm.checkOutDate || (Date.now() + 86400000));
+    const inDateFormatted = inDateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const outDateFormatted = outDateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    const formattedCheckIn = `${inDateFormatted}, ${inTime}`;
+    const formattedCheckOut = `${outDateFormatted}, ${outTime}`;
+    const nowTimestamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 
     const adultCount = parseInt(instantForm.adults) || 1;
     const childCount = parseInt(instantForm.children) || 0;
@@ -1715,7 +1750,13 @@ export const RoomRackModule = () => {
       channel: instantForm.source === 'Walk-In' ? 'Walk-In' : (instantForm.channelName || selectedRoom.channel || 'MakeMyTrip'),
       voucherNo: instantForm.voucherNo.trim(),
       checkIn: formattedCheckIn,
+      checkInDate: instantForm.checkInDate,
+      checkInTime: inTime,
       checkOut: formattedCheckOut,
+      checkOutDate: instantForm.checkOutDate,
+      checkOutTime: outTime,
+      createdAt: instantForm.bookingCreatedAt || nowTimestamp,
+      bookingCreatedAt: instantForm.bookingCreatedAt || nowTimestamp,
       hasExtraBed: instantForm.hasExtraBed,
       nights,
       tariffTotal: subtotal,
@@ -1725,7 +1766,7 @@ export const RoomRackModule = () => {
       balance: balanceDue,
       paymentStatus: instantForm.paymentStatus,
       paymentMode: instantForm.paymentStatus !== 'Pay at Checkout / Direct Bill' ? instantForm.paymentMode : 'N/A',
-      notes: `Checked in via ${instantForm.source}${instantForm.voucherNo ? ` (Ref: ${instantForm.voucherNo})` : ''}`
+      notes: `Checked in via ${instantForm.source}${instantForm.voucherNo ? ` (Ref: ${instantForm.voucherNo})` : ''} at ${inTime}`
     };
 
     handleUpdateRoomStatus(selectedRoom.id, 'Occupied', updatedRoomData);
@@ -2519,6 +2560,8 @@ export const RoomRackModule = () => {
                                 roomCardRefs.current[room.id] = el;
                               }}
                               tabIndex={0}
+                              data-nav-id={`room-${room.roomNumber || room.id}`}
+                              data-room-status={normStatus}
                               onFocus={() => setFocusedRoomIndex(overallIndex)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') {
@@ -2657,16 +2700,25 @@ export const RoomRackModule = () => {
                         </span>
                       </td>
                       <td className="py-2.5 px-4 text-slate-800 font-semibold">
-                        <span>{room.guest || '—'}</span>
-                        {room.extraGuests && room.extraGuests.length > 0 && (
-                          <span className="ml-2 text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
-                            +{room.extraGuests.length} Extra
-                          </span>
-                        )}
-                        {room.hasExtraBed && (
-                          <span className="ml-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
-                            +Bed
-                          </span>
+                        <div>
+                          <span>{room.guest || '—'}</span>
+                          {room.extraGuests && room.extraGuests.length > 0 && (
+                            <span className="ml-2 text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
+                              +{room.extraGuests.length} Extra
+                            </span>
+                          )}
+                          {room.hasExtraBed && (
+                            <span className="ml-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                              +Bed
+                            </span>
+                          )}
+                        </div>
+                        {room.guest && (
+                          <div className="text-[10px] text-slate-500 font-normal mt-0.5 flex items-center gap-1">
+                            <span className="text-slate-400">In:</span> {room.checkIn || 'Today'} {room.checkInTime ? `(${room.checkInTime})` : ''}
+                            <span className="text-slate-300">→</span>
+                            <span className="text-slate-400">Out:</span> {room.checkOut || 'Tomorrow'} {room.checkOutTime ? `(${room.checkOutTime})` : ''}
+                          </div>
                         )}
                       </td>
                       <td className="py-2.5 px-4">
@@ -3373,28 +3425,55 @@ export const RoomRackModule = () => {
                           size="sm"
                         />
                       </div>
-                      <div>
+                      <div className="col-span-2">
                         <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                          Check-In Date
+                          Check-In (Date & Time)
                         </label>
-                        <input
-                          type="date"
-                          value={instantForm.checkInDate}
-                          onChange={(e) => setInstantForm((prev) => ({ ...prev, checkInDate: e.target.value }))}
-                          className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="date"
+                            value={instantForm.checkInDate}
+                            onChange={(e) => setInstantForm((prev) => ({ ...prev, checkInDate: e.target.value }))}
+                            className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                          <input
+                            type="time"
+                            value={instantForm.checkInTime || '12:00'}
+                            onChange={(e) => setInstantForm((prev) => ({ ...prev, checkInTime: e.target.value }))}
+                            className="w-24 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none shrink-0"
+                            title="Scheduled Check-In Time"
+                          />
+                        </div>
                       </div>
-                      <div>
+                      <div className="col-span-2">
                         <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                          Check-Out Date
+                          Check-Out (Date & Time)
                         </label>
-                        <input
-                          type="date"
-                          value={instantForm.checkOutDate}
-                          onChange={(e) => setInstantForm((prev) => ({ ...prev, checkOutDate: e.target.value }))}
-                          className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="date"
+                            value={instantForm.checkOutDate}
+                            onChange={(e) => setInstantForm((prev) => ({ ...prev, checkOutDate: e.target.value }))}
+                            className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                          <input
+                            type="time"
+                            value={instantForm.checkOutTime || '11:00'}
+                            onChange={(e) => setInstantForm((prev) => ({ ...prev, checkOutTime: e.target.value }))}
+                            className="w-24 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none shrink-0"
+                            title="Scheduled Check-Out Time"
+                          />
+                        </div>
                       </div>
+                    </div>
+
+                    {/* Booking Creation Timestamp Telemetry */}
+                    <div className="px-3 py-1.5 bg-blue-50/70 border border-blue-200/80 rounded-lg flex items-center justify-between text-[10px] text-blue-900 font-medium">
+                      <span className="flex items-center gap-1.5">
+                        <Clock className="w-3 h-3 text-blue-600" />
+                        <span>System Booking Received Timestamp:</span>
+                      </span>
+                      <span className="font-mono font-bold">{instantForm.bookingCreatedAt}</span>
                     </div>
                   </div>
 
@@ -3611,13 +3690,25 @@ export const RoomRackModule = () => {
                             <span className="font-mono font-semibold text-slate-800">{selectedRoom.phone || 'N/A'}</span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Check-In Date</span>
-                            <span className="text-slate-800 font-medium">{selectedRoom.checkIn || 'Today'}</span>
+                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Check-In Schedule</span>
+                            <span className="text-slate-800 font-medium font-mono text-xs">
+                              {selectedRoom.checkInTime ? `${selectedRoom.checkIn || 'Today'}, ${selectedRoom.checkInTime}` : (selectedRoom.checkIn || 'Today, 12:00 PM')}
+                            </span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Check-Out Date</span>
-                            <span className="text-slate-800 font-medium">{selectedRoom.checkOut || 'Tomorrow'}</span>
+                            <span className="text-slate-400 block text-[10px] font-semibold uppercase">Check-Out Schedule</span>
+                            <span className="text-slate-800 font-medium font-mono text-xs">
+                              {selectedRoom.checkOutTime ? `${selectedRoom.checkOut || 'Tomorrow'}, ${selectedRoom.checkOutTime}` : (selectedRoom.checkOut || 'Tomorrow, 11:00 AM')}
+                            </span>
                           </div>
+                          {selectedRoom.bookingCreatedAt && (
+                            <div className="col-span-2 pt-1.5 border-t border-blue-200/50 flex items-center justify-between text-[10px]">
+                              <span className="text-slate-500 font-medium">Booking Received / Created:</span>
+                              <span className="font-mono font-bold text-blue-900 bg-white/70 px-2 py-0.5 rounded border border-blue-200">
+                                {selectedRoom.bookingCreatedAt}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
 

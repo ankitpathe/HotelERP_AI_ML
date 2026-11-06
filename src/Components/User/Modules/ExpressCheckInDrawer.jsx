@@ -88,7 +88,9 @@ export default function ExpressCheckInDrawer({
         adults: reservedBooking?.pax?.adults ? `${reservedBooking.pax.adults} Adult${reservedBooking.pax.adults > 1 ? 's' : ''}` : '2 Adults',
         children: reservedBooking?.pax?.children ? `${reservedBooking.pax.children} Child${reservedBooking.pax.children > 1 ? 'ren' : ''}` : '0 Children',
         checkInDate: reservedBooking?.checkInDate || today,
+        checkInTime: reservedBooking?.checkInTime ? (reservedBooking.checkInTime.includes('PM') && !reservedBooking.checkInTime.startsWith('12') ? `${parseInt(reservedBooking.checkInTime) + 12}:00` : reservedBooking.checkInTime.slice(0, 5)) : '12:00',
         checkOutDate: reservedBooking?.checkOutDate || checkoutDate,
+        checkOutTime: reservedBooking?.checkOutTime ? (reservedBooking.checkOutTime.includes('PM') && !reservedBooking.checkOutTime.startsWith('12') ? `${parseInt(reservedBooking.checkOutTime) + 12}:00` : reservedBooking.checkOutTime.slice(0, 5)) : '11:00',
         hasExtraBed: false,
         paymentStatus: 'Full Advance Received',
         paymentMode: 'UPI / QR',
@@ -108,7 +110,9 @@ export default function ExpressCheckInDrawer({
         adults: '1 Adult',
         children: '0 Children',
         checkInDate: today,
+        checkInTime: '12:00',
         checkOutDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+        checkOutTime: '11:00',
         hasExtraBed: false,
         paymentStatus: 'Full Advance Received',
         paymentMode: 'UPI / QR',
@@ -228,8 +232,33 @@ export default function ExpressCheckInDrawer({
     const adultCount = parseInt(instantForm.adults) || 1;
     const childCount = parseInt(instantForm.children) || 0;
 
-    const formattedCheckIn = `${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    const formattedCheckOut = `${new Date(instantForm.checkOutDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}, 11:00 AM`;
+    const formatTime12h = (timeStr) => {
+      if (!timeStr) return '12:00 PM';
+      if (timeStr.includes('AM') || timeStr.includes('PM')) return timeStr;
+      const parts = timeStr.split(':');
+      let hour = parseInt(parts[0], 10) || 12;
+      const min = parts[1] || '00';
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      hour = hour % 12 || 12;
+      return `${hour.toString().padStart(2, '0')}:${min} ${ampm}`;
+    };
+    const inTime = formatTime12h(instantForm.checkInTime || '12:00');
+    const outTime = formatTime12h(instantForm.checkOutTime || '11:00');
+    const nowTimestamp = new Date().toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+    const inDateObj = new Date(instantForm.checkInDate || Date.now());
+    const outDateObj = new Date(instantForm.checkOutDate || (Date.now() + 86400000));
+    const inDateFormatted = inDateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const outDateFormatted = outDateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    const formattedCheckIn = `${inDateFormatted}, ${inTime}`;
+    const formattedCheckOut = `${outDateFormatted}, ${outTime}`;
 
     const checkInData = {
       roomNo: String(roomNumDisplay),
@@ -244,9 +273,13 @@ export default function ExpressCheckInDrawer({
       channel: instantForm.source === 'Walk-In' ? 'Walk-In' : instantForm.channelName || 'MakeMyTrip',
       voucherNo: instantForm.voucherNo.trim() || `BK-${roomNumDisplay}-${Date.now().toString().slice(-4)}`,
       checkInDate: instantForm.checkInDate,
+      checkInTime: inTime,
       checkOutDate: instantForm.checkOutDate,
+      checkOutTime: outTime,
       checkIn: formattedCheckIn,
       checkOut: formattedCheckOut,
+      createdAt: nowTimestamp,
+      bookingCreatedAt: nowTimestamp,
       hasExtraBed: instantForm.hasExtraBed,
       nights: instantCalculation.nights,
       tariffPerNight: instantCalculation.baseRate,
@@ -544,26 +577,55 @@ export default function ExpressCheckInDrawer({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                    Check-In Date
+                    Check-In Date &amp; Time
                   </label>
-                  <input
-                    type="date"
-                    value={instantForm.checkInDate}
-                    onChange={(e) => setInstantForm((prev) => ({ ...prev, checkInDate: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                  <div className="flex gap-1">
+                    <input
+                      type="date"
+                      value={instantForm.checkInDate}
+                      onChange={(e) => setInstantForm((prev) => ({ ...prev, checkInDate: e.target.value }))}
+                      className="flex-1 min-w-0 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                    <input
+                      type="time"
+                      value={instantForm.checkInTime || '12:00'}
+                      onChange={(e) => setInstantForm((prev) => ({ ...prev, checkInTime: e.target.value }))}
+                      className="w-20 px-1.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      title="Check-In Time"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                    Check-Out Date
+                    Check-Out Date &amp; Time
                   </label>
-                  <input
-                    type="date"
-                    value={instantForm.checkOutDate}
-                    onChange={(e) => setInstantForm((prev) => ({ ...prev, checkOutDate: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                  <div className="flex gap-1">
+                    <input
+                      type="date"
+                      value={instantForm.checkOutDate}
+                      onChange={(e) => setInstantForm((prev) => ({ ...prev, checkOutDate: e.target.value }))}
+                      className="flex-1 min-w-0 px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                    <input
+                      type="time"
+                      value={instantForm.checkOutTime || '11:00'}
+                      onChange={(e) => setInstantForm((prev) => ({ ...prev, checkOutTime: e.target.value }))}
+                      className="w-20 px-1.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      title="Check-Out Time"
+                    />
+                  </div>
                 </div>
+              </div>
+
+              {/* System Booking Timestamp Badge */}
+              <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[10px]">
+                <span className="text-slate-500 font-medium flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-slate-400" />
+                  <span>System Booking Received Timestamp:</span>
+                </span>
+                <span className="font-mono font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 shadow-2xs">
+                  {new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
+                </span>
               </div>
             </div>
 

@@ -528,6 +528,8 @@ export const NewReservationModule = () => {
     }
     return initialCategory === 'WALK_IN' ? getTomorrowFormatted(1) : '20-09-2026 Sat';
   });
+  const [checkInTime, setCheckInTime] = useState('12:00 PM');
+  const [checkOutTime, setCheckOutTime] = useState('11:00 AM');
   const [nights, setNights] = useState(initialCategory === 'WALK_IN' ? 1 : 2);
   const [adults, setAdults] = useState(2);
   const [childrenCount, setChildrenCount] = useState(0);
@@ -1029,9 +1031,20 @@ export const NewReservationModule = () => {
         ? `Group: ${groupData.delegationName}`
         : 'Front Desk Walk-in';
 
+    const nowTimestamp = new Date().toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+
     const bookingPayload = {
       bookingNumber: 'BKG-20260918-0042',
-      bookingTimestamp: '18 Sep 2026 04:28 PM',
+      bookingTimestamp: nowTimestamp,
+      createdAt: nowTimestamp,
+      bookingCreatedAt: nowTimestamp,
       bookingCategory,
       corporateData: bookingCategory === 'CORPORATE' ? corporateData : null,
       groupData: bookingCategory === 'GROUP' ? { ...groupData, roomingList } : null,
@@ -1043,8 +1056,12 @@ export const NewReservationModule = () => {
       additionalGuestsCount: `${additionalGuests.length || 1} Guest`,
       roomType: selectedRooms[0]?.type || 'Deluxe',
       roomNumber: assignedRoomNumber,
-      checkIn: checkInDate,
-      checkOut: checkOutDate,
+      checkInDate: checkInDate,
+      checkInTime: checkInTime,
+      checkOutDate: checkOutDate,
+      checkOutTime: checkOutTime,
+      checkIn: `${checkInDate} (${checkInTime})`,
+      checkOut: `${checkOutDate} (${checkOutTime})`,
       nights,
       adults,
       children: childrenCount,
@@ -1055,7 +1072,7 @@ export const NewReservationModule = () => {
           ? 'Bill to Company (BTC)'
           : paymentTab.toUpperCase(),
       transactionId: 'UPI1234567890',
-      paymentDate: '18 Sep 2026 04:20 PM',
+      paymentDate: nowTimestamp,
       remarks: 'Advance for booking',
       roomCharges: '10,000',
       addonsTotal: '620',
@@ -1081,8 +1098,14 @@ export const NewReservationModule = () => {
       updateRoomStatus(assignedRoomNumber, 'Reserved', {
         guest: computedGuestName,
         phone: computedPhone,
-        checkIn: checkInDate,
-        checkOut: checkOutDate,
+        checkIn: `${checkInDate} (${checkInTime})`,
+        checkInDate: checkInDate,
+        checkInTime: checkInTime,
+        checkOut: `${checkOutDate} (${checkOutTime})`,
+        checkOutDate: checkOutDate,
+        checkOutTime: checkOutTime,
+        bookingCreatedAt: nowTimestamp,
+        createdAt: nowTimestamp,
         amount: grandTotal
       });
     }
@@ -1489,7 +1512,10 @@ export const NewReservationModule = () => {
       ) : currentStep === 6 ? (
         <Step6ReviewConfirm
           checkInDate={checkInDate}
+          checkInTime={checkInTime}
           checkOutDate={checkOutDate}
+          checkOutTime={checkOutTime}
+          bookingCreatedAt={new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })}
           nights={nights}
           primaryGuest={
             bookingCategory === 'GROUP'
@@ -1637,22 +1663,42 @@ export const NewReservationModule = () => {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3 items-end">
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-in Date</label>
-                    <input
-                      type="text"
-                      value={checkInDate}
-                      onChange={(e) => setCheckInDate(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
-                    />
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-in Date &amp; Time</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={checkInDate}
+                        onChange={(e) => setCheckInDate(e.target.value)}
+                        className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={checkInTime}
+                        onChange={(e) => setCheckInTime(e.target.value)}
+                        placeholder="12:00 PM"
+                        className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center"
+                        title="Check-In Time (e.g. 12:00 PM)"
+                      />
+                    </div>
                   </div>
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-out Date</label>
-                    <input
-                      type="text"
-                      value={checkOutDate}
-                      onChange={(e) => setCheckOutDate(e.target.value)}
-                      className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
-                    />
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-out Date &amp; Time</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={checkOutDate}
+                        onChange={(e) => setCheckOutDate(e.target.value)}
+                        className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={checkOutTime}
+                        onChange={(e) => setCheckOutTime(e.target.value)}
+                        placeholder="11:00 AM"
+                        className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center"
+                        title="Check-Out Time (e.g. 11:00 AM)"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Nights</label>

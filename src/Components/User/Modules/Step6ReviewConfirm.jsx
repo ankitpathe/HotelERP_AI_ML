@@ -32,7 +32,10 @@ const FOCUS_TOKEN = 'ring-2 ring-blue-500 ring-offset-1 border-blue-500 outline-
 
 export const Step6ReviewConfirm = ({
   checkInDate,
+  checkInTime = '12:00 PM',
   checkOutDate,
+  checkOutTime = '11:00 AM',
+  bookingCreatedAt,
   nights,
   primaryGuest,
   additionalGuests = [],
@@ -304,13 +307,13 @@ export const Step6ReviewConfirm = ({
               <div className="col-span-2 sm:col-span-1">
                 <span className="text-[11px] font-semibold text-slate-400 block uppercase">Check-in</span>
                 <span className="font-bold text-slate-900 mt-0.5 block">
-                  {checkInDate || '18 Sep 2026 (Thu)'} • 02:00 PM
+                  {checkInDate || '18 Sep 2026 (Thu)'} • {checkInTime}
                 </span>
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <span className="text-[11px] font-semibold text-slate-400 block uppercase">Check-out</span>
                 <span className="font-bold text-slate-900 mt-0.5 block">
-                  {checkOutDate || '20 Sep 2026 (Sat)'} • 11:00 AM
+                  {checkOutDate || '20 Sep 2026 (Sat)'} • {checkOutTime}
                 </span>
               </div>
               <div className="col-span-2 pt-1 border-t border-slate-100 flex items-center justify-between">
@@ -392,6 +395,13 @@ export const Step6ReviewConfirm = ({
                     View Details
                   </button>
                 </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                <span className="text-slate-500">Booking Received / Timestamp:</span>
+                <span className="font-mono font-bold text-slate-800 text-[11px] bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                  {bookingCreatedAt || '18 Sep 2026, 04:28 PM'}
+                </span>
               </div>
             </div>
           </div>

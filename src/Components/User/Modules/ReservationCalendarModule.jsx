@@ -520,22 +520,26 @@ const MOCK_RESERVATIONS_TEMPLATE = [
   {
     id: 'BK-1059',
     bookingNo: 'BK-1059',
-    guestName: 'Ananya Deshmukh',
+    guestName: 'Vikramaditya Roy',
     phone: '+91 98200 44551',
-    email: 'ananya.deshmukh@example.com',
+    email: 'vikramaditya.roy@example.com',
     roomNo: '104',
     roomType: 'Deluxe',
     floor: 'Ground Floor',
     offset: 0,
     nights: 2,
-    pax: { adults: 1, children: 0 },
-    adults: 1,
+    pax: { adults: 2, children: 0 },
+    adults: 2,
     children: 0,
     tariffPerNight: 3500,
     advancePaid: 3500,
     status: 'Confirmed',
     source: 'MakeMyTrip',
-    bookingSource: 'MakeMyTrip'
+    bookingSource: 'MakeMyTrip',
+    checkInTime: '12:30 PM',
+    checkOutTime: '11:00 AM',
+    createdAt: '17 Sep 2026, 04:15 PM',
+    bookingCreatedAt: '17 Sep 2026, 04:15 PM'
   },
   {
     id: 'BK-1060',
@@ -1457,6 +1461,10 @@ export default function ReservationCalendarModule() {
           checkOutDate,
           checkIn: checkInFormatted,
           checkOut: checkOutFormatted,
+          checkInTime: override.checkInTime || tpl.checkInTime || '12:30 PM',
+          checkOutTime: override.checkOutTime || tpl.checkOutTime || '11:00 AM',
+          createdAt: override.createdAt || tpl.createdAt || '17 Sep 2026, 04:15 PM',
+          bookingCreatedAt: override.bookingCreatedAt || tpl.bookingCreatedAt || override.createdAt || tpl.createdAt || '17 Sep 2026, 04:15 PM',
           nights,
           tariffPerNight,
           totalTariff,
@@ -3818,6 +3826,7 @@ export default function ReservationCalendarModule() {
                                   gridColumnStart: colStart,
                                   gridColumnEnd: `span ${colSpan}`
                                 }}
+                                title={`${b.guestName} (${b.bookingNo || b.id}) | Check-In: ${b.checkIn || b.checkInDate} (${b.checkInTime || '12:30 PM'}) → Check-Out: ${b.checkOut || b.checkOutDate} (${b.checkOutTime || '11:00 AM'})${b.bookingCreatedAt || b.createdAt ? ` | Booked: ${b.bookingCreatedAt || b.createdAt}` : ''}`}
                                 className={`pointer-events-auto h-7 min-w-[70px] rounded-md px-2 flex items-center justify-between text-xs font-semibold cursor-pointer select-none border transition-all ${
                                   config.bg
                                 } ${config.text} ${config.border} ${config.hover} ${
@@ -3840,6 +3849,9 @@ export default function ReservationCalendarModule() {
                                   </span>
                                   <span className="text-[10px] opacity-80 shrink-0 font-medium whitespace-nowrap">
                                     • {b.isContinuingStay ? `${b.remainingNights}n left` : `${b.nights || 2}n`}
+                                  </span>
+                                  <span className="text-[9px] bg-black/25 px-1 py-0.2 rounded font-mono font-semibold shrink-0 hidden md:inline-flex items-center gap-0.5">
+                                    🕒 {b.checkInTime || '12:30 PM'}
                                   </span>
                                 </div>
 
@@ -3931,9 +3943,18 @@ export default function ReservationCalendarModule() {
                           <span className="ml-1.5 text-slate-600 font-medium text-[11px]">{res.roomType}</span>
                         </td>
                         <td className="py-2.5 px-4 text-slate-700">
-                          <span>{res.checkIn || res.checkInDate}</span>
-                          <span className="text-slate-400 mx-1">→</span>
-                          <span>{res.checkOut || res.checkOutDate}</span>
+                          <div>
+                            <span className="font-semibold">{res.checkIn || res.checkInDate}</span>
+                            <span className="text-[10px] text-indigo-700 font-mono ml-1 font-bold">({res.checkInTime || '12:30 PM'})</span>
+                            <span className="text-slate-400 mx-1">→</span>
+                            <span className="font-semibold">{res.checkOut || res.checkOutDate}</span>
+                            <span className="text-[10px] text-indigo-700 font-mono ml-1 font-bold">({res.checkOutTime || '11:00 AM'})</span>
+                          </div>
+                          {(res.bookingCreatedAt || res.createdAt) && (
+                            <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                              Booked: {res.bookingCreatedAt || res.createdAt}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2.5 px-4 text-slate-600">
                           {res.nights} Nights
@@ -4195,14 +4216,20 @@ export default function ReservationCalendarModule() {
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-in</span>
-                    <span className="font-bold text-slate-900 text-xs">
+                    <span className="font-bold text-slate-900 text-xs block">
                       {selectedBooking.checkIn || selectedBooking.checkInDate}
+                    </span>
+                    <span className="text-[10px] text-indigo-700 font-mono font-semibold">
+                      🕒 {selectedBooking.checkInTime || '12:30 PM'}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Check-out</span>
-                    <span className="font-bold text-slate-900 text-xs">
+                    <span className="font-bold text-slate-900 text-xs block">
                       {selectedBooking.checkOut || selectedBooking.checkOutDate}
+                    </span>
+                    <span className="text-[10px] text-indigo-700 font-mono font-semibold">
+                      🕒 {selectedBooking.checkOutTime || '11:00 AM'}
                     </span>
                   </div>
                 </div>
@@ -4305,6 +4332,12 @@ export default function ReservationCalendarModule() {
                       </p>
                       <p>
                         <strong>Occupancy:</strong> {selectedBooking.adults || 1} Adults, {selectedBooking.children || 0} Children
+                      </p>
+                      <p className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[11px]">
+                        <span className="text-slate-500 font-medium">Booking Received / Created:</span>
+                        <strong className="font-mono text-indigo-900 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
+                          {selectedBooking.bookingCreatedAt || selectedBooking.createdAt || '17 Sep 2026, 04:15 PM'}
+                        </strong>
                       </p>
                     </div>
                   </div>

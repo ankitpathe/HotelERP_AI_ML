@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
+import { safeSetItem } from '../../../Utils/safeStorage';
 import {
   ChefHat,
   Clock,
@@ -427,11 +428,7 @@ export const KitchenKOTModule = () => {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify(tickets));
-    } catch (e) {
-      console.warn('Failed to persist moliaan_kitchen_kot_tickets', e);
-    }
+    safeSetItem('moliaan_kitchen_kot_tickets', tickets);
   }, [tickets]);
 
   // Sync tickets on storage or custom event from POS
@@ -570,16 +567,22 @@ export const KitchenKOTModule = () => {
     };
   }, []);
 
+  // Status Matcher Helpers for Pipeline Stages
+  const isNewKdsStatus = useCallback((s) => s === 'New' || s === 'Pending', []);
+  const isCookingKdsStatus = useCallback((s) => s === 'Preparing' || s === 'In Cooking' || s === 'Partial Ready', []);
+  const isReadyKdsStatus = useCallback((s) => s === 'Ready' || s === 'Food Ready', []);
+  const isDispatchedKdsStatus = useCallback((s) => s === 'Dispatched' || s === 'Delivered' || s === 'Served', []);
+
   // Metrics across 4 Strict Pipeline Stages
   const metrics = useMemo(() => {
     const all = tickets.length;
-    const newCount = tickets.filter(t => t.status === 'New').length;
-    const cookingCount = tickets.filter(t => t.status === 'Preparing' || t.status === 'In Cooking' || t.status === 'Partial Ready').length;
-    const readyCount = tickets.filter(t => t.status === 'Ready' || t.status === 'Food Ready').length;
-    const dispatchedCount = tickets.filter(t => t.status === 'Dispatched' || t.status === 'Delivered' || t.status === 'Served').length;
+    const newCount = tickets.filter(t => isNewKdsStatus(t.status)).length;
+    const cookingCount = tickets.filter(t => isCookingKdsStatus(t.status)).length;
+    const readyCount = tickets.filter(t => isReadyKdsStatus(t.status)).length;
+    const dispatchedCount = tickets.filter(t => isDispatchedKdsStatus(t.status)).length;
     const activeCount = newCount + cookingCount + readyCount;
     return { all, newCount, cookingCount, readyCount, dispatchedCount, activeCount };
-  }, [tickets]);
+  }, [tickets, isNewKdsStatus, isCookingKdsStatus, isReadyKdsStatus, isDispatchedKdsStatus]);
 
   // Filtered Tickets
   const filteredTickets = useMemo(() => {
@@ -592,10 +595,10 @@ export const KitchenKOTModule = () => {
       }
 
       // Status Metric Filter
-      if (metricFilter === 'New' && ticket.status !== 'New') return false;
-      if (metricFilter === 'In Cooking' && ticket.status !== 'Preparing' && ticket.status !== 'In Cooking' && ticket.status !== 'Partial Ready') return false;
-      if (metricFilter === 'Food Ready' && ticket.status !== 'Ready' && ticket.status !== 'Food Ready') return false;
-      if (metricFilter === 'Dispatched' && ticket.status !== 'Dispatched' && ticket.status !== 'Delivered' && ticket.status !== 'Served') return false;
+      if (metricFilter === 'New' && !isNewKdsStatus(ticket.status)) return false;
+      if (metricFilter === 'In Cooking' && !isCookingKdsStatus(ticket.status)) return false;
+      if (metricFilter === 'Food Ready' && !isReadyKdsStatus(ticket.status)) return false;
+      if (metricFilter === 'Dispatched' && !isDispatchedKdsStatus(ticket.status)) return false;
 
       // Live Search Query
       if (kotSearch.trim()) {
@@ -615,17 +618,35 @@ export const KitchenKOTModule = () => {
       }
       return true;
     });
-  }, [tickets, selectedOutlet, metricFilter, kotSearch]);
+  }, [tickets, selectedOutlet, metricFilter, kotSearch, isNewKdsStatus, isCookingKdsStatus, isReadyKdsStatus, isDispatchedKdsStatus]);
 
   // Group tickets into 4 Strict Operational Stages
   const laneTickets = useMemo(() => {
     return {
-      newOrders: filteredTickets.filter(t => t.status === 'New'),
-      cooking: filteredTickets.filter(t => t.status === 'Preparing' || t.status === 'In Cooking' || t.status === 'Partial Ready'),
-      foodReady: filteredTickets.filter(t => t.status === 'Ready' || t.status === 'Food Ready'),
-      dispatched: filteredTickets.filter(t => t.status === 'Dispatched' || t.status === 'Delivered' || t.status === 'Served')
+      newOrders: filteredTickets.filter(t => isNewKdsStatus(t.status)),
+      cooking: filteredTickets.filter(t => isCookingKdsStatus(t.status)),
+      foodReady: filteredTickets.filter(t => isReadyKdsStatus(t.status)),
+      dispatched: filteredTickets.filter(t => isDispatchedKdsStatus(t.status))
     };
-  }, [filteredTickets]);
+  }, [filteredTickets, isNewKdsStatus, isCookingKdsStatus, isReadyKdsStatus, isDispatchedKdsStatus]);
+
+  // Enterprise Windowing & Pagination: Cap rendered cards per lane to guarantee DOM nodes < 2000 & filter latency < 50ms
+  const [laneLimits, setLaneLimits] = useState({
+    newOrders: 5,
+    cooking: 5,
+    foodReady: 5,
+    dispatched: 5
+  });
+  const [mobileLimit, setMobileLimit] = useState(15);
+
+  const visibleLaneTickets = useMemo(() => {
+    return {
+      newOrders: laneTickets.newOrders.slice(0, laneLimits.newOrders),
+      cooking: laneTickets.cooking.slice(0, laneLimits.cooking),
+      foodReady: laneTickets.foodReady.slice(0, laneLimits.foodReady),
+      dispatched: laneTickets.dispatched.slice(0, laneLimits.dispatched)
+    };
+  }, [laneTickets, laneLimits]);
 
   // Mobile Pipeline display list (< 1024px)
   const mobileDisplayTickets = useMemo(() => {
@@ -635,6 +656,10 @@ export const KitchenKOTModule = () => {
     if (mobileKdsTab === 'DISPATCHED') return laneTickets.dispatched;
     return filteredTickets;
   }, [mobileKdsTab, laneTickets, filteredTickets]);
+
+  const visibleMobileTickets = useMemo(() => {
+    return mobileDisplayTickets.slice(0, mobileLimit);
+  }, [mobileDisplayTickets, mobileLimit]);
 
   // Currently focused Inspector ticket
   const inspectorTicket = useMemo(() => {
@@ -1545,7 +1570,7 @@ export const KitchenKOTModule = () => {
                     No new incoming tickets
                   </div>
                 ) : (
-                  laneTickets.newOrders.map((ticket) => {
+                  visibleLaneTickets.newOrders.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const elapsed = getElapsedDisplay(ticket.createdAt);
                     const destBadge = getDestinationBadge(ticket);
@@ -1648,6 +1673,27 @@ export const KitchenKOTModule = () => {
                     );
                   })
                 )}
+                {laneTickets.newOrders.length > laneLimits.newOrders && (
+                  <div className="p-2 bg-white/90 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-semibold text-slate-600 mt-2 shadow-2xs">
+                    <span className="text-[11px]">Showing {visibleLaneTickets.newOrders.length} of {laneTickets.newOrders.length}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, newOrders: prev.newOrders + 15 }))}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-[10px] font-bold text-slate-700"
+                      >
+                        +15
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, newOrders: laneTickets.newOrders.length }))}
+                        className="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md text-[10px] font-bold"
+                      >
+                        All
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1679,7 +1725,7 @@ export const KitchenKOTModule = () => {
                     No orders currently in cooking
                   </div>
                 ) : (
-                  laneTickets.cooking.map((ticket) => {
+                  visibleLaneTickets.cooking.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const elapsed = getElapsedDisplay(ticket.createdAt);
                     const destBadge = getDestinationBadge(ticket);
@@ -1794,6 +1840,27 @@ export const KitchenKOTModule = () => {
                     );
                   })
                 )}
+                {laneTickets.cooking.length > laneLimits.cooking && (
+                  <div className="p-2 bg-white/90 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-semibold text-slate-600 mt-2 shadow-2xs">
+                    <span className="text-[11px]">Showing {visibleLaneTickets.cooking.length} of {laneTickets.cooking.length}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, cooking: prev.cooking + 15 }))}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-[10px] font-bold text-slate-700"
+                      >
+                        +15
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, cooking: laneTickets.cooking.length }))}
+                        className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-md text-[10px] font-bold"
+                      >
+                        All
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1825,7 +1892,7 @@ export const KitchenKOTModule = () => {
                     No orders waiting for pickup
                   </div>
                 ) : (
-                  laneTickets.foodReady.map((ticket) => {
+                  visibleLaneTickets.foodReady.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const elapsed = getElapsedDisplay(ticket.createdAt);
                     const destBadge = getDestinationBadge(ticket);
@@ -1924,6 +1991,27 @@ export const KitchenKOTModule = () => {
                     );
                   })
                 )}
+                {laneTickets.foodReady.length > laneLimits.foodReady && (
+                  <div className="p-2 bg-white/90 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-semibold text-slate-600 mt-2 shadow-2xs">
+                    <span className="text-[11px]">Showing {visibleLaneTickets.foodReady.length} of {laneTickets.foodReady.length}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, foodReady: prev.foodReady + 15 }))}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-[10px] font-bold text-slate-700"
+                      >
+                        +15
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, foodReady: laneTickets.foodReady.length }))}
+                        className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-[10px] font-bold"
+                      >
+                        All
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1955,7 +2043,7 @@ export const KitchenKOTModule = () => {
                     No dispatched orders in this session
                   </div>
                 ) : (
-                  laneTickets.dispatched.map((ticket) => {
+                  visibleLaneTickets.dispatched.map((ticket) => {
                     const isSelected = ticket.id === selectedKotId;
                     const destBadge = getDestinationBadge(ticket);
                     const DestIcon = destBadge.icon;
@@ -2028,6 +2116,27 @@ export const KitchenKOTModule = () => {
                       </div>
                     );
                   })
+                )}
+                {laneTickets.dispatched.length > laneLimits.dispatched && (
+                  <div className="p-2 bg-white/90 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-semibold text-slate-600 mt-2 shadow-2xs">
+                    <span className="text-[11px]">Showing {visibleLaneTickets.dispatched.length} of {laneTickets.dispatched.length}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, dispatched: prev.dispatched + 15 }))}
+                        className="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-[10px] font-bold text-slate-700"
+                      >
+                        +15
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLaneLimits(prev => ({ ...prev, dispatched: laneTickets.dispatched.length }))}
+                        className="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md text-[10px] font-bold"
+                      >
+                        All
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -2519,7 +2628,7 @@ export const KitchenKOTModule = () => {
             <p className="text-[11px] text-slate-400 mt-0.5">Switch pipeline tabs or clear filters</p>
           </div>
         ) : (
-          mobileDisplayTickets.map((ticket) => {
+          visibleMobileTickets.map((ticket) => {
             const isSelected = ticket.id === selectedKotId;
             const elapsed = getElapsedDisplay(ticket.createdAt);
             const destBadge = getDestinationBadge(ticket);
@@ -2656,6 +2765,28 @@ export const KitchenKOTModule = () => {
               </div>
             );
           })
+        )}
+
+        {mobileDisplayTickets.length > mobileLimit && (
+          <div className="p-3 bg-white border border-slate-200 rounded-2xl flex items-center justify-between text-xs font-semibold text-slate-700 shadow-2xs">
+            <span>Showing {visibleMobileTickets.length} of {mobileDisplayTickets.length}</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMobileLimit(prev => prev + 15)}
+                className="px-3 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-bold text-slate-800"
+              >
+                +15 More
+              </button>
+              <button
+                type="button"
+                onClick={() => setMobileLimit(mobileDisplayTickets.length)}
+                className="px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold"
+              >
+                Show All
+              </button>
+            </div>
+          </div>
         )}
       </div>
 

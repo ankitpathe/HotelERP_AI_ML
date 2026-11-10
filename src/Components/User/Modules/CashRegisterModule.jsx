@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
+import { safeSetItem } from '../../../Utils/safeStorage';
 import {
   Banknote,
   Coins,
@@ -173,11 +174,7 @@ export default function CashRegisterModule() {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('moliaan_cash_register_transactions_v2', JSON.stringify(transactions));
-    } catch (e) {
-      console.warn('Could not save cash register transactions', e);
-    }
+    safeSetItem('moliaan_cash_register_transactions_v2', transactions);
   }, [transactions]);
 
   // 2. Petty Payouts State with LocalStorage Persistence
@@ -195,11 +192,7 @@ export default function CashRegisterModule() {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('moliaan_cash_register_payouts', JSON.stringify(payouts));
-    } catch (e) {
-      console.warn('Could not save cash register payouts', e);
-    }
+    safeSetItem('moliaan_cash_register_payouts', payouts);
   }, [payouts]);
 
   // 3. Denomination Counts State
@@ -218,11 +211,7 @@ export default function CashRegisterModule() {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('moliaan_cash_register_denominations', JSON.stringify(denominations));
-    } catch (e) {
-      console.warn('Could not save denominations', e);
-    }
+    safeSetItem('moliaan_cash_register_denominations', denominations);
   }, [denominations]);
 
   // 4. Modals State

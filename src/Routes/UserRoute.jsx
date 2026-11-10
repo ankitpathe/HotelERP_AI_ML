@@ -141,7 +141,7 @@ export const DashboardLayout = () => {
   return (
     <div className="flex h-screen w-full max-w-full overflow-hidden bg-[#f8fafc] text-[#0f172a]">
       {/* 1. Desktop Persistent Sidebar (>= 1024px) */}
-      <aside className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-full bg-white border-r border-slate-200 transition-all duration-300`}>
+      <aside className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-screen sticky top-0 bg-white border-r border-slate-200 transition-all duration-300`}>
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
@@ -271,7 +271,7 @@ export const DashboardLayout = () => {
         {isDashboardHome && (
           <ShortcutFooter
             lastKeyStroke={lastKeyStroke}
-            className="sticky bottom-0 z-50 bg-slate-900 h-10 flex-shrink-0 hidden lg:flex"
+            className="sticky bottom-0 z-50 bg-slate-950 h-7 shrink-0 hidden lg:flex"
           />
         )}
       </div>
@@ -581,15 +581,15 @@ export const UserRoute = [
     <Route path="repairs" element={<Navigate to="/maintenance" replace />} />
     <Route path="repairs-fixes" element={<Navigate to="/maintenance" replace />} />
 
-    {/* TIER 2: Payments & Cash Register */}
+    {/* TIER 2: Payments & Cash Register (Restricted to Manager, Owner & Super Admin) */}
     <Route
       path="payments"
       element={
         <ProtectedRoute
-          allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/front-desk"
+          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/dashboard"
         >
-          <RouteWrapper Component={CashRegisterModule} fallbackBack="/front-desk" title={null} />
+          <RouteWrapper Component={CashRegisterModule} fallbackBack="/dashboard" title={null} />
         </ProtectedRoute>
       }
     />
@@ -597,10 +597,10 @@ export const UserRoute = [
       path="cash-drawer"
       element={
         <ProtectedRoute
-          allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/front-desk"
+          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/dashboard"
         >
-          <RouteWrapper Component={CashRegisterModule} fallbackBack="/front-desk" title={null} />
+          <RouteWrapper Component={CashRegisterModule} fallbackBack="/dashboard" title={null} />
         </ProtectedRoute>
       }
     />

@@ -53,9 +53,9 @@ export const useHotkeys = () => {
         // Prevent native browser behavior (e.g., F1 browser help, F5 refresh, F11 fullscreen, F12 devtools)
         e.preventDefault();
 
-        // If on specialized workstation modules, allow active module's listener to handle its dedicated operational hotkeys
+        // If on specialized workstation modules (e.g. Dashboard workstation), allow active module's listener to handle its dedicated operational hotkeys
         const isDashboardHome = location.pathname === '/' || location.pathname === '/dashboard';
-        if (!isDashboardHome) {
+        if (isDashboardHome) {
           return;
         }
 
@@ -136,6 +136,8 @@ export const useHotkeys = () => {
 
       // Quick slash or Ctrl+K to search when not typing inside an input
       if ((e.key === '/' || (e.ctrlKey && e.key.toLowerCase() === 'k')) && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        const isDashboardHome = location.pathname === '/' || location.pathname === '/dashboard';
+        if (isDashboardHome) return; // Allow Dashboard quick search to handle /
         e.preventDefault();
         const searchInput = document.getElementById('global-search-input');
         if (searchInput) {

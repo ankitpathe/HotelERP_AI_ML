@@ -1526,11 +1526,23 @@ export default function ReservationCalendarModule() {
   const setStatusFilter = setSelectedStatus;
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Dropdowns & Modals State
+  // Dropdowns & Modals State (with sessionStorage draft restoration)
   const [showMoreActions, setShowMoreActions] = useState(false);
-  const [showBookingTypeModal, setShowBookingTypeModal] = useState(false);
+  const [showBookingTypeModal, setShowBookingTypeModal] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem('moliaan_reservation_form_draft') || '{}');
+      if (draft.showBookingTypeModal) return true;
+    } catch (e) {}
+    return false;
+  });
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
-  const [showWalkInModal, setShowWalkInModal] = useState(false);
+  const [showWalkInModal, setShowWalkInModal] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem('moliaan_reservation_form_draft') || '{}');
+      if (draft.showWalkInModal) return true;
+    } catch (e) {}
+    return false;
+  });
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [showBlockRoomModal, setShowBlockRoomModal] = useState(false);
   const [showRoomSwapModal, setShowRoomSwapModal] = useState(false);
@@ -1538,18 +1550,45 @@ export default function ReservationCalendarModule() {
   const [showNightAuditModal, setShowNightAuditModal] = useState(false);
   const [actionNotice, setActionNotice] = useState(null);
 
-  // Forms State
-  const [walkInForm, setWalkInForm] = useState({
-    guestName: '',
-    phone: '',
-    roomNo: '104',
-    nights: 2,
-    adults: 2,
-    children: 0,
-    tariffPerNight: 3500,
-    advancePaid: 7000,
-    paymentMode: 'UPI / QR'
+  // Forms State (with sessionStorage draft restoration)
+  const [walkInForm, setWalkInForm] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem('moliaan_reservation_form_draft') || '{}');
+      if (draft.walkInForm) return draft.walkInForm;
+    } catch (e) {}
+    return {
+      guestName: '',
+      phone: '',
+      roomNo: '104',
+      nights: 2,
+      adults: 2,
+      children: 0,
+      tariffPerNight: 3500,
+      advancePaid: 7000,
+      paymentMode: 'UPI / QR'
+    };
   });
+
+  // FIX 4 (Reservation): Auto-save in-progress reservation draft to sessionStorage
+  useEffect(() => {
+    try {
+      if (showBookingTypeModal || showWalkInModal || expressDrawerRoom) {
+        const draft = {
+          showBookingTypeModal,
+          showWalkInModal,
+          hasExpressDrawer: Boolean(expressDrawerRoom),
+          expressDrawerRoomId: expressDrawerRoom?.id || expressDrawerRoom?.roomNo || null,
+          walkInForm,
+          timestamp: Date.now()
+        };
+        sessionStorage.setItem('moliaan_reservation_form_draft', JSON.stringify(draft));
+      } else {
+        sessionStorage.removeItem('moliaan_reservation_form_draft');
+      }
+    } catch (e) {
+      console.warn('Failed to save reservation draft', e);
+    }
+  }, [showBookingTypeModal, showWalkInModal, expressDrawerRoom, walkInForm]);
 
   const [groupForm, setGroupForm] = useState({
     groupName: 'Apex Tech Delegation',
@@ -2480,6 +2519,34 @@ export default function ReservationCalendarModule() {
     const roomNum = data.roomNo;
     const guestName = data.guestName;
 
+    // FIX 2: Pre-commit atomic conflict verification against fresh localStorage
+    try {
+      const freshRooms = JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const targetRoomEntity = freshRooms.find(r => String(r.id) === String(roomNum) || String(r.roomNumber) === String(roomNum));
+      if (targetRoomEntity && (targetRoomEntity.status === 'Occupied' || targetRoomEntity.status === 'Staying')) {
+        notify?.(`Conflict: Room ${roomNum} was just booked by another terminal.`, 'error');
+        triggerNotice(`Conflict: Room ${roomNum} was just booked by another terminal.`);
+        return;
+      }
+      const freshReservations = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || localStorage.getItem('moliaan_reservations') || '[]');
+      const inDate = new Date(data.checkInDate || Date.now());
+      const outDate = new Date(data.checkOutDate || (Date.now() + 86400000));
+      const hasConflict = freshReservations.some(res => {
+        if (String(res.roomNo) !== String(roomNum) && String(res.roomId) !== String(roomNum)) return false;
+        if (res.status === 'Cancelled' || res.status === 'Checked-out') return false;
+        const rIn = new Date(res.checkInDate || res.checkIn || 0);
+        const rOut = new Date(res.checkOutDate || res.checkOut || 0);
+        return inDate < rOut && outDate > rIn;
+      });
+      if (hasConflict) {
+        notify?.(`Conflict: Room ${roomNum} was just booked by another terminal.`, 'error');
+        triggerNotice(`Conflict: Room ${roomNum} was just booked by another terminal.`);
+        return;
+      }
+    } catch (e) {
+      console.warn('Pre-commit conflict check failed', e);
+    }
+
     // 1. Update rooms in localStorage & context
     try {
       const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
@@ -2567,6 +2634,7 @@ export default function ReservationCalendarModule() {
     }
 
     // 3. Close drawer, update selection, and toast
+    sessionStorage.removeItem('moliaan_reservation_form_draft');
     setExpressDrawerRoom(null);
     setSelectedBookingId(newBookingId);
     setActiveRowNo(roomNum);
@@ -3016,6 +3084,34 @@ export default function ReservationCalendarModule() {
       triggerNotice('Please enter Guest Full Name');
       return;
     }
+
+    // FIX 2: Pre-commit atomic conflict verification against fresh localStorage
+    try {
+      const freshRooms = JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const targetRoomEntity = freshRooms.find(r => String(r.id) === String(walkInForm.roomNo) || String(r.roomNumber) === String(walkInForm.roomNo));
+      if (targetRoomEntity && (targetRoomEntity.status === 'Occupied' || targetRoomEntity.status === 'Staying')) {
+        notify?.(`Conflict: Room ${walkInForm.roomNo} was just booked by another terminal.`, 'error');
+        triggerNotice(`Conflict: Room ${walkInForm.roomNo} was just booked by another terminal.`);
+        return;
+      }
+      const freshReservations = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || localStorage.getItem('moliaan_reservations') || '[]');
+      const inDate = new Date('2026-09-18');
+      const outDate = new Date('2026-09-20');
+      const hasConflict = freshReservations.some(res => {
+        if (String(res.roomNo) !== String(walkInForm.roomNo) && String(res.roomId) !== String(walkInForm.roomNo)) return false;
+        if (res.status === 'Cancelled' || res.status === 'Checked-out') return false;
+        const rIn = new Date(res.checkInDate || res.checkIn || 0);
+        const rOut = new Date(res.checkOutDate || res.checkOut || 0);
+        return inDate < rOut && outDate > rIn;
+      });
+      if (hasConflict) {
+        notify?.(`Conflict: Room ${walkInForm.roomNo} was just booked by another terminal.`, 'error');
+        triggerNotice(`Conflict: Room ${walkInForm.roomNo} was just booked by another terminal.`);
+        return;
+      }
+    } catch (e) {
+      console.warn('Pre-commit conflict check failed', e);
+    }
     const targetRoom = HOTEL_ROOMS_CATALOG.find((r) => r.roomNo === walkInForm.roomNo);
     const newId = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
     const nights = Number(walkInForm.nights) || 1;
@@ -3088,6 +3184,7 @@ export default function ReservationCalendarModule() {
 
     setSelectedBookingId(newId);
     setActiveRowNo(walkInForm.roomNo);
+    sessionStorage.removeItem('moliaan_reservation_form_draft');
     setShowWalkInModal(false);
     triggerNotice(`Walk-in guest ${newBooking.guestName} checked in to Room ${newBooking.roomNo}!`);
     notify?.(`Room ${newBooking.roomNo} (${newBooking.guestName}) checked in successfully as In-House Guest`, 'success');

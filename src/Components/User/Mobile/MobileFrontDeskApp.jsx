@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { useAuthContext } from '../../../Context/AuthProvider';
+import { checkPermission } from '../../../Config/rbacConfig';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import {
   ArrowLeft,
@@ -436,7 +437,7 @@ export const MobileFrontDeskApp = ({
   }, [activeRoom, foodBillAmount, notify]);
 
   // More Navigation Modules List
-  const moreModules = [
+  const rawMoreModules = [
     { label: 'Dashboard Home', icon: LayoutDashboard, path: '/dashboard', color: 'bg-blue-50 text-blue-700 border-blue-200' },
     { label: 'Front Desk Overview', icon: UserCheck, path: '/front-desk', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     { label: 'Central Bookings', icon: CalendarCheck, path: '/reservations', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
@@ -450,6 +451,10 @@ export const MobileFrontDeskApp = ({
     { label: 'Business Reports', icon: BarChart3, path: '/reports', color: 'bg-purple-50 text-purple-700 border-purple-200' },
     { label: 'Hotel Settings', icon: Settings, path: '/settings', color: 'bg-stone-50 text-stone-700 border-stone-200' }
   ];
+
+  const moreModules = useMemo(() => {
+    return rawMoreModules.filter(m => checkPermission(user?.role, m.path));
+  }, [user?.role, rawMoreModules]);
 
   const handleOpenNewBooking = () => {
     const vacantRoom = rooms.find((r) => r.status === 'Available' || r.status === 'Clean') || rooms[0];

@@ -90,7 +90,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                   alt="Moliaan Hotel & Restaurant ERP" 
                   className="h-7 w-auto object-contain max-w-[145px]" 
                 />
-                <span className="bg-blue-50 text-blue-700 text-[10px] font-mono px-2 py-0.5 rounded border border-blue-200 font-bold">
+                <span className="bg-blue-50 text-blue-700 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-blue-200 font-bold">
                   PRO
                 </span>
               </div>
@@ -110,13 +110,13 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
       )}
 
       {/* Navigation List: Strictly filtered via RBAC */}
-      <div className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-1.5' : 'px-3'} py-3 space-y-1`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto ${isCollapsed ? 'px-1.5' : 'px-3'} py-2 space-y-0.5`}>
         {!isCollapsed && (
           <div className="flex items-center justify-between px-2 pb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Core Operations
             </span>
-            <span className="text-[10px] font-mono font-semibold text-slate-400">
+            <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
               {visibleNavItems.length} modules
             </span>
           </div>
@@ -155,7 +155,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                 <>
                   {item.shortcut && (
                     <span
-                      className={`hidden lg:inline-flex text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors select-none ${
+                      className={`hidden lg:inline-flex text-[9px] tabular-nums font-bold px-1.5 py-0.5 rounded border transition-colors select-none ${
                         isActive
                           ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
                           : 'bg-slate-100 text-slate-500 border-slate-200/90 group-hover:bg-slate-200/70 group-hover:text-slate-800'
@@ -177,7 +177,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
       </div>
 
       {/* Staff Profile & Terminal Status */}
-      <div className={`${isCollapsed ? 'p-2' : 'p-3'} border-t border-slate-200 bg-slate-50/70 flex-shrink-0`}>
+      <div className={`${isCollapsed ? 'p-2' : 'p-3'} border-t border-slate-200 bg-slate-50/70 shrink-0 mt-auto`}>
         {!isCollapsed ? (
           <>
             <div className="flex items-center justify-between mb-2 px-1">
@@ -186,14 +186,14 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
-                <span className="text-[10px] font-mono text-emerald-700 font-bold">TERMINAL ONLINE</span>
+                <span className="text-[10px] text-emerald-700 font-bold tracking-tight">TERMINAL ONLINE</span>
               </div>
-              <span className="text-[10px] font-mono text-slate-500 font-semibold">{user?.terminalId || 'FD-TERM-01'}</span>
+              <span className="text-[10px] tabular-nums text-slate-500 font-semibold">{user?.terminalId || 'FD-TERM-01'}</span>
             </div>
 
             <div className="bg-white rounded-lg p-2 border border-slate-200 shadow-2xs flex items-center justify-between">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-2xs">
+                <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
                   {(user?.name || 'User').split(' ').map(n => n[0]).join('')}
                 </div>
                 <div className="min-w-0">
@@ -229,7 +229,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
       </div>
 
       {/* Executive Settings & Quick-Action Icon Bar */}
-      <div className={`${isCollapsed ? 'p-2' : 'px-3 py-2'} bg-slate-100/95 border-t border-slate-200 flex-shrink-0 flex items-center justify-between select-none`}>
+      <div className={`${isCollapsed ? 'p-2' : 'px-3 py-2'} bg-slate-100/95 border-t border-slate-200 shrink-0 flex items-center justify-between select-none`}>
         {!isCollapsed ? (
           <>
             <div className="flex items-center gap-1">
@@ -280,7 +280,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
             </div>
             <div className="flex items-center gap-1.5 text-slate-400">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-mono font-bold">v2.4</span>
+              <span className="text-[10px] tabular-nums font-bold">v2.4</span>
             </div>
           </>
         ) : (

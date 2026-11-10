@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
+import { safeSetItem } from '../../../Utils/safeStorage';
 import {
   Receipt,
   ReceiptText,
@@ -391,11 +392,7 @@ export default function DailyExpensesModule() {
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('moliaan_erp_daily_expenses', JSON.stringify(expenses));
-    } catch (e) {
-      console.warn('Could not save expenses', e);
-    }
+    safeSetItem('moliaan_erp_daily_expenses', expenses);
   }, [expenses]);
 
   // 2. Navigation Tabs ('master-ledger' | 'categories' | 'liabilities')
@@ -639,7 +636,7 @@ export default function DailyExpensesModule() {
           authorizedBy: hotelMeta.manager + ' (Manager)',
           notes: newExpenseForm.narration.trim()
         };
-        localStorage.setItem('moliaan_cash_register_payouts', JSON.stringify([payoutItem, ...existingPayouts]));
+        safeSetItem('moliaan_cash_register_payouts', [payoutItem, ...existingPayouts]);
       } catch (err) {
         console.warn('Sync to cash register error', err);
       }

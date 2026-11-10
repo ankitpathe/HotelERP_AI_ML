@@ -67,9 +67,9 @@ export const KeyboardListener = ({ children }) => {
         // Prevent default browser behavior (e.g. F1 help, F5 refresh, F11 fullscreen, F12 devtools)
         e.preventDefault();
 
-        // If on specialized modules, allow the active module's listener to handle its dedicated hotkeys
+        // If on specialized workstation modules (e.g. Dashboard workstation), allow active module's listener to handle its dedicated operational hotkeys
         const isDashboardHome = location.pathname === '/' || location.pathname === '/dashboard';
-        if (!isDashboardHome) {
+        if (isDashboardHome) {
           return;
         }
 

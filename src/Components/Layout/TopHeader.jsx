@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../Context/HotelContext';
 import { useAuthContext } from '../../Context/AuthProvider';
+import { STORAGE_WARNING_EVENT } from '../../Utils/safeStorage';
 import {
   Menu,
   Search,
@@ -107,6 +108,23 @@ export default function TopHeader({
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  // Storage Quota Warning Banner State
+  const [storageWarning, setStorageWarning] = useState(null);
+
+  useEffect(() => {
+    const handleStorageWarn = (e) => {
+      const msg = e.detail?.message || 'Storage near limit — older archive logs pruned';
+      setStorageWarning(msg);
+      const timer = setTimeout(() => {
+        setStorageWarning(null);
+      }, 10000);
+      return () => clearTimeout(timer);
+    };
+
+    window.addEventListener(STORAGE_WARNING_EVENT, handleStorageWarn);
+    return () => window.removeEventListener(STORAGE_WARNING_EVENT, handleStorageWarn);
   }, []);
 
   // 1. Property Switcher State
@@ -310,6 +328,21 @@ export default function TopHeader({
 
   return (
     <>
+      {storageWarning && (
+        <div className="bg-amber-500 text-white text-[11px] font-bold px-4 py-1.5 flex items-center justify-between shadow-xs z-50 animate-in fade-in slide-in-from-top-1 duration-200">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>{storageWarning}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStorageWarning(null)}
+            className="text-amber-100 hover:text-white font-black text-xs px-1.5 py-0.5 rounded hover:bg-amber-600 cursor-pointer"
+          >
+            ✕ Dismiss
+          </button>
+        </div>
+      )}
       <header className="h-12 bg-white border-b border-slate-200/90 px-3.5 flex items-center justify-between select-none shrink-0 z-30 shadow-2xs">
         {/* Left: Sidebar Collapse Toggle + Property Switcher Dropdown */}
         <div className="flex items-center gap-2.5 shrink-0 relative">

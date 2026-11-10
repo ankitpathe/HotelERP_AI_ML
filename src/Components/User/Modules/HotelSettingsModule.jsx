@@ -1,6 +1,14 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
+import { safeSetItem, hashPin, verifyPin, obfuscateSecret, deobfuscateSecret } from '../../../Utils/safeStorage';
+import {
+  getStoredDashboardAds,
+  saveStoredDashboardAds,
+  compressImageFile,
+  FALLBACK_AD_BANNER_SVG,
+  DEFAULT_DASHBOARD_ADS
+} from '../../../Utils/defaultAds';
 import {
   Settings,
   Search,
@@ -37,7 +45,13 @@ import {
   AlertCircle,
   Plus,
   Trash2,
-  ExternalLink
+  ExternalLink,
+  Megaphone,
+  Image as ImageIcon,
+  Upload,
+  Eye,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 
 /* =========================================================================
@@ -361,6 +375,7 @@ const DEFAULT_CONFIG = {
     twoFactorRoles: ['Administrator', 'General Manager'],
     managerPinRequiredForVoid: true,
     managerPin: '8821',
+    managerPinHash: hashPin('8821'),
     immutableAuditLogging: true,
     auditRetentionDays: 365,
     logFailedLogins: true,
@@ -401,6 +416,46 @@ const DEFAULT_CONFIG = {
   }
 };
 
+/**
+ * Obfuscate and hash sensitive credentials before saving to persistent storage
+ */
+export const sanitizeSettingsForStorage = (cfg) => {
+  if (!cfg) return cfg;
+  const cloned = JSON.parse(JSON.stringify(cfg));
+  if (cloned.staffSecurity) {
+    const rawPin = cloned.staffSecurity.managerPin;
+    if (rawPin && rawPin !== '••••' && !rawPin.startsWith('sha256_')) {
+      cloned.staffSecurity.managerPinHash = hashPin(rawPin);
+    } else if (!cloned.staffSecurity.managerPinHash) {
+      cloned.staffSecurity.managerPinHash = hashPin('8821');
+    }
+    // Never store plaintext pin in storage
+    cloned.staffSecurity.managerPin = '••••';
+  }
+  if (cloned.notificationSettings?.whatsappApiKey) {
+    cloned.notificationSettings.whatsappApiKey = obfuscateSecret(cloned.notificationSettings.whatsappApiKey);
+  }
+  if (cloned.channelManager?.apiKey) {
+    cloned.channelManager.apiKey = obfuscateSecret(cloned.channelManager.apiKey);
+  }
+  return cloned;
+};
+
+/**
+ * Deobfuscate secrets for active editing in UI
+ */
+export const deserializeSettingsFromStorage = (parsed) => {
+  if (!parsed) return null;
+  const cloned = JSON.parse(JSON.stringify(parsed));
+  if (cloned.notificationSettings?.whatsappApiKey) {
+    cloned.notificationSettings.whatsappApiKey = deobfuscateSecret(cloned.notificationSettings.whatsappApiKey);
+  }
+  if (cloned.channelManager?.apiKey) {
+    cloned.channelManager.apiKey = deobfuscateSecret(cloned.channelManager.apiKey);
+  }
+  return cloned;
+};
+
 /* =========================================================================
  * MAIN COMPONENT: HotelSettingsModule
  * ========================================================================= */
@@ -413,7 +468,7 @@ export default function HotelSettingsModule() {
     try {
       const saved = localStorage.getItem('moliaan_hotel_master_settings') || localStorage.getItem('moliaan_master_settings');
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = deserializeSettingsFromStorage(JSON.parse(saved));
         return {
           ...DEFAULT_CONFIG,
           ...parsed,
@@ -453,8 +508,9 @@ export default function HotelSettingsModule() {
   useEffect(() => {
     try {
       if (!localStorage.getItem('moliaan_hotel_master_settings')) {
-        localStorage.setItem('moliaan_hotel_master_settings', JSON.stringify(config));
-        localStorage.setItem('moliaan_master_settings', JSON.stringify(config));
+        const sanitized = sanitizeSettingsForStorage(config);
+        safeSetItem('moliaan_hotel_master_settings', sanitized);
+        safeSetItem('moliaan_master_settings', sanitized);
       }
     } catch (e) {
       console.warn('Could not seed initial master settings', e);
@@ -478,6 +534,154 @@ export default function HotelSettingsModule() {
   const [newUomInput, setNewUomInput] = useState('');
   const [newDefectInput, setNewDefectInput] = useState('');
   const [newChecklistInput, setNewChecklistInput] = useState('');
+
+  // ---------------------------------------------------------------------------
+  // PART 3: AD & PARTNER BANNER CAMPAIGN MANAGER STATE
+  // ---------------------------------------------------------------------------
+  const [dashboardAds, setDashboardAds] = useState(() => getStoredDashboardAds());
+  const [isAdsDrawerOpen, setIsAdsDrawerOpen] = useState(false);
+  const [adsManagerTab, setAdsManagerTab] = useState('list'); // 'list' | 'create'
+  const [editingAdId, setEditingAdId] = useState(null);
+  const [isCompressingImg, setIsCompressingImg] = useState(false);
+
+  const initialAdForm = useMemo(() => ({
+    id: '',
+    slot: 'hero', // 'hero' | 'secondary'
+    active: true,
+    category: 'Fintech & POS',
+    badge: 'PARTNER OFFER',
+    sponsor: '',
+    title: '',
+    subtitle: '',
+    metric: '',
+    roi: '',
+    ctaText: 'Claim Offer →',
+    code: '',
+    imageUrl: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?auto=format&fit=crop&w=800&q=80',
+    targetRoute: '/settings',
+    details: ''
+  }), []);
+
+  const [adForm, setAdForm] = useState(initialAdForm);
+
+  // Sync ads with storage and custom event
+  useEffect(() => {
+    const handleSync = (e) => {
+      if (e.detail && Array.isArray(e.detail)) {
+        setDashboardAds(e.detail);
+      } else {
+        setDashboardAds(getStoredDashboardAds());
+      }
+    };
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('moliaan:ads-updated', handleSync);
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('moliaan:ads-updated', handleSync);
+    };
+  }, []);
+
+  // Reset ad form to blank/default
+  const resetAdForm = useCallback(() => {
+    setAdForm({
+      ...initialAdForm,
+      id: `ad-${Date.now()}`
+    });
+    setEditingAdId(null);
+  }, [initialAdForm]);
+
+  // Handle image file upload with automatic canvas compression (<150KB)
+  const handleImageFileUpload = useCallback(async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsCompressingImg(true);
+      const compressedBase64 = await compressImageFile(file, 800, 500, 0.82);
+      setAdForm(prev => ({ ...prev, imageUrl: compressedBase64 }));
+      notify('Campaign photo compressed & loaded successfully (<150KB)', 'success');
+    } catch (err) {
+      console.error('Image upload failed:', err);
+      notify('Failed to process image file. Using fallback URL.', 'error');
+    } finally {
+      setIsCompressingImg(false);
+    }
+  }, [notify]);
+
+  // Save or Update Ad
+  const handleSaveAdForm = useCallback(() => {
+    if (!adForm.title.trim()) {
+      notify('Please enter a Campaign Title', 'error');
+      return;
+    }
+    if (!adForm.metric.trim()) {
+      notify('Please enter an Informative Value Metric (e.g. Save ₹18,500/mo)', 'error');
+      return;
+    }
+
+    const currentList = getStoredDashboardAds();
+    let updated;
+
+    if (editingAdId) {
+      // Update existing
+      updated = currentList.map(a => a.id === editingAdId ? { ...adForm, id: editingAdId } : a);
+      notify(`Campaign "${adForm.title}" updated successfully!`, 'success');
+    } else {
+      // Create new
+      const newAd = {
+        ...adForm,
+        id: adForm.id || `ad-${Date.now()}`
+      };
+      updated = [newAd, ...currentList];
+      notify(`New Campaign "${newAd.title}" published live to Dashboard!`, 'success');
+    }
+
+    setDashboardAds(updated);
+    saveStoredDashboardAds(updated);
+    resetAdForm();
+    setAdsManagerTab('list');
+  }, [adForm, editingAdId, notify, resetAdForm]);
+
+  // Edit existing ad
+  const handleStartEditAd = useCallback((ad) => {
+    setAdForm({ ...ad });
+    setEditingAdId(ad.id);
+    setAdsManagerTab('create');
+  }, []);
+
+  // Delete ad
+  const handleDeleteAd = useCallback((id) => {
+    const currentList = getStoredDashboardAds();
+    const updated = currentList.filter(a => a.id !== id);
+    setDashboardAds(updated);
+    saveStoredDashboardAds(updated);
+    notify('Campaign deleted from Dashboard showcase.', 'info');
+  }, [notify]);
+
+  // Toggle active/paused
+  const handleToggleAdActive = useCallback((id) => {
+    const currentList = getStoredDashboardAds();
+    const updated = currentList.map(a => a.id === id ? { ...a, active: !a.active } : a);
+    setDashboardAds(updated);
+    saveStoredDashboardAds(updated);
+    const target = updated.find(a => a.id === id);
+    notify(`Campaign "${target?.title}" is now ${target?.active ? 'LIVE' : 'PAUSED'}.`, 'info');
+  }, [notify]);
+
+  // Reorder ad up or down
+  const handleReorderAd = useCallback((id, direction) => {
+    const currentList = [...getStoredDashboardAds()];
+    const idx = currentList.findIndex(a => a.id === id);
+    if (idx < 0) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= currentList.length) return;
+
+    const temp = currentList[idx];
+    currentList[idx] = currentList[targetIdx];
+    currentList[targetIdx] = temp;
+
+    setDashboardAds(currentList);
+    saveStoredDashboardAds(currentList);
+  }, []);
 
   // Active Module Object
   const currentModule = useMemo(() => {
@@ -520,8 +724,9 @@ export default function HotelSettingsModule() {
   // Save All Changes (F8 / Ctrl+S)
   const handleSaveAllChanges = useCallback(() => {
     try {
-      localStorage.setItem('moliaan_hotel_master_settings', JSON.stringify(config));
-      localStorage.setItem('moliaan_master_settings', JSON.stringify(config));
+      const sanitized = sanitizeSettingsForStorage(config);
+      safeSetItem('moliaan_hotel_master_settings', sanitized);
+      safeSetItem('moliaan_master_settings', sanitized);
     } catch (e) {
       console.warn('Save failed', e);
     }
@@ -617,15 +822,23 @@ export default function HotelSettingsModule() {
         return;
       }
 
-      // F8 or Ctrl+S: Save All Changes
+      // F8 or Ctrl+S: Save All Changes (or Save Ad if Ads Drawer is active in create mode)
       if (e.key === 'F8' || ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S'))) {
         e.preventDefault();
+        if (isAdsDrawerOpen && adsManagerTab === 'create') {
+          handleSaveAdForm();
+          return;
+        }
         handleSaveAllChanges();
         return;
       }
 
       // Escape: Close drawer or clear search
       if (e.key === 'Escape') {
+        if (isAdsDrawerOpen) {
+          setIsAdsDrawerOpen(false);
+          return;
+        }
         if (drawerOpen) {
           setDrawerOpen(false);
           return;
@@ -748,6 +961,23 @@ export default function HotelSettingsModule() {
 
         {/* Right Quick Actions (Uniform h-9 / 36px) */}
         <div className="flex items-center gap-2 shrink-0">
+          {/* Ad & Partner Banners Manager (Synced with Dashboard Rail) */}
+          <button
+            type="button"
+            id="btn-open-ads-manager"
+            onClick={() => {
+              setIsAdsDrawerOpen(true);
+              setAdsManagerTab('list');
+            }}
+            className="h-9 px-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+          >
+            <Megaphone className="w-4 h-4 text-emerald-600" />
+            <span>Ad & Partner Banners</span>
+            <span className="px-1.5 py-0.2 rounded-full bg-emerald-200 text-emerald-900 text-[10px] font-mono tabular-nums">
+              {dashboardAds.length}
+            </span>
+          </button>
+
           {/* Backup System (F4) */}
           <button
             type="button"
@@ -2609,7 +2839,7 @@ export default function HotelSettingsModule() {
                         <div className="space-y-1">
                           <label className="font-bold text-slate-700">Channel Partner API Key</label>
                           <input
-                            type="text"
+                            type="password"
                             value={config.channelManager.apiKey}
                             onChange={(e) => updateConfig('channelManager', 'apiKey', e.target.value)}
                             className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
@@ -2724,6 +2954,537 @@ export default function HotelSettingsModule() {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * STEP 3B: AD & PARTNER BANNER MANAGER DRAWER (Synced with Dashboard Rail)
+       * ========================================================================= */}
+      {isAdsDrawerOpen && (
+        <div id="drawer-ads-manager" className="fixed inset-0 z-50 overflow-hidden">
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"
+            onClick={() => setIsAdsDrawerOpen(false)}
+          />
+
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+            <div className="w-screen max-w-2xl bg-white shadow-2xl flex flex-col border-l border-slate-200 overflow-hidden animate-in slide-in-from-right duration-200">
+              
+              {/* Drawer Top Bar */}
+              <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0 border-b border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+                    <Megaphone className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold tracking-tight">Ad &amp; Partner Campaign Manager</h3>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
+                        Live Sync
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Configure rotating photo ads, value metrics &amp; merchant partner showcases for the Dashboard rail.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAdsDrawerOpen(false)}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Close Drawer (Esc)"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Segmented Tab Controls */}
+              <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    id="tab-ads-list"
+                    onClick={() => setAdsManagerTab('list')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      adsManagerTab === 'list'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    All Campaigns ({dashboardAds.length})
+                  </button>
+                  <button
+                    type="button"
+                    id="tab-create-ad"
+                    onClick={() => {
+                      resetAdForm();
+                      setAdsManagerTab('create');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      adsManagerTab === 'create'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {editingAdId ? 'Edit Campaign' : '+ Create New Ad'}
+                  </button>
+                </div>
+
+                {adsManagerTab === 'list' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetAdForm();
+                      setAdsManagerTab('create');
+                    }}
+                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>New Campaign</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Drawer Scrollable Content */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {adsManagerTab === 'list' ? (
+                  /* ===========================================================
+                   * TAB 1: ALL CAMPAIGNS LIST
+                   * =========================================================== */
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
+                      <span>Live Campaigns ({dashboardAds.filter(a => a.active).length} Active • {dashboardAds.filter(a => !a.active).length} Paused)</span>
+                      <span>Changes sync immediately across open workstation tabs</span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {dashboardAds.map((ad, idx) => (
+                        <div
+                          key={ad.id || idx}
+                          id={`ad-row-${ad.id}`}
+                          className={`p-3 bg-white rounded-xl border transition-all ${
+                            ad.active ? 'border-slate-200/90 shadow-2xs hover:border-slate-300' : 'border-slate-200/50 bg-slate-50/60 opacity-60'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            {/* Photo Thumbnail */}
+                            <div className="w-20 h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 relative border border-slate-200">
+                              <img
+                                src={ad.imageUrl || FALLBACK_AD_BANNER_SVG}
+                                alt={ad.title}
+                                onError={(e) => {
+                                  if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
+                                    e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
+                                  }
+                                }}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/70 text-[8px] font-bold text-white uppercase">
+                                {ad.slot === 'secondary' ? 'Spotlight' : 'Hero'}
+                              </span>
+                            </div>
+
+                            {/* Details */}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
+                                  {ad.category || 'General'}
+                                </span>
+                                <span className="text-xs font-bold text-slate-900 truncate">{ad.title}</span>
+                              </div>
+                              <div className="text-[11px] font-extrabold text-emerald-700 mt-1 flex items-center gap-1.5">
+                                <span>{ad.metric || ad.badge}</span>
+                                <span className="text-slate-300 font-normal">•</span>
+                                <span className="text-[10px] text-slate-400 font-normal">{ad.sponsor}</span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{ad.subtitle || ad.details}</p>
+                            </div>
+
+                            {/* Row Action Controls */}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {/* Reorder Buttons */}
+                              <div className="flex flex-col gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleReorderAd(ad.id, 'up')}
+                                  disabled={idx === 0}
+                                  className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 disabled:opacity-30 cursor-pointer"
+                                  title="Move Up"
+                                >
+                                  <ArrowUp className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReorderAd(ad.id, 'down')}
+                                  disabled={idx === dashboardAds.length - 1}
+                                  className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 disabled:opacity-30 cursor-pointer"
+                                  title="Move Down"
+                                >
+                                  <ArrowDown className="w-3 h-3" />
+                                </button>
+                              </div>
+
+                              {/* Active/Paused Switch */}
+                              <button
+                                type="button"
+                                id={`btn-toggle-active-${ad.id}`}
+                                onClick={() => handleToggleAdActive(ad.id)}
+                                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
+                                  ad.active
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                                }`}
+                              >
+                                {ad.active ? 'Active' : 'Paused'}
+                              </button>
+
+                              {/* Edit Button */}
+                              <button
+                                type="button"
+                                id={`btn-edit-ad-${ad.id}`}
+                                onClick={() => handleStartEditAd(ad)}
+                                className="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                              >
+                                Edit
+                              </button>
+
+                              {/* Delete Button */}
+                              <button
+                                type="button"
+                                id={`btn-delete-ad-${ad.id}`}
+                                onClick={() => handleDeleteAd(ad.id)}
+                                className="w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                                title="Delete Campaign"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  /* ===========================================================
+                   * TAB 2: CREATE / EDIT AD FORM
+                   * =========================================================== */
+                  <div className="space-y-4">
+                    {/* Live Visual Card Preview */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Live Visual Preview (Exact Dashboard Rail Rendering)
+                      </span>
+                      <div className="w-full max-w-[340px] mx-auto rounded-2xl p-3.5 text-white flex flex-col justify-between shadow-md relative overflow-hidden h-[210px] bg-slate-900 border border-slate-800">
+                        {/* Background Photograph Preview */}
+                        <img
+                          src={adForm.imageUrl || FALLBACK_AD_BANNER_SVG}
+                          alt="Preview"
+                          onError={(e) => {
+                            if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
+                              e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
+                            }
+                          }}
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-900/40 pointer-events-none" />
+
+                        {/* Top bar preview */}
+                        <div className="relative z-10 flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                            <span className="text-[9px] font-black uppercase tracking-wider text-white">
+                              PARTNER OFFER • LIVE
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded bg-white/20 text-[8.5px] font-bold text-white">
+                              {adForm.category}
+                            </span>
+                          </div>
+                          <span className="text-[9px] text-white/70 font-mono">LIVE PREVIEW</span>
+                        </div>
+
+                        {/* Content Preview */}
+                        <div className="relative z-10 mt-1">
+                          <span className="text-[10px] text-white/80 font-bold block">{adForm.sponsor || 'Partner Sponsor'}</span>
+                          <h4 className="text-xs font-black leading-tight text-white mt-0.5 line-clamp-1">{adForm.title || 'Campaign Headline'}</h4>
+                          <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/90 text-white text-[9px] font-black mt-1">
+                            <span>{adForm.metric || 'Highlight Value Metric'}</span>
+                          </div>
+                          <p className="text-[10px] text-white/80 leading-snug mt-1 line-clamp-2">{adForm.subtitle || 'Short informative summary...'}</p>
+                        </div>
+
+                        {/* CTA Bar Preview */}
+                        <div className="relative z-10 flex items-center justify-between pt-1 border-t border-white/20">
+                          <span className="text-[9px] text-white/60 font-mono">Slot: {adForm.slot}</span>
+                          <span className="h-6 px-2.5 rounded-lg font-bold text-[10px] bg-white text-slate-900 flex items-center shadow-xs">
+                            {adForm.ctaText || 'Claim Offer →'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Image Upload & URL Controls */}
+                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                          <ImageIcon className="w-4 h-4 text-indigo-600" />
+                          <span>Campaign Photograph (Upload File or URL)</span>
+                        </span>
+                        {isCompressingImg && (
+                          <span className="text-[10px] font-bold text-indigo-600 animate-pulse">Compressing Canvas Image...</span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        {/* File Upload Button */}
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Upload Device File (Compressed &lt;150KB)</label>
+                          <label className="h-9 px-3 border border-dashed border-indigo-300 rounded-lg bg-indigo-50/50 hover:bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
+                            <Upload className="w-4 h-4" />
+                            <span>Choose Photo...</span>
+                            <input
+                              type="file"
+                              id="ad-file-upload"
+                              accept="image/*"
+                              onChange={handleImageFileUpload}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        {/* Direct URL Input */}
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Or Paste Image URL</label>
+                          <input
+                            type="text"
+                            id="ad-image-url-input"
+                            value={adForm.imageUrl}
+                            onChange={(e) => setAdForm({ ...adForm, imageUrl: e.target.value })}
+                            placeholder="https://images.unsplash.com/..."
+                            className="w-full h-9 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Quick Presets */}
+                      <div className="pt-1 border-t border-slate-200/80 flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-bold text-slate-400">Quick Presets:</span>
+                        {[
+                          { label: 'POS Terminal', url: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?auto=format&fit=crop&w=800&q=80' },
+                          { label: 'Luxury Hotel', url: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80' },
+                          { label: 'Linen & Bedding', url: 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=800&q=80' },
+                          { label: 'WhatsApp Concierge', url: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=800&q=80' }
+                        ].map(p => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() => setAdForm({ ...adForm, imageUrl: p.url })}
+                            className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 hover:text-slate-900 text-[10px] font-semibold cursor-pointer"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Informative Form Inputs */}
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      {/* Campaign Title */}
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Campaign Headline Title *</label>
+                        <input
+                          type="text"
+                          id="ad-title-input"
+                          value={adForm.title}
+                          onChange={(e) => setAdForm({ ...adForm, title: e.target.value })}
+                          placeholder="e.g. Direct OTA Commission Shield 2026"
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      {/* Informative Value Metric */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Informative Value Metric *</label>
+                        <input
+                          type="text"
+                          id="ad-metric-input"
+                          value={adForm.metric}
+                          onChange={(e) => setAdForm({ ...adForm, metric: e.target.value })}
+                          placeholder="e.g. Save ₹22,000/mo on OTA Commissions"
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-emerald-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        />
+                      </div>
+
+                      {/* Sponsor Name */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Partner / Sponsor Name</label>
+                        <input
+                          type="text"
+                          id="ad-sponsor-input"
+                          value={adForm.sponsor}
+                          onChange={(e) => setAdForm({ ...adForm, sponsor: e.target.value })}
+                          placeholder="e.g. Moliaan Partner Network"
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                        />
+                      </div>
+
+                      {/* Category Tag */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Category Tag</label>
+                        <select
+                          id="ad-category-select"
+                          value={adForm.category}
+                          onChange={(e) => setAdForm({ ...adForm, category: e.target.value })}
+                          className="w-full h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:bg-white"
+                        >
+                          <option value="Fintech & POS">Fintech & POS</option>
+                          <option value="OTA & Bookings">OTA & Bookings</option>
+                          <option value="Supply Chain">Supply Chain</option>
+                          <option value="Software Upgrade">Software Upgrade</option>
+                          <option value="Maintenance">Maintenance & AMC</option>
+                        </select>
+                      </div>
+
+                      {/* Slot Placement */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Dashboard Rail Slot</label>
+                        <select
+                          id="ad-slot-select"
+                          value={adForm.slot}
+                          onChange={(e) => setAdForm({ ...adForm, slot: e.target.value })}
+                          className="w-full h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:bg-white"
+                        >
+                          <option value="hero">Hero Carousel (Top Banner - 7s Rotation)</option>
+                          <option value="secondary">Secondary Spotlight Card</option>
+                        </select>
+                      </div>
+
+                      {/* CTA Button Label */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">CTA Button Label</label>
+                        <input
+                          type="text"
+                          id="ad-cta-input"
+                          value={adForm.ctaText}
+                          onChange={(e) => setAdForm({ ...adForm, ctaText: e.target.value })}
+                          placeholder="e.g. Claim Shield →"
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none font-bold"
+                        />
+                      </div>
+
+                      {/* Voucher Coupon Code */}
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Voucher / Coupon Code</label>
+                        <input
+                          type="text"
+                          id="ad-code-input"
+                          value={adForm.code}
+                          onChange={(e) => setAdForm({ ...adForm, code: e.target.value })}
+                          placeholder="e.g. SHIELD-2026"
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold text-indigo-700 focus:bg-white"
+                        />
+                      </div>
+
+                      {/* Target Route / Link */}
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Target Route or Deep Link</label>
+                        <input
+                          type="text"
+                          id="ad-target-input"
+                          value={adForm.targetRoute}
+                          onChange={(e) => setAdForm({ ...adForm, targetRoute: e.target.value })}
+                          placeholder="/settings, /payments, /inventory or https://..."
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 focus:bg-white"
+                        />
+                      </div>
+
+                      {/* Subtitle / Short Description */}
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Short Subtext / Headline Summary</label>
+                        <input
+                          type="text"
+                          id="ad-subtitle-input"
+                          value={adForm.subtitle}
+                          onChange={(e) => setAdForm({ ...adForm, subtitle: e.target.value })}
+                          placeholder="Brief 1-line benefit for card display..."
+                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white"
+                        />
+                      </div>
+
+                      {/* Details & ROI Breakdown */}
+                      <div className="col-span-2">
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Full Merchant Benefits &amp; ROI Details</label>
+                        <textarea
+                          id="ad-details-input"
+                          rows={2}
+                          value={adForm.details}
+                          onChange={(e) => setAdForm({ ...adForm, details: e.target.value })}
+                          placeholder="Detailed explanation displayed when merchant opens the offer preview modal..."
+                          className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white font-medium"
+                        />
+                      </div>
+
+                      {/* Active Status Toggle */}
+                      <div className="col-span-2 flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <div>
+                          <span className="font-bold text-slate-800 block">Campaign Active Status</span>
+                          <span className="text-[10px] text-slate-500">When enabled, this ad rotates live on the Dashboard</span>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={adForm.active}
+                            onChange={(e) => setAdForm({ ...adForm, active: e.target.checked })}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Drawer Bottom Action Bar */}
+              <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+                <span className="text-[10px] font-mono text-slate-400">
+                  {adsManagerTab === 'create' ? 'Press F8 or Click Save to publish' : `${dashboardAds.length} campaigns saved in localStorage`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (adsManagerTab === 'create') {
+                        setAdsManagerTab('list');
+                        resetAdForm();
+                      } else {
+                        setIsAdsDrawerOpen(false);
+                      }
+                    }}
+                    className="h-8 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+                  >
+                    {adsManagerTab === 'create' ? 'Back to List' : 'Close (Esc)'}
+                  </button>
+
+                  {adsManagerTab === 'create' && (
+                    <button
+                      type="button"
+                      id="btn-save-ad"
+                      onClick={handleSaveAdForm}
+                      className="h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{editingAdId ? 'Update Campaign' : 'Save & Publish (F8)'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
             </div>
           </div>
         </div>

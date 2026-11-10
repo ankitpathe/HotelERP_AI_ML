@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { scrollElementIntoSafeView } from '../../../Utils/formNavigation';
 import Sidebar from '../Pages/Sidebar';
+import { safeSetItem } from '../../../Utils/safeStorage';
 import {
   LayoutDashboard,
   UserCheck,
@@ -1436,16 +1437,79 @@ export const RestaurantPOSModule = () => {
   const [activeCategory, setActiveCategory] = useState('All Items');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPortions, setSelectedPortions] = useState({}); // { [code]: 'H' | 'F' }
+  const [restoredDraftBadge, setRestoredDraftBadge] = useState(false);
 
-  // Active Order Items for Current Table or Room
-  const [cartItems, setCartItems] = useState([
-    { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
-    { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
-    { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
-    { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
-  ]);
+  // Active Order Items for Current Table or Room (Restores from sessionStorage drafts if present)
+  const [cartItems, setCartItems] = useState(() => {
+    try {
+      const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
+      if (draftsRaw) {
+        const drafts = JSON.parse(draftsRaw);
+        if (drafts['T2']?.items && Array.isArray(drafts['T2'].items) && drafts['T2'].items.length > 0) {
+          return drafts['T2'].items;
+        }
+      }
+      const savedTables = localStorage.getItem('moliaan_pos_tables');
+      if (savedTables) {
+        const parsed = JSON.parse(savedTables);
+        const t2 = parsed.find(t => t.id === 'T2');
+        if (t2?.items && t2.items.length > 0) return t2.items;
+      }
+    } catch (e) {}
+    return [
+      { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
+      { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
+      { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
+      { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
+    ];
+  });
   const [specialInstructions, setSpecialInstructions] = useState('e.g. less spicy, no onion, extra chutney...');
   const [discountPercent, setDiscountPercent] = useState(0);
+
+  // FIX 4 (POS): Auto-save uncommitted table cart edits to sessionStorage on every change
+  useEffect(() => {
+    try {
+      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      if (cartItems && cartItems.length > 0) {
+        drafts[selectedTableId] = {
+          items: cartItems,
+          notes: tableNotes,
+          updatedAt: Date.now()
+        };
+      } else {
+        delete drafts[selectedTableId];
+      }
+      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+    } catch (e) {
+      console.warn('Failed to auto-save POS draft', e);
+    }
+  }, [cartItems, tableNotes, selectedTableId]);
+
+  // FIX 1: Storage event listener for multi-tab synchronization of moliaan_pos_tables
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (e.key === 'moliaan_pos_tables' && e.newValue) {
+        try {
+          const freshTables = JSON.parse(e.newValue);
+          if (Array.isArray(freshTables)) {
+            setTables(freshTables);
+            const updatedCurrentTable = freshTables.find(t => t.id === selectedTableId);
+            if (updatedCurrentTable && updatedCurrentTable.items) {
+              const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+              if (!drafts[selectedTableId]) {
+                setCartItems(updatedCurrentTable.items);
+                setTableNotes(updatedCurrentTable.notes || '');
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Storage sync error:', err);
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [selectedTableId]);
 
   // Live Timer for Active Table (00:42:15)
   const [elapsedSeconds, setElapsedSeconds] = useState(42 * 60 + 15);
@@ -1671,7 +1735,7 @@ export const RestaurantPOSModule = () => {
     setCustomMenuItems(prev => {
       const updated = [...prev, ...importedItems];
       try {
-        localStorage.setItem('moliaan_pos_menu_items', JSON.stringify(updated));
+        safeSetItem('moliaan_pos_menu_items', updated);
       } catch (e) {
         console.error(e);
       }
@@ -1878,6 +1942,22 @@ export const RestaurantPOSModule = () => {
   const handleSelectTable = useCallback((table) => {
     setSelectedTableId(table.id);
     setTableNotes(table.notes || '');
+
+    // FIX 4 (POS): Check for unsaved draft in sessionStorage first
+    try {
+      const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
+      if (draftsRaw) {
+        const drafts = JSON.parse(draftsRaw);
+        if (drafts[table.id]?.items && Array.isArray(drafts[table.id].items) && drafts[table.id].items.length > 0) {
+          setCartItems(drafts[table.id].items);
+          setTableNotes(drafts[table.id].notes || table.notes || '');
+          setRestoredDraftBadge(true);
+          return;
+        }
+      }
+    } catch (e) {}
+
+    setRestoredDraftBadge(false);
     if (table.items && table.items.length > 0) {
       setCartItems(table.items);
     } else {
@@ -2041,7 +2121,7 @@ export const RestaurantPOSModule = () => {
     const updated = [holdTicket, ...heldOrders];
     setHeldOrders(updated);
     try {
-      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updated));
+      safeSetItem('moliaan_pos_held_orders', updated);
     } catch (e) {
       console.error(e);
     }
@@ -2121,7 +2201,7 @@ export const RestaurantPOSModule = () => {
     const updated = [holdTicket, ...heldOrders];
     setHeldOrders(updated);
     try {
-      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updated));
+      safeSetItem('moliaan_pos_held_orders', updated);
     } catch (e) {
       console.error(e);
     }
@@ -2220,7 +2300,7 @@ export const RestaurantPOSModule = () => {
 
     setTables(updatedTables);
     try {
-      localStorage.setItem('moliaan_pos_tables', JSON.stringify(updatedTables));
+      safeSetItem('moliaan_pos_tables', updatedTables);
     } catch (err) {
       console.error('Failed to sync tables to localStorage', err);
     }
@@ -2339,7 +2419,7 @@ export const RestaurantPOSModule = () => {
     const updatedHeld = [newHeldOrder, ...heldOrders];
     setHeldOrders(updatedHeld);
     try {
-      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(updatedHeld));
+      safeSetItem('moliaan_pos_held_orders', updatedHeld);
     } catch (e) {
       console.error(e);
     }
@@ -2391,7 +2471,7 @@ export const RestaurantPOSModule = () => {
     const filtered = heldOrders.filter(o => o.id !== orderToResume.id);
     setHeldOrders(filtered);
     try {
-      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(filtered));
+      safeSetItem('moliaan_pos_held_orders', filtered);
     } catch (e) {
       console.error(e);
     }
@@ -2406,7 +2486,7 @@ export const RestaurantPOSModule = () => {
     const filtered = heldOrders.filter(o => o.id !== orderId);
     setHeldOrders(filtered);
     try {
-      localStorage.setItem('moliaan_pos_held_orders', JSON.stringify(filtered));
+      safeSetItem('moliaan_pos_held_orders', filtered);
     } catch (e) {
       console.error(e);
     }
@@ -2443,6 +2523,83 @@ export const RestaurantPOSModule = () => {
       el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, [isOrdersDrawerOpen, highlightedOrderIndex, activeDrawerTab]);
+
+  // FIX 1: Atomic Table Commit with Item-Level Merge Across Concurrent Tabs
+  const commitTableWithItemMerge = useCallback((targetTableId, localCart, notes) => {
+    let freshTables = tables;
+    try {
+      const stored = localStorage.getItem('moliaan_pos_tables');
+      if (stored) freshTables = JSON.parse(stored);
+    } catch (e) {
+      console.warn('Failed to re-read moliaan_pos_tables', e);
+    }
+
+    const targetTable = freshTables.find(t => t.id === targetTableId) || {};
+    const remoteItems = targetTable.items || [];
+
+    // Map existing remote items by unique key: code/id + portion
+    const mergedMap = new Map();
+    remoteItems.forEach(item => {
+      const key = `${item.code || item.id || item.name}__${item.portion || 'Standard'}`;
+      mergedMap.set(key, { ...item });
+    });
+
+    // Merge in current local cart items
+    (localCart || []).forEach(localItem => {
+      const key = `${localItem.code || localItem.id || localItem.name}__${localItem.portion || 'Standard'}`;
+      if (mergedMap.has(key)) {
+        const existing = mergedMap.get(key);
+        // Take the max quantity to preserve additions made in either tab
+        const mergedQty = Math.max(Number(existing.qty) || 1, Number(localItem.qty) || 1);
+        mergedMap.set(key, {
+          ...existing,
+          ...localItem,
+          qty: mergedQty,
+          notes: localItem.notes || existing.notes || ''
+        });
+      } else {
+        mergedMap.set(key, { ...localItem });
+      }
+    });
+
+    const finalMergedItems = Array.from(mergedMap.values());
+    const nowTime = Date.now();
+    const nextVer = (targetTable.version || 0) + 1;
+
+    const updatedTables = freshTables.map(t => {
+      if (t.id === targetTableId) {
+        return {
+          ...t,
+          status: 'Occupied',
+          startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+          items: finalMergedItems,
+          notes: notes || t.notes || '',
+          updatedAt: nowTime,
+          version: nextVer
+        };
+      }
+      return t;
+    });
+
+    try {
+      safeSetItem('moliaan_pos_tables', updatedTables);
+      window.dispatchEvent(new Event('storage'));
+    } catch (e) {
+      console.error('Error saving merged tables:', e);
+    }
+
+    // Clear unsaved draft for this table since changes are now safely committed
+    try {
+      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      delete drafts[targetTableId];
+      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+    } catch (e) {}
+
+    setTables(updatedTables);
+    setCartItems(finalMergedItems);
+    setRestoredDraftBadge(false);
+    return finalMergedItems;
+  }, [tables]);
 
   // Bottom Action: KOT (F4) - Service-to-Action Guardrails
   const handleKOT = useCallback(() => {
@@ -2518,7 +2675,7 @@ export const RestaurantPOSModule = () => {
           completed: false
         }))
       };
-      localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify([newKotTicket, ...existing]));
+      safeSetItem('moliaan_kitchen_kot_tickets', [newKotTicket, ...existing]);
       window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: newKotTicket }));
     } catch (e) {
       console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
@@ -2541,26 +2698,7 @@ export const RestaurantPOSModule = () => {
     } else if (isDeliveryMode) {
       notify?.(`🔥 KOT ${kotNo} dispatched for Home Delivery to ${deliveryCustomerName || 'Customer'}!`, 'success');
     } else {
-      setTables(prev => {
-        const updated = prev.map(t => {
-          if (t.id === selectedTableId) {
-            return {
-              ...t,
-              status: 'Occupied',
-              startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
-              items: cartItems,
-              notes: tableNotes
-            };
-          }
-          return t;
-        });
-        try {
-          localStorage.setItem('moliaan_pos_tables', JSON.stringify(updated));
-        } catch (e) {
-          console.error('Error saving tables to localStorage:', e);
-        }
-        return updated;
-      });
+      commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
       notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display for Table ${selectedTableId}!`, 'success');
     }
   }, [
@@ -2578,6 +2716,7 @@ export const RestaurantPOSModule = () => {
     tableNotes,
     takeawayToken,
     deliveryCustomerName,
+    commitTableWithItemMerge,
     notify
   ]);
 
@@ -2598,26 +2737,7 @@ export const RestaurantPOSModule = () => {
     }
 
     if (orderMode === 'dine-in') {
-      setTables(prev => {
-        const updated = prev.map(t => {
-          if (t.id === selectedTableId) {
-            return {
-              ...t,
-              status: 'Occupied',
-              startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
-              items: cartItems,
-              notes: tableNotes
-            };
-          }
-          return t;
-        });
-        try {
-          localStorage.setItem('moliaan_pos_tables', JSON.stringify(updated));
-        } catch (e) {
-          console.error('Error saving tables to localStorage:', e);
-        }
-        return updated;
-      });
+      commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
       notify?.(`✓ Order saved successfully to Table ${selectedTableId}!`, 'success');
     } else if (orderMode === 'room-service') {
       setRoomsList(prev => prev.map(r => {
@@ -2851,7 +2971,7 @@ export const RestaurantPOSModule = () => {
         return rm;
       });
 
-      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(roomsData));
+      safeSetItem('moliaan_hotel_rooms', roomsData);
       if (setRooms) {
         setRooms(roomsData);
       }
@@ -3882,6 +4002,11 @@ export const RestaurantPOSModule = () => {
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {orderMode === 'room-service' ? `Room ${selectedRoomId}` : (selectedTable?.name || `Table ${selectedTableId || 'T1'}`)}
               </span>
+              {restoredDraftBadge && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full whitespace-nowrap leading-none shrink-0 animate-in fade-in">
+                  Unsaved draft restored
+                </span>
+              )}
             </div>
             <p className="text-[10px] text-slate-400 font-medium whitespace-nowrap leading-tight mt-0.5">
               {orderMode === 'room-service' ? 'In-Room Dining (IRD)' : `Table ${selectedTableId || 'T1'}`} • {activeOrderMode.replace('_', ' ')}

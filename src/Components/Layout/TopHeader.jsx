@@ -158,8 +158,41 @@ export default function TopHeader({
   const [selectedResultIndex, setSelectedResultIndex] = useState(0);
   const paletteInputRef = useRef(null);
 
-  // 3. Quick Cash Drawer Slide-Over State
+  // 3. Quick Cash Drawer Slide-Over State & Live Shift Cash Sync
   const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
+  const computeShiftCash = useCallback(() => {
+    try {
+      const savedTx = localStorage.getItem('moliaan_cash_register_transactions_v2');
+      const savedPayouts = localStorage.getItem('moliaan_cash_register_payouts');
+      if (savedTx) {
+        const txs = JSON.parse(savedTx);
+        const pys = savedPayouts ? JSON.parse(savedPayouts) : [];
+        const openingFloat = txs.filter(t => t.type === 'FLOAT' && t.mode === 'CASH').reduce((sum, t) => sum + (Number(t.amount) || 0), 0) || 5000;
+        const cashInward = txs.filter(t => t.mode === 'CASH' && t.type === 'IN').reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+        const cashOutward = txs.filter(t => t.mode === 'CASH' && t.type === 'OUT').reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+        const petty = pys.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const net = openingFloat + cashInward - cashOutward - petty;
+        if (!isNaN(net) && net > 0) return net.toLocaleString('en-IN');
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+    return '24,000';
+  }, []);
+
+  const [shiftCash, setShiftCash] = useState(computeShiftCash);
+
+  useEffect(() => {
+    const handleCashUpdate = () => {
+      setShiftCash(computeShiftCash());
+    };
+    window.addEventListener('storage', handleCashUpdate);
+    window.addEventListener('moliaan_cash_updated', handleCashUpdate);
+    return () => {
+      window.removeEventListener('storage', handleCashUpdate);
+      window.removeEventListener('moliaan_cash_updated', handleCashUpdate);
+    };
+  }, [computeShiftCash]);
 
   // 4. Notification Center State
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -349,7 +382,7 @@ export default function TopHeader({
         </div>
 
         {/* Center: Omni Search Command Palette Trigger */}
-        <div className="flex-1 max-w-xl mx-4">
+        <div className="flex-1 max-w-lg mx-3">
           <div
             onClick={() => setIsCommandPaletteOpen(true)}
             className="relative w-full cursor-pointer group"
@@ -385,7 +418,7 @@ export default function TopHeader({
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/>
             <span className="text-emerald-700">Shift Cash:</span>
-            <strong className="font-mono font-bold text-emerald-900">₹ 24,000</strong>
+            <strong className="font-mono font-bold text-emerald-900">₹ {shiftCash}</strong>
           </div>
 
           {/* Notification Center (Bell Icon) */}
@@ -748,7 +781,7 @@ export default function TopHeader({
                   <div className="p-3 bg-indigo-50 border-2 border-indigo-500 rounded-xl flex justify-between text-indigo-950 items-center">
                     <div>
                       <span className="text-[10px] font-bold uppercase block text-indigo-800">Physical Net Cash:</span>
-                      <span className="text-base font-black font-mono">₹ 24,000</span>
+                      <span className="text-base font-black font-mono">₹ {shiftCash}</span>
                     </div>
                     <span className="text-[9px] font-bold bg-indigo-200 text-indigo-900 px-1.5 py-0.5 rounded">
                       Balanced

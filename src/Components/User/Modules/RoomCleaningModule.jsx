@@ -46,7 +46,7 @@ import {
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
 /* =========================================================================
- * INITIAL 16 AUTHENTIC ROOMS DATASET (Across All 4 Floors)
+ * INITIAL AUTHENTIC ROOMS DATASET (Across All 5 Floors: Ground to 4th)
  * Strict PMS Semantic Statuses:
  * 'Clean' | 'Dirty' | 'In Progress' | 'Inspection' | 'Out of Order'
  * ========================================================================= */
@@ -60,10 +60,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: 'CHK-1019',
     checkout: '18 Sep 2026 11:00 AM',
     status: 'Dirty',
-    assignedTo: 'Sunita',
-    priority: 'Urgent',
+    assignedTo: 'Sunita Devi',
+    priority: 'Urgent Checkout',
     lastCleaned: '17 Sep 03:30 PM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: 'G02',
@@ -73,10 +74,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: null,
     checkout: '-',
     status: 'Clean',
-    assignedTo: 'Ramesh',
-    priority: 'Normal',
+    assignedTo: 'Rameshwar',
+    priority: 'Regular',
     lastCleaned: '18 Sep 09:15 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: 'G03',
@@ -87,9 +89,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '19 Sep 2026 12:00 PM',
     status: 'In Progress',
     assignedTo: 'Pooja',
-    priority: 'Normal',
+    priority: 'Regular',
     lastCleaned: '17 Sep 10:00 AM',
-    startedAt: Date.now() - 18 * 60 * 1000 // 18 mins in progress
+    startedAt: Date.now() - 18 * 60 * 1000,
+    completedAt: null
   },
 
   // 1st Floor
@@ -101,10 +104,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: 'CHK-1023',
     checkout: '18 Sep 2026 11:00 AM',
     status: 'Dirty',
-    assignedTo: 'Sunita',
-    priority: 'Urgent',
+    assignedTo: 'Sunita Devi',
+    priority: 'Urgent Checkout',
     lastCleaned: '17 Sep 02:30 PM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '102',
@@ -114,10 +118,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: 'CHK-1024',
     checkout: '18 Sep 2026 11:00 AM',
     status: 'Clean',
-    assignedTo: 'Ramesh',
-    priority: 'Normal',
+    assignedTo: 'Rameshwar',
+    priority: 'Regular',
     lastCleaned: '18 Sep 10:15 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '103',
@@ -127,10 +132,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: null,
     checkout: '-',
     status: 'Dirty',
-    assignedTo: 'Sunita',
-    priority: 'Urgent',
+    assignedTo: 'Sunita Devi',
+    priority: 'Urgent Checkout',
     lastCleaned: '17 Sep 11:20 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '104',
@@ -141,9 +147,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '19 Sep 2026 11:00 AM',
     status: 'In Progress',
     assignedTo: 'Pooja',
-    priority: 'Normal',
+    priority: 'Regular',
     lastCleaned: '-',
-    startedAt: Date.now() - 24 * 60 * 1000 // 24 mins in progress
+    startedAt: Date.now() - 24 * 60 * 1000,
+    completedAt: null
   },
   {
     roomNo: '105',
@@ -153,10 +160,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: null,
     checkout: '-',
     status: 'Clean',
-    assignedTo: 'Ramesh',
-    priority: 'Normal',
+    assignedTo: 'Rameshwar',
+    priority: 'Regular',
     lastCleaned: '18 Sep 09:45 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
 
   // 2nd Floor
@@ -169,9 +177,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '18 Sep 2026 11:00 AM',
     status: 'Inspection',
     assignedTo: 'Suresh',
-    priority: 'Urgent',
+    priority: 'VIP Arrival',
     lastCleaned: '18 Sep 12:10 PM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '202',
@@ -181,10 +190,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: null,
     checkout: '-',
     status: 'Dirty',
-    assignedTo: 'Sunita',
-    priority: 'Normal',
+    assignedTo: 'Sunita Devi',
+    priority: 'Regular',
     lastCleaned: '17 Sep 04:30 PM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '203',
@@ -195,9 +205,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '18 Sep 2026 11:00 AM',
     status: 'Clean',
     assignedTo: 'Pooja',
-    priority: 'Normal',
+    priority: 'Regular',
     lastCleaned: '18 Sep 11:05 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '204',
@@ -207,10 +218,11 @@ const INITIAL_ROOMS_DATA = [
     checkinId: null,
     checkout: '-',
     status: 'Out of Order',
-    assignedTo: 'Ramesh',
-    priority: 'Urgent',
+    assignedTo: 'Rameshwar',
+    priority: 'Urgent Checkout',
     lastCleaned: '16 Sep 05:00 PM',
     startedAt: null,
+    completedAt: null,
     maintenanceReason: 'Bathroom tap leakage and shower pressure fix'
   },
   {
@@ -222,9 +234,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '19 Sep 2026 11:00 AM',
     status: 'Clean',
     assignedTo: 'Suresh',
-    priority: 'Normal',
+    priority: 'Regular',
     lastCleaned: '18 Sep 10:50 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
 
   // 3rd Floor
@@ -237,9 +250,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '20 Sep 2026 12:00 PM',
     status: 'Clean',
     assignedTo: 'Anita',
-    priority: 'Normal',
+    priority: 'Regular',
     lastCleaned: '18 Sep 08:30 AM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '302',
@@ -250,9 +264,10 @@ const INITIAL_ROOMS_DATA = [
     checkout: '18 Sep 2026 11:00 AM',
     status: 'Inspection',
     assignedTo: 'Deepak',
-    priority: 'Urgent',
+    priority: 'VIP Arrival',
     lastCleaned: '18 Sep 12:45 PM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
   },
   {
     roomNo: '303',
@@ -263,19 +278,71 @@ const INITIAL_ROOMS_DATA = [
     checkout: '-',
     status: 'Dirty',
     assignedTo: 'Anita',
-    priority: 'Urgent',
+    priority: 'Urgent Checkout',
     lastCleaned: '17 Sep 06:10 PM',
-    startedAt: null
+    startedAt: null,
+    completedAt: null
+  },
+
+  // 4th Floor
+  {
+    roomNo: '401',
+    roomType: 'Penthouse Suite',
+    floor: '4th Floor',
+    guest: 'Kabir Singhania',
+    checkinId: 'CHK-1031',
+    checkout: '21 Sep 2026 12:00 PM',
+    status: 'Dirty',
+    assignedTo: 'Sunita Devi',
+    priority: 'VIP Arrival',
+    lastCleaned: '17 Sep 04:00 PM',
+    startedAt: null,
+    completedAt: null
+  },
+  {
+    roomNo: '402',
+    roomType: 'Presidential Suite',
+    floor: '4th Floor',
+    guest: '-',
+    checkinId: null,
+    checkout: '-',
+    status: 'Clean',
+    assignedTo: 'Rameshwar',
+    priority: 'Regular',
+    lastCleaned: '18 Sep 11:30 AM',
+    startedAt: null,
+    completedAt: null
+  },
+  {
+    roomNo: '403',
+    roomType: 'Penthouse Suite',
+    floor: '4th Floor',
+    guest: 'Vikramaditya Rao',
+    checkinId: 'CHK-1032',
+    checkout: '22 Sep 2026 11:00 AM',
+    status: 'In Progress',
+    assignedTo: 'Kavita',
+    priority: 'VIP Arrival',
+    lastCleaned: '18 Sep 01:15 PM',
+    startedAt: Date.now() - 15 * 60 * 1000,
+    completedAt: null
   }
 ];
 
 const STAFF_MEMBERS = [
-  'Sunita',
-  'Ramesh',
+  'Sunita Devi',
+  'Rameshwar',
+  'Kavita',
   'Pooja',
   'Suresh',
   'Anita',
   'Deepak'
+];
+
+const PRIORITY_OPTIONS = [
+  'Urgent Checkout',
+  'VIP Arrival',
+  'Regular'
 ];
 
 const FLOORS_LIST = [
@@ -283,7 +350,8 @@ const FLOORS_LIST = [
   { label: 'Ground', val: 'Ground Floor', keyHint: 'Alt+G' },
   { label: '1st', val: '1st Floor', keyHint: 'Alt+1' },
   { label: '2nd', val: '2nd Floor', keyHint: 'Alt+2' },
-  { label: '3rd', val: '3rd Floor', keyHint: 'Alt+3' }
+  { label: '3rd', val: '3rd Floor', keyHint: 'Alt+3' },
+  { label: '4th', val: '4th Floor', keyHint: 'Alt+4' }
 ];
 
 export const RoomCleaningModule = () => {
@@ -294,7 +362,10 @@ export const RoomCleaningModule = () => {
   const [rooms, setRooms] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_erp_room_cleaning');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
     } catch (e) {
       console.error(e);
     }
@@ -309,11 +380,11 @@ export const RoomCleaningModule = () => {
   // Keyboard Focused Room Index
   const [focusedRoomIdx, setFocusedRoomIdx] = useState(0);
 
-  // Modals & Slide-Up Sheets State
+  // Modals State
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showInspectionModal, setShowInspectionModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
-  const [showRoomDetailModal, setShowRoomDetailModal] = useState(false);
+  const [showAmenitiesModal, setShowAmenitiesModal] = useState(false);
 
   // Active Selected Room
   const [selectedRoom, setSelectedRoom] = useState(rooms[0] || null);
@@ -321,8 +392,8 @@ export const RoomCleaningModule = () => {
   // Assign Attendant Form State
   const [assignForm, setAssignForm] = useState({
     staff: STAFF_MEMBERS[0],
-    turnaround: '35 min (Standard)',
-    priority: 'Urgent - High VIP Checkin',
+    turnaround: '35 min (Standard Turnover)',
+    priority: 'Urgent Checkout',
     notes: ''
   });
 
@@ -345,15 +416,72 @@ export const RoomCleaningModule = () => {
     setOutOfOrder: true
   });
 
-  // Persist Helper
+  // Amenities Quick-Log State
+  const [amenitiesForm, setAmenitiesForm] = useState({
+    towels: 2,
+    soaps: 2,
+    waterBottles: 2,
+    minibarItems: 0,
+    notes: ''
+  });
+
+  // Persist Helper (syncing moliaan_erp_room_cleaning and moliaan_housekeeping_tasks)
   const persistRooms = useCallback((updated) => {
     setRooms(updated);
     try {
       localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(updated));
+      const tasks = updated.map((r) => ({
+        id: `HK-${r.roomNo}`,
+        roomNo: r.roomNo,
+        status: r.status,
+        assignedTo: r.assignedTo,
+        priority: r.priority,
+        startedAt: r.startedAt,
+        completedAt: r.completedAt,
+        lastCleaned: r.lastCleaned,
+        floor: r.floor
+      }));
+      localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(tasks));
+
+      // Cross-Module Sync to Front Desk Room Availability (moliaan_hotel_rooms)
+      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (rawHotelRooms) {
+        const hotelRooms = JSON.parse(rawHotelRooms);
+        const updatedHotelRooms = hotelRooms.map(hr => {
+          const matchHk = updated.find(r => String(r.roomNo || r.id) === String(hr.roomNumber || hr.id));
+          if (matchHk) {
+            const hkStatus = String(matchHk.status || '').toUpperCase();
+            let newStatus = hr.status;
+            if (hkStatus === 'READY' || hkStatus === 'CLEAN' || hkStatus === 'INSPECTED') {
+              if (hr.status === 'Dirty') newStatus = 'Available';
+            } else if (hkStatus === 'DIRTY' || hkStatus === 'CLEANING') {
+              if (hr.status === 'Available') newStatus = 'Dirty';
+            }
+            return {
+              ...hr,
+              housekeepingStatus: matchHk.status,
+              status: newStatus
+            };
+          }
+          return hr;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedHotelRooms));
+      }
+    } catch (e) {
+      console.error('Failed saving to localStorage', e);
+    }
+  }, []);
+
+  // Sync to localStorage on initial mount if empty
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem('moliaan_erp_room_cleaning')) {
+        persistRooms(rooms);
+      }
     } catch (e) {
       console.error(e);
     }
-  }, []);
+  }, [persistRooms, rooms]);
 
   // KPI Calculations
   const metrics = useMemo(() => {
@@ -389,8 +517,8 @@ export const RoomCleaningModule = () => {
         const q = searchQuery.toLowerCase().trim();
         const matchNo = r.roomNo.toLowerCase().includes(q);
         const matchType = r.roomType.toLowerCase().includes(q);
-        const matchGuest = r.guest.toLowerCase().includes(q);
-        const matchStaff = r.assignedTo.toLowerCase().includes(q);
+        const matchGuest = (r.guest || '').toLowerCase().includes(q);
+        const matchStaff = (r.assignedTo || '').toLowerCase().includes(q);
         if (!matchNo && !matchType && !matchGuest && !matchStaff) return false;
       }
       return true;
@@ -407,8 +535,8 @@ export const RoomCleaningModule = () => {
     setSelectedRoom(room);
     setAssignForm({
       staff: room.assignedTo || STAFF_MEMBERS[0],
-      turnaround: '35 min (Standard)',
-      priority: room.priority === 'Urgent' ? 'Urgent - High VIP Checkin' : 'Normal Turnover',
+      turnaround: '35 min (Standard Turnover)',
+      priority: room.priority || 'Urgent Checkout',
       notes: ''
     });
     setShowAssignModal(true);
@@ -424,15 +552,16 @@ export const RoomCleaningModule = () => {
           ...r,
           status: 'In Progress',
           assignedTo: assignForm.staff,
-          priority: assignForm.priority.includes('Urgent') ? 'Urgent' : 'Normal',
-          startedAt: Date.now()
+          priority: assignForm.priority,
+          startedAt: Date.now(),
+          completedAt: null
         };
       }
       return r;
     });
 
     persistRooms(updated);
-    notify?.(`Cleaning Started: Room ${selectedRoom.roomNo} assigned to ${assignForm.staff} (Timer Started ⏱️)`, 'info');
+    notify?.(`Cleaning started for Room ${selectedRoom.roomNo}. Assigned to ${assignForm.staff}.`, 'info');
     setShowAssignModal(false);
   };
 
@@ -450,6 +579,7 @@ export const RoomCleaningModule = () => {
           ...r,
           status: 'Clean',
           lastCleaned: todayStr,
+          completedAt: Date.now(),
           startedAt: null
         };
       }
@@ -458,7 +588,7 @@ export const RoomCleaningModule = () => {
 
     persistRooms(updated);
     updateRoomCleaning?.(room.roomNo, 'Clean');
-    notify?.(`Room ${room.roomNo} marked Clean & Ready! Released back to Front Desk inventory. ✨`, 'success');
+    notify?.(`Room ${room.roomNo} marked Clean and released to Front Desk inventory.`, 'success');
   }, [rooms, persistRooms, updateRoomCleaning, notify]);
 
   const handleOpenInspection = useCallback((room) => {
@@ -475,23 +605,27 @@ export const RoomCleaningModule = () => {
     setShowInspectionModal(true);
   }, []);
 
-  // STEP 4: INVENTORY DEDUCTION ON INSPECTION PASS
-  const deductHousekeepingStock = () => {
+  // INVENTORY DEDUCTION ON INSPECTION PASS OR AMENITIES REPLENISH
+  const deductHousekeepingStock = (customItems = null) => {
     try {
       const raw = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_erp_inventory_items');
       if (raw) {
         let items = JSON.parse(raw);
         let updatedCount = 0;
+        const towelsDeduct = customItems ? customItems.towels : 2;
+        const soapsDeduct = customItems ? customItems.soaps : 2;
+        const waterDeduct = customItems ? customItems.waterBottles : 1;
+
         items = items.map((item) => {
           const nameLower = (item.name || '').toLowerCase();
           if (nameLower.includes('towel')) {
-            item.currentStock = Math.max(0, (parseFloat(item.currentStock) || 0) - 2);
+            item.currentStock = Math.max(0, (parseFloat(item.currentStock) || 0) - towelsDeduct);
             updatedCount++;
           } else if (nameLower.includes('soap') || nameLower.includes('toilet') || nameLower.includes('amenit')) {
-            item.currentStock = Math.max(0, (parseFloat(item.currentStock) || 0) - 2);
+            item.currentStock = Math.max(0, (parseFloat(item.currentStock) || 0) - soapsDeduct);
             updatedCount++;
-          } else if (nameLower.includes('linen') || nameLower.includes('bed') || nameLower.includes('sheet')) {
-            item.currentStock = Math.max(0, (parseFloat(item.currentStock) || 0) - 1);
+          } else if (nameLower.includes('water') || nameLower.includes('bottle')) {
+            item.currentStock = Math.max(0, (parseFloat(item.currentStock) || 0) - waterDeduct);
             updatedCount++;
           }
           return item;
@@ -521,6 +655,7 @@ export const RoomCleaningModule = () => {
           ...r,
           status: 'Clean',
           lastCleaned: todayStr,
+          completedAt: Date.now(),
           startedAt: null
         };
       }
@@ -532,9 +667,9 @@ export const RoomCleaningModule = () => {
 
     if (deductLinenStock) {
       deductHousekeepingStock();
-      notify?.(`Inspection Passed: Room ${selectedRoom.roomNo} released to Front Desk! Deducted 2 Towels, 2 Soaps, 1 Bedsheet from Stock. 🏆`, 'success');
+      notify?.(`Inspection passed for Room ${selectedRoom.roomNo}. Released to Front Desk. Stock deducted.`, 'success');
     } else {
-      notify?.(`Inspection Passed: Room ${selectedRoom.roomNo} certified Ready for guest check-in! 🏆`, 'success');
+      notify?.(`Inspection passed for Room ${selectedRoom.roomNo}. Certified ready for guest check-in.`, 'success');
     }
 
     setShowInspectionModal(false);
@@ -547,14 +682,14 @@ export const RoomCleaningModule = () => {
         return {
           ...r,
           status: 'Dirty',
-          priority: 'Urgent'
+          priority: 'Urgent Checkout'
         };
       }
       return r;
     });
 
     persistRooms(updated);
-    notify?.(`Room ${selectedRoom.roomNo} flagged for re-cleaning: ${supervisorNotes || 'Supervisor checklist deficiency'}. ⚠️`, 'warning');
+    notify?.(`Room ${selectedRoom.roomNo} flagged for re-cleaning: ${supervisorNotes || 'Supervisor checklist deficiency'}.`, 'warning');
     setShowInspectionModal(false);
   };
 
@@ -590,7 +725,7 @@ export const RoomCleaningModule = () => {
     });
 
     persistRooms(updated);
-    notify?.(`Maintenance Alert: Room ${selectedRoom.roomNo} logged for ${maintenanceForm.category}. Flagged for Repairs & Fixes. 🛠️`, 'warning');
+    notify?.(`Maintenance alert: Room ${selectedRoom.roomNo} logged for ${maintenanceForm.category}.`, 'warning');
     setShowMaintenanceModal(false);
   };
 
@@ -606,20 +741,42 @@ export const RoomCleaningModule = () => {
       return r;
     });
     persistRooms(updated);
-    notify?.(`Maintenance Cleared: Room ${room.roomNo} repair completed and certified clean! ✨`, 'success');
+    notify?.(`Maintenance cleared: Room ${room.roomNo} repair completed and marked clean.`, 'success');
+  };
+
+  // Amenities Quick Log
+  const handleOpenAmenities = useCallback((room) => {
+    setSelectedRoom(room);
+    setAmenitiesForm({
+      towels: 2,
+      soaps: 2,
+      waterBottles: 2,
+      minibarItems: 0,
+      notes: ''
+    });
+    setShowAmenitiesModal(true);
+  }, []);
+
+  const handleConfirmAmenities = (e) => {
+    if (e) e.preventDefault();
+    if (!selectedRoom) return;
+
+    deductHousekeepingStock(amenitiesForm);
+    notify?.(`Amenities logged for Room ${selectedRoom.roomNo}: +${amenitiesForm.towels} Towels, +${amenitiesForm.waterBottles} Water, +${amenitiesForm.soaps} Soaps.`, 'success');
+    setShowAmenitiesModal(false);
   };
 
   const handleDispatchAllDirty = useCallback(() => {
     const dirtyRooms = rooms.filter((r) => r.status === 'Dirty');
     if (dirtyRooms.length === 0) {
-      notify?.('All rooms are clean or in progress! ✨', 'info');
+      notify?.('All rooms are clean or in progress.', 'info');
       return;
     }
     const updated = rooms.map((r) =>
       r.status === 'Dirty' ? { ...r, status: 'In Progress', startedAt: Date.now() } : r
     );
     persistRooms(updated);
-    notify?.(`Dispatched cleaning crew to all ${dirtyRooms.length} dirty rooms! 🧹`, 'success');
+    notify?.(`Dispatched cleaning crew to ${dirtyRooms.length} dirty rooms.`, 'success');
   }, [rooms, persistRooms, notify]);
 
   // Export Report (F6)
@@ -654,16 +811,28 @@ export const RoomCleaningModule = () => {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    notify?.(`Housekeeping report exported successfully (${rooms.length} rooms)`, 'success');
+    notify?.(`Housekeeping report exported successfully (${rooms.length} rooms).`, 'success');
   }, [rooms, notify]);
 
-  // STEP 5: 100% MOUSE-FREE ERGONOMICS (Arrow keys, Enter, Space, F2, F4, F6, F9, Alt+A/G/1/2/3, Esc)
+  // Print Duty Roster
+  const handlePrintRoster = useCallback(() => {
+    window.print();
+  }, []);
+
+  // Keyboard Navigation & Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       const activeEl = document.activeElement;
       const isInput =
         activeEl &&
         (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
+
+      // Print: Ctrl+P or Cmd+P
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        handlePrintRoster();
+        return;
+      }
 
       // Hotkey: F2 (Assign Staff)
       if (e.key === 'F2') {
@@ -709,8 +878,8 @@ export const RoomCleaningModule = () => {
           setShowMaintenanceModal(false);
           return;
         }
-        if (showRoomDetailModal) {
-          setShowRoomDetailModal(false);
+        if (showAmenitiesModal) {
+          setShowAmenitiesModal(false);
           return;
         }
         if (searchQuery) {
@@ -722,7 +891,7 @@ export const RoomCleaningModule = () => {
       // Allow typing in text fields without triggering single-key navigation
       if (isInput) return;
 
-      // Floor shortcuts: Alt+A, Alt+G, Alt+1, Alt+2, Alt+3
+      // Floor shortcuts: Alt+A, Alt+G, Alt+1, Alt+2, Alt+3, Alt+4
       if (e.altKey && (e.key === 'a' || e.key === 'A')) {
         e.preventDefault();
         setFloorFilter('All Floors');
@@ -746,6 +915,11 @@ export const RoomCleaningModule = () => {
       if (e.altKey && e.key === '3') {
         e.preventDefault();
         setFloorFilter('3rd Floor');
+        return;
+      }
+      if (e.altKey && e.key === '4') {
+        e.preventDefault();
+        setFloorFilter('4th Floor');
         return;
       }
 
@@ -778,7 +952,7 @@ export const RoomCleaningModule = () => {
           handlePassInspection();
           return;
         }
-        if (!showAssignModal && !showInspectionModal && !showMaintenanceModal) {
+        if (!showAssignModal && !showInspectionModal && !showMaintenanceModal && !showAmenitiesModal) {
           const currentRoom = filteredRooms[focusedRoomIdx];
           if (!currentRoom) return;
           e.preventDefault();
@@ -799,7 +973,7 @@ export const RoomCleaningModule = () => {
 
       // Space: Quick Attendant Assign for focused room
       if (e.key === ' ') {
-        if (!showAssignModal && !showInspectionModal && !showMaintenanceModal) {
+        if (!showAssignModal && !showInspectionModal && !showMaintenanceModal && !showAmenitiesModal) {
           e.preventDefault();
           const currentRoom = filteredRooms[focusedRoomIdx];
           if (currentRoom) handleStartCleaning(currentRoom);
@@ -824,55 +998,57 @@ export const RoomCleaningModule = () => {
     showAssignModal,
     showInspectionModal,
     showMaintenanceModal,
-    showRoomDetailModal,
+    showAmenitiesModal,
     searchQuery,
     handleStartCleaning,
     handleMarkCleanDirect,
     handleOpenInspection,
     handleOpenMaintenance,
     handleDispatchAllDirty,
-    handleExportReport
+    handleExportReport,
+    handlePrintRoster
   ]);
 
   return (
     <div className="w-full max-w-full overflow-x-hidden">
       {/* =========================================================================
        * 1. DESKTOP WORKSTATION VIEW (>= 1024px)
-       * Complete zero-scroll executive grid workstation
+       * Complete zero-scroll executive grid workstation adhering to unslop craft
        * ========================================================================= */}
       <div className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] select-none antialiased gap-2.5">
-        {/* Desktop Header - STEP 1: Hero Action Bar & Unified Hotkeys */}
-        <header className="h-12 flex items-center justify-between px-4 bg-white border border-slate-200/90 rounded-2xl shrink-0 z-20 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs shrink-0">
+        {/* Desktop Header - Action Bar & Unified Hotkeys */}
+        <header className="h-14 flex items-center justify-between px-4 bg-white border border-slate-200 rounded-xl shrink-0 z-20 shadow-2xs">
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-black text-slate-900 leading-tight tracking-tight">
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <h1 className="text-sm font-black text-slate-900 leading-none tracking-tight whitespace-nowrap">
                 Room Cleaning &amp; Turnaround
               </h1>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 flex items-center gap-1.5 shrink-0">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+              <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-300 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
                 {metrics.dirtyNeeded} ROOMS NEED CLEANING
               </span>
             </div>
           </div>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-2 select-none">
+          <div className="flex items-center gap-2 select-none shrink-0">
             {/* Assign Staff (F2) */}
             <button
               type="button"
+              data-testid="btn-assign-staff"
               onClick={() => {
                 const currentRoom = filteredRooms[focusedRoomIdx] || rooms[0];
                 if (currentRoom) handleStartCleaning(currentRoom);
               }}
-              className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+              className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
               title="Assign Staff (Press F2)"
             >
-              <UserCheck className="w-3.5 h-3.5 text-slate-600" />
-              <span>Assign Staff</span>
-              <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.2 rounded border border-slate-200">
+              <UserCheck className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+              <span className="whitespace-nowrap">Assign Staff</span>
+              <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
                 F2
               </span>
             </button>
@@ -880,44 +1056,62 @@ export const RoomCleaningModule = () => {
             {/* Dispatch All Dirty (F4) */}
             <button
               type="button"
+              data-testid="btn-dispatch-all"
               onClick={handleDispatchAllDirty}
-              className="h-8 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+              className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
               title="Dispatch All Dirty Rooms (Press F4)"
             >
-              <Play className="w-3.5 h-3.5 fill-white" />
-              <span>Dispatch All Dirty</span>
-              <span className="text-[10px] font-mono font-bold bg-blue-700/80 text-blue-100 px-1.5 py-0.2 rounded border border-blue-400/40">
+              <Play className="w-3.5 h-3.5 fill-white shrink-0" />
+              <span className="whitespace-nowrap">Dispatch All Dirty</span>
+              <span className="text-[10px] font-mono font-bold bg-blue-700/80 text-blue-100 px-1.5 py-0.5 rounded border border-blue-400/40 shrink-0">
                 F4
               </span>
             </button>
 
-            {/* Report Maintenance (F9) - High-Contrast Amber / Orange */}
+            {/* Report Maintenance (F9) */}
             <button
               type="button"
+              data-testid="btn-report-defect"
               onClick={() => {
                 const currentRoom = filteredRooms[focusedRoomIdx] || rooms[0];
                 handleOpenMaintenance(currentRoom);
               }}
-              className="h-8 px-3 rounded-xl bg-orange-50 border border-orange-300 text-orange-800 hover:bg-orange-100 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+              className="h-9 px-3.5 rounded-lg bg-orange-50 border border-orange-300 text-orange-800 hover:bg-orange-100 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
               title="Report Defect / Maintenance (Press F9)"
             >
-              <Wrench className="w-3.5 h-3.5 text-orange-600" />
-              <span>Report Maintenance</span>
-              <span className="text-[10px] font-mono font-bold bg-orange-200/80 text-orange-900 px-1.5 py-0.2 rounded border border-orange-300">
+              <Wrench className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+              <span className="whitespace-nowrap">Report Defect</span>
+              <span className="text-[10px] font-mono font-bold bg-orange-200/80 text-orange-900 px-1.5 py-0.5 rounded border border-orange-300 shrink-0">
                 F9
               </span>
             </button>
 
-            {/* Export Report (F6) */}
+            {/* Print Duty Roster (Ctrl+P) */}
             <button
               type="button"
+              data-testid="btn-print-duty-roster"
+              onClick={handlePrintRoster}
+              className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
+              title="Print Housekeeping Duty Roster (Ctrl+P)"
+            >
+              <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+              <span className="whitespace-nowrap">Print Duty Roster</span>
+              <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
+                Ctrl+P
+              </span>
+            </button>
+
+            {/* Export CSV (F6) */}
+            <button
+              type="button"
+              data-testid="btn-export-csv"
               onClick={handleExportReport}
-              className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+              className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
               title="Export Daily Housekeeping Report (Press F6)"
             >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Export Report</span>
-              <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.2 rounded border border-slate-200">
+              <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span className="whitespace-nowrap">Export CSV</span>
+              <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
                 F6
               </span>
             </button>
@@ -926,7 +1120,7 @@ export const RoomCleaningModule = () => {
 
         {/* Main Body */}
         <main className="flex-1 min-h-0 overflow-hidden flex flex-col px-4 pt-1 pb-2 gap-2.5">
-          {/* STEP 2: HIGH-DENSITY METRIC BAR (Height 56px, Single Row of 5 Cards) */}
+          {/* HIGH-DENSITY METRIC BAR (Height 56px, Single Row of 5 Cards) */}
           <div className="grid grid-cols-5 gap-2.5 h-14 flex-shrink-0">
             {/* 1. Ready / Clean */}
             <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-3 py-1.5 rounded-xl flex items-center justify-between shadow-2xs">
@@ -973,7 +1167,7 @@ export const RoomCleaningModule = () => {
                 <span className="text-[10px] font-bold text-sky-700 uppercase tracking-wider block font-mono">
                   Inspection Due
                 </span>
-                <p className="text-[10px] text-sky-700 font-medium">Supervisor check</p>
+                <p className="text-[10px] text-sky-700 font-medium">Supervisor audit</p>
               </div>
               <span className="text-xl font-black font-mono tracking-tight text-sky-950">
                 {metrics.inspectionDue}
@@ -994,29 +1188,30 @@ export const RoomCleaningModule = () => {
             </div>
           </div>
 
-          {/* STEP 2: CLEAN SINGLE-ROW FILTER TOOLBAR */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-2xs flex items-center justify-between gap-2.5 flex-shrink-0">
+          {/* CLEAN SINGLE-ROW FILTER TOOLBAR */}
+          <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-2xs flex items-center justify-between gap-3 shrink-0 overflow-x-auto no-scrollbar">
             {/* Left: Compact Floor Tabs */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-xl text-xs font-bold">
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg shrink-0">
               {FLOORS_LIST.map((fl) => (
                 <button
                   key={fl.val}
                   type="button"
+                  data-testid={`floor-tab-${fl.val.toLowerCase().replace(/\s+/g, '-')}`}
                   onClick={() => setFloorFilter(fl.val)}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                  className={`whitespace-nowrap shrink-0 h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs rounded-lg transition-all cursor-pointer ${
                     floorFilter === fl.val
                       ? 'bg-white text-blue-700 shadow-2xs font-bold'
                       : 'text-slate-600 hover:text-slate-900 font-medium'
                   }`}
                 >
-                  <span>{fl.label}</span>
+                  <span className="whitespace-nowrap">{fl.label}</span>
                   <span className="text-[9px] font-mono text-slate-400">{fl.keyHint}</span>
                 </button>
               ))}
             </div>
 
             {/* Center: Status Pills */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5 shrink-0">
               {[
                 { label: 'All', value: 'All', count: rooms.length },
                 { label: 'Dirty', value: 'Dirty', count: metrics.dirtyNeeded },
@@ -1028,34 +1223,35 @@ export const RoomCleaningModule = () => {
                 <button
                   key={sf.value}
                   type="button"
+                  data-testid={`status-filter-${sf.value.toLowerCase().replace(/\s+/g, '-')}`}
                   onClick={() => setStatusFilter(sf.value)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 border ${
+                  className={`whitespace-nowrap shrink-0 h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer border ${
                     statusFilter === sf.value
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs font-bold'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
-                  <span>{sf.label}</span>
-                  <span className="text-[10px] font-mono opacity-80">[{sf.count}]</span>
+                  <span className="whitespace-nowrap">{sf.label}</span>
+                  <span className="text-[10px] font-mono opacity-80 font-bold">[{sf.count}]</span>
                 </button>
               ))}
             </div>
 
             {/* Right: Quick Search input */}
-            <div className="relative w-60">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2 pointer-events-none" />
+            <div className="relative w-64 h-8 shrink-0 flex items-center">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search room #, guest, staff..."
-                className="w-60 h-8 rounded-lg border border-slate-200 bg-slate-50 text-xs pl-8 pr-7 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 placeholder-slate-400 transition-all shadow-2xs"
+                className="w-full h-8 rounded-lg border border-slate-200 bg-slate-50 text-xs pl-8 pr-7 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none text-slate-800 placeholder-slate-400 transition-all shadow-2xs"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                  className="absolute right-2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -1063,7 +1259,7 @@ export const RoomCleaningModule = () => {
             </div>
           </div>
 
-          {/* STEP 3: SAAS ROOM CARDS GRID WITH 4PX LEFT SEMANTIC INDICATORS */}
+          {/* SAAS ROOM CARDS GRID WITH 4PX LEFT SEMANTIC INDICATORS */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pr-1">
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
               {filteredRooms.map((room, index) => {
@@ -1093,6 +1289,11 @@ export const RoomCleaningModule = () => {
                     ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
                     : 'bg-orange-100 text-orange-900 border-orange-300';
 
+                // Elapsed calculation
+                const elapsedMin = room.startedAt
+                  ? Math.max(1, Math.round((Date.now() - room.startedAt) / 60000))
+                  : null;
+
                 return (
                   <div
                     key={room.roomNo}
@@ -1100,7 +1301,7 @@ export const RoomCleaningModule = () => {
                       setFocusedRoomIdx(index);
                       setSelectedRoom(room);
                     }}
-                    className={`relative bg-white rounded-xl border shadow-2xs transition-all p-3 flex flex-col justify-between min-h-[148px] overflow-hidden cursor-pointer ${
+                    className={`relative bg-white rounded-xl border shadow-2xs transition-all p-3 flex flex-col justify-between min-h-[156px] overflow-hidden cursor-pointer ${
                       isFocused
                         ? 'ring-2 ring-indigo-600 border-indigo-600 shadow-md'
                         : 'border-slate-200 hover:border-slate-300 hover:shadow-md'
@@ -1117,9 +1318,9 @@ export const RoomCleaningModule = () => {
                             <span className="text-sm font-black text-slate-900 leading-none">
                               Room {room.roomNo}
                             </span>
-                            {room.priority === 'Urgent' && (
-                              <span className="bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black px-1.5 py-0.5 rounded animate-pulse">
-                                Urgent
+                            {room.priority && room.priority !== 'Regular' && (
+                              <span className="bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black px-1.5 py-0.5 rounded">
+                                {room.priority}
                               </span>
                             )}
                           </div>
@@ -1135,6 +1336,19 @@ export const RoomCleaningModule = () => {
                             <span className={`w-1.5 h-1.5 rounded-full ${barColor}`} />
                             <span>{room.status}</span>
                           </span>
+
+                          {/* Quick Amenities Replenishment Button */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenAmenities(room);
+                            }}
+                            className="hover:bg-blue-100 text-slate-400 hover:text-blue-700 p-1 rounded-lg transition-colors cursor-pointer"
+                            title="Log Amenities / Minibar Replenishment"
+                          >
+                            <Package className="w-3.5 h-3.5" />
+                          </button>
 
                           {/* Quick Maintenance Flag Wrench Button */}
                           <button
@@ -1156,12 +1370,12 @@ export const RoomCleaningModule = () => {
                         <div className="flex items-center justify-between text-slate-700">
                           <span className="text-slate-500">Guest:</span>
                           <span className="font-semibold text-slate-900 truncate">
-                            {room.guest !== '-' ? room.guest : 'Vacant / Checked-Out'}
+                            {room.guest && room.guest !== '-' ? room.guest : 'Vacant / Checked-Out'}
                           </span>
                         </div>
                         <div className="flex items-center justify-between text-slate-500 text-[10px]">
                           <span>Checkout:</span>
-                          <span className="font-mono">{room.checkout}</span>
+                          <span className="font-mono">{room.checkout || '-'}</span>
                         </div>
                       </div>
 
@@ -1169,14 +1383,14 @@ export const RoomCleaningModule = () => {
                       <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
                         <span className="flex items-center gap-1 font-semibold text-slate-800 text-[11px]">
                           <User className="w-3 h-3 text-slate-400" />
-                          <span>{room.assignedTo ? `👤 ${room.assignedTo}` : 'Unassigned'}</span>
+                          <span>{room.assignedTo || 'Unassigned'}</span>
                         </span>
 
                         <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-400" />
                           <span>
-                            {room.status === 'In Progress'
-                              ? '⏱ 18 min in progress'
+                            {room.status === 'In Progress' && elapsedMin
+                              ? `${elapsedMin} min in progress`
                               : room.lastCleaned || 'Checked out 11:00 AM'}
                           </span>
                         </span>
@@ -1191,7 +1405,7 @@ export const RoomCleaningModule = () => {
                       )}
                     </div>
 
-                    {/* Card Footer Action Buttons (Streamlined & Non-Red) */}
+                    {/* Card Footer Action Buttons */}
                     <div className="pt-2 border-t border-slate-100 pl-1 mt-2">
                       {room.status === 'Dirty' ? (
                         <button
@@ -1255,7 +1469,7 @@ export const RoomCleaningModule = () => {
                         >
                           <div className="flex items-center gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Release / View</span>
+                            <span>Release / Refresh</span>
                           </div>
                           <kbd className="text-[10px] font-mono px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold border border-emerald-300">
                             Enter
@@ -1306,23 +1520,23 @@ export const RoomCleaningModule = () => {
               </span>
               <span className="flex items-center gap-1">
                 <kbd className="px-1.5 py-0.5 rounded bg-orange-50 border border-orange-300 font-bold text-orange-800">F9</kbd>
-                <span className="text-orange-800 font-bold">Issue</span>
+                <span className="text-orange-800 font-bold">Defect</span>
+              </span>
+              <span className="flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Ctrl+P</kbd>
+                <span>Print</span>
               </span>
               <span className="flex items-center gap-1">
                 <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Alt+Floor</kbd>
                 <span>Floor</span>
               </span>
               <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">↑/↓/←/→</kbd>
+                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Arrows</kbd>
                 <span>Navigate</span>
               </span>
               <span className="flex items-center gap-1">
                 <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Enter</kbd>
                 <span>Action</span>
-              </span>
-              <span className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Space</kbd>
-                <span>Assign</span>
               </span>
               <span className="flex items-center gap-1">
                 <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Esc</kbd>
@@ -1363,33 +1577,33 @@ export const RoomCleaningModule = () => {
                 className="h-8 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-300 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-98 transition-all"
               >
                 <Wrench className="w-3.5 h-3.5 text-orange-600" />
-                <span>Report Issue (F9)</span>
+                <span>Report Defect (F9)</span>
               </button>
             </div>
           }
         />
 
-        {/* Content Body */}
+        {/* Mobile Content Body */}
         <div className="p-3 space-y-3">
           {/* Status KPI Summary Cards (2x2 Grid) */}
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-emerald-50 border border-emerald-200 p-2 rounded-xl">
-              <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">Ready / Clean</span>
+              <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block font-mono">Ready / Clean</span>
               <p className="text-base font-bold text-emerald-950 font-mono mt-0.5">{metrics.readyClean} Rooms</p>
             </div>
 
             <div className="bg-amber-50 border border-amber-300 p-2 rounded-xl">
-              <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">Dirty / Needed</span>
+              <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block font-mono">Dirty / Needed</span>
               <p className="text-base font-bold text-amber-950 font-mono mt-0.5">{metrics.dirtyNeeded} Rooms</p>
             </div>
 
             <div className="bg-indigo-50 border border-indigo-200 p-2 rounded-xl">
-              <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider block">In Progress</span>
+              <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider block font-mono">In Progress</span>
               <p className="text-base font-bold text-indigo-950 font-mono mt-0.5">{metrics.inProgress} Rooms</p>
             </div>
 
             <div className="bg-sky-50 border border-sky-200 p-2 rounded-xl">
-              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wider block">Inspection Due</span>
+              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wider block font-mono">Inspection Due</span>
               <p className="text-base font-bold text-sky-950 font-mono mt-0.5">{metrics.inspectionDue} Rooms</p>
             </div>
           </div>
@@ -1469,9 +1683,9 @@ export const RoomCleaningModule = () => {
                           <span className="font-mono font-bold text-base text-slate-900">
                             Room {room.roomNo}
                           </span>
-                          {room.priority === 'Urgent' && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">
-                              Urgent
+                          {room.priority && room.priority !== 'Regular' && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-300">
+                              {room.priority}
                             </span>
                           )}
                         </div>
@@ -1502,24 +1716,24 @@ export const RoomCleaningModule = () => {
                       <div className="flex items-center justify-between text-slate-700">
                         <span className="text-slate-500">Guest:</span>
                         <span className="font-bold text-slate-900 truncate">
-                          {room.guest !== '-' ? room.guest : 'Vacant / Checked-Out'}
+                          {room.guest && room.guest !== '-' ? room.guest : 'Vacant / Checked-Out'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-slate-500 text-[11px]">
                         <span>Attendant:</span>
                         <span className="font-semibold text-slate-800">
-                          {room.assignedTo ? `👤 ${room.assignedTo}` : 'Unassigned'}
+                          {room.assignedTo || 'Unassigned'}
                         </span>
                       </div>
                     </div>
 
                     {/* Action Button */}
-                    <div className="pt-2 border-t border-slate-100">
+                    <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                       {room.status === 'Dirty' ? (
                         <button
                           type="button"
                           onClick={() => handleStartCleaning(room)}
-                          className="w-full h-8 bg-slate-900 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs"
+                          className="flex-1 h-8 bg-slate-900 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs"
                         >
                           <Play className="w-3.5 h-3.5 fill-white" />
                           <span>Start Cleaning</span>
@@ -1528,7 +1742,7 @@ export const RoomCleaningModule = () => {
                         <button
                           type="button"
                           onClick={() => handleMarkCleanDirect(room)}
-                          className="w-full h-8 bg-indigo-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs"
+                          className="flex-1 h-8 bg-indigo-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs"
                         >
                           <Check className="w-3.5 h-3.5 stroke-[3]" />
                           <span>Mark Cleaned</span>
@@ -1537,7 +1751,7 @@ export const RoomCleaningModule = () => {
                         <button
                           type="button"
                           onClick={() => handleOpenInspection(room)}
-                          className="w-full h-8 bg-sky-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs"
+                          className="flex-1 h-8 bg-sky-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>Audit Checklist</span>
@@ -1546,12 +1760,21 @@ export const RoomCleaningModule = () => {
                         <button
                           type="button"
                           onClick={() => handleMarkCleanDirect(room)}
-                          className="w-full h-8 bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
+                          className="flex-1 h-8 bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold rounded-xl text-xs flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>Release Ready</span>
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAmenities(room)}
+                        className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs flex items-center justify-center"
+                        title="Log Amenities"
+                      >
+                        <Package className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1562,7 +1785,122 @@ export const RoomCleaningModule = () => {
       </div>
 
       {/* =========================================================================
-       * STEP 4: FUNCTIONAL INSPECTION MODAL & LINEN CONSUMPTION
+       * PRINTABLE HOUSEKEEPING DUTY ROSTER & FLOOR TURNOVER SHEET
+       * Rendered strictly inside #printable-housekeeping-sheet for print preview
+       * ========================================================================= */}
+      <div id="printable-housekeeping-sheet" className="hidden">
+        {/* Print Header */}
+        <div className="border-b-2 border-slate-900 pb-3 mb-4">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
+                Moliaan Grand Hotel &amp; Resort
+              </h1>
+              <p className="text-xs font-semibold text-slate-700">
+                Daily Housekeeping Turnaround &amp; Attendant Duty Roster
+              </p>
+              <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                Station Road, Chhindwara, MP • Phone: +91 7162 245890 • GSTIN: 23AAACA1234D1Z8
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="inline-block border border-slate-800 px-2.5 py-1 text-xs font-mono font-black uppercase tracking-wider">
+                Shift: Morning (07:00 - 15:30)
+              </span>
+              <p className="text-[10px] text-slate-600 font-mono mt-1">
+                Printed: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Telemetry Summary Strip */}
+        <div className="grid grid-cols-5 gap-2 border border-slate-300 p-2 rounded mb-4 text-xs font-mono text-center">
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-slate-500 block uppercase">Total Rooms</span>
+            <b className="text-sm text-slate-900">{metrics.totalRooms}</b>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-slate-500 block uppercase">Ready / Clean</span>
+            <b className="text-sm text-emerald-800">{metrics.readyClean}</b>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-slate-500 block uppercase">Dirty (Pending)</span>
+            <b className="text-sm text-amber-800">{metrics.dirtyNeeded}</b>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-slate-500 block uppercase">In Progress</span>
+            <b className="text-sm text-blue-800">{metrics.inProgress}</b>
+          </div>
+          <div>
+            <span className="text-[10px] text-slate-500 block uppercase">Maintenance</span>
+            <b className="text-sm text-orange-800">{metrics.outOfOrder}</b>
+          </div>
+        </div>
+
+        {/* Table of Rooms */}
+        <table className="w-full text-[11px] border-collapse mb-6">
+          <thead>
+            <tr className="border-b-2 border-slate-800 bg-slate-100 text-slate-900 text-left font-bold font-mono">
+              <th className="py-1.5 px-2">Room</th>
+              <th className="py-1.5 px-2">Floor &amp; Type</th>
+              <th className="py-1.5 px-2">Status</th>
+              <th className="py-1.5 px-2">Priority</th>
+              <th className="py-1.5 px-2">Occupant / Checkout</th>
+              <th className="py-1.5 px-2">Attendant</th>
+              <th className="py-1.5 px-2">Linen Check</th>
+              <th className="py-1.5 px-2">Supervisor Sign</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rooms.map((r, idx) => (
+              <tr key={r.roomNo} className={`border-b border-slate-200 ${idx % 2 === 1 ? 'bg-slate-50/50' : ''}`}>
+                <td className="py-1.5 px-2 font-mono font-bold text-slate-950">{r.roomNo}</td>
+                <td className="py-1.5 px-2 text-slate-700">{r.roomType} ({r.floor})</td>
+                <td className="py-1.5 px-2 font-mono font-semibold">
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] border ${
+                    r.status === 'Clean' ? 'border-emerald-500 text-emerald-800' :
+                    r.status === 'Dirty' ? 'border-amber-500 text-amber-800' :
+                    r.status === 'In Progress' ? 'border-blue-500 text-blue-800' :
+                    r.status === 'Inspection' ? 'border-sky-500 text-sky-800' : 'border-rose-500 text-rose-800'
+                  }`}>
+                    {r.status}
+                  </span>
+                </td>
+                <td className="py-1.5 px-2 font-mono text-[10px]">{r.priority || 'Regular'}</td>
+                <td className="py-1.5 px-2 text-slate-800">
+                  {r.guest && r.guest !== '-' ? r.guest : 'Vacant'} {r.checkout && r.checkout !== '-' ? `(${r.checkout})` : ''}
+                </td>
+                <td className="py-1.5 px-2 font-medium text-slate-900">{r.assignedTo || 'Unassigned'}</td>
+                <td className="py-1.5 px-2 font-mono text-[10px] text-slate-500">[ ] Sheets [ ] Towels</td>
+                <td className="py-1.5 px-2 font-mono text-[10px] text-slate-400">______________</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Footer & Signatures */}
+        <div className="pt-6 border-t border-slate-300 grid grid-cols-3 gap-8 text-center text-xs">
+          <div>
+            <div className="border-b border-slate-400 h-10 mb-1" />
+            <span className="font-bold text-slate-800 block">Duty Attendant</span>
+            <span className="text-[10px] text-slate-500">Signature &amp; Shift End</span>
+          </div>
+          <div>
+            <div className="border-b border-slate-400 h-10 mb-1" />
+            <span className="font-bold text-slate-800 block">Floor Supervisor</span>
+            <span className="text-[10px] text-slate-500">Audit &amp; Stock Verification</span>
+          </div>
+          <div>
+            <div className="border-b border-slate-400 h-10 mb-1" />
+            <span className="font-bold text-slate-800 block">Executive Housekeeper</span>
+            <span className="text-[10px] text-slate-500">General Manager Sign-off</span>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+       * MODAL 1: SUPERVISOR INSPECTION & LINEN CONSUMPTION
        * ========================================================================= */}
       {showInspectionModal && selectedRoom && (
         <div
@@ -1585,7 +1923,7 @@ export const RoomCleaningModule = () => {
                     Supervisor Inspection • Room {selectedRoom.roomNo}
                   </h3>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    {selectedRoom.roomType} • Cleaned by {selectedRoom.assignedTo || 'Sunita'}
+                    {selectedRoom.roomType} • Cleaned by {selectedRoom.assignedTo || 'Staff'}
                   </p>
                 </div>
               </div>
@@ -1599,7 +1937,6 @@ export const RoomCleaningModule = () => {
             </div>
 
             <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
-              {/* Room Telemetry Strip */}
               <div className="bg-sky-50 border border-sky-200 p-2.5 rounded-xl flex items-center justify-between text-xs text-sky-950 font-medium">
                 <span>Turnaround Status: <b className="font-bold">Inspection Due</b></span>
                 <span className="font-mono text-[11px] text-sky-800">Room {selectedRoom.roomNo} ({selectedRoom.floor})</span>
@@ -1786,11 +2123,7 @@ export const RoomCleaningModule = () => {
                   <MoliaanSelect
                     value={assignForm.priority}
                     onChange={(val) => setAssignForm({ ...assignForm, priority: val })}
-                    options={[
-                      'Urgent - High VIP Checkin',
-                      'Normal Turnover',
-                      'Low Priority Daily Service'
-                    ]}
+                    options={PRIORITY_OPTIONS}
                     size="md"
                     className="w-full"
                   />
@@ -1803,7 +2136,7 @@ export const RoomCleaningModule = () => {
                   type="text"
                   value={assignForm.notes}
                   onChange={(e) => setAssignForm({ ...assignForm, notes: e.target.value })}
-                  placeholder="e.g. Guest requested extra hypo-allergenic pillows, replace bathmat"
+                  placeholder="e.g. Extra pillow set, hypoallergenic linens requested"
                   className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
                 />
               </div>
@@ -1830,7 +2163,7 @@ export const RoomCleaningModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 3: REPORT DAMAGE / MAINTENANCE (F9) - High Contrast Amber / Orange
+       * MODAL 3: REPORT DAMAGE / MAINTENANCE (F9)
        * ========================================================================= */}
       {showMaintenanceModal && selectedRoom && (
         <div
@@ -1946,6 +2279,166 @@ export const RoomCleaningModule = () => {
                 >
                   <Wrench className="w-4 h-4" />
                   <span>Submit Ticket</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MODAL 4: QUICK-LOG AMENITIES & MINIBAR REPLENISHMENT
+       * ========================================================================= */}
+      {showAmenitiesModal && selectedRoom && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setShowAmenitiesModal(false)}
+        >
+          <div
+            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
+
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold flex-shrink-0">
+                  <Package className="w-5 h-5 stroke-[2.5]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
+                    Amenities Replenishment • Room {selectedRoom.roomNo}
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    {selectedRoom.roomType} • {selectedRoom.floor}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAmenitiesModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmAmenities} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 gap-3">
+                {/* Bath Towels */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <span className="font-bold text-slate-800 block mb-1">Fresh Bath Towels</span>
+                  <div className="flex items-center justify-between mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, towels: Math.max(0, prev.towels - 1) }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <span className="font-mono text-sm font-black text-slate-900">{amenitiesForm.towels}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, towels: prev.towels + 1 }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Toiletries & Soaps */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <span className="font-bold text-slate-800 block mb-1">Soaps &amp; Shampoo Kits</span>
+                  <div className="flex items-center justify-between mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, soaps: Math.max(0, prev.soaps - 1) }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <span className="font-mono text-sm font-black text-slate-900">{amenitiesForm.soaps}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, soaps: prev.soaps + 1 }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bottled Water */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <span className="font-bold text-slate-800 block mb-1">Mineral Water (Bottles)</span>
+                  <div className="flex items-center justify-between mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, waterBottles: Math.max(0, prev.waterBottles - 1) }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <span className="font-mono text-sm font-black text-slate-900">{amenitiesForm.waterBottles}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, waterBottles: prev.waterBottles + 1 }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Minibar Stock */}
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <span className="font-bold text-slate-800 block mb-1">Minibar Beverages / Snacks</span>
+                  <div className="flex items-center justify-between mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, minibarItems: Math.max(0, prev.minibarItems - 1) }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <span className="font-mono text-sm font-black text-slate-900">{amenitiesForm.minibarItems}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAmenitiesForm((prev) => ({ ...prev, minibarItems: prev.minibarItems + 1 }))}
+                      className="w-7 h-7 rounded-lg border border-slate-300 bg-white text-slate-700 flex items-center justify-center font-bold hover:bg-slate-100 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">Replenishment Notes</label>
+                <input
+                  type="text"
+                  value={amenitiesForm.notes}
+                  onChange={(e) => setAmenitiesForm({ ...amenitiesForm, notes: e.target.value })}
+                  placeholder="e.g. Added 2 complimentary glass water bottles and slippers"
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowAmenitiesModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Package className="w-4 h-4 stroke-[2.5]" />
+                  <span>Save &amp; Deduct Stock</span>
                 </button>
               </div>
             </form>

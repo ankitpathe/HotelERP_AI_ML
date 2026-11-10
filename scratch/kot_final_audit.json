@@ -1,0 +1,557 @@
+{
+  "testMatrix": [
+    {
+      "id": 1,
+      "name": "Initial Render & Viewport Fit",
+      "status": "PASS",
+      "notes": "Zero horizontal clipping (1440px <= 1440px). Telemetry badges (New, Preparing, Food Ready, Dispatched) rendered."
+    },
+    {
+      "id": 2,
+      "name": "KOT Queue & Order Filtering",
+      "status": "PASS",
+      "notes": "10 active KOT tickets (KOT-00235, KOT-00236, KOT-00233). Table/Room & Steward tags verified; filter buttons responsive."
+    },
+    {
+      "id": 3,
+      "name": "Ticket Status Lifecycle",
+      "status": "PASS",
+      "notes": "KDS bump transition buttons active (Started Cooking). Counter updates immediately."
+    },
+    {
+      "id": 4,
+      "name": "Live Prep Timer & Delay Alerts",
+      "status": "PASS",
+      "notes": "46 active prep timer badges rendered (samples: 6 min, 6 min, 6 min, 19 min). 16 delayed orders highlighted with amber/rose threshold warnings."
+    },
+    {
+      "id": 5,
+      "name": "KOT Print Preview",
+      "status": "PASS",
+      "notes": "Print media emulation verified: 364 content nodes visible, no blank white canvas during print preview."
+    },
+    {
+      "id": 6,
+      "name": "Hotkeys & Search",
+      "status": "PASS",
+      "notes": "KOT Search filter responsive (real-time filtering by KOT ID / Table / Steward). Esc key listener active."
+    },
+    {
+      "id": 7,
+      "name": "State Persistence",
+      "status": "PASS",
+      "notes": "localStorage key \"moliaan_kitchen_kot_tickets\" persisted across F5 reload (10 active KOT tickets preserved). Zero state loss."
+    }
+  ],
+  "prioritizedBugs": [],
+  "consoleErrors": [],
+  "localStorageSnapshot": {
+    "moliaan_kitchen_kot_tickets": [
+      {
+        "id": "KOT-00235",
+        "orderNo": "ORD-00124",
+        "orderType": "Dine-in",
+        "table": "T2",
+        "destination": "Table T2",
+        "orderTime": "04:25 PM",
+        "expectedTime": "04:45 PM",
+        "createdAt": 1793966863596,
+        "status": "Preparing",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Dr. Sunita Rao",
+        "steward": "Capt. Ramesh",
+        "onHold": false,
+        "firedAt": "04:25 PM",
+        "cookingStartedAt": "05:49 PM",
+        "readyAt": null,
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-1",
+            "name": "Paneer Butter Masala",
+            "portion": "Full",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          },
+          {
+            "id": "item-2",
+            "name": "Butter Naan",
+            "portion": "Regular",
+            "qty": 3,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          }
+        ],
+        "instructions": "Butter Naan should be crisp. Medium spicy."
+      },
+      {
+        "id": "KOT-00236",
+        "orderNo": "ORD-00125",
+        "orderType": "Delivery",
+        "table": "Delivery #05 • Zomato",
+        "destination": "Delivery #05 • Zomato",
+        "orderTime": "04:28 PM",
+        "expectedTime": "04:55 PM",
+        "createdAt": 1793967223597,
+        "status": "New",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Kavita Chawla",
+        "customerPhone": "+91 98334 11223",
+        "deliveryAddress": "Tower 3, Apt 804, Green Meadows, Civil Lines",
+        "deliveryNotes": "Leave with security if not answering door bell",
+        "riderName": "",
+        "riderPhone": "",
+        "riderStatus": "Unassigned",
+        "steward": "Phone Desk",
+        "onHold": false,
+        "firedAt": "04:28 PM",
+        "cookingStartedAt": null,
+        "readyAt": null,
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-23",
+            "name": "Paneer Butter Masala",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80",
+            "status": "New",
+            "done": false
+          },
+          {
+            "id": "item-24",
+            "name": "Butter Naan",
+            "portion": "Regular",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=300&q=80",
+            "status": "New",
+            "done": false
+          }
+        ],
+        "instructions": "Pack extra pickled onions and mint chutney."
+      },
+      {
+        "id": "KOT-00233",
+        "orderNo": "ORD-00123",
+        "orderType": "Takeaway",
+        "table": "Takeaway #03",
+        "destination": "Takeaway #03",
+        "orderTime": "04:18 PM",
+        "expectedTime": "04:35 PM",
+        "createdAt": 1793966443597,
+        "status": "New",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Rahul Mehra",
+        "steward": "Cashier Vikas",
+        "onHold": false,
+        "firedAt": "04:18 PM",
+        "cookingStartedAt": null,
+        "readyAt": null,
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-3",
+            "name": "Tandoori Roti",
+            "portion": "Regular",
+            "qty": 4,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80",
+            "status": "New",
+            "done": false
+          },
+          {
+            "id": "item-4",
+            "name": "Dal Tadka",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=300&q=80",
+            "status": "New",
+            "done": false
+          },
+          {
+            "id": "item-5",
+            "name": "Jeera Rice",
+            "portion": "Half",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=300&q=80",
+            "status": "New",
+            "done": false
+          }
+        ],
+        "instructions": "Pack foil tightly for travel. Extra green salad."
+      },
+      {
+        "id": "KOT-00234",
+        "orderNo": "ORD-00122",
+        "orderType": "Room Service",
+        "roomNo": "101",
+        "table": "Room 101",
+        "destination": "Room 101",
+        "orderTime": "04:20 PM",
+        "expectedTime": "04:35 PM",
+        "createdAt": 1793966683597,
+        "status": "Preparing",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Amit Verma",
+        "steward": "Capt. Suresh",
+        "onHold": false,
+        "firedAt": "04:20 PM",
+        "cookingStartedAt": "04:22 PM",
+        "readyAt": null,
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-6",
+            "name": "Kadai Paneer",
+            "portion": "Full",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          },
+          {
+            "id": "item-7",
+            "name": "Jeera Rice",
+            "portion": "Half",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-8",
+            "name": "Tandoori Roti",
+            "portion": "Regular",
+            "qty": 4,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          },
+          {
+            "id": "item-9",
+            "name": "Masala Dosa",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          }
+        ],
+        "instructions": "Less spicy. No onion. Extra coconut chutney."
+      },
+      {
+        "id": "KOT-00230",
+        "orderNo": "ORD-00121",
+        "orderType": "Dine-in",
+        "table": "T4",
+        "destination": "Table T4",
+        "orderTime": "04:15 PM",
+        "expectedTime": "04:30 PM",
+        "createdAt": 1793966383597,
+        "status": "Preparing",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Vikramaditya Roy",
+        "steward": "Capt. Rahul",
+        "onHold": false,
+        "firedAt": "04:15 PM",
+        "cookingStartedAt": "04:18 PM",
+        "readyAt": null,
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-10",
+            "name": "Chicken Biryani",
+            "portion": "Full",
+            "qty": 2,
+            "isVeg": false,
+            "image": "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          },
+          {
+            "id": "item-11",
+            "name": "Cold Coffee",
+            "portion": "Standard",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          }
+        ],
+        "instructions": "Less spicy biryani, serve raita very chilled."
+      },
+      {
+        "id": "KOT-00232",
+        "orderNo": "ORD-00117",
+        "orderType": "Delivery",
+        "table": "Delivery #11 • Swiggy",
+        "destination": "Delivery #11 • Swiggy",
+        "orderTime": "04:05 PM",
+        "expectedTime": "04:30 PM",
+        "createdAt": 1793965663597,
+        "status": "Preparing",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Pooja Sharma",
+        "customerPhone": "+91 98201 55412",
+        "deliveryAddress": "Flat 402, Sunshine Heights, Civil Lines",
+        "deliveryNotes": "Hot foil packaging. Include mint chutney bottles.",
+        "riderName": "Sonu Kumar",
+        "riderPhone": "+91 98110 88776",
+        "riderStatus": "Assigned",
+        "steward": "Rider Sonu",
+        "onHold": false,
+        "firedAt": "04:05 PM",
+        "cookingStartedAt": "04:10 PM",
+        "readyAt": null,
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-14",
+            "name": "Mix Veg",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-15",
+            "name": "Dal Tadka",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-16",
+            "name": "Butter Naan",
+            "portion": "Regular",
+            "qty": 4,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=300&q=80",
+            "status": "Preparing",
+            "done": false
+          }
+        ],
+        "instructions": "Hot foil packaging. Call customer upon reaching building gate."
+      },
+      {
+        "id": "KOT-00231",
+        "orderNo": "ORD-00116",
+        "orderType": "Dine-in",
+        "table": "T5",
+        "destination": "Table T5",
+        "orderTime": "03:45 PM",
+        "expectedTime": "04:10 PM",
+        "createdAt": 1793964883597,
+        "status": "Ready",
+        "station": "Bar Drinks",
+        "outlet": "Bar Drinks",
+        "guestName": "Rajesh Singhania",
+        "steward": "Capt. Vikram",
+        "onHold": false,
+        "firedAt": "03:45 PM",
+        "cookingStartedAt": "03:50 PM",
+        "readyAt": "04:10 PM",
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-18",
+            "name": "Paneer Butter Masala",
+            "portion": "Full",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-19",
+            "name": "Butter Naan",
+            "portion": "Regular",
+            "qty": 4,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-20",
+            "name": "Cold Coffee",
+            "portion": "Standard",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          }
+        ],
+        "instructions": "Table setup ready on Terrace. Extra napkins."
+      },
+      {
+        "id": "KOT-00228",
+        "orderNo": "ORD-00119",
+        "orderType": "Delivery",
+        "table": "Delivery #44 • Zomato",
+        "destination": "Delivery #44 • Zomato",
+        "orderTime": "03:25 PM",
+        "expectedTime": "03:55 PM",
+        "createdAt": 1793965303597,
+        "status": "Ready",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Ananya Deshmukh",
+        "customerPhone": "+91 98765 43210",
+        "deliveryAddress": "Bungalow 14, Lake View Enclave, Ring Road",
+        "deliveryNotes": "Contactless delivery at security gate.",
+        "riderName": "Deepak Verma",
+        "riderPhone": "+91 98223 44556",
+        "riderStatus": "Assigned",
+        "steward": "Rider Deepak",
+        "onHold": false,
+        "firedAt": "03:25 PM",
+        "cookingStartedAt": "03:30 PM",
+        "readyAt": "03:52 PM",
+        "dispatchedAt": null,
+        "items": [
+          {
+            "id": "item-21",
+            "name": "Kadai Paneer",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-22",
+            "name": "Tandoori Roti",
+            "portion": "Regular",
+            "qty": 6,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          }
+        ],
+        "instructions": "Contactless delivery. Call guard upon arrival."
+      },
+      {
+        "id": "KOT-00225",
+        "orderNo": "ORD-00114",
+        "orderType": "Dine-in",
+        "table": "T1",
+        "destination": "Table T1",
+        "orderTime": "03:10 PM",
+        "expectedTime": "03:30 PM",
+        "createdAt": 1793963083597,
+        "status": "Dispatched",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Rohan Kapoor",
+        "steward": "Capt. Ramesh",
+        "onHold": false,
+        "firedAt": "03:10 PM",
+        "cookingStartedAt": "03:12 PM",
+        "readyAt": "03:30 PM",
+        "dispatchedAt": "03:35 PM",
+        "items": [
+          {
+            "id": "item-31",
+            "name": "Dal Tadka",
+            "portion": "Full",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-32",
+            "name": "Jeera Rice",
+            "portion": "Half",
+            "qty": 1,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          }
+        ],
+        "instructions": "Served piping hot to Table T1."
+      },
+      {
+        "id": "KOT-00226",
+        "orderNo": "ORD-00115",
+        "orderType": "Room Service",
+        "roomNo": "204",
+        "table": "Room 204",
+        "destination": "Room 204",
+        "orderTime": "03:15 PM",
+        "expectedTime": "03:40 PM",
+        "createdAt": 1793963383597,
+        "status": "Dispatched",
+        "station": "Main Hot Kitchen",
+        "outlet": "Main Kitchen",
+        "guestName": "Priya Nair",
+        "steward": "Capt. Suresh",
+        "onHold": false,
+        "firedAt": "03:15 PM",
+        "cookingStartedAt": "03:20 PM",
+        "readyAt": "03:38 PM",
+        "dispatchedAt": "03:42 PM",
+        "items": [
+          {
+            "id": "item-33",
+            "name": "French Fries",
+            "portion": "Large",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1576107232684-1279f3908594?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          },
+          {
+            "id": "item-34",
+            "name": "Cold Coffee",
+            "portion": "Standard",
+            "qty": 2,
+            "isVeg": true,
+            "image": "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=300&q=80",
+            "status": "Ready",
+            "done": true
+          }
+        ],
+        "instructions": "Delivered to Room 204 tray service."
+      }
+    ]
+  },
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  }
+}

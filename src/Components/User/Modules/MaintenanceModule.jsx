@@ -1011,6 +1011,7 @@ export default function MaintenanceModule() {
   const [filterArea, setFilterArea] = useState('All Areas');
   const [filterPriority, setFilterPriority] = useState('All Priorities');
   const [filterStatus, setFilterStatus] = useState('All Status');
+  const [activeFilterPill, setActiveFilterPill] = useState('all');
   const [dateRange, setDateRange] = useState('All Time'); // 'Today', 'This Week', 'All Time'
 
   // 5. Modals State
@@ -1058,9 +1059,39 @@ export default function MaintenanceModule() {
     return { total, pending, inProgress, completed };
   }, [requests]);
 
+  // Quick Filter Pills Definition
+  const FILTER_PILLS = useMemo(() => [
+    { id: 'all', label: 'All', count: requests.length },
+    { id: 'open', label: 'Open', count: metrics.pending },
+    { id: 'in-progress', label: 'In Progress', count: metrics.inProgress },
+    { id: 'resolved', label: 'Resolved', count: metrics.completed },
+    { id: 'urgent-critical', label: 'Urgent / Critical', count: requests.filter(r => r.priority === 'High' || r.priority === 'Critical' || (r.priority && r.priority.includes('Emergency'))).length },
+    { id: 'electrical', label: 'Electrical', count: requests.filter(r => (r.requestType || '').toLowerCase().includes('electr')).length },
+    { id: 'plumbing', label: 'Plumbing', count: requests.filter(r => (r.requestType || '').toLowerCase().includes('plumb')).length },
+    { id: 'hvac', label: 'HVAC', count: requests.filter(r => {
+      const t = (r.requestType || '').toLowerCase();
+      return t.includes('ac') || t.includes('cool') || t.includes('hvac');
+    }).length }
+  ], [requests, metrics]);
+
   // 7. Filtered Requests Pipeline
   const filteredRequests = useMemo(() => {
     return requests.filter(req => {
+      // Quick Filter Pills
+      if (activeFilterPill === 'open' && req.status !== 'Pending') return false;
+      if (activeFilterPill === 'in-progress' && req.status !== 'In Progress') return false;
+      if (activeFilterPill === 'resolved' && req.status !== 'Completed') return false;
+      if (activeFilterPill === 'urgent-critical') {
+        const p = req.priority || '';
+        if (!['Critical', 'High', 'Emergency'].includes(p) && !p.includes('Critical')) return false;
+      }
+      if (activeFilterPill === 'electrical' && !(req.requestType || '').toLowerCase().includes('electr')) return false;
+      if (activeFilterPill === 'plumbing' && !(req.requestType || '').toLowerCase().includes('plumb')) return false;
+      if (activeFilterPill === 'hvac') {
+        const t = (req.requestType || '').toLowerCase();
+        if (!t.includes('ac') && !t.includes('cool') && !t.includes('hvac')) return false;
+      }
+
       // Area Filter
       if (filterArea !== 'All Areas') {
         if (filterArea === 'Guest Rooms' && req.area !== 'Guest Rooms') return false;
@@ -1101,7 +1132,7 @@ export default function MaintenanceModule() {
 
       return true;
     });
-  }, [requests, filterArea, filterPriority, filterStatus, searchQuery]);
+  }, [requests, activeFilterPill, filterArea, filterPriority, filterStatus, searchQuery]);
 
   // Keep focused index within bounds
   useEffect(() => {
@@ -1434,24 +1465,35 @@ export default function MaintenanceModule() {
         }
       }
 
-      // F1: New Work Order
+      // F1: New Work Order / Ticket
       if (e.key === 'F1') {
         e.preventDefault();
         setIsNewModalOpen(true);
         return;
       }
 
-      // F5: Print Slip
-      if (e.key === 'F5') {
+      // F2: Assign Technician
+      if (e.key === 'F2') {
         e.preventDefault();
-        handlePrintSlip();
+        const target = filteredRequests[focusedIndex] || requests[0];
+        if (target) {
+          setSelectedIds(new Set([target.id]));
+          setIsAssignModalOpen(true);
+        }
         return;
       }
 
-      // Ctrl+P: Print Duty Slips
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+      // F5 or Ctrl+P: Print Work Orders
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P'))) {
         e.preventDefault();
-        handlePrintSlip();
+        window.print();
+        return;
+      }
+
+      // F6: Export CSV
+      if (e.key === 'F6') {
+        e.preventDefault();
+        handleExportCSV();
         return;
       }
 
@@ -1617,37 +1659,102 @@ export default function MaintenanceModule() {
   return (
     <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
       {/* =========================================================================
-       * STEP 1: HERO ACTION BAR (h-12)
+       * STEP 1: HERO ACTION BAR (h-14 / 56px) - ZERO CLIPPING ON 1366x768
        * ========================================================================= */}
-      <header className="h-12 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between z-10">
+      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between z-10 shadow-2xs gap-3">
         {/* Left: Icon + Title + Live Badge */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-xs">
+        <div className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
+          <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
             <Wrench className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900">
+          <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
             Repairs &amp; Maintenance
           </span>
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-bold font-mono shrink-0 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
             <span>{metrics.pending} OPEN TICKETS</span>
           </div>
         </div>
 
-        {/* Center: Navigation Tabs with Hotkey Badges */}
-        <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+        {/* Right: Uniform Hero Actions Buttons (h-9 / 36px, px-3 text-xs, zero overflow) */}
+        <div className="flex items-center gap-2 select-none shrink-0">
+          {/* + New Ticket / Report Issue (F1) */}
+          <button
+            type="button"
+            data-testid="btn-new-ticket"
+            onClick={() => setIsNewModalOpen(true)}
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-xs cursor-pointer transition-all active:scale-95"
+            title="Create New Ticket (F1)"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>+ New Ticket</span>
+            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono shrink-0">F1</kbd>
+          </button>
+
+          {/* Assign Technician (F2) */}
+          <button
+            type="button"
+            data-testid="btn-assign-tech"
+            onClick={() => {
+              const target = filteredRequests[focusedIndex] || requests[0];
+              if (target) {
+                setSelectedIds(new Set([target.id]));
+                setIsAssignModalOpen(true);
+              }
+            }}
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-bold bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 shadow-2xs cursor-pointer transition-all active:scale-95"
+            title="Assign Technician (F2)"
+          >
+            <UserPlus className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+            <span>Assign Tech</span>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono border border-slate-200 shrink-0">F2</kbd>
+          </button>
+
+          {/* Print Work Orders (Ctrl+P / F5) */}
+          <button
+            type="button"
+            data-testid="btn-print-work-orders"
+            onClick={() => window.print()}
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-bold bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 shadow-2xs cursor-pointer transition-all active:scale-95"
+            title="Print Work Orders (Ctrl+P / F5)"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+            <span>Print</span>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono border border-slate-200 shrink-0">Ctrl+P</kbd>
+          </button>
+
+          {/* Export CSV (F6) */}
+          <button
+            type="button"
+            data-testid="btn-export-csv"
+            onClick={handleExportCSV}
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs cursor-pointer transition-all active:scale-95"
+            title="Export CSV (F6)"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>Export CSV</span>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono border border-slate-200 shrink-0">F6</kbd>
+          </button>
+        </div>
+      </header>
+
+      {/* =========================================================================
+       * STEP 1.5: DEDICATED VIEW TABS STRIP (Row 2: Task List | Asset Registry | PM Schedule | Reports)
+       * ========================================================================= */}
+      <nav className="h-10 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar select-none">
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('task-list')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`whitespace-nowrap shrink-0 h-7 px-2.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'task-list'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <ListTodo className="w-3.5 h-3.5" />
+            <ListTodo className="w-3.5 h-3.5 shrink-0" />
             <span>Task List</span>
-            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'task-list' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded font-mono ${activeTab === 'task-list' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
               Alt+1
             </kbd>
           </button>
@@ -1655,15 +1762,15 @@ export default function MaintenanceModule() {
           <button
             type="button"
             onClick={() => setActiveTab('assets')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`whitespace-nowrap shrink-0 h-7 px-2.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'assets'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <Building className="w-3.5 h-3.5" />
+            <Building className="w-3.5 h-3.5 shrink-0" />
             <span>Asset Registry</span>
-            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'assets' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded font-mono ${activeTab === 'assets' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
               Alt+2
             </kbd>
           </button>
@@ -1671,15 +1778,15 @@ export default function MaintenanceModule() {
           <button
             type="button"
             onClick={() => setActiveTab('pm-schedule')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`whitespace-nowrap shrink-0 h-7 px-2.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'pm-schedule'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
             <span>PM Schedule</span>
-            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'pm-schedule' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded font-mono ${activeTab === 'pm-schedule' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
               Alt+3
             </kbd>
           </button>
@@ -1687,95 +1794,74 @@ export default function MaintenanceModule() {
           <button
             type="button"
             onClick={() => setActiveTab('reports')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+            className={`whitespace-nowrap shrink-0 h-7 px-2.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'reports'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             }`}
           >
-            <BarChart3 className="w-3.5 h-3.5" />
+            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
             <span>Reports</span>
-            <kbd className={`text-[9px] px-1 py-0.2 rounded ${activeTab === 'reports' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
+            <kbd className={`text-[9px] px-1 py-0.2 rounded font-mono ${activeTab === 'reports' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600'}`}>
               Alt+4
             </kbd>
           </button>
         </div>
 
-        {/* Right: Actions Buttons with Clean Hotkeys */}
-        <div className="flex items-center gap-2">
-          {/* Print Checklist (F5) */}
-          <button
-            type="button"
-            onClick={() => handlePrintSlip()}
-            className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
-          >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
-            <span>Print Checklist</span>
-            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F5</kbd>
-          </button>
-
-          {/* + New Request (F1) */}
-          <button
-            type="button"
-            onClick={() => setIsNewModalOpen(true)}
-            className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ New Request</span>
-            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono">F1</kbd>
-          </button>
+        <div className="text-[11px] font-mono text-slate-500 whitespace-nowrap shrink-0 hidden sm:block">
+          Shift: <strong className="text-slate-800">Engineering &amp; Facility KDS</strong>
         </div>
-      </header>
+      </nav>
 
       {/* =========================================================================
-       * STEP 1: COMPACT TELEMETRY STRIP (Single Row, Height 56px)
+       * STEP 2: COMPACT TELEMETRY STRIP (grid-cols-2 lg:grid-cols-4)
        * ========================================================================= */}
-      <section className="h-14 shrink-0 px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-3">
+      <section className="shrink-0 px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         {/* Total Requests */}
         <div
-          onClick={() => { setFilterStatus('All Status'); setFilterPriority('All Priorities'); }}
-          className="bg-white rounded-xl px-3 py-1.5 border border-slate-200 shadow-2xs flex items-center justify-between cursor-pointer hover:border-slate-300 transition-all"
+          onClick={() => { setActiveFilterPill('all'); setFilterStatus('All Status'); setFilterPriority('All Priorities'); }}
+          className="bg-white rounded-xl px-3 py-1.5 border border-slate-200 shadow-2xs flex items-center justify-between cursor-pointer hover:border-slate-300 transition-all min-w-0"
         >
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Requests</div>
-            <div className="text-lg font-black text-slate-900 leading-tight">{metrics.total}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono truncate">Total Requests</div>
+            <div className="text-lg font-black text-slate-900 leading-tight font-mono">{metrics.total}</div>
           </div>
-          <div className="text-right">
-            <span className="text-[10px] font-medium text-slate-400">All active &amp; closed</span>
+          <div className="text-right shrink-0 ml-2">
+            <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap">All work orders</span>
           </div>
         </div>
 
         {/* Pending (Amber) */}
         <div
-          onClick={() => { setFilterStatus('Pending'); }}
-          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between ${
-            filterStatus === 'Pending' ? 'bg-amber-100/70 border-amber-400 ring-1 ring-amber-400' : 'bg-amber-50 border-amber-300 text-amber-900'
+          onClick={() => { setActiveFilterPill('open'); setFilterStatus('Pending'); }}
+          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between min-w-0 ${
+            activeFilterPill === 'open' || filterStatus === 'Pending' ? 'bg-amber-100/70 border-amber-400 ring-1 ring-amber-400' : 'bg-amber-50 border-amber-300 text-amber-900'
           }`}
         >
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Pending</div>
-            <div className="text-lg font-black text-amber-900 leading-tight">{metrics.pending}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800 font-mono truncate">Pending / Open</div>
+            <div className="text-lg font-black text-amber-900 leading-tight font-mono">{metrics.pending}</div>
           </div>
-          <div className="text-right">
-            <span className="text-[10px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.5 rounded">
-              Awaiting technician
+          <div className="text-right shrink-0 ml-2">
+            <span className="text-[10px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
+              Needs technician
             </span>
           </div>
         </div>
 
         {/* In Progress (Indigo) */}
         <div
-          onClick={() => { setFilterStatus('In Progress'); }}
-          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between ${
-            filterStatus === 'In Progress' ? 'bg-indigo-100/70 border-indigo-400 ring-1 ring-indigo-400' : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+          onClick={() => { setActiveFilterPill('in-progress'); setFilterStatus('In Progress'); }}
+          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between min-w-0 ${
+            activeFilterPill === 'in-progress' || filterStatus === 'In Progress' ? 'bg-indigo-100/70 border-indigo-400 ring-1 ring-indigo-400' : 'bg-indigo-50 border-indigo-200 text-indigo-900'
           }`}
         >
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">In Progress</div>
-            <div className="text-lg font-black text-indigo-900 leading-tight">{metrics.inProgress}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-800 font-mono truncate">In Progress</div>
+            <div className="text-lg font-black text-indigo-900 leading-tight font-mono">{metrics.inProgress}</div>
           </div>
-          <div className="text-right">
-            <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded">
+          <div className="text-right shrink-0 ml-2">
+            <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
               Work underway
             </span>
           </div>
@@ -1783,17 +1869,17 @@ export default function MaintenanceModule() {
 
         {/* Completed (Emerald) */}
         <div
-          onClick={() => { setFilterStatus('Completed'); }}
-          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between ${
-            filterStatus === 'Completed' ? 'bg-emerald-100/70 border-emerald-400 ring-1 ring-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          onClick={() => { setActiveFilterPill('resolved'); setFilterStatus('Completed'); }}
+          className={`rounded-xl px-3 py-1.5 border transition-all cursor-pointer flex items-center justify-between min-w-0 ${
+            activeFilterPill === 'resolved' || filterStatus === 'Completed' ? 'bg-emerald-100/70 border-emerald-400 ring-1 ring-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
           }`}
         >
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Completed</div>
-            <div className="text-lg font-black text-emerald-900 leading-tight">{metrics.completed}</div>
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 font-mono truncate">Completed</div>
+            <div className="text-lg font-black text-emerald-900 leading-tight font-mono">{metrics.completed}</div>
           </div>
-          <div className="text-right">
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
+          <div className="text-right shrink-0 ml-2">
+            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
               Verified &amp; closed
             </span>
           </div>
@@ -1801,98 +1887,59 @@ export default function MaintenanceModule() {
       </section>
 
       {/* =========================================================================
-       * STEP 2: STREAMLINED FILTER TOOLBAR (Single Row)
+       * STEP 2: STREAMLINED FILTER TOOLBAR (Single Row, Height 44px) - UNSLOP (32px Pills)
        * ========================================================================= */}
       {activeTab === 'task-list' && (
-        <section className="h-10 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-1">
-            {/* Date Range Selector */}
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600">
-              {['Today', 'This Week', 'All Time'].map(d => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDateRange(d)}
-                  className={`px-2 py-0.5 rounded-md transition-all ${dateRange === d ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'hover:text-slate-900'}`}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
+        <section className="h-11 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
+          {/* Left: Filter Pills */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {FILTER_PILLS.map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                data-testid={`filter-pill-${pill.id}`}
+                onClick={() => setActiveFilterPill(pill.id)}
+                className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-all border ${
+                  activeFilterPill === pill.id
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-2xs font-bold'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className="whitespace-nowrap">{pill.label}</span>
+                <span className="text-[10px] font-mono opacity-80 font-bold">[{pill.count}]</span>
+              </button>
+            ))}
+          </div>
 
-            {/* Real-time Search Input */}
-            <div className="relative w-72">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+          {/* Right: Search Input (h-8 / 32px) + Status counter */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="relative w-64 h-8 shrink-0 flex items-center">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 text-slate-400 pointer-events-none" />
               <input
                 ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Req ID, Room, Asset, Technician..."
-                className="w-full h-8 pl-8 pr-7 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white text-slate-800 placeholder-slate-400"
+                placeholder="Search room, ticket #, issue..."
+                className="w-full h-8 pl-8 pr-7 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 focus:bg-white text-slate-800 placeholder-slate-400 transition-all shadow-2xs"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3 h-3" />
                 </button>
               )}
             </div>
 
-            {/* Area Filter */}
-            <select
-              value={filterArea}
-              onChange={(e) => setFilterArea(e.target.value)}
-              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
-            >
-              {AREA_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-            </select>
-
-            {/* Priority Filter */}
-            <select
-              value={filterPriority}
-              onChange={(e) => setFilterPriority(e.target.value)}
-              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
-            >
-              {PRIORITY_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-            </select>
-
-            {/* Status Filter */}
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
-            >
-              {STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-            </select>
-
-            {/* Clear Filters Button */}
-            {(filterArea !== 'All Areas' || filterPriority !== 'All Priorities' || filterStatus !== 'All Status' || searchQuery) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterArea('All Areas');
-                  setFilterPriority('All Priorities');
-                  setFilterStatus('All Status');
-                  setSearchQuery('');
-                }}
-                className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-rose-50"
-              >
-                <FilterX className="w-3 h-3" />
-                <span>Reset</span>
-              </button>
-            )}
-          </div>
-
-          {/* Right: Showing Counter */}
-          <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-            Showing <span className="font-bold text-slate-800">{filteredRequests.length}</span> of {requests.length}
-            {selectedIds.size > 0 && (
-              <span className="ml-1.5 text-indigo-600 font-bold">({selectedIds.size} selected)</span>
-            )}
+            <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap hidden sm:block">
+              Showing <span className="font-bold text-slate-800">{filteredRequests.length}</span> of {requests.length}
+              {selectedIds.size > 0 && (
+                <span className="ml-1.5 text-indigo-600 font-bold">({selectedIds.size} selected)</span>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -1906,8 +1953,8 @@ export default function MaintenanceModule() {
          * ===================================================================== */}
         {activeTab === 'task-list' && (
           <div className="flex-1 flex overflow-hidden">
-            {/* Table Container */}
-            <div ref={tableRef} className="flex-1 overflow-auto bg-white">
+            {/* Table Container - flex-1 min-w-0 overflow-auto */}
+            <div ref={tableRef} className="flex-1 min-w-0 overflow-auto bg-white">
               <table className="w-full text-left border-collapse text-xs">
                 {/* Sticky Header */}
                 <thead className="sticky top-0 bg-slate-100/90 backdrop-blur-xs text-[11px] font-bold text-slate-600 border-b border-slate-200 z-10 select-none">
@@ -1920,15 +1967,15 @@ export default function MaintenanceModule() {
                         className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
                       />
                     </th>
-                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight"># REQ ID</th>
-                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight">DATE &amp; TIME</th>
-                    <th className="py-2.5 px-2.5 w-36 font-bold tracking-tight">ROOM / AREA</th>
-                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight">CATEGORY</th>
+                    <th className="py-2.5 px-2.5 w-24 font-bold tracking-tight whitespace-nowrap"># REQ ID</th>
+                    <th className="py-2.5 px-2.5 w-28 font-bold tracking-tight whitespace-nowrap">DATE &amp; TIME</th>
+                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight whitespace-nowrap">ROOM / AREA</th>
+                    <th className="py-2.5 px-2.5 w-28 font-bold tracking-tight whitespace-nowrap">CATEGORY</th>
                     <th className="py-2.5 px-3 font-bold tracking-tight">ISSUE DESCRIPTION</th>
-                    <th className="py-2.5 px-2.5 w-36 font-bold tracking-tight">ASSIGNED TO</th>
-                    <th className="py-2.5 px-2.5 w-24 font-bold tracking-tight">PRIORITY</th>
-                    <th className="py-2.5 px-2.5 w-28 font-bold tracking-tight">STATUS</th>
-                    <th className="py-2.5 px-3 w-40 text-right font-bold tracking-tight">ACTIONS</th>
+                    <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight whitespace-nowrap">ASSIGNED TO</th>
+                    <th className="py-2.5 px-2.5 w-20 font-bold tracking-tight whitespace-nowrap">PRIORITY</th>
+                    <th className="py-2.5 px-2.5 min-w-[118px] font-bold tracking-tight whitespace-nowrap">STATUS</th>
+                    <th className="py-2.5 px-3 w-40 text-right font-bold tracking-tight whitespace-nowrap">ACTIONS</th>
                   </tr>
                 </thead>
 
@@ -1988,25 +2035,25 @@ export default function MaintenanceModule() {
                         );
                       }
 
-                      // Status Badge
+                      // Status Badge - Zero Text Truncation (min-w-[118px] whitespace-nowrap)
                       let statusBadge = (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                          <Clock className="w-3 h-3 text-amber-600" />
-                          Pending
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap">
+                          <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                          <span>Pending</span>
                         </span>
                       );
                       if (req.status === 'In Progress') {
                         statusBadge = (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                            <RefreshCw className="w-3 h-3 text-indigo-600 animate-spin" />
-                            In Progress
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap">
+                            <RefreshCw className="w-3 h-3 text-indigo-600 animate-spin shrink-0" />
+                            <span>In Progress</span>
                           </span>
                         );
                       } else if (req.status === 'Completed') {
                         statusBadge = (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            Completed
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span>Completed</span>
                           </span>
                         );
                       }
@@ -2038,7 +2085,7 @@ export default function MaintenanceModule() {
                           </td>
 
                           {/* REQ ID */}
-                          <td className="py-2 px-2.5 font-mono text-[11px] font-bold text-slate-900">
+                          <td className="py-2 px-2.5 font-mono text-[11px] font-bold text-slate-900 whitespace-nowrap">
                             {req.code}
                           </td>
 
@@ -2049,7 +2096,7 @@ export default function MaintenanceModule() {
                           </td>
 
                           {/* Room / Area */}
-                          <td className="py-2 px-2.5">
+                          <td className="py-2 px-2.5 whitespace-nowrap">
                             <div className="font-bold text-slate-900 flex items-center gap-1">
                               {req.area === 'Guest Rooms' ? (
                                 <DoorOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -2062,14 +2109,14 @@ export default function MaintenanceModule() {
                           </td>
 
                           {/* Category */}
-                          <td className="py-2 px-2.5">
+                          <td className="py-2 px-2.5 whitespace-nowrap">
                             <span className="font-medium text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
                               {req.requestType}
                             </span>
                           </td>
 
-                          {/* Issue Description */}
-                          <td className="py-2 px-3 max-w-xs">
+                          {/* Issue Description (tightened for laptop viewport) */}
+                          <td className="py-2 px-3 max-w-[220px] xl:max-w-[320px]">
                             <div className="font-bold text-slate-900 truncate">{req.title}</div>
                             <div className="text-[11px] text-slate-500 truncate mt-0.5">
                               {req.description}
@@ -2089,45 +2136,55 @@ export default function MaintenanceModule() {
                           </td>
 
                           {/* Priority */}
-                          <td className="py-2 px-2.5">{priorityBadge}</td>
+                          <td className="py-2 px-2.5 whitespace-nowrap">{priorityBadge}</td>
 
-                          {/* Status */}
-                          <td className="py-2 px-2.5">{statusBadge}</td>
+                          {/* Status - Explicit min-w-[118px] and whitespace-nowrap */}
+                          <td className="py-2 px-2.5 min-w-[118px] whitespace-nowrap">{statusBadge}</td>
 
                           {/* Actions */}
                           <td className="py-2 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            <div className="inline-flex items-center gap-1">
-                              {/* Assign (A) */}
+                            <div className="inline-flex items-center gap-1.5">
+                              {/* Assign */}
                               <button
                                 type="button"
-                                title="Assign Technician (A)"
+                                title="Assign Technician"
                                 onClick={() => {
                                   setSelectedIds(new Set([req.id]));
                                   setIsAssignModalOpen(true);
                                 }}
-                                className="h-6 px-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all flex items-center gap-0.5"
+                                className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap"
                               >
                                 <span>Assign</span>
-                                <kbd className="text-[9px] font-mono text-slate-400">A</kbd>
                               </button>
 
-                              {/* Update Status (U) */}
-                              <button
-                                type="button"
-                                title="Fast-forward status (U)"
-                                onClick={() => handleFastForwardStatus(req.id)}
-                                className="h-6 px-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all flex items-center gap-0.5"
-                              >
-                                <span>Status</span>
-                                <kbd className="text-[9px] font-mono text-slate-400">U</kbd>
-                              </button>
+                              {/* Start Work / Mark Resolved */}
+                              {req.status === 'Pending' && (
+                                <button
+                                  type="button"
+                                  title="Start Work (Alt+I)"
+                                  onClick={() => handleFastForwardStatus(req.id)}
+                                  className="h-7 px-2.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold inline-flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap"
+                                >
+                                  <span>Start Work</span>
+                                </button>
+                              )}
+                              {req.status === 'In Progress' && (
+                                <button
+                                  type="button"
+                                  title="Mark Resolved (Alt+C)"
+                                  onClick={() => handleFastForwardStatus(req.id)}
+                                  className="h-7 px-2.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold inline-flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap"
+                                >
+                                  <span>Mark Resolved</span>
+                                </button>
+                              )}
 
                               {/* View Ticket (Enter) */}
                               <button
                                 type="button"
                                 title="View Ticket Details (Enter)"
                                 onClick={() => handleOpenDetail(req)}
-                                className="h-6 px-2 rounded bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition-all flex items-center gap-1 shadow-2xs"
+                                className="h-7 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap"
                               >
                                 <span>View</span>
                                 <ArrowRight className="w-3 h-3" />
@@ -2143,16 +2200,16 @@ export default function MaintenanceModule() {
             </div>
 
             {/* =====================================================================
-             * STEP 4: FUNCTIONAL RIGHT-SIDE QUICK ACTIONS WORKSPACE (w-72)
+             * STEP 4: FUNCTIONAL RIGHT-SIDE QUICK ACTIONS WORKSPACE (w-[250px] xl:w-[270px])
              * ===================================================================== */}
-            <aside className="w-72 shrink-0 border-l border-slate-200 bg-slate-50/70 p-3 space-y-3 flex flex-col justify-between overflow-y-auto">
+            <aside className="w-[250px] xl:w-[270px] shrink-0 border-l border-slate-200 bg-slate-50/70 p-3 space-y-3 flex flex-col justify-between overflow-y-auto">
               <div className="space-y-3">
                 {/* Workspace Title */}
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                     Quick Actions
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 bg-slate-200/80 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-semibold text-slate-400 bg-slate-200/80 px-1.5 py-0.5 rounded whitespace-nowrap">
                     Workstation
                   </span>
                 </div>
@@ -2162,81 +2219,81 @@ export default function MaintenanceModule() {
                   <button
                     type="button"
                     onClick={() => setIsNewModalOpen(true)}
-                    className="w-full h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center justify-between transition-all"
+                    className="w-full h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center justify-between transition-all whitespace-nowrap"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
                       <span>+ New Work Order</span>
                     </span>
-                    <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.2 rounded font-mono">F1</kbd>
+                    <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.2 rounded font-mono shrink-0">F1</kbd>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setIsAssignModalOpen(true)}
-                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all whitespace-nowrap"
                   >
                     <span className="flex items-center gap-1.5">
-                      <UserPlus className="w-3.5 h-3.5 text-slate-600" />
+                      <UserPlus className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                       <span>Assign Technician</span>
                     </span>
-                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+A</kbd>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono shrink-0">Alt+A</kbd>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleBulkStatusChange('In Progress')}
-                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all whitespace-nowrap"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Play className="w-3.5 h-3.5 text-indigo-600" />
+                      <Play className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                       <span>Mark In-Progress</span>
                     </span>
-                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+I</kbd>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono shrink-0">Alt+I</kbd>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleBulkStatusChange('Completed')}
-                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all whitespace-nowrap"
                   >
                     <span className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       <span>Mark Completed</span>
                     </span>
-                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+C</kbd>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono shrink-0">Alt+C</kbd>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleExportCSV}
-                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all whitespace-nowrap"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Download className="w-3.5 h-3.5 text-slate-600" />
+                      <Download className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                       <span>Export CSV</span>
                     </span>
-                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Alt+E</kbd>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono shrink-0">Alt+E</kbd>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handlePrintSlip()}
-                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all"
+                    className="w-full h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center justify-between transition-all whitespace-nowrap"
                   >
                     <span className="flex items-center gap-1.5">
-                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                       <span>Print Duty Slips</span>
                     </span>
-                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono">Ctrl+P</kbd>
+                    <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.2 rounded font-mono shrink-0">Ctrl+P</kbd>
                   </button>
                 </div>
 
                 {/* Status Breakdown Progress Bar */}
                 <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-700">Status Distribution</span>
-                    <span className="text-[10px] font-semibold text-slate-400">{requests.length} Total</span>
+                    <span className="font-bold text-slate-700 whitespace-nowrap">Status Distribution</span>
+                    <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">{requests.length} Total</span>
                   </div>
 
                   {/* Multi-Segment Bar */}
@@ -2258,18 +2315,18 @@ export default function MaintenanceModule() {
                     />
                   </div>
 
-                  {/* Legend */}
-                  <div className="grid grid-cols-3 gap-1 pt-1 text-[10px]">
-                    <div className="flex items-center gap-1 text-amber-800 font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
-                      <span>{metrics.pending} Pend</span>
+                  {/* Legend - Zero Clipping */}
+                  <div className="flex items-center justify-between pt-1 text-[11px] gap-1">
+                    <div className="flex items-center gap-1 text-amber-800 font-semibold whitespace-nowrap">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                      <span>{metrics.pending} Pending</span>
                     </div>
-                    <div className="flex items-center gap-1 text-indigo-800 font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                    <div className="flex items-center gap-1 text-indigo-800 font-semibold whitespace-nowrap">
+                      <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0" />
                       <span>{metrics.inProgress} Active</span>
                     </div>
-                    <div className="flex items-center gap-1 text-emerald-800 font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <div className="flex items-center gap-1 text-emerald-800 font-semibold whitespace-nowrap">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                       <span>{metrics.completed} Done</span>
                     </div>
                   </div>
@@ -3060,6 +3117,123 @@ export default function MaintenanceModule() {
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+       * PRINTABLE MAINTENANCE & WORK ORDER DISPATCH SHEET
+       * Rendered strictly inside #printable-maintenance-sheet for print preview
+       * ========================================================================= */}
+      <div id="printable-maintenance-sheet" className="hidden">
+        {/* Print Header */}
+        <div className="border-b-2 border-slate-900 pb-3 mb-4">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
+                Moliaan Grand Hotel &amp; Resort
+              </h1>
+              <p className="text-xs font-semibold text-slate-700">
+                Engineering &amp; Facility Maintenance Work Order Dispatch Sheet
+              </p>
+              <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                Station Road, Chhindwara, MP • Phone: +91 7162 245890 • GSTIN: 23AAACA1234D1Z8
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="inline-block border border-slate-800 px-2.5 py-1 text-xs font-mono font-black uppercase tracking-wider">
+                Shift: Maintenance KDS
+              </span>
+              <p className="text-[10px] text-slate-600 font-mono mt-1">
+                Printed: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Telemetry Summary Strip */}
+        <div className="grid grid-cols-5 gap-2 border border-slate-300 p-2.5 rounded mb-4 text-center text-xs font-mono">
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-slate-500 block uppercase">Total Orders</span>
+            <strong className="text-sm font-bold text-slate-900">{requests.length}</strong>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-amber-600 block uppercase font-bold">Open / Pending</span>
+            <strong className="text-sm font-bold text-amber-700">{metrics.pending}</strong>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-blue-600 block uppercase font-bold">In Progress</span>
+            <strong className="text-sm font-bold text-blue-700">{metrics.inProgress}</strong>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-emerald-600 block uppercase font-bold">Resolved</span>
+            <strong className="text-sm font-bold text-emerald-700">{metrics.completed}</strong>
+          </div>
+          <div>
+            <span className="text-[10px] text-rose-600 block uppercase font-bold">Urgent / Critical</span>
+            <strong className="text-sm font-bold text-rose-700">
+              {requests.filter(r => r.priority === 'High' || r.priority === 'Critical' || (r.priority && r.priority.includes('Emergency'))).length}
+            </strong>
+          </div>
+        </div>
+
+        {/* Tabular Work Orders List */}
+        <table className="w-full text-left text-xs border border-slate-300 border-collapse mb-6">
+          <thead>
+            <tr className="bg-slate-100 border-b border-slate-300 text-[10px] uppercase font-bold text-slate-700">
+              <th className="p-2 border-r border-slate-300">Ticket #</th>
+              <th className="p-2 border-r border-slate-300">Location / Room</th>
+              <th className="p-2 border-r border-slate-300">Category</th>
+              <th className="p-2 border-r border-slate-300">Issue / Defect</th>
+              <th className="p-2 border-r border-slate-300">Priority</th>
+              <th className="p-2 border-r border-slate-300">Status</th>
+              <th className="p-2 border-r border-slate-300">Assigned Tech</th>
+              <th className="p-2">Tech Sign-Off</th>
+            </tr>
+          </thead>
+          <tbody>
+            {requests.map((req) => (
+              <tr key={req.id} className="border-b border-slate-200 text-[11px]">
+                <td className="p-2 font-mono font-bold text-slate-800 border-r border-slate-200">{req.id}</td>
+                <td className="p-2 font-bold text-slate-900 border-r border-slate-200">
+                  {req.area === 'Guest Rooms' ? `Room ${req.room}` : req.room}
+                </td>
+                <td className="p-2 font-medium text-slate-700 border-r border-slate-200">{req.requestType}</td>
+                <td className="p-2 text-slate-800 max-w-xs border-r border-slate-200">
+                  <div className="font-semibold">{req.title}</div>
+                  <div className="text-[10px] text-slate-500 truncate">{req.description}</div>
+                </td>
+                <td className="p-2 font-semibold border-r border-slate-200">
+                  <span className={req.priority === 'Critical' || req.priority === 'High' ? 'text-rose-700 font-bold' : 'text-slate-700'}>
+                    {req.priority}
+                  </span>
+                </td>
+                <td className="p-2 font-semibold border-r border-slate-200">{req.status}</td>
+                <td className="p-2 font-medium text-slate-800 border-r border-slate-200">{req.assignedTo || 'Unassigned'}</td>
+                <td className="p-2 border-slate-200">
+                  <div className="h-6 border-b border-dashed border-slate-300 w-24"></div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Signatures & Approvals */}
+        <div className="pt-6 border-t-2 border-slate-800 grid grid-cols-3 gap-6 text-[10px] text-slate-600">
+          <div>
+            <div className="border-b border-slate-400 h-8 mb-1.5" />
+            <p className="font-bold text-slate-900 uppercase">Chief Engineer</p>
+            <p>Verification &amp; Dispatch Sign-off</p>
+          </div>
+          <div>
+            <div className="border-b border-slate-400 h-8 mb-1.5" />
+            <p className="font-bold text-slate-900 uppercase">Duty Manager</p>
+            <p>Front Office &amp; Operations Review</p>
+          </div>
+          <div>
+            <div className="border-b border-slate-400 h-8 mb-1.5" />
+            <p className="font-bold text-slate-900 uppercase">Quality Assurance</p>
+            <p>Post-Resolution Audit Sign-off</p>
+          </div>
+        </div>
+      </div>
 
       {/* =========================================================================
        * STEP 6: BOTTOM HOTKEY TELEMETRY BAR

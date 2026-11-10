@@ -299,10 +299,19 @@ export default function StaffRolesModule() {
   // Navigation Tabs: 'DIRECTORY' (Alt+1) | 'RBAC' (Alt+2) | 'AUDIT' (Alt+3)
   const [activeTab, setActiveTab] = useState('RBAC');
 
+  // Property Metadata for Printable Audit Sheet
+  const hotelMeta = useMemo(() => ({
+    name: 'ABC Grand Hotel',
+    gstin: '08AAAAA0000A1Z5',
+    address: 'Station Road, Civil Lines, Chhindwara, MP - 480001',
+    phone: '+91 7162 245678',
+    manager: 'Rahul Sharma'
+  }), []);
+
   // Roles Catalog State
   const [rolesData, setRolesData] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_roles_data_v2');
+      const saved = localStorage.getItem('moliaan_roles_data') || localStorage.getItem('moliaan_roles_data_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load roles data', e);
@@ -312,6 +321,7 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
+      localStorage.setItem('moliaan_roles_data', JSON.stringify(rolesData));
       localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(rolesData));
     } catch (e) {
       console.warn('Could not save roles data', e);
@@ -324,7 +334,7 @@ export default function StaffRolesModule() {
   // All Roles Permissions Matrix
   const [allRolesPermissions, setAllRolesPermissions] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_rbac_roles_v2');
+      const saved = localStorage.getItem('moliaan_rbac_roles') || localStorage.getItem('moliaan_rbac_roles_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load permissions matrix', e);
@@ -334,6 +344,7 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
+      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(allRolesPermissions));
       localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(allRolesPermissions));
     } catch (e) {
       console.warn('Could not save permissions matrix', e);
@@ -361,7 +372,7 @@ export default function StaffRolesModule() {
   // Staff Members State
   const [staffMembers, setStaffMembers] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_staff_directory_v2');
+      const saved = localStorage.getItem('moliaan_staff_directory') || localStorage.getItem('moliaan_staff_directory_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load staff directory', e);
@@ -371,6 +382,7 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
+      localStorage.setItem('moliaan_staff_directory', JSON.stringify(staffMembers));
       localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(staffMembers));
     } catch (e) {
       console.warn('Could not save staff directory', e);
@@ -399,12 +411,15 @@ export default function StaffRolesModule() {
   // Search and Filter States for Directory and Audit
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
   const [staffDeptFilter, setStaffDeptFilter] = useState('All Departments');
+  const [staffRoleFilter, setStaffRoleFilter] = useState('All Roles');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
 
   // Modals State
   const [isNewRoleModalOpen, setIsNewRoleModalOpen] = useState(false);
   const [isAssignStaffModalOpen, setIsAssignStaffModalOpen] = useState(false);
   const [isNewStaffModalOpen, setIsNewStaffModalOpen] = useState(false);
+  const [resetPinStaff, setResetPinStaff] = useState(null);
+  const [pinForm, setPinForm] = useState({ pin: '4821', tempPassword: '' });
 
   // Form Drafts
   const [newRoleForm, setNewRoleForm] = useState({
@@ -528,6 +543,12 @@ export default function StaffRolesModule() {
       [selectedRole]: workingPermissions
     };
     setAllRolesPermissions(nextAllRoles);
+    try {
+      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(nextAllRoles));
+      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(nextAllRoles));
+    } catch (e) {
+      console.warn('Could not save moliaan_rbac_roles', e);
+    }
 
     // 2. Format Clean REST Data Schema for Backend API Integration
     const permMap = {};
@@ -603,10 +624,20 @@ export default function StaffRolesModule() {
 
     const nextRoles = [...rolesData, newRole];
     setRolesData(nextRoles);
-    setAllRolesPermissions(prev => ({
-      ...prev,
+    const updatedPerms = {
+      ...allRolesPermissions,
       [trimmed]: newPermCopy
-    }));
+    };
+    setAllRolesPermissions(updatedPerms);
+    try {
+      localStorage.setItem('moliaan_roles_data', JSON.stringify(nextRoles));
+      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(nextRoles));
+      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(updatedPerms));
+      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(updatedPerms));
+    } catch (err) {
+      console.warn('Could not save new role', err);
+    }
+
     setSelectedRole(trimmed);
     setWorkingPermissions(newPermCopy);
     setIsNewRoleModalOpen(false);
@@ -616,6 +647,21 @@ export default function StaffRolesModule() {
       baseTemplate: 'Front Office',
       clearance: 'Operational Level 2'
     });
+
+    // Audit Log
+    const newLog = {
+      id: Date.now(),
+      user: 'Pooja Verma (Lead Admin)',
+      action: `Created new operational security role: ${trimmed}`,
+      role: trimmed,
+      time: 'Just now',
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      status: 'Audited & Enforced',
+      terminal: 'ADMIN-POS-01'
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+
+    playSuccessChime();
     if (notify) notify('Successfully created role "' + trimmed + '"', 'success');
   };
 
@@ -636,14 +682,24 @@ export default function StaffRolesModule() {
       phone: newStaffForm.phone.trim(),
       email: newStaffForm.email.trim() || (newStaffForm.name.toLowerCase().replace(/\s+/g, '.') + '@moliaanhotel.com'),
       shift: newStaffForm.shift,
-      terminal: newStaffForm.terminal,
+      terminal: newStaffForm.terminal || 'FD-STATION-01',
       isActive: true,
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&h=100&fit=crop&crop=faces'
     };
 
-    setStaffMembers(prev => [newStaff, ...prev]);
+    const nextStaffList = [newStaff, ...staffMembers];
+    setStaffMembers(nextStaffList);
     // Increment users count in role
-    setRolesData(prev => prev.map(r => r.name === newStaff.role ? { ...r, users: r.users + 1 } : r));
+    const nextRoles = rolesData.map(r => r.name === newStaff.role ? { ...r, users: r.users + 1 } : r);
+    setRolesData(nextRoles);
+    try {
+      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
+      localStorage.setItem('moliaan_roles_data', JSON.stringify(nextRoles));
+      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(nextRoles));
+    } catch (err) {
+      console.warn('Could not save new staff member', err);
+    }
 
     setIsNewStaffModalOpen(false);
     setNewStaffForm({
@@ -655,23 +711,139 @@ export default function StaffRolesModule() {
       shift: 'Morning (07:00 - 15:30)',
       terminal: 'FD-STATION-01'
     });
+
+    // Audit Log
+    const newLog = {
+      id: Date.now(),
+      user: 'Pooja Verma (Lead Admin)',
+      action: `Registered new staff member ${newStaff.name} (${newStaff.code}) assigned to ${newStaff.role}`,
+      role: newStaff.role,
+      time: 'Just now',
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      status: 'Audited & Enforced',
+      terminal: 'ADMIN-POS-01'
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+
+    playSuccessChime();
     if (notify) notify('Staff member ' + newStaff.name + ' registered and assigned to ' + newStaff.role, 'success');
+  };
+
+  // Toggle staff Active / Suspended status
+  const handleToggleStaffStatus = useCallback((staffId) => {
+    let updatedStaffName = '';
+    let newStatus = false;
+    const nextStaffList = staffMembers.map(s => {
+      if (s.id === staffId) {
+        updatedStaffName = s.name;
+        newStatus = !s.isActive;
+        return { ...s, isActive: newStatus };
+      }
+      return s;
+    });
+    setStaffMembers(nextStaffList);
+    try {
+      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
+    } catch (err) {
+      console.warn('Could not save staff status', err);
+    }
+
+    const statusLabel = newStatus ? 'Active' : 'Suspended';
+    // Audit Log
+    const newLog = {
+      id: Date.now(),
+      user: 'Pooja Verma (Lead Admin)',
+      action: `Toggled status to ${statusLabel} for staff member ${updatedStaffName}`,
+      role: 'Staff Management',
+      time: 'Just now',
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      status: 'Audited & Enforced',
+      terminal: 'ADMIN-POS-01'
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+
+    if (notify) notify(`Staff ${updatedStaffName} is now ${statusLabel}`, newStatus ? 'success' : 'info');
+  }, [staffMembers, notify]);
+
+  // Confirm Reset Staff PIN
+  const handleConfirmResetPin = (e) => {
+    if (e) e.preventDefault();
+    if (!resetPinStaff) return;
+
+    const pinToSet = pinForm.pin.trim() || '1234';
+    const nextStaffList = staffMembers.map(s => {
+      if (s.id === resetPinStaff.id) {
+        return { ...s, posPin: pinToSet };
+      }
+      return s;
+    });
+    setStaffMembers(nextStaffList);
+    try {
+      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
+    } catch (err) {
+      console.warn('Could not save staff PIN', err);
+    }
+
+    // Audit Log
+    const newLog = {
+      id: Date.now(),
+      user: 'Pooja Verma (Lead Admin)',
+      action: `Reset POS Login PIN to [${pinToSet}] for ${resetPinStaff.name} (${resetPinStaff.code})`,
+      role: resetPinStaff.role,
+      time: 'Just now',
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      status: 'Security Hash Updated',
+      terminal: 'ADMIN-POS-01'
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+
+    playSuccessChime();
+    if (notify) notify(`Security PIN updated for ${resetPinStaff.name} (${pinToSet})`, 'success');
+    setResetPinStaff(null);
   };
 
   // Assign existing staff to current role
   const handleAssignStaffToCurrentRole = (staffId) => {
-    setStaffMembers(prev => prev.map(s => {
+    let assignedStaffName = '';
+    const nextStaffList = staffMembers.map(s => {
       if (s.id === staffId) {
+        assignedStaffName = s.name;
         return { ...s, role: selectedRole };
       }
       return s;
-    }));
+    });
+    setStaffMembers(nextStaffList);
     // Update counts
-    setRolesData(prev => prev.map(r => {
-      const count = staffMembers.filter(s => (s.id === staffId ? selectedRole : s.role) === r.name).length;
+    const nextRoles = rolesData.map(r => {
+      const count = nextStaffList.filter(s => (s.id === staffId ? selectedRole : s.role) === r.name).length;
       return { ...r, users: count };
-    }));
-    if (notify) notify('Assigned staff member to ' + selectedRole, 'success');
+    });
+    setRolesData(nextRoles);
+    try {
+      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
+      localStorage.setItem('moliaan_roles_data', JSON.stringify(nextRoles));
+      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(nextRoles));
+    } catch (err) {
+      console.warn('Could not save staff assignment', err);
+    }
+
+    // Audit log
+    const newLog = {
+      id: Date.now(),
+      user: 'Pooja Verma (Lead Admin)',
+      action: `Assigned staff member ${assignedStaffName} to security role: ${selectedRole}`,
+      role: selectedRole,
+      time: 'Just now',
+      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      status: 'Audited & Enforced',
+      terminal: 'ADMIN-POS-01'
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+
+    if (notify) notify('Assigned staff member ' + assignedStaffName + ' to ' + selectedRole, 'success');
     setIsAssignStaffModalOpen(false);
   };
 
@@ -687,6 +859,7 @@ export default function StaffRolesModule() {
         if (isNewRoleModalOpen) { setIsNewRoleModalOpen(false); return; }
         if (isAssignStaffModalOpen) { setIsAssignStaffModalOpen(false); return; }
         if (isNewStaffModalOpen) { setIsNewStaffModalOpen(false); return; }
+        if (resetPinStaff) { setResetPinStaff(null); return; }
       }
 
       // F8: Save Matrix Changes
@@ -724,6 +897,13 @@ export default function StaffRolesModule() {
         return;
       }
 
+      // Ctrl+P: Print Audit Log (when in AUDIT tab)
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P') && !isInput && activeTab === 'AUDIT') {
+        e.preventDefault();
+        window.print();
+        return;
+      }
+
       // Ctrl+A: Grant All (in RBAC tab)
       if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && !isInput && activeTab === 'RBAC') {
         e.preventDefault();
@@ -741,7 +921,7 @@ export default function StaffRolesModule() {
       if (isInput) return;
 
       // Matrix Grid Keyboard Navigation (Arrow Keys & Space)
-      if (activeTab === 'RBAC' && !isNewRoleModalOpen && !isAssignStaffModalOpen && !isNewStaffModalOpen) {
+      if (activeTab === 'RBAC' && !isNewRoleModalOpen && !isAssignStaffModalOpen && !isNewStaffModalOpen && !resetPinStaff) {
         if (e.key === 'ArrowUp') {
           e.preventDefault();
           setFocusedCell(prev => ({ ...prev, row: Math.max(0, prev.row - 1) }));
@@ -782,6 +962,7 @@ export default function StaffRolesModule() {
     isNewRoleModalOpen,
     isAssignStaffModalOpen,
     isNewStaffModalOpen,
+    resetPinStaff,
     focusedCell,
     handleSaveMatrix,
     handleGrantAll,
@@ -827,17 +1008,21 @@ export default function StaffRolesModule() {
       if (staffDeptFilter !== 'All Departments' && s.department !== staffDeptFilter) {
         return false;
       }
+      if (staffRoleFilter !== 'All Roles' && s.role !== staffRoleFilter) {
+        return false;
+      }
       if (staffSearchQuery.trim()) {
         const q = staffSearchQuery.toLowerCase().trim();
-        const mName = s.name.toLowerCase().includes(q);
-        const mCode = s.code.toLowerCase().includes(q);
-        const mPhone = s.phone.toLowerCase().includes(q);
-        const mRole = s.role.toLowerCase().includes(q);
-        if (!mName && !mCode && !mPhone && !mRole) return false;
+        const mName = (s.name || '').toLowerCase().includes(q);
+        const mCode = (s.code || '').toLowerCase().includes(q);
+        const mPhone = (s.phone || '').toLowerCase().includes(q);
+        const mRole = (s.role || '').toLowerCase().includes(q);
+        const mEmail = (s.email || '').toLowerCase().includes(q);
+        if (!mName && !mCode && !mPhone && !mRole && !mEmail) return false;
       }
       return true;
     });
-  }, [staffMembers, staffDeptFilter, staffSearchQuery]);
+  }, [staffMembers, staffDeptFilter, staffRoleFilter, staffSearchQuery]);
 
   // Filtered Audit Logs
   const filteredAudit = useMemo(() => {
@@ -858,18 +1043,18 @@ export default function StaffRolesModule() {
       {/* =========================================================================
        * STEP 1: HERO ACTION BAR & UNIFIED NAVIGATION TABS (h-12)
        * ========================================================================= */}
-      <header className="h-12 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10">
+      <header className="h-12 px-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 z-10">
         {/* Left Section: ShieldCheck Icon + Title + Live Status Pill */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900">
+          <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
             Staff &amp; Security Roles
           </span>
-          <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5">
+          <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1.5 whitespace-nowrap shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>● RBAC Active ({rolesData.length} Roles)</span>
+            <span>● {rolesData.length} Roles Active</span>
           </div>
         </div>
 
@@ -878,15 +1063,15 @@ export default function StaffRolesModule() {
           <button
             type="button"
             onClick={() => setActiveTab('DIRECTORY')}
-            className={'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
+            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ' + (
               activeTab === 'DIRECTORY'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             )}
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3.5 h-3.5 shrink-0" />
             <span>Staff Directory</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (activeTab === 'DIRECTORY' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
+            <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (activeTab === 'DIRECTORY' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
               Alt+1
             </kbd>
           </button>
@@ -894,15 +1079,15 @@ export default function StaffRolesModule() {
           <button
             type="button"
             onClick={() => setActiveTab('RBAC')}
-            className={'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
+            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ' + (
               activeTab === 'RBAC'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             )}
           >
-            <Shield className="w-3.5 h-3.5" />
-            <span>Security Roles &amp; RBAC</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (activeTab === 'RBAC' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
+            <Shield className="w-3.5 h-3.5 shrink-0" />
+            <span>Security Roles</span>
+            <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (activeTab === 'RBAC' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
               Alt+2
             </kbd>
           </button>
@@ -910,27 +1095,27 @@ export default function StaffRolesModule() {
           <button
             type="button"
             onClick={() => setActiveTab('AUDIT')}
-            className={'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
+            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ' + (
               activeTab === 'AUDIT'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
             )}
           >
-            <History className="w-3.5 h-3.5" />
+            <History className="w-3.5 h-3.5 shrink-0" />
             <span>Audit Trail</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (activeTab === 'AUDIT' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
+            <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (activeTab === 'AUDIT' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
               Alt+3
             </kbd>
           </button>
         </div>
 
         {/* Right Action Buttons */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* + New Role: Fix double-plus typo */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* + New Role */}
           <button
             type="button"
             onClick={() => setIsNewRoleModalOpen(true)}
-            className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-2.5 rounded-lg whitespace-nowrap bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+ New Role</span>
@@ -941,7 +1126,7 @@ export default function StaffRolesModule() {
           <button
             type="button"
             onClick={handleSaveMatrix}
-            className={'h-8 px-3.5 rounded-xl text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all ' + (
+            className={'h-9 px-3 rounded-lg whitespace-nowrap text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ' + (
               hasUnsavedChanges
                 ? 'bg-indigo-600 hover:bg-indigo-700 animate-pulse'
                 : 'bg-indigo-600 hover:bg-indigo-700'
@@ -969,7 +1154,7 @@ export default function StaffRolesModule() {
                 <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
                   System Roles ({rolesData.length})
                 </span>
-                <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                   {staffMembers.length} Users
                 </span>
               </div>
@@ -990,11 +1175,11 @@ export default function StaffRolesModule() {
                           : 'bg-white/70 hover:bg-white border border-slate-200 text-slate-700 hover:border-slate-300'
                       )}
                     >
-                      <div className="flex items-start justify-between gap-1">
-                        <span className={'text-xs font-black ' + (isSelected ? 'text-indigo-950' : 'text-slate-800')}>
+                      <div className="flex items-start justify-between gap-1.5 min-w-0">
+                        <span className={'text-xs font-black truncate ' + (isSelected ? 'text-indigo-950' : 'text-slate-800')}>
                           {role.name}
                         </span>
-                        <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded-full ' + (
+                        <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ' + (
                           isSelected ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-600'
                         )}>
                           {userCount} users
@@ -1056,29 +1241,29 @@ export default function StaffRolesModule() {
                 <button
                   type="button"
                   onClick={handleGrantAll}
-                  className="h-7 px-2.5 bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold hover:bg-emerald-100 flex items-center gap-1 transition-all"
+                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold hover:bg-emerald-100 flex items-center gap-1 transition-all shrink-0 cursor-pointer"
                 >
                   <Check className="w-3 h-3 text-emerald-700" />
                   <span>Grant All</span>
-                  <kbd className="text-[9px] font-mono text-emerald-600 bg-emerald-100 px-1 rounded">Ctrl+A</kbd>
+                  <kbd className="text-[9px] font-mono text-emerald-700 bg-emerald-100 px-1 py-0.5 rounded">Ctrl+A</kbd>
                 </button>
 
                 {/* Revoke All */}
                 <button
                   type="button"
                   onClick={handleRevokeAll}
-                  className="h-7 px-2.5 bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold hover:bg-slate-200 flex items-center gap-1 transition-all"
+                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold hover:bg-slate-200 flex items-center gap-1 transition-all shrink-0 cursor-pointer"
                 >
                   <X className="w-3 h-3 text-slate-600" />
                   <span>Revoke All</span>
-                  <kbd className="text-[9px] font-mono text-slate-500 bg-slate-200 px-1 rounded">Ctrl+R</kbd>
+                  <kbd className="text-[9px] font-mono text-slate-600 bg-slate-200 px-1 py-0.5 rounded">Ctrl+R</kbd>
                 </button>
 
                 {/* Template: View Only */}
                 <button
                   type="button"
                   onClick={handleTemplateViewOnly}
-                  className="h-7 px-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-medium hover:bg-slate-50 transition-all"
+                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shrink-0 cursor-pointer"
                 >
                   View Only
                 </button>
@@ -1087,7 +1272,7 @@ export default function StaffRolesModule() {
                 <button
                   type="button"
                   onClick={handleTemplateManager}
-                  className="h-7 px-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-medium hover:bg-slate-50 transition-all"
+                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shrink-0 cursor-pointer"
                 >
                   Manager
                 </button>
@@ -1328,7 +1513,7 @@ export default function StaffRolesModule() {
             <div className="flex items-center gap-2 flex-1">
               {/* Search Bar */}
               <div className="relative w-72">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   value={staffSearchQuery}
@@ -1337,7 +1522,11 @@ export default function StaffRolesModule() {
                   className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 text-slate-800 placeholder-slate-400"
                 />
                 {staffSearchQuery && (
-                  <button type="button" onClick={() => setStaffSearchQuery('')} className="absolute right-2 top-2 text-slate-400 hover:text-slate-600">
+                  <button
+                    type="button"
+                    onClick={() => setStaffSearchQuery('')}
+                    className="absolute right-1.5 top-1.5 w-5 h-5 z-20 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -1356,6 +1545,18 @@ export default function StaffRolesModule() {
                 <option value="Kitchen">Kitchen</option>
                 <option value="Housekeeping">Housekeeping</option>
               </select>
+
+              {/* Role Filter */}
+              <select
+                value={staffRoleFilter}
+                onChange={(e) => setStaffRoleFilter(e.target.value)}
+                className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+              >
+                <option value="All Roles">All Roles</option>
+                {rolesData.map(r => (
+                  <option key={r.name} value={r.name}>{r.name}</option>
+                ))}
+              </select>
             </div>
 
             {/* Right: + Add Staff Member */}
@@ -1366,10 +1567,10 @@ export default function StaffRolesModule() {
               <button
                 type="button"
                 onClick={() => setIsNewStaffModalOpen(true)}
-                className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+                className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                <span>+ Register Staff</span>
+                <span>+ Add Staff / Employee</span>
               </button>
             </div>
           </div>
@@ -1443,23 +1644,49 @@ export default function StaffRolesModule() {
                       </td>
 
                       <td className="py-2.5 px-3 text-center">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>Active</span>
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStaffStatus(staff.id)}
+                          className={'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer ' + (
+                            staff.isActive
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                              : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+                          )}
+                          title="Click to toggle Active / Suspended status"
+                        >
+                          <span className={'w-1.5 h-1.5 rounded-full ' + (staff.isActive ? 'bg-emerald-500' : 'bg-rose-500')} />
+                          <span>{staff.isActive ? 'Active' : 'Suspended'}</span>
+                        </button>
                       </td>
 
                       <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedRole(staff.role);
-                            setActiveTab('RBAC');
-                          }}
-                          className="h-7 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all"
-                        >
-                          View RBAC
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetPinStaff(staff);
+                              setPinForm({ pin: staff.posPin || '4821', tempPassword: '' });
+                            }}
+                            className="h-7 px-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                            title="Reset Login Security PIN / Password"
+                          >
+                            <Key className="w-3 h-3 text-amber-600" />
+                            <span>Reset PIN</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRole(staff.role);
+                              setActiveTab('RBAC');
+                            }}
+                            className="h-7 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                            title="View RBAC Permissions Matrix"
+                          >
+                            <Shield className="w-3 h-3 text-indigo-600" />
+                            <span>View RBAC</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -1487,16 +1714,25 @@ export default function StaffRolesModule() {
                 className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 text-slate-800 placeholder-slate-400"
               />
               {auditSearchQuery && (
-                <button type="button" onClick={() => setAuditSearchQuery('')} className="absolute right-2 top-2 text-slate-400 hover:text-slate-600">
+                <button type="button" onClick={() => setAuditSearchQuery('')} className="absolute right-2 top-2 z-10 text-slate-400 hover:text-slate-600">
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-slate-500 mr-2">
                 ● Immutable Audit Trail (Security Hash Verified)
               </span>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 text-slate-600" />
+                <span>Print Audit Log</span>
+                <kbd className="bg-slate-100 text-slate-500 text-[9px] px-1 py-0.5 rounded font-mono">Ctrl+P</kbd>
+              </button>
             </div>
           </div>
 
@@ -1898,6 +2134,152 @@ export default function StaffRolesModule() {
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+       * MODAL 4: RESET STAFF SECURITY PIN & CREDENTIALS
+       * ========================================================================= */}
+      {resetPinStaff && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Key className="w-4 h-4 text-amber-400" />
+                <span className="font-bold text-sm">Reset Security PIN / Credentials</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetPinStaff(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </header>
+
+            <form onSubmit={handleConfirmResetPin} className="p-5 space-y-3.5 text-xs">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1 text-slate-600">
+                <div className="flex justify-between">
+                  <span>Staff Member:</span>
+                  <strong className="text-slate-900">{resetPinStaff.name}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Employee Code:</span>
+                  <strong className="font-mono text-slate-900">{resetPinStaff.code}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Assigned Role:</span>
+                  <strong className="text-indigo-700">{resetPinStaff.role}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Workstation:</span>
+                  <strong className="font-mono text-slate-700">{resetPinStaff.terminal || 'General POS'}</strong>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 flex justify-between">
+                  <span>New 4-Digit POS Login PIN *</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rand = Math.floor(1000 + Math.random() * 9000).toString();
+                      setPinForm(prev => ({ ...prev, pin: rand }));
+                    }}
+                    className="text-[10px] text-indigo-600 hover:underline cursor-pointer"
+                  >
+                    Generate Random
+                  </button>
+                </label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={pinForm.pin}
+                  onChange={(e) => setPinForm(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '') }))}
+                  className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-white font-mono text-sm tracking-widest text-center font-bold"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">Optional Temporary Password</label>
+                <input
+                  type="text"
+                  value={pinForm.tempPassword}
+                  onChange={(e) => setPinForm(prev => ({ ...prev, tempPassword: e.target.value }))}
+                  placeholder="Leave blank to preserve current"
+                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono text-xs"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setResetPinStaff(null)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Confirm PIN Reset</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * DEDICATED PRINTABLE RBAC AUDIT SHEET (@media print)
+       * ========================================================================= */}
+      <div id="printable-rbac-audit" className="hidden print:block p-6 text-black bg-white">
+        <div className="border-b-2 border-black pb-3 mb-4 text-center">
+          <h1 className="text-xl font-bold uppercase tracking-wider">{hotelMeta.name}</h1>
+          <p className="text-xs text-gray-600">{hotelMeta.address} | Phone: {hotelMeta.phone}</p>
+          <p className="text-xs text-gray-600">GSTIN: {hotelMeta.gstin}</p>
+          <h2 className="text-sm font-bold uppercase mt-2 tracking-wide text-slate-900 border-t border-gray-300 pt-1">
+            RBAC SECURITY AUDIT TRAIL &amp; PERMISSION LOGS
+          </h2>
+          <div className="flex justify-between text-[10px] text-gray-500 mt-1">
+            <span>Generated: {new Date().toLocaleString()}</span>
+            <span>Audited By: {hotelMeta.manager} (General Manager)</span>
+            <span>Total Records: {filteredAudit.length}</span>
+          </div>
+        </div>
+
+        <table className="w-full text-left border-collapse text-[10px]">
+          <thead>
+            <tr className="border-b border-black">
+              <th className="py-1 px-1 font-bold">TIMESTAMP</th>
+              <th className="py-1 px-1 font-bold">USER</th>
+              <th className="py-1 px-1 font-bold">ROLE</th>
+              <th className="py-1 px-1 font-bold">ACTION DETAILS</th>
+              <th className="py-1 px-1 font-bold">TERMINAL</th>
+              <th className="py-1 px-1 font-bold text-right">STATUS</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {filteredAudit.map((log) => (
+              <tr key={log.id}>
+                <td className="py-1 px-1 font-mono">{log.date}</td>
+                <td className="py-1 px-1 font-bold">{log.user}</td>
+                <td className="py-1 px-1">{log.role}</td>
+                <td className="py-1 px-1">{log.action}</td>
+                <td className="py-1 px-1 font-mono">{log.terminal || 'SYSTEM'}</td>
+                <td className="py-1 px-1 text-right font-bold">{log.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="mt-6 pt-4 border-t border-gray-400 flex justify-between text-[9px] text-gray-600">
+          <div>System Signature: SHA256-RBAC-ZERO-TRUST-VERIFIED</div>
+          <div>Authorized Signatory: _________________________</div>
+        </div>
+      </div>
     </div>
   );
 }

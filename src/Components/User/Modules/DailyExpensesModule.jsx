@@ -883,7 +883,7 @@ export default function DailyExpensesModule() {
       {/* =========================================================================
        * STEP 6: DEDICATED PRINT ENGINE CSS (FIXES BLANK PRINT BUG)
        * ========================================================================= */}
-      <style dangerouslySetInnerHTML={{ __html: "@media print {\n  body * {\n    visibility: hidden;\n  }\n  #printable-expense-voucher, #printable-expense-voucher * {\n    visibility: visible !important;\n  }\n  #printable-expense-voucher {\n    position: fixed !important;\n    left: 0 !important;\n    top: 0 !important;\n    width: 100vw !important;\n    min-height: 100vh !important;\n    padding: 32px !important;\n    background: white !important;\n    color: black !important;\n    z-index: 999999 !important;\n    display: block !important;\n  }\n}" }} />
+      <style dangerouslySetInnerHTML={{ __html: "@media print {\n  body * {\n    visibility: hidden;\n  }\n  #printable-expense-voucher, #printable-expense-voucher *,\n  #printable-expense-book, #printable-expense-book * {\n    visibility: visible !important;\n  }\n  #printable-expense-voucher,\n  #printable-expense-book {\n    position: fixed !important;\n    left: 0 !important;\n    top: 0 !important;\n    width: 100vw !important;\n    min-height: 100vh !important;\n    padding: 32px !important;\n    background: white !important;\n    color: black !important;\n    z-index: 999999 !important;\n    display: block !important;\n  }\n}" }} />
 
       {/* =========================================================================
        * STEP 1: HERO ACTION BAR & RESTRUCTURED TABS (h-12, ZERO OVERLAP)
@@ -907,8 +907,9 @@ export default function DailyExpensesModule() {
         <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
           <button
             type="button"
+            title="All Expenses Ledger (Alt+1)"
             onClick={() => setActiveTab('master-ledger')}
-            className={'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
+            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
               activeTab === 'master-ledger'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -916,15 +917,13 @@ export default function DailyExpensesModule() {
           >
             <FileText className="w-3.5 h-3.5" />
             <span>All Expenses</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (activeTab === 'master-ledger' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
-              Alt+1
-            </kbd>
           </button>
 
           <button
             type="button"
+            title="Cost Center Allocations (Alt+2)"
             onClick={() => setActiveTab('categories')}
-            className={'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
+            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
               activeTab === 'categories'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -932,15 +931,13 @@ export default function DailyExpensesModule() {
           >
             <PieChart className="w-3.5 h-3.5" />
             <span>Categories</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (activeTab === 'categories' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
-              Alt+2
-            </kbd>
           </button>
 
           <button
             type="button"
+            title="Unpaid Credit Bills & Dues (Alt+3)"
             onClick={() => setActiveTab('liabilities')}
-            className={'px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
+            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ' + (
               activeTab === 'liabilities'
                 ? 'bg-slate-900 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -948,19 +945,16 @@ export default function DailyExpensesModule() {
           >
             <AlertCircle className="w-3.5 h-3.5" />
             <span>Unpaid Bills</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (activeTab === 'liabilities' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
-              Alt+3
-            </kbd>
           </button>
         </div>
 
         {/* Right Actions: Proper Spacing & Hotkeys */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Export CSV (F4) */}
           <button
             type="button"
             onClick={handleExportCSV}
-            className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-2.5 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center gap-1.5 transition-all"
           >
             <Download className="w-3.5 h-3.5 text-slate-600" />
             <span>Export CSV</span>
@@ -971,7 +965,7 @@ export default function DailyExpensesModule() {
           <button
             type="button"
             onClick={handlePrintDayBook}
-            className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-2.5 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center gap-1.5 transition-all"
           >
             <Printer className="w-3.5 h-3.5 text-slate-600" />
             <span>Print Book</span>
@@ -982,7 +976,7 @@ export default function DailyExpensesModule() {
           <button
             type="button"
             onClick={() => setIsNewExpenseOpen(true)}
-            className="h-8 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-3 rounded-lg whitespace-nowrap bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>+ New Expense</span>
@@ -1188,7 +1182,7 @@ export default function DailyExpensesModule() {
                       className="rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
                     />
                   </th>
-                  <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight">VOUCHER #</th>
+                  <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight whitespace-nowrap">VOUCHER #</th>
                   <th className="py-2.5 px-2.5 w-32 font-bold tracking-tight">DATE &amp; TIME</th>
                   <th className="py-2.5 px-2.5 w-40 font-bold tracking-tight">CATEGORY</th>
                   <th className="py-2.5 px-3 font-bold tracking-tight">PAYEE / VENDOR</th>
@@ -1303,7 +1297,7 @@ export default function DailyExpensesModule() {
                         </td>
 
                         {/* Voucher # */}
-                        <td className="py-2 px-2.5 font-mono text-[11px] font-bold text-slate-900">
+                        <td className="py-2 px-2.5 font-mono text-xs font-bold text-slate-900 whitespace-nowrap">
                           {exp.voucherNo}
                         </td>
 
@@ -1348,14 +1342,14 @@ export default function DailyExpensesModule() {
 
                         {/* Actions */}
                         <td className="py-2 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               title="Print Voucher (P)"
                               onClick={() => handlePrintVoucher(exp)}
-                              className="h-6 px-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all flex items-center gap-0.5"
+                              className="h-7 px-2.5 rounded-lg whitespace-nowrap bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-all inline-flex items-center gap-1"
                             >
-                              <Printer className="w-3 h-3 text-slate-600" />
+                              <Printer className="w-3.5 h-3.5 text-slate-600" />
                               <span>Print</span>
                             </button>
 
@@ -1363,8 +1357,9 @@ export default function DailyExpensesModule() {
                               type="button"
                               title="View Voucher Details (Enter)"
                               onClick={() => handleOpenVoucher(exp)}
-                              className="h-6 px-2 rounded bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition-all flex items-center gap-1 shadow-2xs"
+                              className="h-7 px-2.5 rounded-lg whitespace-nowrap bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all inline-flex items-center gap-1 shadow-2xs"
                             >
+                              <Eye className="w-3.5 h-3.5 text-slate-300" />
                               <span>View</span>
                             </button>
                           </div>
@@ -1552,7 +1547,7 @@ export default function DailyExpensesModule() {
       )}
 
       {/* =========================================================================
-       * STEP 6: DEDICATED PRINT CONTAINER (#printable-expense-voucher)
+       * STEP 6: DEDICATED PRINT CONTAINERS (#printable-expense-voucher & #printable-expense-book)
        * (100% VISIBLE DURING @media print, PREVENTS BLANK PRINT)
        * ========================================================================= */}
       <div id="printable-expense-voucher" className="hidden print:block font-sans text-black">
@@ -1624,7 +1619,9 @@ export default function DailyExpensesModule() {
             </div>
           </div>
         )}
+      </div>
 
+      <div id="printable-expense-book" className="hidden print:block font-sans text-black">
         {/* If Printing Consolidated Day Book */}
         {isDayBookPrint && (
           <div className="max-w-4xl mx-auto border-2 border-black p-6 space-y-4">
@@ -1817,6 +1814,19 @@ export default function DailyExpensesModule() {
               </button>
 
               <div className="flex items-center gap-2">
+                {(selectedVoucher.status === 'Pending Vendor Claim' || selectedVoucher.paymentMode === 'CREDIT') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSettleVendorClaim(selectedVoucher.id);
+                      setSelectedVoucher(prev => prev ? { ...prev, status: 'Approved & Settled', paymentMode: 'BANK' } : null);
+                    }}
+                    className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 transition-all"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Settle / Mark Paid</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsVoucherModalOpen(false)}

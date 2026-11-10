@@ -42,6 +42,7 @@ import {
 
 /* =========================================================================
  * 12 MASTER CONFIGURATION MODULES REGISTRY (4x3 GRID = 12 MODULES)
+ * Titles standardized to prevent truncation at 1366x768
  * ========================================================================= */
 const MODULES_REGISTRY = [
   {
@@ -182,7 +183,7 @@ const MODULES_REGISTRY = [
   {
     id: 9,
     key: 'notificationSettings',
-    title: 'SMS & WhatsApp Gateway Settings',
+    title: 'SMS & WhatsApp Gateway',
     desc: 'WhatsApp Business API, automated triggers & SMTP mail',
     icon: Bell,
     role: 'GM',
@@ -197,7 +198,7 @@ const MODULES_REGISTRY = [
   {
     id: 10,
     key: 'hardwarePrinters',
-    title: 'Hardware & Thermal Printers Settings',
+    title: 'Printers & POS Hardware',
     desc: '80mm/58mm thermal printers, network LAN & KOT routing',
     icon: Printer,
     role: 'Admin',
@@ -212,7 +213,7 @@ const MODULES_REGISTRY = [
   {
     id: 11,
     key: 'channelManager',
-    title: 'Channel Manager & OTA Settings',
+    title: 'Channel Manager & OTAs',
     desc: '2-way Staah/SiteMinder engine, active channels & overbooking guard',
     icon: Globe,
     role: 'Admin',
@@ -301,6 +302,7 @@ const DEFAULT_CONFIG = {
     freeCancellationHoursPrior: 24,
     retentionChargeWithinHours: '1 Night Room Tariff',
     allowUnmarriedCouples: true,
+    corporateDiscountPercent: 10,
     loyaltyTiers: [
       { tier: 'Silver', minStays: 2, discountPercent: 5 },
       { tier: 'Gold', minStays: 6, discountPercent: 10 },
@@ -322,7 +324,13 @@ const DEFAULT_CONFIG = {
       'AC Filter Cleaned & Remote Operational',
       'Minibar Restocked & Documented',
       'Floor Sanitized & Fragranced'
-    ]
+    ],
+    shiftStaffCounts: {
+      morning: 4,
+      evening: 3,
+      night: 1
+    },
+    autoAssignDirtyRooms: true
   },
   maintenanceSettings: {
     defectCategories: [
@@ -336,7 +344,16 @@ const DEFAULT_CONFIG = {
       { vendor: 'Otis Elevator India Pvt Ltd', equipment: 'Passenger Elevators (x2)', renewalDate: '15 Jan 2027', phone: '+91 22 6678 9000' },
       { vendor: 'Kirloskar Cummins Power', equipment: '125 kVA Standby DG Set', renewalDate: '28 Mar 2027', phone: '+91 20 2538 4000' },
       { vendor: 'Kent RO Systems Enterprise', equipment: 'Commercial RO Plant (500 LPH)', renewalDate: '10 Nov 2026', phone: '+91 120 307 5000' }
-    ]
+    ],
+    preventiveIntervals: {
+      acDeepWashDays: 30,
+      tankDisinfectionDays: 90,
+      generatorServicingDays: 60
+    },
+    autoTriggerMaintenanceTickets: true,
+    technicianSmsAlertsEnabled: true,
+    audibleChimeOnWorkstation: true,
+    escalationMinutes: 30
   },
   staffSecurity: {
     sessionTimeoutMinutes: 30,
@@ -344,7 +361,10 @@ const DEFAULT_CONFIG = {
     twoFactorRoles: ['Administrator', 'General Manager'],
     managerPinRequiredForVoid: true,
     managerPin: '8821',
-    immutableAuditLogging: true
+    immutableAuditLogging: true,
+    auditRetentionDays: 365,
+    logFailedLogins: true,
+    ipRestrictionMode: 'All Authorized Networks'
   },
   notificationSettings: {
     whatsappGatewayProvider: 'Wati / Gupshup',
@@ -355,7 +375,8 @@ const DEFAULT_CONFIG = {
     smtpHost: 'smtp.sendgrid.net',
     smtpPort: 587,
     smtpUser: 'apikey',
-    soundAlarmOnNewBooking: true
+    soundAlarmOnNewBooking: true,
+    chimeSound: 'Standard Bell'
   },
   hardwarePrinters: {
     receiptPrinterWidth: '80mm (Standard)',
@@ -363,6 +384,7 @@ const DEFAULT_CONFIG = {
     printerIpAddress: '192.168.1.200',
     printerPort: 9100,
     autoCutPaper: true,
+    cashDrawerOpenPulse: true,
     hotFoodStationPrinter: 'Kitchen Printer 1 (Hot Food Line - 192.168.1.201)',
     barStationPrinter: 'Bar Printer 2 (Beverages & Cocktails - 192.168.1.202)'
   },
@@ -370,8 +392,11 @@ const DEFAULT_CONFIG = {
     engineProvider: 'Staah Max 2-Way Sync',
     apiKey: 'staah_pms_sync_key_99410',
     activeChannels: ['MakeMyTrip', 'Agoda', 'Booking.com', 'Goibibo', 'OYO'],
+    availableChannels: ['MakeMyTrip', 'Agoda', 'Booking.com', 'Goibibo', 'OYO', 'Airbnb'],
     overbookingProtection: true,
+    bufferRooms: 1,
     rateParityEnforced: true,
+    maxAllowedDiscrepancyPercent: 0,
     lastSyncTimestamp: 'Just now'
   }
 };
@@ -383,13 +408,36 @@ export default function HotelSettingsModule() {
   const navigate = useNavigate();
   const { notify = () => {} } = useHotelContext() || {};
 
-  // 1. Master Configuration Persistent State
+  // 1. Master Configuration Persistent State (Primary: moliaan_hotel_master_settings)
   const [config, setConfig] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_master_settings');
+      const saved = localStorage.getItem('moliaan_hotel_master_settings') || localStorage.getItem('moliaan_master_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
-        return { ...DEFAULT_CONFIG, ...parsed };
+        return {
+          ...DEFAULT_CONFIG,
+          ...parsed,
+          hotelProperty: { ...DEFAULT_CONFIG.hotelProperty, ...(parsed.hotelProperty || {}) },
+          roomSettings: {
+            ...DEFAULT_CONFIG.roomSettings,
+            ...(parsed.roomSettings || {}),
+            amenities: { ...DEFAULT_CONFIG.roomSettings.amenities, ...(parsed.roomSettings?.amenities || {}) }
+          },
+          restaurantPOS: { ...DEFAULT_CONFIG.restaurantPOS, ...(parsed.restaurantPOS || {}) },
+          inventorySettings: { ...DEFAULT_CONFIG.inventorySettings, ...(parsed.inventorySettings || {}) },
+          paymentBilling: { ...DEFAULT_CONFIG.paymentBilling, ...(parsed.paymentBilling || {}) },
+          guestReservation: { ...DEFAULT_CONFIG.guestReservation, ...(parsed.guestReservation || {}) },
+          housekeepingSettings: {
+            ...DEFAULT_CONFIG.housekeepingSettings,
+            ...(parsed.housekeepingSettings || {}),
+            linenDeductionOnCheckin: { ...DEFAULT_CONFIG.housekeepingSettings.linenDeductionOnCheckin, ...(parsed.housekeepingSettings?.linenDeductionOnCheckin || {}) }
+          },
+          maintenanceSettings: { ...DEFAULT_CONFIG.maintenanceSettings, ...(parsed.maintenanceSettings || {}) },
+          staffSecurity: { ...DEFAULT_CONFIG.staffSecurity, ...(parsed.staffSecurity || {}) },
+          notificationSettings: { ...DEFAULT_CONFIG.notificationSettings, ...(parsed.notificationSettings || {}) },
+          hardwarePrinters: { ...DEFAULT_CONFIG.hardwarePrinters, ...(parsed.hardwarePrinters || {}) },
+          channelManager: { ...DEFAULT_CONFIG.channelManager, ...(parsed.channelManager || {}) }
+        };
       }
     } catch (e) {
       console.warn('Could not load master settings from localStorage', e);
@@ -397,16 +445,21 @@ export default function HotelSettingsModule() {
     return DEFAULT_CONFIG;
   });
 
+  // Track Unsaved Changes & Show Save Toast
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showSaveToast, setShowSaveToast] = useState(false);
+
+  // Seed default master settings to localStorage if not yet initialized
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_master_settings', JSON.stringify(config));
+      if (!localStorage.getItem('moliaan_hotel_master_settings')) {
+        localStorage.setItem('moliaan_hotel_master_settings', JSON.stringify(config));
+        localStorage.setItem('moliaan_master_settings', JSON.stringify(config));
+      }
     } catch (e) {
-      console.warn('Could not save master settings', e);
+      console.warn('Could not seed initial master settings', e);
     }
   }, [config]);
-
-  // Track Unsaved Changes
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   // 2. Search & Omnibar State
   const [searchQuery, setSearchQuery] = useState('');
@@ -419,6 +472,12 @@ export default function HotelSettingsModule() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeModuleId, setActiveModuleId] = useState(0);
   const [activeTabId, setActiveTabId] = useState('');
+
+  // Inline input state holders for add operations
+  const [newSectionInput, setNewSectionInput] = useState('');
+  const [newUomInput, setNewUomInput] = useState('');
+  const [newDefectInput, setNewDefectInput] = useState('');
+  const [newChecklistInput, setNewChecklistInput] = useState('');
 
   // Active Module Object
   const currentModule = useMemo(() => {
@@ -461,12 +520,17 @@ export default function HotelSettingsModule() {
   // Save All Changes (F8 / Ctrl+S)
   const handleSaveAllChanges = useCallback(() => {
     try {
+      localStorage.setItem('moliaan_hotel_master_settings', JSON.stringify(config));
       localStorage.setItem('moliaan_master_settings', JSON.stringify(config));
     } catch (e) {
       console.warn('Save failed', e);
     }
     setHasUnsavedChanges(false);
-    if (notify) notify('All hotel master settings successfully saved and applied!', 'success');
+    setShowSaveToast(true);
+    setTimeout(() => setShowSaveToast(false), 3000);
+    if (typeof notify === 'function') {
+      notify('All hotel master settings successfully saved and applied!', 'success');
+    }
   }, [config, notify]);
 
   // Backup System JSON Export (F4)
@@ -485,7 +549,9 @@ export default function HotelSettingsModule() {
     dlAnchor.click();
     document.body.removeChild(dlAnchor);
 
-    if (notify) notify('Hotel settings JSON backup successfully exported', 'info');
+    if (typeof notify === 'function') {
+      notify('Hotel settings JSON backup successfully exported', 'info');
+    }
   }, [config, notify]);
 
   // 6. Real-time Search Filtering across 12 Modules & 48 Sub-Settings
@@ -626,8 +692,17 @@ export default function HotelSettingsModule() {
 
   return (
     <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
+      {/* Toast Notification Banner */}
+      {showSaveToast && (
+        <div className="fixed bottom-10 right-6 z-50 bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 border border-emerald-500 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <CheckCircle2 className="w-4 h-4 text-emerald-200" />
+          <span>Master configurations successfully saved to local database!</span>
+        </div>
+      )}
+
       {/* =========================================================================
        * STEP 1: HERO ACTION BAR & INSTANT SEARCH PALETTE (COMMAND+K / F3)
+       * Uniform h-9 (36px) action buttons and zero right-edge clipping at 1366x768
        * ========================================================================= */}
       <header className="h-12 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10">
         {/* Left: Icon + Title + Subtitle Badge */}
@@ -635,18 +710,18 @@ export default function HotelSettingsModule() {
           <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
             <Settings className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900">
+          <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
             Hotel Master Settings
           </span>
-          <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5">
+          <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>● Role: Administrator (Full Access)</span>
+            <span>● Role: Administrator</span>
           </div>
         </div>
 
         {/* Center: Quick Omnibar Search (F3 or /) */}
-        <div className="relative w-96 shrink-0">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+        <div className="relative w-80 lg:w-96 shrink-0">
+          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
           <input
             ref={searchInputRef}
             type="text"
@@ -654,32 +729,32 @@ export default function HotelSettingsModule() {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder="Search all 48 settings (e.g. GST, Printer, OTA, Razorpay)..."
-            className="w-full h-8 pl-8 pr-14 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 placeholder-slate-400"
+            className="w-full h-9 pl-9 pr-14 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 placeholder-slate-400"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 z-10"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           ) : (
-            <kbd className="absolute right-2.5 top-1.5 bg-slate-200/80 text-slate-500 text-[9px] px-1.5 py-0.5 rounded font-mono font-bold">
+            <kbd className="absolute right-2.5 top-2 bg-slate-200/80 text-slate-500 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
               F3
             </kbd>
           )}
         </div>
 
-        {/* Right Quick Actions */}
+        {/* Right Quick Actions (Uniform h-9 / 36px) */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Backup System (F4) */}
           <button
             type="button"
             onClick={handleBackupSystem}
-            className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition-all"
           >
-            <Download className="w-3.5 h-3.5 text-slate-600" />
+            <Download className="w-4 h-4 text-slate-600" />
             <span>Backup System</span>
             <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F4</kbd>
           </button>
@@ -688,13 +763,13 @@ export default function HotelSettingsModule() {
           <button
             type="button"
             onClick={handleSaveAllChanges}
-            className={'h-8 px-3.5 rounded-xl text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all ' + (
+            className={'h-9 px-3.5 rounded-lg text-white text-xs font-bold shadow-xs flex items-center gap-1.5 whitespace-nowrap transition-all ' + (
               hasUnsavedChanges
-                ? 'bg-indigo-600 hover:bg-indigo-700 animate-pulse'
+                ? 'bg-indigo-600 hover:bg-indigo-700 ring-2 ring-indigo-400 animate-pulse'
                 : 'bg-indigo-600 hover:bg-indigo-700'
             )}
           >
-            <Save className="w-3.5 h-3.5" />
+            <Save className="w-4 h-4" />
             <span>Save All Changes</span>
             <kbd className="bg-indigo-700 text-indigo-200 text-[10px] px-1 py-0.5 rounded font-mono">F8</kbd>
           </button>
@@ -704,7 +779,7 @@ export default function HotelSettingsModule() {
       {/* =========================================================================
        * STEP 2: 12-MODULE CONFIGURATION HUB WITH ACTIVE STATE CARDS (4x3 GRID)
        * ========================================================================= */}
-      <main className="flex-1 overflow-y-auto p-4">
+      <main className="flex-1 overflow-y-auto p-3.5">
         {filteredModules.length === 0 ? (
           <div className="py-24 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
             <Search className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
@@ -719,7 +794,7 @@ export default function HotelSettingsModule() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-4 gap-3 pb-8">
+          <div className="grid grid-cols-4 gap-2.5 pb-8">
             {filteredModules.map((mod) => {
               const ModIcon = mod.icon || Settings;
               const isFocused = focusedCardIdx === mod.id;
@@ -728,8 +803,9 @@ export default function HotelSettingsModule() {
               return (
                 <div
                   key={mod.id}
+                  data-card-id={mod.id}
                   onClick={() => handleOpenModuleDrawer(mod.id)}
-                  className={'group relative bg-white border rounded-xl p-3 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between select-none cursor-pointer min-h-[160px] ' + (
+                  className={'group relative bg-white border rounded-xl p-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between select-none cursor-pointer min-h-[160px] ' + (
                     isFocused
                       ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-sm'
                       : 'border-slate-200/90 hover:border-indigo-500'
@@ -738,11 +814,11 @@ export default function HotelSettingsModule() {
                   {/* Top Row: Icon + Module Title + Access Badge */}
                   <div>
                     <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 border border-indigo-100">
-                          <ModIcon className="w-4 h-4" />
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        <div className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 border border-indigo-100">
+                          <ModIcon className="w-3.5 h-3.5" />
                         </div>
-                        <span className="text-xs font-black text-slate-900 truncate">
+                        <span className="text-xs font-bold text-slate-900 truncate" title={mod.title}>
                           {mod.title}
                         </span>
                       </div>
@@ -767,6 +843,7 @@ export default function HotelSettingsModule() {
                         return (
                           <div
                             key={tab.id}
+                            data-tab-link={tab.id}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleOpenModuleDrawer(mod.id, tab.id);
@@ -843,6 +920,7 @@ export default function HotelSettingsModule() {
                 {currentModule.tabs.map((tab, idx) => (
                   <button
                     key={tab.id}
+                    data-subtab-btn={tab.id}
                     type="button"
                     onClick={() => setActiveTabId(tab.id)}
                     className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 whitespace-nowrap ' + (
@@ -852,7 +930,7 @@ export default function HotelSettingsModule() {
                     )}
                   >
                     <span>{tab.label}</span>
-                    <kbd className={'text-[9px] px-1 py-0.2 rounded ' + (
+                    <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (
                       activeTabId === tab.id ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-500'
                     )}>
                       {idx + 1}
@@ -993,7 +1071,8 @@ export default function HotelSettingsModule() {
                               onChange={(e) => updateConfig('hotelProperty', 'checkInTime', e.target.value)}
                               className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
                             >
-                              <option value="12:00 PM">12:00 PM (Noon Standard)</option>
+                              <option value="11:00 AM">11:00 AM</option>
+                              <option value="12:00 PM">12:00 PM (Standard Noon)</option>
                               <option value="01:00 PM">01:00 PM</option>
                               <option value="02:00 PM">02:00 PM (Global Standard)</option>
                             </select>
@@ -1046,19 +1125,94 @@ export default function HotelSettingsModule() {
                 {activeModuleId === 1 && (
                   <div className="space-y-4">
                     {activeTabId === 'roomCategories' && (
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         <div className="flex justify-between items-center mb-1">
                           <span className="font-bold text-slate-700">Configured Room Inventory</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newCat = {
+                                id: 'cat-' + Date.now(),
+                                name: 'New Category',
+                                baseTariff: 3000,
+                                extraBed: 800,
+                                maxGuests: 2,
+                                totalRooms: 4
+                              };
+                              updateConfig('roomSettings', 'categories', [...config.roomSettings.categories, newCat]);
+                            }}
+                            className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2 py-1 rounded-md border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Category</span>
+                          </button>
                         </div>
                         {config.roomSettings.categories.map((cat, idx) => (
-                          <div key={cat.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-900 block">{cat.name}</strong>
-                              <span className="text-[10px] text-slate-500 font-mono">
-                                Total: {cat.totalRooms} Rooms • Max: {cat.maxGuests} Guests
-                              </span>
+                          <div key={cat.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <input
+                                type="text"
+                                value={cat.name}
+                                onChange={(e) => {
+                                  const updated = [...config.roomSettings.categories];
+                                  updated[idx] = { ...updated[idx], name: e.target.value };
+                                  updateConfig('roomSettings', 'categories', updated);
+                                }}
+                                className="font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded text-xs flex-1"
+                              />
+                              {config.roomSettings.categories.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateConfig('roomSettings', 'categories', config.roomSettings.categories.filter((_, i) => i !== idx));
+                                  }}
+                                  className="text-rose-500 hover:text-rose-700 p-1 rounded"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
-                            <span className="font-mono font-black text-slate-900 text-sm">₹{cat.baseTariff}</span>
+                            <div className="grid grid-cols-3 gap-2 text-[11px]">
+                              <div>
+                                <span className="text-slate-400 block">Total Rooms:</span>
+                                <input
+                                  type="number"
+                                  value={cat.totalRooms}
+                                  onChange={(e) => {
+                                    const updated = [...config.roomSettings.categories];
+                                    updated[idx] = { ...updated[idx], totalRooms: Number(e.target.value) };
+                                    updateConfig('roomSettings', 'categories', updated);
+                                  }}
+                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono font-bold"
+                                />
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block">Max Guests:</span>
+                                <input
+                                  type="number"
+                                  value={cat.maxGuests}
+                                  onChange={(e) => {
+                                    const updated = [...config.roomSettings.categories];
+                                    updated[idx] = { ...updated[idx], maxGuests: Number(e.target.value) };
+                                    updateConfig('roomSettings', 'categories', updated);
+                                  }}
+                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono font-bold"
+                                />
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block">Tariff (₹):</span>
+                                <input
+                                  type="number"
+                                  value={cat.baseTariff}
+                                  onChange={(e) => {
+                                    const updated = [...config.roomSettings.categories];
+                                    updated[idx] = { ...updated[idx], baseTariff: Number(e.target.value) };
+                                    updateConfig('roomSettings', 'categories', updated);
+                                  }}
+                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono font-bold text-indigo-700"
+                                />
+                              </div>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1066,22 +1220,41 @@ export default function HotelSettingsModule() {
 
                     {activeTabId === 'baseTariffs' && (
                       <div className="space-y-3">
-                        <p className="text-slate-500">Edit base tariffs across categories:</p>
+                        <p className="text-slate-500">Edit base tariffs and extra bed charges across categories:</p>
                         {config.roomSettings.categories.map((cat, idx) => (
-                          <div key={cat.id} className="grid grid-cols-2 gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200">
-                            <span className="font-bold text-slate-800 self-center">{cat.name}</span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400">₹</span>
-                              <input
-                                type="number"
-                                value={cat.baseTariff}
-                                onChange={(e) => {
-                                  const updated = [...config.roomSettings.categories];
-                                  updated[idx].baseTariff = Number(e.target.value);
-                                  updateConfig('roomSettings', 'categories', updated);
-                                }}
-                                className="w-full h-7 px-2 rounded border border-slate-200 bg-white font-mono font-bold"
-                              />
+                          <div key={cat.id} className="grid grid-cols-3 gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200 items-center">
+                            <span className="font-bold text-slate-800">{cat.name}</span>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Base Tariff</span>
+                              <div className="flex items-center gap-1">
+                                <span className="text-slate-400">₹</span>
+                                <input
+                                  type="number"
+                                  value={cat.baseTariff}
+                                  onChange={(e) => {
+                                    const updated = [...config.roomSettings.categories];
+                                    updated[idx] = { ...updated[idx], baseTariff: Number(e.target.value) };
+                                    updateConfig('roomSettings', 'categories', updated);
+                                  }}
+                                  className="w-full h-7 px-2 rounded border border-slate-200 bg-white font-mono font-bold"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-slate-400 block">Extra Bed</span>
+                              <div className="flex items-center gap-1">
+                                <span className="text-slate-400">₹</span>
+                                <input
+                                  type="number"
+                                  value={cat.extraBed || 0}
+                                  onChange={(e) => {
+                                    const updated = [...config.roomSettings.categories];
+                                    updated[idx] = { ...updated[idx], extraBed: Number(e.target.value) };
+                                    updateConfig('roomSettings', 'categories', updated);
+                                  }}
+                                  className="w-full h-7 px-2 rounded border border-slate-200 bg-white font-mono font-bold"
+                                />
+                              </div>
                             </div>
                           </div>
                         ))}
@@ -1144,15 +1317,61 @@ export default function HotelSettingsModule() {
                 {activeModuleId === 2 && (
                   <div className="space-y-4">
                     {activeTabId === 'tableSections' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Configured Dining Areas</span>
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-slate-700 block">Configured Dining Areas</span>
+                          <span className="text-[10px] text-slate-400 font-mono">{config.restaurantPOS.sections.length} Active</span>
+                        </div>
                         <div className="space-y-1.5">
                           {config.restaurantPOS.sections.map((sec, idx) => (
                             <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
                               <span className="font-bold text-slate-800">{sec}</span>
-                              <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">Active Section</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">Active</span>
+                                {config.restaurantPOS.sections.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateConfig('restaurantPOS', 'sections', config.restaurantPOS.sections.filter((_, i) => i !== idx));
+                                    }}
+                                    className="text-rose-500 hover:text-rose-700 p-0.5"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           ))}
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            placeholder="Add new section (e.g. Poolside Cabana)..."
+                            value={newSectionInput}
+                            onChange={(e) => setNewSectionInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (newSectionInput.trim()) {
+                                  updateConfig('restaurantPOS', 'sections', [...config.restaurantPOS.sections, newSectionInput.trim()]);
+                                  setNewSectionInput('');
+                                }
+                              }
+                            }}
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (newSectionInput.trim()) {
+                                updateConfig('restaurantPOS', 'sections', [...config.restaurantPOS.sections, newSectionInput.trim()]);
+                                setNewSectionInput('');
+                              }
+                            }}
+                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                          >
+                            Add
+                          </button>
                         </div>
                       </div>
                     )}
@@ -1201,25 +1420,36 @@ export default function HotelSettingsModule() {
                     )}
 
                     {activeTabId === 'kotDispatch' && (
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Normal Warning (Mins)</label>
-                          <input
-                            type="number"
-                            value={config.restaurantPOS.kotNormalWarningMins}
-                            onChange={(e) => updateConfig('restaurantPOS', 'kotNormalWarningMins', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="font-bold text-slate-700">Normal Warning (Mins)</label>
+                            <input
+                              type="number"
+                              value={config.restaurantPOS.kotNormalWarningMins}
+                              onChange={(e) => updateConfig('restaurantPOS', 'kotNormalWarningMins', Number(e.target.value))}
+                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="font-bold text-slate-700">Rush Prep Warning (Mins)</label>
+                            <input
+                              type="number"
+                              value={config.restaurantPOS.kotRushWarningMins}
+                              onChange={(e) => updateConfig('restaurantPOS', 'kotRushWarningMins', Number(e.target.value))}
+                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Rush Prep Warning (Mins)</label>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
                           <input
-                            type="number"
-                            value={config.restaurantPOS.kotRushWarningMins}
-                            onChange={(e) => updateConfig('restaurantPOS', 'kotRushWarningMins', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                            type="checkbox"
+                            checked={config.restaurantPOS.autoPrintKOTOnPunch}
+                            onChange={(e) => updateConfig('restaurantPOS', 'autoPrintKOTOnPunch', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
                           />
-                        </div>
+                          <span className="font-semibold text-slate-800">Auto-Print Kitchen Slip Immediately on Order Punch</span>
+                        </label>
                       </div>
                     )}
                   </div>
@@ -1229,14 +1459,55 @@ export default function HotelSettingsModule() {
                 {activeModuleId === 3 && (
                   <div className="space-y-4">
                     {activeTabId === 'uomDefinitions' && (
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         <span className="font-bold text-slate-700 block">Units of Measurement (UOM)</span>
                         <div className="flex flex-wrap gap-1.5">
                           {config.inventorySettings.uoms.map((u, i) => (
-                            <span key={i} className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-bold font-mono text-slate-800">
-                              {u}
+                            <span key={i} className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-bold font-mono text-slate-800 flex items-center gap-1.5">
+                              <span>{u}</span>
+                              {config.inventorySettings.uoms.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateConfig('inventorySettings', 'uoms', config.inventorySettings.uoms.filter((_, idx) => idx !== i));
+                                  }}
+                                  className="text-slate-400 hover:text-rose-600"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              )}
                             </span>
                           ))}
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            placeholder="Add UOM (e.g. Dozen, Roll)..."
+                            value={newUomInput}
+                            onChange={(e) => setNewUomInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (newUomInput.trim() && !config.inventorySettings.uoms.includes(newUomInput.trim())) {
+                                  updateConfig('inventorySettings', 'uoms', [...config.inventorySettings.uoms, newUomInput.trim()]);
+                                  setNewUomInput('');
+                                }
+                              }
+                            }}
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (newUomInput.trim() && !config.inventorySettings.uoms.includes(newUomInput.trim())) {
+                                updateConfig('inventorySettings', 'uoms', [...config.inventorySettings.uoms, newUomInput.trim()]);
+                                setNewUomInput('');
+                              }
+                            }}
+                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                          >
+                            Add
+                          </button>
                         </div>
                       </div>
                     )}
@@ -1250,7 +1521,7 @@ export default function HotelSettingsModule() {
                           onChange={(e) => updateConfig('inventorySettings', 'lowStockThresholdPercent', Number(e.target.value))}
                           className="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
                         />
-                        <span className="text-[10px] text-slate-400 block">Items below 10% of standard par level trigger PO warning</span>
+                        <span className="text-[10px] text-slate-400 block">Items below standard par level trigger PO warning</span>
                       </div>
                     )}
 
@@ -1276,6 +1547,15 @@ export default function HotelSettingsModule() {
                             className="rounded border-slate-300 text-indigo-600"
                           />
                           <span className="font-semibold text-slate-800">Mandatory Goods Received Note (GRN) on Supplier Inward</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer p-2 bg-slate-50 rounded-lg border border-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={config.inventorySettings.autoDeductRecipeIngredients}
+                            onChange={(e) => updateConfig('inventorySettings', 'autoDeductRecipeIngredients', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Auto-Deduct Raw Inventory from Recipes on KOT Settlement</span>
                         </label>
                       </div>
                     )}
@@ -1394,6 +1674,15 @@ export default function HotelSettingsModule() {
                           />
                           <span className="font-bold text-slate-800">Auto Round-Off Paise to Nearest ₹1</span>
                         </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.paymentBilling.allowPartialSettlement}
+                            onChange={(e) => updateConfig('paymentBilling', 'allowPartialSettlement', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-bold text-slate-800">Allow Split Payments Across Cash, UPI and Cards</span>
+                        </label>
                       </div>
                     )}
                   </div>
@@ -1406,12 +1695,26 @@ export default function HotelSettingsModule() {
                       <div className="space-y-2">
                         <span className="font-bold text-slate-700 block">Accepted Government Identity Proofs</span>
                         <div className="space-y-1">
-                          {config.guestReservation.mandatoryIdProof.map((idType, i) => (
-                            <div key={i} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                              <span className="font-bold text-slate-800">{idType}</span>
-                              <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">Mandatory Verification</span>
-                            </div>
-                          ))}
+                          {['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License', 'PAN Card'].map((idType) => {
+                            const isMandatory = (config.guestReservation.mandatoryIdProof || []).includes(idType);
+                            return (
+                              <label key={idType} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between cursor-pointer">
+                                <span className="font-bold text-slate-800">{idType}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={isMandatory}
+                                  onChange={(e) => {
+                                    const current = config.guestReservation.mandatoryIdProof || [];
+                                    const next = e.target.checked
+                                      ? [...current, idType]
+                                      : current.filter(t => t !== idType);
+                                    updateConfig('guestReservation', 'mandatoryIdProof', next);
+                                  }}
+                                  className="w-4 h-4 rounded text-indigo-600"
+                                />
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -1442,22 +1745,33 @@ export default function HotelSettingsModule() {
                     {activeTabId === 'loyaltyTiers' && (
                       <div className="space-y-2">
                         <span className="font-bold text-slate-700 block">Guest Loyalty Club Tiers</span>
-                        {config.guestReservation.loyaltyTiers.map(t => (
-                          <div key={t.tier} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                        {config.guestReservation.loyaltyTiers.map((t, idx) => (
+                          <div key={t.tier} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
                             <div>
                               <strong className="text-slate-900 block">{t.tier} Tier</strong>
-                              <span className="text-[10px] text-slate-500">Requires {t.minStays} verified stays</span>
+                              <span className="text-[10px] text-slate-500">Min stays: {t.minStays}</span>
                             </div>
-                            <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                              {t.discountPercent}% Room Discount
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400">Discount:</span>
+                              <input
+                                type="number"
+                                value={t.discountPercent}
+                                onChange={(e) => {
+                                  const updated = [...config.guestReservation.loyaltyTiers];
+                                  updated[idx] = { ...updated[idx], discountPercent: Number(e.target.value) };
+                                  updateConfig('guestReservation', 'loyaltyTiers', updated);
+                                }}
+                                className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                              <span className="font-bold text-slate-600">%</span>
+                            </div>
                           </div>
                         ))}
                       </div>
                     )}
 
                     {activeTabId === 'bookingChannels' && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input
                             type="checkbox"
@@ -1467,6 +1781,15 @@ export default function HotelSettingsModule() {
                           />
                           <span className="font-bold text-slate-800">Couple-Friendly Check-In Policy Allowed</span>
                         </label>
+                        <div className="space-y-1 pt-1">
+                          <label className="font-bold text-slate-700">Corporate & Walk-In Partner Discount (%)</label>
+                          <input
+                            type="number"
+                            value={config.guestReservation.corporateDiscountPercent || 10}
+                            onChange={(e) => updateConfig('guestReservation', 'corporateDiscountPercent', Number(e.target.value))}
+                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                          />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1502,42 +1825,184 @@ export default function HotelSettingsModule() {
                       <div className="space-y-2">
                         <span className="font-bold text-slate-700 block">Inventory Deducted on 1 Room Check-In:</span>
                         <div className="grid grid-cols-2 gap-2">
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between">
+                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
                             <span>Bath Towels:</span>
-                            <strong className="font-mono">{config.housekeepingSettings.linenDeductionOnCheckin.bathTowels} pcs</strong>
+                            <input
+                              type="number"
+                              value={config.housekeepingSettings.linenDeductionOnCheckin.bathTowels}
+                              onChange={(e) => {
+                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, bathTowels: Number(e.target.value) };
+                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
+                              }}
+                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
+                            />
                           </div>
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between">
+                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
                             <span>Soaps:</span>
-                            <strong className="font-mono">{config.housekeepingSettings.linenDeductionOnCheckin.soaps} pcs</strong>
+                            <input
+                              type="number"
+                              value={config.housekeepingSettings.linenDeductionOnCheckin.soaps}
+                              onChange={(e) => {
+                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, soaps: Number(e.target.value) };
+                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
+                              }}
+                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
+                            />
                           </div>
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between">
+                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
                             <span>Dental Kit:</span>
-                            <strong className="font-mono">{config.housekeepingSettings.linenDeductionOnCheckin.dentalKits} pcs</strong>
+                            <input
+                              type="number"
+                              value={config.housekeepingSettings.linenDeductionOnCheckin.dentalKits}
+                              onChange={(e) => {
+                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, dentalKits: Number(e.target.value) };
+                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
+                              }}
+                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
+                            />
                           </div>
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between">
+                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
                             <span>Shampoo:</span>
-                            <strong className="font-mono">{config.housekeepingSettings.linenDeductionOnCheckin.shampooBottles} pcs</strong>
+                            <input
+                              type="number"
+                              value={config.housekeepingSettings.linenDeductionOnCheckin.shampooBottles}
+                              onChange={(e) => {
+                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, shampooBottles: Number(e.target.value) };
+                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
+                              }}
+                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
+                            />
                           </div>
                         </div>
                       </div>
                     )}
 
                     {activeTabId === 'inspectionChecklist' && (
-                      <div className="space-y-1.5">
-                        <span className="font-bold text-slate-700 block">5-Step Inspection Items:</span>
-                        {config.housekeepingSettings.inspectionChecklist.map((item, idx) => (
-                          <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2">
-                            <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-[10px] shrink-0">
-                              {idx + 1}
-                            </span>
-                            <span className="font-medium text-slate-800">{item}</span>
-                          </div>
-                        ))}
+                      <div className="space-y-2">
+                        <span className="font-bold text-slate-700 block">5-Step Room Inspection Items:</span>
+                        <div className="space-y-1.5">
+                          {config.housekeepingSettings.inspectionChecklist.map((item, idx) => (
+                            <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
+                              <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-[10px] shrink-0">
+                                {idx + 1}
+                              </span>
+                              <span className="font-medium text-slate-800 flex-1">{item}</span>
+                              {config.housekeepingSettings.inspectionChecklist.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateConfig('housekeepingSettings', 'inspectionChecklist', config.housekeepingSettings.inspectionChecklist.filter((_, i) => i !== idx));
+                                  }}
+                                  className="text-rose-500 hover:text-rose-700 p-0.5"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            placeholder="Add inspection checklist step..."
+                            value={newChecklistInput}
+                            onChange={(e) => setNewChecklistInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (newChecklistInput.trim()) {
+                                  updateConfig('housekeepingSettings', 'inspectionChecklist', [...config.housekeepingSettings.inspectionChecklist, newChecklistInput.trim()]);
+                                  setNewChecklistInput('');
+                                }
+                              }
+                            }}
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (newChecklistInput.trim()) {
+                                updateConfig('housekeepingSettings', 'inspectionChecklist', [...config.housekeepingSettings.inspectionChecklist, newChecklistInput.trim()]);
+                                setNewChecklistInput('');
+                              }
+                            }}
+                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                          >
+                            Add
+                          </button>
+                        </div>
                       </div>
                     )}
 
                     {activeTabId === 'shiftAllocation' && (
-                      <p className="text-slate-500">HK Shift allocation is synchronized with Staff Directory rosters.</p>
+                      <div className="space-y-3">
+                        <span className="font-bold text-slate-700 block">Housekeeping Shift Allocations</span>
+                        <div className="space-y-2">
+                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-800 block">Morning Shift (07:00 – 15:30)</strong>
+                              <span className="text-[10px] text-slate-400">Checkout cleans & luggage handling</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400 text-xs">Staff:</span>
+                              <input
+                                type="number"
+                                value={config.housekeepingSettings.shiftStaffCounts?.morning || 4}
+                                onChange={(e) => {
+                                  const counts = { ...config.housekeepingSettings.shiftStaffCounts, morning: Number(e.target.value) };
+                                  updateConfig('housekeepingSettings', 'shiftStaffCounts', counts);
+                                }}
+                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                            </div>
+                          </div>
+                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-800 block">Evening Shift (15:00 – 23:30)</strong>
+                              <span className="text-[10px] text-slate-400">Turndown service & rush arrivals</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400 text-xs">Staff:</span>
+                              <input
+                                type="number"
+                                value={config.housekeepingSettings.shiftStaffCounts?.evening || 3}
+                                onChange={(e) => {
+                                  const counts = { ...config.housekeepingSettings.shiftStaffCounts, evening: Number(e.target.value) };
+                                  updateConfig('housekeepingSettings', 'shiftStaffCounts', counts);
+                                }}
+                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                            </div>
+                          </div>
+                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-800 block">Night Shift (23:00 – 07:30)</strong>
+                              <span className="text-[10px] text-slate-400">Emergency guest amenities & lobby</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400 text-xs">Staff:</span>
+                              <input
+                                type="number"
+                                value={config.housekeepingSettings.shiftStaffCounts?.night || 1}
+                                onChange={(e) => {
+                                  const counts = { ...config.housekeepingSettings.shiftStaffCounts, night: Number(e.target.value) };
+                                  updateConfig('housekeepingSettings', 'shiftStaffCounts', counts);
+                                }}
+                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.housekeepingSettings.autoAssignDirtyRooms}
+                            onChange={(e) => updateConfig('housekeepingSettings', 'autoAssignDirtyRooms', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Auto-Assign Dirty Rooms to On-Duty Staff on Checkout</span>
+                        </label>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1546,31 +2011,133 @@ export default function HotelSettingsModule() {
                 {activeModuleId === 7 && (
                   <div className="space-y-4">
                     {activeTabId === 'defectCategories' && (
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <span className="font-bold text-slate-700 block">Active Engineering Defect Categories:</span>
-                        {config.maintenanceSettings.defectCategories.map((c, i) => (
-                          <div key={i} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex justify-between">
-                            <span className="font-bold text-slate-800">{c}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">CAT-{i + 1}</span>
-                          </div>
-                        ))}
+                        <div className="space-y-1.5">
+                          {config.maintenanceSettings.defectCategories.map((c, i) => (
+                            <div key={i} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
+                              <span className="font-bold text-slate-800">{c}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] text-slate-400 font-mono">CAT-{i + 1}</span>
+                                {config.maintenanceSettings.defectCategories.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateConfig('maintenanceSettings', 'defectCategories', config.maintenanceSettings.defectCategories.filter((_, idx) => idx !== i));
+                                    }}
+                                    className="text-rose-500 hover:text-rose-700 p-0.5"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <input
+                            type="text"
+                            placeholder="Add defect category (e.g. Smart Locks, Pest Control)..."
+                            value={newDefectInput}
+                            onChange={(e) => setNewDefectInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (newDefectInput.trim()) {
+                                  updateConfig('maintenanceSettings', 'defectCategories', [...config.maintenanceSettings.defectCategories, newDefectInput.trim()]);
+                                  setNewDefectInput('');
+                                }
+                              }
+                            }}
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (newDefectInput.trim()) {
+                                updateConfig('maintenanceSettings', 'defectCategories', [...config.maintenanceSettings.defectCategories, newDefectInput.trim()]);
+                                setNewDefectInput('');
+                              }
+                            }}
+                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                          >
+                            Add
+                          </button>
+                        </div>
                       </div>
                     )}
 
                     {activeTabId === 'amcTracker' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Registered Annual Maintenance Contracts</span>
+                      <div className="space-y-2.5">
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-slate-700 block">Registered Annual Maintenance Contracts</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newAmc = {
+                                vendor: 'New Vendor Enterprise',
+                                equipment: 'Facility Equipment',
+                                renewalDate: '01 Jan 2027',
+                                phone: '+91 98000 00000'
+                              };
+                              updateConfig('maintenanceSettings', 'amcContracts', [...config.maintenanceSettings.amcContracts, newAmc]);
+                            }}
+                            className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2 py-1 rounded-md border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add AMC</span>
+                          </button>
+                        </div>
                         {config.maintenanceSettings.amcContracts.map((amc, idx) => (
-                          <div key={idx} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-                            <div className="flex justify-between">
-                              <strong className="text-slate-900">{amc.equipment}</strong>
-                              <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">AMC Active</span>
+                          <div key={idx} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                            <div className="flex justify-between items-center">
+                              <input
+                                type="text"
+                                value={amc.equipment}
+                                onChange={(e) => {
+                                  const updated = [...config.maintenanceSettings.amcContracts];
+                                  updated[idx] = { ...updated[idx], equipment: e.target.value };
+                                  updateConfig('maintenanceSettings', 'amcContracts', updated);
+                                }}
+                                className="font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded text-xs flex-1"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateConfig('maintenanceSettings', 'amcContracts', config.maintenanceSettings.amcContracts.filter((_, i) => i !== idx));
+                                }}
+                                className="text-rose-500 hover:text-rose-700 p-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
-                            <div className="text-[11px] text-slate-500">
-                              Vendor: {amc.vendor} • Ph: {amc.phone}
-                            </div>
-                            <div className="text-[10px] font-mono text-slate-400">
-                              Renewal Date: {amc.renewalDate}
+                            <div className="grid grid-cols-2 gap-2 text-[11px]">
+                              <div>
+                                <span className="text-slate-400 block">Vendor:</span>
+                                <input
+                                  type="text"
+                                  value={amc.vendor}
+                                  onChange={(e) => {
+                                    const updated = [...config.maintenanceSettings.amcContracts];
+                                    updated[idx] = { ...updated[idx], vendor: e.target.value };
+                                    updateConfig('maintenanceSettings', 'amcContracts', updated);
+                                  }}
+                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded"
+                                />
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block">Renewal:</span>
+                                <input
+                                  type="text"
+                                  value={amc.renewalDate}
+                                  onChange={(e) => {
+                                    const updated = [...config.maintenanceSettings.amcContracts];
+                                    updated[idx] = { ...updated[idx], renewalDate: e.target.value };
+                                    updateConfig('maintenanceSettings', 'amcContracts', updated);
+                                  }}
+                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono"
+                                />
+                              </div>
                             </div>
                           </div>
                         ))}
@@ -1578,11 +2145,113 @@ export default function HotelSettingsModule() {
                     )}
 
                     {activeTabId === 'preventiveSchedules' && (
-                      <p className="text-slate-500">Preventive maintenance calendars auto-trigger tickets 5 days prior to due dates.</p>
+                      <div className="space-y-3">
+                        <span className="font-bold text-slate-700 block">Preventive Maintenance Auto-Schedule Cadence</span>
+                        <div className="space-y-2">
+                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-800 block">AC Filter & Coil Deep Clean</strong>
+                              <span className="text-[10px] text-slate-400">Regular guest room HVAC servicing</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400 text-xs">Every:</span>
+                              <input
+                                type="number"
+                                value={config.maintenanceSettings.preventiveIntervals?.acDeepWashDays || 30}
+                                onChange={(e) => {
+                                  const intervals = { ...config.maintenanceSettings.preventiveIntervals, acDeepWashDays: Number(e.target.value) };
+                                  updateConfig('maintenanceSettings', 'preventiveIntervals', intervals);
+                                }}
+                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                              <span className="text-slate-600 font-bold text-xs">Days</span>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-800 block">Water Tank & RO Disinfection</strong>
+                              <span className="text-[10px] text-slate-400">Drinking water hygiene compliance</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400 text-xs">Every:</span>
+                              <input
+                                type="number"
+                                value={config.maintenanceSettings.preventiveIntervals?.tankDisinfectionDays || 90}
+                                onChange={(e) => {
+                                  const intervals = { ...config.maintenanceSettings.preventiveIntervals, tankDisinfectionDays: Number(e.target.value) };
+                                  updateConfig('maintenanceSettings', 'preventiveIntervals', intervals);
+                                }}
+                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                              <span className="text-slate-600 font-bold text-xs">Days</span>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
+                            <div>
+                              <strong className="text-slate-800 block">DG Standby Generator Servicing</strong>
+                              <span className="text-[10px] text-slate-400">Power backup load test & oil change</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-400 text-xs">Every:</span>
+                              <input
+                                type="number"
+                                value={config.maintenanceSettings.preventiveIntervals?.generatorServicingDays || 60}
+                                onChange={(e) => {
+                                  const intervals = { ...config.maintenanceSettings.preventiveIntervals, generatorServicingDays: Number(e.target.value) };
+                                  updateConfig('maintenanceSettings', 'preventiveIntervals', intervals);
+                                }}
+                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
+                              />
+                              <span className="text-slate-600 font-bold text-xs">Days</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.maintenanceSettings.autoTriggerMaintenanceTickets}
+                            onChange={(e) => updateConfig('maintenanceSettings', 'autoTriggerMaintenanceTickets', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Auto-Generate Work Tickets 5 Days Prior to Service Due Dates</span>
+                        </label>
+                      </div>
                     )}
 
                     {activeTabId === 'technicianAlerts' && (
-                      <p className="text-slate-500">Technician SMS and sound alerts are enabled for high-priority guest room tickets.</p>
+                      <div className="space-y-3">
+                        <span className="font-bold text-slate-700 block">Engineering Dispatch Alerts</span>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.maintenanceSettings.technicianSmsAlertsEnabled}
+                            onChange={(e) => updateConfig('maintenanceSettings', 'technicianSmsAlertsEnabled', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Send Instant SMS to On-Duty Technician on High-Priority Tickets</span>
+                        </label>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.maintenanceSettings.audibleChimeOnWorkstation}
+                            onChange={(e) => updateConfig('maintenanceSettings', 'audibleChimeOnWorkstation', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Play High-Priority Alarm on Maintenance Workstation</span>
+                        </label>
+                        <div className="space-y-1 pt-1">
+                          <label className="font-bold text-slate-700">Auto-Escalation Threshold if Unassigned (Minutes)</label>
+                          <input
+                            type="number"
+                            value={config.maintenanceSettings.escalationMinutes || 30}
+                            onChange={(e) => updateConfig('maintenanceSettings', 'escalationMinutes', Number(e.target.value))}
+                            className="w-28 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1652,7 +2321,38 @@ export default function HotelSettingsModule() {
                     )}
 
                     {activeTabId === 'auditPolicy' && (
-                      <p className="text-slate-500">Audit logs are immutable, cryptographic hash-verified and retained for 365 days.</p>
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <label className="font-bold text-slate-700">Audit Trail Retention Duration</label>
+                          <select
+                            value={config.staffSecurity.auditRetentionDays || 365}
+                            onChange={(e) => updateConfig('staffSecurity', 'auditRetentionDays', Number(e.target.value))}
+                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                          >
+                            <option value={365}>365 Days (1 Full Financial Year)</option>
+                            <option value={730}>730 Days (2 Financial Years)</option>
+                            <option value={1825}>5 Years (Permanent Statutory Compliance)</option>
+                          </select>
+                        </div>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.staffSecurity.immutableAuditLogging}
+                            onChange={(e) => updateConfig('staffSecurity', 'immutableAuditLogging', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Cryptographic Hash Verification on Security Audit Records</span>
+                        </label>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.staffSecurity.logFailedLogins || true}
+                            onChange={(e) => updateConfig('staffSecurity', 'logFailedLogins', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-semibold text-slate-800">Log All Failed Login Attempts & Suspicious IP Addresses</span>
+                        </label>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1733,19 +2433,53 @@ export default function HotelSettingsModule() {
                             className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
                           />
                         </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <label className="font-bold text-slate-700">Port (587 / 465)</label>
+                            <input
+                              type="number"
+                              value={config.notificationSettings.smtpPort || 587}
+                              onChange={(e) => updateConfig('notificationSettings', 'smtpPort', Number(e.target.value))}
+                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="font-bold text-slate-700">User / Sender</label>
+                            <input
+                              type="text"
+                              value={config.notificationSettings.smtpUser || 'apikey'}
+                              onChange={(e) => updateConfig('notificationSettings', 'smtpUser', e.target.value)}
+                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
+                            />
+                          </div>
+                        </div>
                       </div>
                     )}
 
                     {activeTabId === 'soundAlarms' && (
-                      <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={config.notificationSettings.soundAlarmOnNewBooking}
-                          onChange={(e) => updateConfig('notificationSettings', 'soundAlarmOnNewBooking', e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600"
-                        />
-                        <span className="font-bold text-slate-800">Play Audio Chime Sound on New Reservation Arrival</span>
-                      </label>
+                      <div className="space-y-3">
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.notificationSettings.soundAlarmOnNewBooking}
+                            onChange={(e) => updateConfig('notificationSettings', 'soundAlarmOnNewBooking', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-bold text-slate-800">Play Audio Chime Sound on New Reservation Arrival</span>
+                        </label>
+                        <div className="space-y-1">
+                          <label className="font-bold text-slate-700">Alert Sound Tone</label>
+                          <select
+                            value={config.notificationSettings.chimeSound || 'Standard Bell'}
+                            onChange={(e) => updateConfig('notificationSettings', 'chimeSound', e.target.value)}
+                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                          >
+                            <option value="Standard Bell">Standard Reception Bell</option>
+                            <option value="Soft Chime">Soft Digital Chime</option>
+                            <option value="High Priority Chime">High Priority Attention Alarm</option>
+                          </select>
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1806,15 +2540,26 @@ export default function HotelSettingsModule() {
                     )}
 
                     {activeTabId === 'autocutToggle' && (
-                      <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={config.hardwarePrinters.autoCutPaper}
-                          onChange={(e) => updateConfig('hardwarePrinters', 'autoCutPaper', e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600"
-                        />
-                        <span className="font-bold text-slate-800">Trigger Hardware Cutter After Each Receipt Print</span>
-                      </label>
+                      <div className="space-y-2">
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.hardwarePrinters.autoCutPaper}
+                            onChange={(e) => updateConfig('hardwarePrinters', 'autoCutPaper', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-bold text-slate-800">Trigger Hardware Cutter After Each Receipt Print</span>
+                        </label>
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.hardwarePrinters.cashDrawerOpenPulse || true}
+                            onChange={(e) => updateConfig('hardwarePrinters', 'cashDrawerOpenPulse', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-bold text-slate-800">Send RJ11 Cash Drawer Kick Pulse on Receipt Settlement</span>
+                        </label>
+                      </div>
                     )}
 
                     {activeTabId === 'kotPrinterMapping' && (
@@ -1874,40 +2619,78 @@ export default function HotelSettingsModule() {
                     )}
 
                     {activeTabId === 'activeChannels' && (
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <span className="font-bold text-slate-700 block">Synchronized OTA Portals:</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {config.channelManager.activeChannels.map((c, i) => (
-                            <span key={i} className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-xs">
-                              {c}
-                            </span>
-                          ))}
+                        <div className="grid grid-cols-2 gap-2">
+                          {(config.channelManager.availableChannels || ['MakeMyTrip', 'Agoda', 'Booking.com', 'Goibibo', 'OYO', 'Airbnb']).map((c) => {
+                            const isSyncing = (config.channelManager.activeChannels || []).includes(c);
+                            return (
+                              <label key={c} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between cursor-pointer">
+                                <span className="font-bold text-slate-800 text-xs">{c}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={isSyncing}
+                                  onChange={(e) => {
+                                    const current = config.channelManager.activeChannels || [];
+                                    const next = e.target.checked
+                                      ? [...current, c]
+                                      : current.filter(x => x !== c);
+                                    updateConfig('channelManager', 'activeChannels', next);
+                                  }}
+                                  className="w-4 h-4 rounded text-indigo-600"
+                                />
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
 
                     {activeTabId === 'overbookingGuard' && (
-                      <label className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={config.channelManager.overbookingProtection}
-                          onChange={(e) => updateConfig('channelManager', 'overbookingProtection', e.target.checked)}
-                          className="rounded border-emerald-400 text-emerald-600"
-                        />
-                        <span className="font-bold text-emerald-950">Auto-Stop Sales across all OTAs when inventory hits 0 rooms</span>
-                      </label>
+                      <div className="space-y-3">
+                        <label className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.channelManager.overbookingProtection}
+                            onChange={(e) => updateConfig('channelManager', 'overbookingProtection', e.target.checked)}
+                            className="rounded border-emerald-400 text-emerald-600"
+                          />
+                          <span className="font-bold text-emerald-950">Auto-Stop Sales across all OTAs when inventory hits 0 rooms</span>
+                        </label>
+                        <div className="space-y-1">
+                          <label className="font-bold text-slate-700">Safety Buffer Reserve Rooms</label>
+                          <input
+                            type="number"
+                            value={config.channelManager.bufferRooms || 1}
+                            onChange={(e) => updateConfig('channelManager', 'bufferRooms', Number(e.target.value))}
+                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                          />
+                          <span className="text-[10px] text-slate-400 block">Keep reserve rooms offline to prevent overbooking collisions</span>
+                        </div>
+                      </div>
                     )}
 
                     {activeTabId === 'rateParity' && (
-                      <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={config.channelManager.rateParityEnforced}
-                          onChange={(e) => updateConfig('channelManager', 'rateParityEnforced', e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600"
-                        />
-                        <span className="font-bold text-slate-800">Enforce Real-Time Room Rate Parity Across All Online Channels</span>
-                      </label>
+                      <div className="space-y-3">
+                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={config.channelManager.rateParityEnforced}
+                            onChange={(e) => updateConfig('channelManager', 'rateParityEnforced', e.target.checked)}
+                            className="rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="font-bold text-slate-800">Enforce Real-Time Room Rate Parity Across All Online Channels</span>
+                        </label>
+                        <div className="space-y-1">
+                          <label className="font-bold text-slate-700">Maximum Allowed OTA Discrepancy Margin (%)</label>
+                          <input
+                            type="number"
+                            value={config.channelManager.maxAllowedDiscrepancyPercent || 0}
+                            onChange={(e) => updateConfig('channelManager', 'maxAllowedDiscrepancyPercent', Number(e.target.value))}
+                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1948,35 +2731,36 @@ export default function HotelSettingsModule() {
 
       {/* =========================================================================
        * STEP 4: BOTTOM HOTKEY TELEMETRY BAR
+       * Single crisp line with zero vertical bloat and zero wrapping at 1366x768
        * ========================================================================= */}
-      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">↑/↓/←/→</kbd> Navigate Grid
+      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none whitespace-nowrap overflow-hidden">
+        <div className="whitespace-nowrap text-[11px] flex items-center gap-3 overflow-hidden">
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">↑↓←→</kbd> Navigate
           </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Enter</kbd> Open Drawer
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Enter</kbd> Open
           </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F3 / /</kbd> Omnibar Search
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F3</kbd> Omnibar
           </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">1-4</kbd> Switch Sub-Tabs
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">1-4</kbd> Sub-Tabs
           </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F4</kbd> Backup Snapshot
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F4</kbd> Backup
           </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F8 / Ctrl+S</kbd> Save All
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F8</kbd> Save All
           </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Esc</kbd> Close Drawer
+          <span className="flex items-center gap-1 shrink-0">
+            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Esc</kbd> Close
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span>Master Config Suite Active</span>
-          <span className="text-emerald-400">● 48 Sub-Settings Verified</span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden xl:inline text-slate-400">Master Config Suite Active</span>
+          <span className="text-emerald-400 font-semibold">● 48 Sub-Settings Verified</span>
         </div>
       </footer>
     </div>

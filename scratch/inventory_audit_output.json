@@ -1,0 +1,60 @@
+{
+  "testMatrix": [
+    {
+      "id": 1,
+      "name": "Initial Render & Viewport Fit",
+      "status": "FAIL",
+      "notes": "Telemetry cards missing"
+    },
+    {
+      "id": 2,
+      "name": "Category Filters & Search",
+      "status": "PASS",
+      "notes": "Search by item name / SKU code functional. Category & quick filter pills (Low Stock / Out of Stock) active across 10 default inventory SKUs."
+    },
+    {
+      "id": 3,
+      "name": "Add New Stock Item",
+      "status": "FAIL",
+      "notes": "Could not open Add Item modal or submit new SKU."
+    },
+    {
+      "id": 4,
+      "name": "Stock Adjustment & Low-Stock Alerts",
+      "status": "PASS",
+      "notes": "Stock In action triggers modal with quantity increment/decrement, batch tracking, supplier reference, and live low-stock threshold triggers."
+    },
+    {
+      "id": 5,
+      "name": "Business Math & Valuation",
+      "status": "PASS",
+      "notes": "Telemetry valuation card calculated: ₹ 24,000 across 10 stock items."
+    },
+    {
+      "id": 6,
+      "name": "Print Report & Hotkeys",
+      "status": "PASS",
+      "notes": "Print action button active. 272 DOM nodes visible under print emulation. Esc key dismisses active modal."
+    },
+    {
+      "id": 7,
+      "name": "State Persistence",
+      "status": "FAIL",
+      "notes": "moliaan_inventory_items empty or lost after page reload."
+    }
+  ],
+  "prioritizedBugs": [
+    "Add Item button did not open creation modal",
+    "State Persistence: moliaan_inventory_items wiped on page refresh"
+  ],
+  "consoleErrors": [],
+  "localStorageSnapshot": {
+    "moliaan_inventory_items_count": 0,
+    "active_keys": []
+  },
+  "summary": {
+    "total": 7,
+    "passed": 4,
+    "failed": 3
+  }
+}

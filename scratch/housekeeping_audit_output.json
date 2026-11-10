@@ -1,0 +1,83 @@
+{
+  "testName": "Housekeeping Workstation E2E Headed Audit",
+  "timestamp": "2026-11-07T06:19:38.955Z",
+  "viewportChecks": {
+    "1440x900": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasOverflow": false
+    },
+    "1366x768": {
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "hasOverflow": false
+    }
+  },
+  "tests": [
+    {
+      "scenario": "Initial Render & Header Presence",
+      "passed": true,
+      "details": "Title rendered: \"Room Cleaning & Turnaround\""
+    },
+    {
+      "scenario": "Zero Horizontal Overflow at 1366x768",
+      "passed": true,
+      "details": "scrollWidth: 1366, innerWidth: 1366"
+    },
+    {
+      "scenario": "Floor Filter (4th Floor)",
+      "passed": true,
+      "details": "Found Room 401: true"
+    },
+    {
+      "scenario": "Status Filter Pill (Dirty)",
+      "passed": true,
+      "details": "Filtered cards present: 72"
+    },
+    {
+      "scenario": "Instant Search Filter",
+      "passed": true,
+      "details": "Search \"401\" correctly filtered results: 401 visible=true, G01 visible=false"
+    },
+    {
+      "scenario": "Attendant Assignment & Timer Dispatch",
+      "passed": true,
+      "details": "Successfully assigned staff and transitioned room to In Progress"
+    },
+    {
+      "scenario": "Amenities Quick-Log & Stock Deduction",
+      "passed": true,
+      "details": "Opened modal, incremented amenities, and saved replenishment record"
+    },
+    {
+      "scenario": "Maintenance Defect Ticket Creation",
+      "passed": true,
+      "details": "Logged defect ticket and set Out of Order flag"
+    },
+    {
+      "scenario": "Print Duty Roster Isolation (#printable-housekeeping-sheet)",
+      "passed": true,
+      "details": "printTriggered: true, sheetTextLen: 2642, tableRows: true"
+    },
+    {
+      "scenario": "Keyboard Hotkeys (F2 open, Esc close)",
+      "passed": true,
+      "details": "F2 opened modal=true, Esc closed modal=true"
+    },
+    {
+      "scenario": "Persistence Across F5 Reload (moliaan_erp_room_cleaning & moliaan_housekeeping_tasks)",
+      "passed": true,
+      "details": "Rooms: 19, Tasks: 19"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "localStorageSnapshot": {
+    "hasRooms": true,
+    "roomCount": 19,
+    "hasTasks": true,
+    "taskCount": 19
+  },
+  "passed": 11,
+  "failed": 0
+}

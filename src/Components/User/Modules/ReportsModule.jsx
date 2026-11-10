@@ -256,8 +256,8 @@ const REPORT_CATEGORIES = [
     summary: {
       pills: [
         { label: 'Gross Taxable', value: '₹1,28,450' },
-        { label: 'CGST (2.5%)', value: '₹3,211' },
-        { label: 'SGST (2.5%)', value: '₹3,211' },
+        { label: 'CGST (2.5%/6%)', value: '₹3,211' },
+        { label: 'SGST (2.5%/6%)', value: '₹3,211' },
         { label: 'Total Tax Liability', value: '₹6,422' }
       ],
       ledger: [
@@ -331,7 +331,9 @@ const REPORT_CATEGORIES = [
         { label: 'Engine Status', value: 'Ready' }
       ],
       ledger: [
-        { id: 'CST-01', date: '18 Sep 2026', ref: 'Audit Log', desc: 'Front Desk & Shift Handover Activity Ledger', mode: 'AUDIT', taxable: 128450, gst: 6422, total: 134872 }
+        { id: 'CST-01', date: '18 Sep 2026', ref: 'Audit Log', desc: 'Front Desk & Shift Handover Activity Ledger', mode: 'AUDIT', taxable: 128450, gst: 6422, total: 134872 },
+        { id: 'CST-02', date: '18 Sep 2026', ref: 'Room Tax', desc: 'Lodging Occupancy & RevPAR Aggregation', mode: 'EXPORT', taxable: 82300, gst: 4115, total: 86415 },
+        { id: 'CST-03', date: '18 Sep 2026', ref: 'F&B POS', desc: 'Restaurant Dining & In-Room Service Journal', mode: 'EXPORT', taxable: 46150, gst: 2307, total: 48457 }
       ]
     }
   }
@@ -351,7 +353,7 @@ const SEVEN_DAY_REVENUE = [
 ];
 
 /* =========================================================================
- * 3. 5 DEFAULT RECENT REPORTS DATASET
+ * 3. DEFAULT RECENT AUDITS DATASET
  * ========================================================================= */
 const INITIAL_RECENT_REPORTS = [
   {
@@ -435,8 +437,28 @@ export default function ReportsModule() {
   }), []);
 
   // 1. Date Filter & Night Audit Date
-  const [globalDateFilter, setGlobalDateFilter] = useState('Today (18 Sep 2026)');
-  const [businessDate, setBusinessDate] = useState('18 Sep 2026');
+  const [businessDate, setBusinessDate] = useState(() => {
+    try {
+      return localStorage.getItem('moliaan_business_date') || '18 Sep 2026';
+    } catch {
+      return '18 Sep 2026';
+    }
+  });
+  const [globalDateFilter, setGlobalDateFilter] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_business_date');
+      return saved ? `Today (${saved})` : 'Today (18 Sep 2026)';
+    } catch {
+      return 'Today (18 Sep 2026)';
+    }
+  });
+  const [lastAuditTime, setLastAuditTime] = useState(() => {
+    try {
+      return localStorage.getItem('moliaan_last_audit_time') || '02:30 AM';
+    } catch {
+      return '02:30 AM';
+    }
+  });
 
   // 2. Focused Category Index for Arrow Keys Navigation
   const [focusedCatIndex, setFocusedCatIndex] = useState(0);
@@ -444,19 +466,19 @@ export default function ReportsModule() {
   // 3. Modals State
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [activeCategoryReport, setActiveCategoryReport] = useState(REPORT_CATEGORIES[0]);
+  const [modalDateRange, setModalDateRange] = useState('Today');
+  const [modalSearch, setModalSearch] = useState('');
+  const [taxSubTab, setTaxSubTab] = useState('hsn'); // 'hsn' | 'gstr1'
+  const [customModule, setCustomModule] = useState('All Modules');
+  const [customDateRange, setCustomDateRange] = useState('Today');
+  const [customFormat, setCustomFormat] = useState('csv');
+
   const [isNightAuditOpen, setIsNightAuditOpen] = useState(false);
+  const [isFlashReportOpen, setIsFlashReportOpen] = useState(false);
   const [isExecutiveSummaryOpen, setIsExecutiveSummaryOpen] = useState(false);
+  const [reportToPrint, setReportToPrint] = useState(null);
 
-  // 4. Night Audit Steps State
-  const [nightAuditStep, setNightAuditStep] = useState(1);
-  const [nightAuditChecks, setNightAuditChecks] = useState({
-    folioBalanced: true,
-    unpostedKotsCleared: true,
-    cashDrawerReconciled: true,
-    roomRollPrepared: true
-  });
-
-  // 5. Recent Reports State with LocalStorage Persistence
+  // 4. Recent Reports State with LocalStorage Persistence
   const [recentReports, setRecentReports] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_erp_recent_reports');
@@ -481,18 +503,108 @@ export default function ReportsModule() {
   // Chart Tooltip Hover State
   const [hoveredPoint, setHoveredPoint] = useState(null);
 
+  // Dynamic ledger records based on modal date range
+  const dynamicCategoryLedger = useMemo(() => {
+    if (!activeCategoryReport) return [];
+    const baseLedger = activeCategoryReport.summary?.ledger || [];
+
+    let filtered = baseLedger;
+    if (modalDateRange === 'Yesterday') {
+      filtered = baseLedger.map(row => ({
+        ...row,
+        date: '17 Sep 2026',
+        taxable: Math.round(row.taxable * 0.98),
+        gst: Math.round(row.gst * 0.98),
+        total: Math.round(row.total * 0.98)
+      }));
+    } else if (modalDateRange === 'Last 7 Days') {
+      filtered = [
+        ...baseLedger,
+        ...baseLedger.map((r, i) => ({
+          ...r,
+          id: `${r.id}-D${i + 1}`,
+          date: '15 Sep 2026',
+          taxable: Math.round(r.taxable * 1.05),
+          total: Math.round(r.total * 1.05)
+        }))
+      ];
+    } else if (modalDateRange === 'This Month') {
+      filtered = [
+        ...baseLedger,
+        ...baseLedger.map((r, i) => ({
+          ...r,
+          id: `${r.id}-M${i + 1}`,
+          date: '10 Sep 2026',
+          taxable: Math.round(r.taxable * 1.1),
+          total: Math.round(r.total * 1.1)
+        })),
+        ...baseLedger.map((r, i) => ({
+          ...r,
+          id: `${r.id}-M${i + 10}`,
+          date: '04 Sep 2026',
+          taxable: Math.round(r.taxable * 0.95),
+          total: Math.round(r.total * 0.95)
+        }))
+      ];
+    }
+
+    if (modalSearch.trim()) {
+      const q = modalSearch.toLowerCase();
+      filtered = filtered.filter(r =>
+        r.id.toLowerCase().includes(q) ||
+        r.ref.toLowerCase().includes(q) ||
+        r.desc.toLowerCase().includes(q) ||
+        r.mode.toLowerCase().includes(q)
+      );
+    }
+
+    return filtered;
+  }, [activeCategoryReport, modalDateRange, modalSearch]);
+
+  // Dynamic pills based on date range
+  const dynamicCategoryPills = useMemo(() => {
+    if (!activeCategoryReport) return [];
+    const basePills = activeCategoryReport.summary?.pills || [];
+
+    if (modalDateRange === 'Yesterday') {
+      return basePills.map((p, idx) => {
+        if (idx === 0) return { ...p, value: '₹1,26,600' };
+        if (idx === 1) return { ...p, value: '₹81,400' };
+        if (idx === 2) return { ...p, value: '₹45,200' };
+        return p;
+      });
+    } else if (modalDateRange === 'Last 7 Days') {
+      return basePills.map((p, idx) => {
+        if (idx === 0) return { ...p, value: '₹8,50,050' };
+        if (idx === 1) return { ...p, value: '₹5,44,700' };
+        if (idx === 2) return { ...p, value: '₹3,05,350' };
+        return p;
+      });
+    } else if (modalDateRange === 'This Month') {
+      return basePills.map((p, idx) => {
+        if (idx === 0) return { ...p, value: '₹28,40,000' };
+        if (idx === 1) return { ...p, value: '₹18,10,000' };
+        if (idx === 2) return { ...p, value: '₹10,30,000' };
+        return p;
+      });
+    }
+    return basePills;
+  }, [activeCategoryReport, modalDateRange]);
+
   // =========================================================================
   // ACTIONS & HANDLERS
   // =========================================================================
   const handleOpenReportModal = useCallback((category) => {
     setActiveCategoryReport(category);
+    setModalDateRange('Today');
+    setModalSearch('');
     setIsReportModalOpen(true);
   }, []);
 
   // Export CSV for Active Report (F8)
   const handleExportActiveCSV = useCallback(() => {
     if (!activeCategoryReport) return;
-    const ledger = activeCategoryReport.summary?.ledger || [];
+    const ledger = dynamicCategoryLedger;
     if (ledger.length === 0) {
       if (notify) notify('No data to export', 'error');
       return;
@@ -511,7 +623,7 @@ export default function ReportsModule() {
     document.body.removeChild(link);
 
     if (notify) notify(`Exported ${activeCategoryReport.title} to CSV`, 'success');
-  }, [activeCategoryReport, notify]);
+  }, [activeCategoryReport, dynamicCategoryLedger, notify]);
 
   // Export Full Master CSV (F8 outside modal)
   const handleExportMasterCSV = useCallback(() => {
@@ -555,22 +667,57 @@ export default function ReportsModule() {
     };
 
     setRecentReports(prev => [newReport, ...prev]);
+    setIsFlashReportOpen(true);
     if (notify) notify('Daily Flash Report generated and added to Recent Reports table.', 'success');
   }, [businessDate, notify]);
+
+  // Download Single Report from Recent Audits table
+  const handleDownloadReportRow = useCallback((rep) => {
+    const headers = ['REPORT ID', 'REPORT NAME', 'DATE RANGE', 'GENERATED ON', 'GENERATED BY', 'FORMAT', 'RECORDS', 'TOTAL AMOUNT'];
+    const row = [rep.id, rep.name, rep.dateRange, rep.generatedOn, rep.generatedBy, rep.format, rep.records, rep.totalAmount];
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), row.map(v => `"${v || ''}"`).join(',')].join('\n');
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `${rep.name.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    if (notify) notify(`Downloaded ${rep.name}`, 'success');
+  }, [notify]);
+
+  // Print specific report
+  const handlePrintSpecificReport = useCallback((rep) => {
+    setReportToPrint(rep);
+    setTimeout(() => {
+      window.print();
+    }, 100);
+  }, []);
 
   // Run Night Audit & Roll Date
   const handleConfirmNightAudit = () => {
     const nextDate = '19 Sep 2026';
     setBusinessDate(nextDate);
+    setGlobalDateFilter(`Today (${nextDate})`);
+    try {
+      localStorage.setItem('moliaan_business_date', nextDate);
+    } catch (e) {
+      console.warn('Could not save business date', e);
+    }
+    const timeNow = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    setLastAuditTime(timeNow);
+    localStorage.setItem('moliaan_last_audit_time', timeNow);
+
     setIsNightAuditOpen(false);
 
     // Append Night Audit Flash Report
-    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     const auditReport = {
       id: Date.now(),
-      name: `Night Audit Consolidated Report (${businessDate})`,
-      dateRange: businessDate,
-      generatedOn: `${nextDate} ${timeStr}`,
+      name: `Night Audit Consolidated Report (18 Sep 2026)`,
+      dateRange: '18 Sep 2026',
+      generatedOn: `${nextDate} ${timeNow}`,
       generatedBy: 'Night Auditor (Automated)',
       type: 'business',
       format: 'PDF',
@@ -581,9 +728,59 @@ export default function ReportsModule() {
     };
     setRecentReports(prev => [auditReport, ...prev]);
 
+    // Persist night audit state
+    try {
+      const audits = JSON.parse(localStorage.getItem('moliaan_night_audits') || '[]');
+      localStorage.setItem('moliaan_night_audits', JSON.stringify([auditReport, ...audits]));
+    } catch (e) {
+      console.warn('Night audit save error', e);
+    }
+
     if (notify) {
       notify('Night Audit completed successfully. Business date rolled to next operational day (19 Sep 2026).', 'success');
     }
+  };
+
+  // Custom Report Generator Download
+  const handleGenerateCustomReport = () => {
+    const rows = [
+      { Module: customModule, DateRange: customDateRange, Metric: 'Total Turnover', Value: '₹1,28,450' },
+      { Module: customModule, DateRange: customDateRange, Metric: 'Lodging Room Tariffs', Value: '₹82,300' },
+      { Module: customModule, DateRange: customDateRange, Metric: 'Restaurant Dining & POS', Value: '₹46,150' },
+      { Module: customModule, DateRange: customDateRange, Metric: 'Operating Outflow & Expenses', Value: '₹68,450' },
+      { Module: customModule, DateRange: customDateRange, Metric: 'Net Operational Margin', Value: '₹60,000 (46.7%)' }
+    ];
+
+    const headers = Object.keys(rows[0]).join(',');
+    const csvContent = 'data:text/csv;charset=utf-8,' +
+      [headers, ...rows.map(row => Object.values(row).map(v => `"${v || ''}"`).join(','))].join('\n');
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Hotel_Custom_${customModule.replace(/\s+/g, '_')}_Report_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    // Add to recent reports
+    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const newEntry = {
+      id: Date.now(),
+      name: `Custom ${customModule} (${customDateRange})`,
+      dateRange: customDateRange,
+      generatedOn: `${businessDate} ${timeStr}`,
+      generatedBy: `${hotelMeta.manager} (Custom)`,
+      type: 'custom',
+      format: customFormat.toUpperCase(),
+      size: '195 KB',
+      status: 'Ready',
+      records: rows.length,
+      totalAmount: '₹ 1,28,450'
+    };
+    setRecentReports(prev => [newEntry, ...prev]);
+
+    if (notify) notify(`Generated and downloaded custom ${customModule} report`, 'success');
   };
 
   // =========================================================================
@@ -597,6 +794,7 @@ export default function ReportsModule() {
       if (e.key === 'Escape') {
         if (isReportModalOpen) { setIsReportModalOpen(false); return; }
         if (isNightAuditOpen) { setIsNightAuditOpen(false); return; }
+        if (isFlashReportOpen) { setIsFlashReportOpen(false); return; }
         if (isExecutiveSummaryOpen) { setIsExecutiveSummaryOpen(false); return; }
       }
 
@@ -639,7 +837,7 @@ export default function ReportsModule() {
       if (isInput) return;
 
       // Arrow Keys: Navigate 12 category cards (4 columns x 3 rows)
-      if (!isReportModalOpen && !isNightAuditOpen && !isExecutiveSummaryOpen) {
+      if (!isReportModalOpen && !isNightAuditOpen && !isFlashReportOpen && !isExecutiveSummaryOpen) {
         if (e.key === 'ArrowRight') {
           e.preventDefault();
           setFocusedCatIndex(prev => (prev + 1) % REPORT_CATEGORIES.length);
@@ -673,6 +871,7 @@ export default function ReportsModule() {
   }, [
     isReportModalOpen,
     isNightAuditOpen,
+    isFlashReportOpen,
     isExecutiveSummaryOpen,
     focusedCatIndex,
     handleOpenReportModal,
@@ -686,31 +885,32 @@ export default function ReportsModule() {
       {/* =========================================================================
        * STEP 1: HERO ACTION BAR & STRATEGIC TELEMETRY STRIP (h-12)
        * ========================================================================= */}
-      <header className="h-12 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between z-10">
+      <header className="h-12 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 z-10">
         {/* Left: BarChart3 Icon + Title + Night Audit Verified Badge */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
             <BarChart3 className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900">
+          <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
             Reports &amp; Hotel Intelligence
           </span>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <span>NIGHT AUDIT VERIFIED (Today, {businessDate})</span>
           </div>
         </div>
 
         {/* Center/Right Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Global Date Filter Pill */}
           <select
             value={globalDateFilter}
             onChange={(e) => setGlobalDateFilter(e.target.value)}
-            className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
+            className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer whitespace-nowrap"
           >
-            <option value="Today (18 Sep 2026)">Today (18 Sep 2026)</option>
+            <option value={`Today (${businessDate})`}>Today ({businessDate})</option>
             <option value="Yesterday">Yesterday</option>
+            <option value="Last 7 Days">Last 7 Days</option>
             <option value="This Month (MTD)">This Month (MTD)</option>
             <option value="Financial Year (YTD)">Financial Year (YTD)</option>
           </select>
@@ -719,7 +919,7 @@ export default function ReportsModule() {
           <button
             type="button"
             onClick={() => setIsExecutiveSummaryOpen(true)}
-            className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-3 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center gap-1.5 transition-all"
           >
             <Printer className="w-3.5 h-3.5 text-slate-600" />
             <span>Print Executive Summary</span>
@@ -730,7 +930,7 @@ export default function ReportsModule() {
           <button
             type="button"
             onClick={() => setIsNightAuditOpen(true)}
-            className="h-8 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="h-9 px-3.5 rounded-lg whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 transition-all"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Run Night Audit</span>
@@ -832,7 +1032,7 @@ export default function ReportsModule() {
        * ========================================================================= */}
       <div className="flex-1 flex overflow-hidden p-3 gap-3">
         {/* 1. Left: Revenue Trend Graph (Last 7 Days) */}
-        <div className="w-[48%] bg-white rounded-xl border border-slate-200 shadow-2xs p-3.5 flex flex-col justify-between">
+        <div className="w-[45%] bg-white rounded-xl border border-slate-200 shadow-2xs p-3.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <div>
@@ -849,64 +1049,65 @@ export default function ReportsModule() {
               </div>
             </div>
 
-            {/* SVG Trend Graph */}
-            <div className="relative h-44 w-full pt-2">
-              <svg className="w-full h-full overflow-visible" viewBox="0 0 400 120" preserveAspectRatio="none">
-                {/* Grid Lines */}
-                <line x1="0" y1="20" x2="400" y2="20" stroke="#f1f5f9" strokeDasharray="3 3" />
-                <line x1="0" y1="60" x2="400" y2="60" stroke="#f1f5f9" strokeDasharray="3 3" />
-                <line x1="0" y1="100" x2="400" y2="100" stroke="#f1f5f9" strokeDasharray="3 3" />
+            {/* SVG Trend Graph container with fixed height and bottom padding */}
+            <div className="pt-2 pb-1">
+              <div className="h-32 w-full">
+                <svg className="w-full h-full overflow-visible" viewBox="0 0 400 110" preserveAspectRatio="none">
+                  {/* Grid Lines */}
+                  <line x1="0" y1="20" x2="400" y2="20" stroke="#f1f5f9" strokeDasharray="3 3" />
+                  <line x1="0" y1="55" x2="400" y2="55" stroke="#f1f5f9" strokeDasharray="3 3" />
+                  <line x1="0" y1="90" x2="400" y2="90" stroke="#f1f5f9" strokeDasharray="3 3" />
 
-                {/* Area 1: Room Revenue (Blue) */}
-                <polygon
-                  points="0,110 0,60 66,54 133,48 200,51 266,43 333,40 400,38 400,110"
-                  fill="rgba(37, 99, 235, 0.08)"
-                />
-                <polyline
-                  fill="none"
-                  stroke="#2563eb"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points="0,60 66,54 133,48 200,51 266,43 333,40 400,38"
-                />
+                  {/* Area 1: Room Revenue (Blue) */}
+                  <polygon
+                    points="0,105 0,55 66,50 133,44 200,47 266,40 333,37 400,35 400,105"
+                    fill="rgba(37, 99, 235, 0.08)"
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points="0,55 66,50 133,44 200,47 266,40 333,37 400,35"
+                  />
 
-                {/* Area 2: Restaurant Revenue (Emerald) */}
-                <polygon
-                  points="0,110 0,85 66,80 133,83 200,78 266,74 333,72 400,70 400,110"
-                  fill="rgba(5, 150, 105, 0.08)"
-                />
-                <polyline
-                  fill="none"
-                  stroke="#059669"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points="0,85 66,80 133,83 200,78 266,74 333,72 400,70"
-                />
+                  {/* Area 2: Restaurant Revenue (Emerald) */}
+                  <polygon
+                    points="0,105 0,80 66,75 133,78 200,73 266,69 333,67 400,65 400,105"
+                    fill="rgba(5, 150, 105, 0.08)"
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="#059669"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points="0,80 66,75 133,78 200,73 266,69 333,67 400,65"
+                  />
 
-                {/* Interactive Points */}
-                {SEVEN_DAY_REVENUE.map((pt, i) => {
-                  const x = (i / 6) * 400;
-                  // Approximate y mappings
-                  const yRoom = 38 + (82300 - pt.roomRev) * 0.002;
-                  return (
-                    <g key={i} className="cursor-pointer" onMouseEnter={() => setHoveredPoint(pt)} onMouseLeave={() => setHoveredPoint(null)}>
-                      <circle cx={x} cy={yRoom} r="3.5" fill="#2563eb" className="hover:r-5 transition-all" />
-                    </g>
-                  );
-                })}
-              </svg>
+                  {/* Interactive Points */}
+                  {SEVEN_DAY_REVENUE.map((pt, i) => {
+                    const x = (i / 6) * 400;
+                    const yRoom = 35 + (82300 - pt.roomRev) * 0.002;
+                    return (
+                      <g key={i} className="cursor-pointer" onMouseEnter={() => setHoveredPoint(pt)} onMouseLeave={() => setHoveredPoint(null)}>
+                        <circle cx={x} cy={yRoom} r="4" fill="#2563eb" className="hover:r-5 transition-all" />
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
 
-              {/* X-Axis Labels */}
-              <div className="flex justify-between text-[9px] font-mono text-slate-400 mt-1">
+              {/* X-Axis Date Labels cleanly placed below the chart with pb-2 */}
+              <div className="flex justify-between text-[10px] font-mono font-medium text-slate-500 pt-1.5 px-0.5">
                 {SEVEN_DAY_REVENUE.map(pt => <span key={pt.day}>{pt.day}</span>)}
               </div>
             </div>
           </div>
 
-          {/* Bottom Tooltip / RevPAR Strip */}
-          <div className="bg-slate-50 border border-slate-100 rounded-lg p-2 text-xs flex items-center justify-between">
+          {/* Bottom Tooltip / RevPAR Strip separated cleanly with mt-2 */}
+          <div className="mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs flex items-center justify-between">
             {hoveredPoint ? (
               <>
                 <span className="font-bold text-slate-800">{hoveredPoint.day} Performance:</span>
@@ -944,17 +1145,17 @@ export default function ReportsModule() {
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={handleExportMasterCSV}
+                      onClick={() => handleDownloadReportRow(rep)}
                       title="Download CSV"
-                      className="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors"
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => window.print()}
+                      onClick={() => handlePrintSpecificReport(rep)}
                       title="Print Report"
-                      className="p-1 rounded hover:bg-slate-200 text-slate-600 transition-colors"
+                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
                     >
                       <Printer className="w-3.5 h-3.5" />
                     </button>
@@ -971,39 +1172,72 @@ export default function ReportsModule() {
         </div>
 
         {/* 3. Right: Automated Night Audit Schedule Widget */}
-        <div className="w-[16%] bg-slate-900 text-white rounded-xl shadow-xs p-3.5 flex flex-col justify-between">
+        <div className="w-[19%] bg-slate-900 text-white rounded-xl shadow-xs p-3.5 flex flex-col justify-between">
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-indigo-400 text-[10px] font-bold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Night Audit</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-indigo-400 text-[10px] font-bold uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Night Audit</span>
+              </div>
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                ACTIVE
+              </span>
             </div>
 
-            <h3 className="text-xs font-bold text-white leading-tight">
-              Automated Business Day Roll
-            </h3>
-            <p className="text-[10px] text-slate-400 leading-relaxed">
-              Active schedule runs at 02:30 AM. Auto-rolls dates &amp; balances till.
-            </p>
+            <div>
+              <h3 className="text-xs font-bold text-white leading-tight">
+                Automated Day Turnover
+              </h3>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                Rolls dates at 02:30 AM &amp; locks accounts.
+              </p>
+            </div>
+
+            {/* Crisp Executive Audit Checklist */}
+            <div className="bg-slate-800/80 rounded-lg p-2.5 border border-slate-700/60 space-y-1.5 text-[10px]">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300 flex items-center gap-1">
+                  <Check className="w-3 h-3 text-emerald-400" /> Room Tariff Posted
+                </span>
+                <span className="font-mono text-emerald-400 font-bold">₹82,300</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300 flex items-center gap-1">
+                  <Check className="w-3 h-3 text-emerald-400" /> POS Till Reconciled
+                </span>
+                <span className="font-mono text-emerald-400 font-bold">₹46,150</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-300 flex items-center gap-1">
+                  <Check className="w-3 h-3 text-emerald-400" /> GST Ledger Locked
+                </span>
+                <span className="font-mono text-emerald-400 font-bold">₹6,422</span>
+              </div>
+              <div className="pt-1 border-t border-slate-700/80 flex items-center justify-between text-slate-400">
+                <span>Last Audit Run:</span>
+                <span className="font-mono text-slate-300 font-bold">{lastAuditTime}</span>
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 pt-2">
             <button
               type="button"
               onClick={handleGenerateFlashReport}
-              className="w-full h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center justify-center gap-1 transition-all"
+              className="w-full h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
             >
               <span>Flash Report</span>
-              <kbd className="text-[9px] font-mono bg-indigo-700 px-1 rounded">Alt+0</kbd>
+              <kbd className="text-[9px] font-mono bg-indigo-700 px-1 py-0.2 rounded">Alt+0</kbd>
             </button>
 
             <button
               type="button"
               onClick={handleExportMasterCSV}
-              className="w-full h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold flex items-center justify-center gap-1 transition-all"
+              className="w-full h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all border border-slate-700"
             >
               <Download className="w-3 h-3" />
               <span>Master CSV</span>
-              <kbd className="text-[9px] font-mono bg-slate-700 px-1 rounded">F8</kbd>
+              <kbd className="text-[9px] font-mono bg-slate-700 px-1 py-0.2 rounded">F8</kbd>
             </button>
           </div>
         </div>
@@ -1016,7 +1250,7 @@ export default function ReportsModule() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+            <header className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold ${activeCategoryReport.iconBg}`}>
                   <activeCategoryReport.icon className={`w-4 h-4 ${activeCategoryReport.iconColor}`} />
@@ -1032,12 +1266,27 @@ export default function ReportsModule() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <span className="text-[10px] text-slate-400 font-mono">Esc to close</span>
+              {/* Date Filter & Search inside Modal Header */}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs">
+                  {['Today', 'Yesterday', 'Last 7 Days', 'This Month'].map(range => (
+                    <button
+                      key={range}
+                      type="button"
+                      onClick={() => setModalDateRange(range)}
+                      className={`px-2.5 py-1 rounded-md font-bold transition-all ${
+                        modalDateRange === range ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {range}
+                    </button>
+                  ))}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setIsReportModalOpen(false)}
-                  className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all"
+                  className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all ml-2"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1046,9 +1295,9 @@ export default function ReportsModule() {
 
             {/* Modal Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-              {/* Summary Telemetry Pills */}
+              {/* Summary Telemetry Pills (Dynamically recalculates on date range switch) */}
               <div className="grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                {(activeCategoryReport.summary?.pills || []).map((pill, idx) => (
+                {dynamicCategoryPills.map((pill, idx) => (
                   <div key={idx}>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                       {pill.label}
@@ -1060,50 +1309,288 @@ export default function ReportsModule() {
                 ))}
               </div>
 
-              {/* Itemized Ledger Table */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                <div className="bg-slate-100/90 px-3 py-2 border-b border-slate-200 flex items-center justify-between">
-                  <span className="font-bold text-slate-700 text-xs uppercase tracking-wider">
-                    Itemized Transaction Audit Trail
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-500">
-                    {(activeCategoryReport.summary?.ledger || []).length} Records Listed
-                  </span>
-                </div>
+              {/* SPECIALIZED VIEW 1: TAX REPORTS (HSN/SAC SUMMARY & GSTR-1) */}
+              {activeCategoryReport.id === 'tax' ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTaxSubTab('hsn')}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                          taxSubTab === 'hsn' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        HSN / SAC Summary (GSTR-1 Table 12)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTaxSubTab('gstr1')}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                          taxSubTab === 'gstr1' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        GSTR-1 Invoices &amp; B2B Breakdown
+                      </button>
+                    </div>
+                    <span className="text-[11px] font-mono font-bold text-slate-500">GSTIN: {hotelMeta.gstin}</span>
+                  </div>
 
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                    <tr>
-                      <th className="py-2 px-3">RECORD ID</th>
-                      <th className="py-2 px-2.5">DATE</th>
-                      <th className="py-2 px-2.5">REFERENCE</th>
-                      <th className="py-2 px-3">DESCRIPTION</th>
-                      <th className="py-2 px-2.5">MODE</th>
-                      <th className="py-2 px-2.5 text-right">TAXABLE</th>
-                      <th className="py-2 px-2.5 text-right">GST</th>
-                      <th className="py-2 px-3 text-right">NET VALUE (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {(activeCategoryReport.summary?.ledger || []).map((row, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50">
-                        <td className="py-2 px-3 font-mono font-bold text-slate-900">{row.id}</td>
-                        <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
-                        <td className="py-2 px-2.5 font-mono text-slate-700">{row.ref}</td>
-                        <td className="py-2 px-3 text-slate-800">{row.desc}</td>
-                        <td className="py-2 px-2.5">
-                          <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[10px] font-bold font-mono">
-                            {row.mode}
-                          </span>
-                        </td>
-                        <td className="py-2 px-2.5 text-right font-mono text-slate-600">₹{row.taxable?.toLocaleString('en-IN')}</td>
-                        <td className="py-2 px-2.5 text-right font-mono text-slate-600">₹{row.gst?.toLocaleString('en-IN')}</td>
-                        <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
+                  {taxSubTab === 'hsn' ? (
+                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2.5 px-3">SAC CODE</th>
+                            <th className="py-2.5 px-3">SERVICE DESCRIPTION</th>
+                            <th className="py-2.5 px-2.5 text-center">TAX RATE</th>
+                            <th className="py-2.5 px-3 text-right">TAXABLE VALUE (₹)</th>
+                            <th className="py-2.5 px-2.5 text-right">CGST (₹)</th>
+                            <th className="py-2.5 px-2.5 text-right">SGST (₹)</th>
+                            <th className="py-2.5 px-3 text-right">TOTAL TAX (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                          <tr className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-bold text-indigo-700">996311</td>
+                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">Hotel Accommodation &gt; ₹1000 &le; ₹7500</td>
+                            <td className="py-2.5 px-2.5 text-center font-bold">12%</td>
+                            <td className="py-2.5 px-3 text-right text-slate-800">₹82,300</td>
+                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹4,938</td>
+                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹4,938</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">₹9,876</td>
+                          </tr>
+                          <tr className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-bold text-indigo-700">996331</td>
+                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">Restaurant Dining &amp; In-Room Service</td>
+                            <td className="py-2.5 px-2.5 text-center font-bold">5%</td>
+                            <td className="py-2.5 px-3 text-right text-slate-800">₹46,150</td>
+                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,154</td>
+                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,154</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">₹2,308</td>
+                          </tr>
+                          <tr className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-bold text-indigo-700">997212</td>
+                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">Banquet Hall &amp; Conference Space Rental</td>
+                            <td className="py-2.5 px-2.5 text-center font-bold">18%</td>
+                            <td className="py-2.5 px-3 text-right text-slate-800">₹15,000</td>
+                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,350</td>
+                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,350</td>
+                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">₹2,700</td>
+                          </tr>
+                          <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
+                            <td colSpan={3} className="py-2 px-3 text-slate-900 font-sans">CONSOLIDATED GST LIABILITY</td>
+                            <td className="py-2 px-3 text-right text-slate-900">₹1,43,450</td>
+                            <td className="py-2 px-2.5 text-right text-slate-900">₹7,442</td>
+                            <td className="py-2 px-2.5 text-right text-slate-900">₹7,442</td>
+                            <td className="py-2 px-3 text-right font-black text-emerald-700">₹14,884</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                          <tr>
+                            <th className="py-2 px-3">INVOICE #</th>
+                            <th className="py-2 px-2.5">DATE</th>
+                            <th className="py-2 px-2.5">SAC</th>
+                            <th className="py-2 px-3">DESCRIPTION</th>
+                            <th className="py-2 px-2.5">TYPE</th>
+                            <th className="py-2 px-2.5 text-right">TAXABLE</th>
+                            <th className="py-2 px-2.5 text-right">GST</th>
+                            <th className="py-2 px-3 text-right">TOTAL (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                          {dynamicCategoryLedger.map((row, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50">
+                              <td className="py-2 px-3 font-bold text-slate-900">{row.id}</td>
+                              <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
+                              <td className="py-2 px-2.5 text-indigo-700 font-bold">{row.ref}</td>
+                              <td className="py-2 px-3 font-sans text-slate-800">{row.desc}</td>
+                              <td className="py-2 px-2.5">
+                                <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                                  {row.mode}
+                                </span>
+                              </td>
+                              <td className="py-2 px-2.5 text-right text-slate-600">₹{row.taxable?.toLocaleString('en-IN')}</td>
+                              <td className="py-2 px-2.5 text-right text-slate-600">₹{row.gst?.toLocaleString('en-IN')}</td>
+                              <td className="py-2 px-3 text-right font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ) : activeCategoryReport.id === 'custom' ? (
+                /* SPECIALIZED VIEW 2: CUSTOM REPORT BUILDER */
+                <div className="space-y-4">
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                        <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
+                        Custom Report Parameter Matrix
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-400">Generate on demand</span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Target Department / Module</label>
+                        <select
+                          value={customModule}
+                          onChange={(e) => setCustomModule(e.target.value)}
+                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
+                        >
+                          <option value="All Modules">All Hotel Modules (Consolidated)</option>
+                          <option value="Room Revenue & Reservations">Front Desk &amp; Room Revenue</option>
+                          <option value="Restaurant POS & KOTs">Restaurant F&amp;B &amp; KOT Sales</option>
+                          <option value="Stock Inventory & Assets">Stock Inventory &amp; Supplies</option>
+                          <option value="Daily Expenses & Cash Till">Daily Expenses &amp; Outflows</option>
+                          <option value="GST & Tax Audit">GST &amp; Tax Audit Trail</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Audit Time Horizon</label>
+                        <select
+                          value={customDateRange}
+                          onChange={(e) => setCustomDateRange(e.target.value)}
+                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
+                        >
+                          <option value="Today">Today ({businessDate})</option>
+                          <option value="Yesterday">Yesterday</option>
+                          <option value="Last 7 Days">Last 7 Days</option>
+                          <option value="This Month">This Month (Sep 2026)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Export Container Format</label>
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setCustomFormat('csv')}
+                            className={`flex-1 h-7 rounded-lg text-xs font-bold border transition-all ${
+                              customFormat === 'csv' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            CSV File
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCustomFormat('pdf')}
+                            className={`flex-1 h-7 rounded-lg text-xs font-bold border transition-all ${
+                              customFormat === 'pdf' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            PDF Slip
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleGenerateCustomReport}
+                        className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                        <span>Generate &amp; Download Custom Report</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Sample Itemized Records */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                        <tr>
+                          <th className="py-2 px-3">RECORD ID</th>
+                          <th className="py-2 px-2.5">DATE</th>
+                          <th className="py-2 px-2.5">REFERENCE</th>
+                          <th className="py-2 px-3">DESCRIPTION</th>
+                          <th className="py-2 px-2.5">STATUS</th>
+                          <th className="py-2 px-3 text-right">TOTAL (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {dynamicCategoryLedger.map((row, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50">
+                            <td className="py-2 px-3 font-mono font-bold text-slate-900">{row.id}</td>
+                            <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
+                            <td className="py-2 px-2.5 font-mono text-slate-700">{row.ref}</td>
+                            <td className="py-2 px-3 text-slate-800">{row.desc}</td>
+                            <td className="py-2 px-2.5">
+                              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[10px] font-bold font-mono">
+                                {row.mode}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                /* STANDARD ITEMIZE TRANSACTION AUDIT TRAIL TABLE */
+                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                  <div className="bg-slate-100/90 px-3 py-2 border-b border-slate-200 flex items-center justify-between">
+                    <span className="font-bold text-slate-700 text-xs uppercase tracking-wider">
+                      Itemized Transaction Audit Trail
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {dynamicCategoryLedger.length} Records Listed ({modalDateRange})
+                    </span>
+                  </div>
+
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-2 px-3">RECORD ID</th>
+                        <th className="py-2 px-2.5">DATE</th>
+                        <th className="py-2 px-2.5">REFERENCE</th>
+                        <th className="py-2 px-3">DESCRIPTION</th>
+                        <th className="py-2 px-2.5">MODE</th>
+                        <th className="py-2 px-2.5 text-right">TAXABLE</th>
+                        <th className="py-2 px-2.5 text-right">GST</th>
+                        <th className="py-2 px-3 text-right">NET VALUE (₹)</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {dynamicCategoryLedger.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-8 text-center text-slate-400">
+                            No ledger records found for {modalDateRange}
+                          </td>
+                        </tr>
+                      ) : (
+                        dynamicCategoryLedger.map((row, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50">
+                            <td className="py-2 px-3 font-mono font-bold text-slate-900">{row.id}</td>
+                            <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
+                            <td className="py-2 px-2.5 font-mono text-slate-700">{row.ref}</td>
+                            <td className="py-2 px-3 text-slate-800">{row.desc}</td>
+                            <td className="py-2 px-2.5">
+                              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[10px] font-bold font-mono">
+                                {row.mode}
+                              </span>
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-mono text-slate-600">₹{row.taxable?.toLocaleString('en-IN')}</td>
+                            <td className="py-2 px-2.5 text-right font-mono text-slate-600">₹{row.gst?.toLocaleString('en-IN')}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {/* Modal Actions */}
@@ -1164,6 +1651,33 @@ export default function ReportsModule() {
                 <div className="flex justify-between">
                   <span className="text-slate-400">Next Business Day:</span>
                   <strong className="text-emerald-700">19 Sep 2026</strong>
+                </div>
+              </div>
+
+              {/* Financial Verification & Reconciliation */}
+              <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3 space-y-1 text-xs">
+                <span className="font-bold text-emerald-950 block text-[11px] uppercase tracking-wider mb-1">
+                  Financial Reconciliation Verification:
+                </span>
+                <div className="flex justify-between text-slate-700">
+                  <span>Room Revenue (Lodging):</span>
+                  <strong className="font-mono text-slate-900">₹82,300</strong>
+                </div>
+                <div className="flex justify-between text-slate-700">
+                  <span>Restaurant &amp; POS Outlets:</span>
+                  <strong className="font-mono text-slate-900">₹46,150</strong>
+                </div>
+                <div className="flex justify-between text-emerald-900 font-bold border-t border-emerald-200 pt-1">
+                  <span>Total Gross Revenue:</span>
+                  <span className="font-mono text-emerald-950 font-black">₹1,28,450</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Operating Expenses (Outflow):</span>
+                  <strong className="font-mono text-slate-900">-₹68,450</strong>
+                </div>
+                <div className="flex justify-between text-indigo-900 font-black border-t border-emerald-200 pt-1">
+                  <span>Net Operating Profit:</span>
+                  <span className="font-mono text-indigo-950">₹60,000 (46.7% Margin)</span>
                 </div>
               </div>
 
@@ -1239,7 +1753,108 @@ export default function ReportsModule() {
       )}
 
       {/* =========================================================================
-       * PRINT EXECUTIVE SUMMARY MODAL (F9)
+       * STEP 6: DAILY MANAGEMENT FLASH REPORT MODAL (Alt+0)
+       * ========================================================================= */}
+      {isFlashReportOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-indigo-900 text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                <div>
+                  <span className="font-bold text-sm block">Daily Management Flash Report</span>
+                  <span className="text-[10px] text-indigo-200">Business Date: {businessDate}</span>
+                </div>
+              </div>
+              <button type="button" onClick={() => setIsFlashReportOpen(false)} className="text-slate-400 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </header>
+
+            <div className="p-5 space-y-4 text-xs font-sans">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">Total Gross Turnover</span>
+                  <div className="text-lg font-black text-slate-900 font-mono mt-0.5">₹1,28,450</div>
+                  <span className="text-[10px] text-emerald-600 font-semibold">+12% vs 7-day baseline</span>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">Net Operating Profit</span>
+                  <div className="text-lg font-black text-indigo-900 font-mono mt-0.5">₹60,000</div>
+                  <span className="text-[10px] text-slate-500 font-semibold">46.7% Operating Margin</span>
+                </div>
+              </div>
+
+              <div className="border border-slate-200 rounded-xl p-3 space-y-2 text-[11px]">
+                <div className="flex justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-slate-600">Room Lodging Revenue:</span>
+                  <strong className="font-mono text-slate-900">₹82,300 (88% Occ • ADR ₹2,350 • RevPAR ₹2,057)</strong>
+                </div>
+                <div className="flex justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-slate-600">Restaurant &amp; F&amp;B Revenue:</span>
+                  <strong className="font-mono text-slate-900">₹46,150 (142 KOTs • Avg Ticket ₹620)</strong>
+                </div>
+                <div className="flex justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-slate-600">Operating Outflow &amp; Petty Cash:</span>
+                  <strong className="font-mono text-rose-700">₹68,450</strong>
+                </div>
+                <div className="flex justify-between pt-0.5">
+                  <span className="text-slate-600">GST Collected:</span>
+                  <strong className="font-mono text-emerald-700">₹6,422 (CGST ₹3,211 + SGST ₹3,211)</strong>
+                </div>
+              </div>
+
+              {/* Payment Split */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-[10px]">
+                <span className="font-bold text-slate-700 uppercase tracking-wider block">Payment Tender Settlement Split:</span>
+                <div className="flex justify-between">
+                  <span>UPI / QR Net Transfers:</span>
+                  <strong className="font-mono text-slate-900">₹61,656 (48%)</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Cash in Front Till:</span>
+                  <strong className="font-mono text-slate-900">₹41,104 (32%)</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span>Credit Cards &amp; Corporate NEFT:</span>
+                  <strong className="font-mono text-slate-900">₹25,690 (20%)</strong>
+                </div>
+              </div>
+
+              <div className="flex justify-between pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={handleExportMasterCSV}
+                  className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download CSV</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsFlashReportOpen(false)}
+                    className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                  >
+                    Close (Esc)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print Flash Slip</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * STEP 7: PRINT EXECUTIVE SUMMARY MODAL (F9)
        * ========================================================================= */}
       {isExecutiveSummaryOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1252,7 +1867,7 @@ export default function ReportsModule() {
             </div>
 
             <div className="space-y-1.5 border-b border-dashed border-slate-400 pb-3">
-              <div className="font-bold text-xs uppercase">Daily Financial Overview:</div>
+              <div className="font-bold text-xs uppercase font-sans">Daily Financial Overview:</div>
               <div className="flex justify-between">
                 <span>Total Hotel Gross Revenue:</span>
                 <span className="font-black text-slate-900">₹1,28,450.00</span>
@@ -1276,7 +1891,7 @@ export default function ReportsModule() {
             </div>
 
             <div className="space-y-1 border-b border-dashed border-slate-400 pb-3 text-[10px]">
-              <div className="font-bold uppercase">Operational KPI Telemetry:</div>
+              <div className="font-bold uppercase font-sans">Operational KPI Telemetry:</div>
               <div className="flex justify-between">
                 <span>Average Daily Rate (ADR):</span>
                 <span>₹2,350.00</span>
@@ -1291,7 +1906,7 @@ export default function ReportsModule() {
               </div>
             </div>
 
-            <div className="pt-3 grid grid-cols-2 gap-4 text-center text-[10px] text-slate-500">
+            <div className="pt-3 grid grid-cols-2 gap-4 text-center text-[10px] text-slate-500 font-sans">
               <div>
                 <div className="border-b border-slate-400 h-6 mb-1" />
                 <span>Duty Night Auditor</span>
@@ -1302,13 +1917,13 @@ export default function ReportsModule() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 font-sans">
               <button
                 type="button"
                 onClick={() => setIsExecutiveSummaryOpen(false)}
                 className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
               >
-                Close
+                Close (Esc)
               </button>
               <button
                 type="button"
@@ -1324,7 +1939,92 @@ export default function ReportsModule() {
       )}
 
       {/* =========================================================================
-       * STEP 6: BOTTOM HOTKEY TELEMETRY BAR
+       * DEDICATED PRINT CONTAINERS (#printable-executive-report & #printable-category-report)
+       * (100% VISIBLE DURING @media print, ZERO BLANK PREVIEWS)
+       * ========================================================================= */}
+      <div id="printable-executive-report" className="hidden print:block font-sans text-black">
+        <div className="max-w-2xl mx-auto border-2 border-black p-6 space-y-4">
+          <div className="border-b-2 border-black pb-3 text-center">
+            <h1 className="text-xl font-black uppercase tracking-tight">{hotelMeta.name}</h1>
+            <p className="text-xs text-gray-700">{hotelMeta.address} • Ph: {hotelMeta.phone}</p>
+            <p className="text-xs font-mono font-bold">GSTIN: {hotelMeta.gstin}</p>
+            <div className="mt-2 inline-block px-4 py-1 bg-black text-white text-xs font-black uppercase tracking-widest">
+              EXECUTIVE NIGHT AUDIT &amp; INTELLIGENCE SUMMARY
+            </div>
+            <p className="text-xs mt-1 text-gray-700">Business Date: {businessDate} • Audited by {hotelMeta.manager}</p>
+          </div>
+
+          <div className="grid grid-cols-4 gap-3 border border-black p-3 text-xs bg-gray-50">
+            <div>
+              <p className="text-gray-600 font-semibold">Total Revenue:</p>
+              <p className="text-base font-black font-mono">₹1,28,450.00</p>
+            </div>
+            <div>
+              <p className="text-gray-600 font-semibold">Room Revenue:</p>
+              <p className="text-base font-black font-mono">₹82,300.00</p>
+            </div>
+            <div>
+              <p className="text-gray-600 font-semibold">F&amp;B Revenue:</p>
+              <p className="text-base font-black font-mono">₹46,150.00</p>
+            </div>
+            <div>
+              <p className="text-gray-600 font-semibold">Net EBITDA:</p>
+              <p className="text-base font-black font-mono text-emerald-800">₹60,000.00</p>
+            </div>
+          </div>
+
+          <table className="w-full text-left border-collapse text-xs border border-black mt-2">
+            <thead>
+              <tr className="bg-gray-200 border-b border-black text-[10px] uppercase font-bold">
+                <th className="p-2 border-r border-black">Operational Head</th>
+                <th className="p-2 border-r border-black">Activity Metric</th>
+                <th className="p-2 border-r border-black">Status</th>
+                <th className="p-2 text-right">Value (₹)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-300 font-mono text-xs">
+              <tr>
+                <td className="p-2 border-r border-gray-300 font-bold font-sans">Lodging (Front Desk)</td>
+                <td className="p-2 border-r border-gray-300">35 / 40 Rooms (88% Occ • ADR ₹2,350)</td>
+                <td className="p-2 border-r border-gray-300 font-sans">Audited &amp; Posted</td>
+                <td className="p-2 text-right font-black">₹82,300.00</td>
+              </tr>
+              <tr>
+                <td className="p-2 border-r border-gray-300 font-bold font-sans">Restaurant &amp; F&amp;B</td>
+                <td className="p-2 border-r border-gray-300">142 KOTs Completed (Avg ₹620)</td>
+                <td className="p-2 border-r border-gray-300 font-sans">Kitchen Balanced</td>
+                <td className="p-2 text-right font-black">₹46,150.00</td>
+              </tr>
+              <tr>
+                <td className="p-2 border-r border-gray-300 font-bold font-sans">Operating Expenses</td>
+                <td className="p-2 border-r border-gray-300">Petty Cash &amp; Supplier Invoices</td>
+                <td className="p-2 border-r border-gray-300 font-sans">Settled</td>
+                <td className="p-2 text-right font-black">-₹68,450.00</td>
+              </tr>
+              <tr className="bg-gray-100 font-bold border-t-2 border-black">
+                <td colSpan={3} className="p-2 font-sans">NET OPERATING SURPLUS</td>
+                <td className="p-2 text-right font-black text-sm">₹60,000.00</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div className="grid grid-cols-2 gap-12 pt-8 text-center text-xs">
+            <div>
+              <div className="border-b border-black h-8 mb-1" />
+              <p className="font-semibold">Duty Night Auditor</p>
+              <p className="text-[10px] text-gray-600">({hotelMeta.manager})</p>
+            </div>
+            <div>
+              <div className="border-b border-black h-8 mb-1" />
+              <p className="font-semibold">General Manager / Auditor</p>
+              <p className="text-[10px] text-gray-600">(Verified &amp; Signed)</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================================
+       * STEP 8: BOTTOM HOTKEY TELEMETRY BAR
        * ========================================================================= */}
       <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none">
         <div className="flex items-center gap-3">

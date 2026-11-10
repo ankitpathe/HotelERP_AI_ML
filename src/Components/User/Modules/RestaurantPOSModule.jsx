@@ -1247,6 +1247,8 @@ export const RestaurantPOSModule = () => {
   const [isServiceChargeEnabled, setIsServiceChargeEnabled] = useState(true);
   const [roomServiceSurchargePercent, setRoomServiceSurchargePercent] = useState(15);
   const [takeawayPackagingCharge, setTakeawayPackagingCharge] = useState(30);
+  // Takeaway packaging fee toggle: cashier can enable/disable per bill (default ON)
+  const [isPackagingFeeEnabled, setIsPackagingFeeEnabled] = useState(true);
 
   // Mode Selection: 'dine-in' | 'room-service' | 'takeaway' | 'delivery' (default: 'dine-in')
   const [orderMode, setOrderMode] = useState('dine-in');
@@ -1756,8 +1758,8 @@ export const RestaurantPOSModule = () => {
         // Automatic Room Delivery Surcharge: +15% on Food Total (configurable)
         roomServiceCharge = Math.round(discountedSubtotal * (Number(roomServiceSurchargePercent || 15) / 100));
       } else if (currentMode === 'TAKEAWAY') {
-        // Automatic Packaging / Container Charge: Flat ₹30
-        packagingCharge = Number(takeawayPackagingCharge || 30);
+        // Toggleable Packaging / Container Charge: Flat ₹30 (cashier can disable per bill)
+        packagingCharge = isPackagingFeeEnabled ? Number(takeawayPackagingCharge || 30) : 0;
       } else if (currentMode === 'DELIVERY') {
         // Packaging Charge: Flat ₹30 + Distance-Based Dynamic Delivery Fee
         packagingCharge = 30;
@@ -1798,6 +1800,7 @@ export const RestaurantPOSModule = () => {
     isServiceChargeEnabled,
     roomServiceSurchargePercent,
     takeawayPackagingCharge,
+    isPackagingFeeEnabled,
     deliveryCharge,
     deliveryDistanceKm,
     calculateDeliveryChargeByDistance
@@ -2484,6 +2487,41 @@ export const RestaurantPOSModule = () => {
           done: false
         }))
       });
+    }
+
+    // Sync to Kitchen KDS LocalStorage Contract (moliaan_kitchen_kot_tickets)
+    try {
+      const rawTickets = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      const existing = rawTickets ? JSON.parse(rawTickets) : [];
+      const newKotTicket = {
+        id: kotNo,
+        orderNo: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
+        orderType: isRoom ? 'Room Delivery' : (isTakeawayMode ? 'Takeaway' : (isDeliveryMode ? 'Delivery' : 'Dine-in')),
+        table: isRoom ? `Room ${selectedRoomId}` : (isTakeawayMode ? 'Counter' : `T${selectedTableId || '1'}`),
+        destination: destinationLabel,
+        steward: stewardLabel,
+        orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        expectedTime: new Date(Date.now() + 20 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        createdAt: Date.now(),
+        status: 'New',
+        serverName: stewardLabel,
+        guestCount: isRoom ? 1 : (selectedTable?.capacity || 2),
+        specialNote: isRoom ? deliveryInstructions : (specialInstructions !== 'e.g. less spicy, no onion, extra chutney...' ? specialInstructions : ''),
+        items: cartItems.map((it, idx) => ({
+          id: `item-${Date.now()}-${idx}`,
+          name: it.name,
+          qty: it.qty,
+          portion: it.portion || 'Full',
+          notes: it.notes || '',
+          status: 'Pending',
+          category: it.category || 'Mains',
+          completed: false
+        }))
+      };
+      localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify([newKotTicket, ...existing]));
+      window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: newKotTicket }));
+    } catch (e) {
+      console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
     }
 
     if (isRoom) {
@@ -5694,14 +5732,38 @@ export const RestaurantPOSModule = () => {
                     </div>
                   )}
 
-                  {/* 3. Takeaway Packaging Fee (Flat ₹30) */}
+                  {/* 3. Takeaway Packaging Fee (₹30, toggleable by cashier) */}
                   {(serviceMode === 'TAKEAWAY' || orderMode === 'takeaway') && (
                     <div className="flex justify-between items-center text-purple-700 font-medium bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200/60">
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-1.5">
                         <Package className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Packaging Fee:</span>
+                        <span>Packaging Fee (₹{takeawayPackagingCharge}):</span>
+                        <button
+                          type="button"
+                          onClick={() => setIsPackagingFeeEnabled(prev => !prev)}
+                          className={`text-[9px] px-1.5 py-0.5 rounded font-bold transition-all cursor-pointer ${
+                            isPackagingFeeEnabled
+                              ? 'bg-purple-600 text-white hover:bg-purple-700'
+                              : 'bg-slate-200 text-slate-500 line-through hover:bg-slate-300'
+                          }`}
+                          title="Toggle Packaging Fee"
+                        >
+                          {isPackagingFeeEnabled ? 'ON' : 'OFF'}
+                        </button>
                       </span>
-                      <span className="font-mono font-bold">+ ₹ {calculations.packagingCharge}</span>
+                      <span className={`font-mono font-bold ${isPackagingFeeEnabled ? '' : 'line-through text-slate-400'}`}>
+                        + ₹ {isPackagingFeeEnabled ? calculations.packagingCharge : 0}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* 2b. Taxable Amount Clarity Row (shown when service charge or packaging is added) */}
+                  {(calculations.serviceChargeAmount > 0 || calculations.packagingCharge > 0 || calculations.roomServiceCharge > 0) && (
+                    <div className="flex justify-between items-center text-slate-500 text-[10px] bg-slate-100/80 px-1.5 py-0.5 rounded border border-slate-200/60 font-mono">
+                      <span className="flex items-center gap-1">
+                        <span>Taxable Base (incl. surcharges):</span>
+                      </span>
+                      <span className="font-semibold text-slate-700">₹ {calculations.taxableAmount}</span>
                     </div>
                   )}
 
@@ -6045,10 +6107,10 @@ export const RestaurantPOSModule = () => {
                 body * {
                   visibility: hidden !important;
                 }
-                #pos-thermal-receipt-80mm, #pos-thermal-receipt-80mm * {
+                #printable-pos-bill, #printable-pos-bill * {
                   visibility: visible !important;
                 }
-                #pos-thermal-receipt-80mm {
+                #printable-pos-bill {
                   position: fixed !important;
                   left: 0 !important;
                   top: 0 !important;
@@ -6059,6 +6121,7 @@ export const RestaurantPOSModule = () => {
                   color: black !important;
                   box-shadow: none !important;
                   border: none !important;
+                  z-index: 999999 !important;
                 }
               }
             `}</style>
@@ -6092,7 +6155,7 @@ export const RestaurantPOSModule = () => {
               </button>
             </div>
 
-            <div id="pos-thermal-receipt-80mm" className="bg-[#fffef0] border border-dashed border-slate-300 p-4 font-mono text-xs text-slate-800 space-y-2 rounded shadow-inner">
+            <div id="printable-pos-bill" className="bg-[#fffef0] border border-dashed border-slate-300 p-4 font-mono text-xs text-slate-800 space-y-2 rounded shadow-inner">
               <div className="text-center pb-2 border-b border-dashed border-slate-300">
                 <p className="font-bold text-sm">MOLIAAN HOTEL & RESTAURANT</p>
                 <p className="text-[10px] text-slate-500 uppercase">
@@ -6195,7 +6258,35 @@ export const RestaurantPOSModule = () => {
               <button
                 type="button"
                 onClick={() => {
-                  window.print();
+                  // Try iframe injection first (bypasses popup blockers & SPA print quirks)
+                  const receiptEl = document.getElementById('printable-pos-bill');
+                  if (receiptEl) {
+                    try {
+                      const existingFrame = document.getElementById('moliaan-pos-print-frame');
+                      if (existingFrame) existingFrame.remove();
+                      const iframe = document.createElement('iframe');
+                      iframe.id = 'moliaan-pos-print-frame';
+                      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:80mm;height:297mm;border:none;z-index:-9999;opacity:0.01;pointer-events:none;';
+                      document.body.appendChild(iframe);
+                      const doc = iframe.contentWindow.document;
+                      doc.open();
+                      doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+                        @page{size:80mm auto;margin:4mm;}
+                        *{box-sizing:border-box;margin:0;padding:0;font-family:monospace;}
+                        body{font-size:11px;line-height:1.4;color:#000;background:#fff;padding:6px;}
+                      </style></head><body>${receiptEl.innerHTML}</body></html>`);
+                      doc.close();
+                      iframe.contentWindow.focus();
+                      iframe.contentWindow.print();
+                      setTimeout(() => { try { iframe.remove(); } catch(e) {} }, 90000);
+                    } catch (err) {
+                      // Fallback to direct window.print() if iframe blocked
+                      window.print();
+                    }
+                  } else {
+                    // Fallback: direct window.print() using @media print CSS isolation
+                    window.print();
+                  }
                   notify?.(
                     isDelivery
                       ? `ℹ Thermal Print Sent to Receipt Printer for #${deliveryOrderId || 'DEL-104'}`

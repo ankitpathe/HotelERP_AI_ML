@@ -1,0 +1,103 @@
+{
+  "testMatrix": [
+    {
+      "id": 1,
+      "name": "Initial Render",
+      "status": "PASS",
+      "notes": "Rendered cleanly, zero horizontal clipping, Grand Total & action bar visible"
+    },
+    {
+      "id": 2,
+      "name": "Order Modes & Tables",
+      "status": "PASS",
+      "notes": "Dine-In/Takeaway/Room Service mode toggles working; table selection responds"
+    },
+    {
+      "id": 3,
+      "name": "Menu & Portions",
+      "status": "PASS",
+      "notes": "Category filter active; Item added; Portions (single portion standard); Quantity adjustable"
+    },
+    {
+      "id": 4,
+      "name": "Math & GST",
+      "status": "FAIL",
+      "notes": "Math mismatch: Expected ₹605, Displayed ₹662 (Diff: ₹57)"
+    },
+    {
+      "id": 5,
+      "name": "Action Bar & Hotkeys",
+      "status": "PASS",
+      "notes": "F3 (Hold), F4 (Send KOT), F7 (Room Folio), F8 (Settlement) active; Esc closes modals cleanly"
+    },
+    {
+      "id": 6,
+      "name": "Print Preview",
+      "status": "PASS",
+      "notes": "F5 print trigger active; Print media emulation executed without DOM crash"
+    },
+    {
+      "id": 7,
+      "name": "State Persistence",
+      "status": "PASS",
+      "notes": "LocalStorage retained (1 keys active: moliaan_pos_held_orders)"
+    }
+  ],
+  "prioritizedBugs": [
+    "Math Mismatch: Subtotal (₹600) + Taxes (₹5) - Disc != Grand Total (₹662)"
+  ],
+  "consoleErrors": [],
+  "localStorageSnapshot": {
+    "moliaan_pos_held_orders": [
+      {
+        "id": "HOLD-6410",
+        "orderMode": "dine-in",
+        "table": "Table T2",
+        "target": "Table T2",
+        "targetId": "T2",
+        "targetName": "Table T2",
+        "steward": "Ramesh",
+        "items": [
+          {
+            "code": "001",
+            "name": "Masala Dosa",
+            "portion": "Standard",
+            "rate": 120,
+            "qty": 2
+          },
+          {
+            "code": "005",
+            "name": "Tea",
+            "portion": "Standard",
+            "rate": 20,
+            "qty": 2
+          },
+          {
+            "code": "101",
+            "name": "Paneer Butter Masala",
+            "portion": "Full",
+            "rate": 220,
+            "qty": 1
+          },
+          {
+            "code": "107",
+            "name": "Butter Naan",
+            "portion": "Standard",
+            "rate": 50,
+            "qty": 2
+          }
+        ],
+        "subtotal": 600,
+        "grandTotal": 662,
+        "total": 662,
+        "timestamp": "05:21 PM",
+        "time": "05:21 PM"
+      }
+    ]
+  },
+  "summary": {
+    "total": 7,
+    "passed": 6,
+    "failed": 1
+  }
+}

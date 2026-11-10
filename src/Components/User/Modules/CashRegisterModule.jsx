@@ -514,35 +514,35 @@ export default function CashRegisterModule() {
       }
 
       // Alt+R: Reset Denominations
-      if (e.altKey && (e.key === 'r' || e.key === 'R')) {
+      if (e.altKey && (e.key === 'r' || e.key === 'R' || e.code === 'KeyR')) {
         e.preventDefault();
         handleResetDenominations();
         return;
       }
 
       // Alt+A: All Filter
-      if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+      if (e.altKey && (e.key === 'a' || e.key === 'A' || e.code === 'KeyA')) {
         e.preventDefault();
         setPaymentModeFilter('ALL');
         return;
       }
 
       // Alt+C: Cash Filter
-      if (e.altKey && (e.key === 'c' || e.key === 'C')) {
+      if (e.altKey && (e.key === 'c' || e.key === 'C' || e.code === 'KeyC')) {
         e.preventDefault();
         setPaymentModeFilter('CASH');
         return;
       }
 
       // Alt+U: UPI Filter
-      if (e.altKey && (e.key === 'u' || e.key === 'U')) {
+      if (e.altKey && (e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) {
         e.preventDefault();
         setPaymentModeFilter('UPI');
         return;
       }
 
       // Alt+D: Card Filter
-      if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+      if (e.altKey && (e.key === 'd' || e.key === 'D' || e.code === 'KeyD')) {
         e.preventDefault();
         setPaymentModeFilter('CARD');
         return;
@@ -575,150 +575,163 @@ export default function CashRegisterModule() {
   return (
     <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
       {/* =========================================================================
-       * STEP 1: FIX HERO BAR BUTTON OVERLAP & REDUCE TEXT BLOAT
+       * STEP 1: FIX HERO BAR BUTTON OVERLAP & REDUCE TEXT BLOAT (ZERO CLIPPING AT 1366x768)
        * ========================================================================= */}
-      <header className="h-12 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10">
-        {/* Left Section: Icon + Title + Live Status Pill */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+      <header className="h-14 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10 select-none">
+        {/* Left Section: Icon + Title + Live Status Pill + Compact Sub-Metadata */}
+        <div className="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
+          <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
             <Banknote className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900">
-            Cash Register
-          </span>
-          <div className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>● Active Shift</span>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
+                Cash Register
+              </span>
+              <div className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span>Active Shift</span>
+              </div>
+            </div>
+            <div className="text-[10px] text-slate-400 font-mono hidden sm:block">
+              {shiftMeta.cashierName} • POS-01 • 07:00–15:00
+            </div>
           </div>
         </div>
 
-        {/* Center Badges: Simplified, Zero Overlap */}
-        <div className="hidden md:flex items-center gap-2 text-xs font-semibold shrink-0">
-          <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
-            <User className="w-3.5 h-3.5 text-slate-500" />
-            <span>{shiftMeta.cashierName}</span>
-          </div>
-          <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
-            <Building className="w-3.5 h-3.5 text-slate-500" />
-            <span>Terminal POS-01</span>
-          </div>
-          <div className="bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>Morning (07:00 - 15:00)</span>
-          </div>
-        </div>
-
-        {/* Right Action Buttons: Clear Spacing, Proper Hotkey Badges */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right Action Buttons: Standardized to h-9, px-3, whitespace-nowrap, zero clipping */}
+        <div className="flex items-center gap-2 shrink-0 select-none">
           {/* Cash In/Out (F2) */}
           <button
             type="button"
+            data-testid="btn-cash-in-out"
             onClick={() => setIsCashInOutOpen(true)}
-            className="h-8 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            title="Cash In / Out Adjustment (F2)"
           >
-            <ArrowDownLeft className="w-3.5 h-3.5 text-slate-300" />
+            <ArrowDownLeft className="w-3.5 h-3.5 text-slate-300 shrink-0" />
             <span>Cash In/Out</span>
-            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono">F2</kbd>
+            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono shrink-0">F2</kbd>
           </button>
 
           {/* Add Payout (F10) */}
           <button
             type="button"
+            data-testid="btn-add-payout"
             onClick={() => setIsRecordPayoutOpen(true)}
-            className="h-8 px-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            title="Record Petty Payout (F10)"
           >
-            <Minus className="w-3.5 h-3.5" />
+            <Minus className="w-3.5 h-3.5 shrink-0" />
             <span>Add Payout</span>
-            <kbd className="bg-amber-700 text-amber-200 text-[10px] px-1 py-0.5 rounded font-mono">F10</kbd>
+            <kbd className="bg-amber-700 text-amber-200 text-[10px] px-1 py-0.5 rounded font-mono shrink-0">F10</kbd>
           </button>
 
           {/* Print Summary (F5) */}
           <button
             type="button"
+            data-testid="btn-print-summary"
             onClick={() => setIsPrintSummaryOpen(true)}
-            className="h-8 px-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all"
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            title="Print Shift Summary (F5)"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span>Print Summary</span>
-            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F5</kbd>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono border border-slate-200 shrink-0">F5</kbd>
           </button>
 
           {/* Close Shift (F12) */}
           <button
             type="button"
+            data-testid="btn-close-shift"
             onClick={() => setIsShiftClosingOpen(true)}
-            className="h-8 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="whitespace-nowrap shrink-0 h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+            title="Shift Handover & Register Close (F12)"
           >
-            <Lock className="w-3.5 h-3.5" />
+            <Lock className="w-3.5 h-3.5 shrink-0" />
             <span>Close Shift</span>
-            <kbd className="bg-indigo-700 text-indigo-200 text-[10px] px-1 py-0.5 rounded font-mono">F12</kbd>
+            <kbd className="bg-indigo-700 text-indigo-200 text-[10px] px-1 py-0.5 rounded font-mono shrink-0">F12</kbd>
           </button>
         </div>
       </header>
 
       {/* =========================================================================
-       * STEP 2: CLEAN SINGLE-ROW FINANCIAL METRIC CARDS (HEIGHT 56PX)
+       * STEP 2: CLEAN SINGLE-ROW FINANCIAL METRIC CARDS (ZERO TRUNCATION)
        * ========================================================================= */}
       <section className="shrink-0 px-4 my-2">
-        <div className="grid grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5">
           {/* Card 1: Opening Float */}
           <div className="h-14 bg-white rounded-xl px-3 py-1.5 border border-slate-200 shadow-2xs flex items-center justify-between min-w-0">
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">Opening Float</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                Opening Float
+              </div>
               <div className="text-base font-black text-slate-800 leading-tight">
                 ₹{financialMetrics.openingFloat.toLocaleString('en-IN')}
               </div>
             </div>
-            <span className="text-[10px] font-medium text-slate-400 truncate shrink-0">Starting Cash</span>
+            <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap shrink-0 ml-2">
+              Starting Cash
+            </span>
           </div>
 
           {/* Card 2: Cash Inward */}
           <div className="h-14 bg-emerald-50/60 rounded-xl px-3 py-1.5 border border-emerald-200 shadow-2xs flex items-center justify-between min-w-0">
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 truncate">Cash Inward (+)</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 whitespace-nowrap">
+                Cash Inward (+)
+              </div>
               <div className="text-base font-black text-emerald-700 leading-tight">
                 + ₹{financialMetrics.cashInward.toLocaleString('en-IN')}
               </div>
             </div>
-            <span className="text-[10px] font-medium text-emerald-700 truncate shrink-0">Front Desk &amp; POS</span>
+            <span className="text-[10px] font-medium text-emerald-700 whitespace-nowrap shrink-0 ml-2">
+              Front Desk &amp; POS
+            </span>
           </div>
 
           {/* Card 3: Petty Outflows */}
           <div className="h-14 bg-amber-50/70 border border-amber-300 rounded-xl px-3 py-1.5 shadow-2xs flex items-center justify-between min-w-0">
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900 truncate">Petty Payouts (-)</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-900 whitespace-nowrap">
+                Petty Payouts (-)
+              </div>
               <div className="text-base font-black text-amber-900 leading-tight">
                 - ₹{financialMetrics.pettyPayouts.toLocaleString('en-IN')}
               </div>
             </div>
-            <span className="text-[10px] font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded truncate shrink-0">
-              {payouts.length} Vouchers Paid
+            <span className="text-[10px] font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ml-2">
+              {payouts.length} Vouchers
             </span>
           </div>
 
-          {/* Card 4: Expected Cash */}
+          {/* Card 4: Expected Cash (Clean non-truncated: Expected Drawer) */}
           <div className="h-14 bg-indigo-50/60 rounded-xl px-3 py-1.5 border border-indigo-200 shadow-2xs flex items-center justify-between min-w-0">
             <div className="min-w-0">
-              <div className="text-[10px] font-black uppercase tracking-wider text-indigo-950 truncate">Expected Drawer Cash</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-950 whitespace-nowrap">
+                Expected Drawer
+              </div>
               <div className="text-base font-black text-indigo-900 leading-tight">
                 ₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}
               </div>
             </div>
-            <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded truncate shrink-0">
+            <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0 ml-2">
               Formula Match
             </span>
           </div>
 
-          {/* Card 5: Total Shift Revenue */}
+          {/* Card 5: Total Shift Revenue (Clean non-truncated: Gross Revenue) */}
           <div className="h-14 bg-slate-900 text-white rounded-xl px-3 py-1.5 shadow-xs flex items-center justify-between min-w-0">
             <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">Gross Shift Revenue</div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-300 whitespace-nowrap">
+                Gross Revenue
+              </div>
               <div className="text-base font-black text-white leading-tight">
                 ₹{financialMetrics.grossRevenue.toLocaleString('en-IN')}
               </div>
             </div>
-            <span className="text-[10px] font-medium text-slate-400 truncate shrink-0">
-              UPI, Card &amp; Cash Total
+            <span className="text-[10px] font-medium text-slate-300 whitespace-nowrap shrink-0 ml-2">
+              All Modes Total
             </span>
           </div>
         </div>
@@ -741,9 +754,10 @@ export default function CashRegisterModule() {
               </div>
               <button
                 type="button"
+                data-testid="btn-reset-denominations"
                 onClick={handleResetDenominations}
                 title="Reset Counts (Alt+R)"
-                className="text-[10px] font-bold text-slate-600 hover:text-rose-600 flex items-center gap-1 bg-slate-100 hover:bg-rose-50 px-2 py-1 rounded transition-all"
+                className="text-[10px] font-bold text-slate-600 hover:text-rose-600 flex items-center gap-1 bg-slate-100 hover:bg-rose-50 px-2 py-1 rounded transition-all cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset</span>
@@ -1576,6 +1590,110 @@ export default function CashRegisterModule() {
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+       * PRINTABLE CASH REGISTER & SHIFT RECONCILIATION AUDIT SHEET
+       * Rendered strictly inside #printable-cash-register for print preview
+       * ========================================================================= */}
+      <div id="printable-cash-register" className="hidden">
+        {/* Print Header */}
+        <div className="border-b-2 border-slate-900 pb-3 mb-4">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
+                {shiftMeta.hotelName}
+              </h1>
+              <p className="text-xs font-semibold text-slate-700">
+                Front Desk Cash Register &amp; Shift Reconciliation Audit Report
+              </p>
+              <p className="text-[10px] text-slate-500 font-mono mt-0.5">
+                Station Road, Chhindwara, MP • GSTIN: {shiftMeta.gstin}
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="inline-block border border-slate-800 px-2.5 py-1 text-xs font-mono font-black uppercase tracking-wider">
+                Terminal: {shiftMeta.terminalId}
+              </span>
+              <p className="text-[10px] text-slate-600 font-mono mt-1">
+                Printed: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Telemetry Grid */}
+        <div className="grid grid-cols-5 gap-2 border border-slate-300 p-2.5 rounded mb-4 text-center text-xs font-mono">
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-slate-500 block uppercase">Opening Float</span>
+            <strong className="text-sm font-bold text-slate-900">₹{financialMetrics.openingFloat.toLocaleString('en-IN')}</strong>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-emerald-600 block uppercase font-bold">Cash Inward (+)</span>
+            <strong className="text-sm font-bold text-emerald-700">+₹{financialMetrics.cashInward.toLocaleString('en-IN')}</strong>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-amber-600 block uppercase font-bold">Petty Payouts (-)</span>
+            <strong className="text-sm font-bold text-amber-700">-₹{financialMetrics.pettyPayouts.toLocaleString('en-IN')}</strong>
+          </div>
+          <div className="border-r border-slate-200">
+            <span className="text-[10px] text-indigo-600 block uppercase font-bold">Expected Drawer</span>
+            <strong className="text-sm font-bold text-indigo-700">₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}</strong>
+          </div>
+          <div>
+            <span className="text-[10px] text-slate-700 block uppercase font-bold">Gross Revenue</span>
+            <strong className="text-sm font-bold text-slate-900">₹{financialMetrics.grossRevenue.toLocaleString('en-IN')}</strong>
+          </div>
+        </div>
+
+        {/* Reconciliation & Denominations Breakdown */}
+        <div className="grid grid-cols-2 gap-4 mb-4 text-xs">
+          {/* Mode Breakdown */}
+          <div className="border border-slate-300 p-3 rounded">
+            <h3 className="font-bold text-slate-800 uppercase text-[10px] border-b pb-1 mb-2">Revenue by Payment Mode</h3>
+            <div className="space-y-1 font-mono text-[11px]">
+              <div className="flex justify-between"><span>Cash Collected:</span><strong>₹{financialMetrics.cashInward.toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between"><span>UPI Merchant:</span><strong>₹{financialMetrics.upiTotal.toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between"><span>Credit/Debit Card:</span><strong>₹{financialMetrics.cardTotal.toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between"><span>Corporate Bank:</span><strong>₹{financialMetrics.bankTotal.toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between border-t pt-1 font-bold"><span>Total Gross Revenue:</span><strong>₹{financialMetrics.grossRevenue.toLocaleString('en-IN')}</strong></div>
+            </div>
+          </div>
+
+          {/* Physical Denominations */}
+          <div className="border border-slate-300 p-3 rounded">
+            <h3 className="font-bold text-slate-800 uppercase text-[10px] border-b pb-1 mb-2">Physical Cash Count &amp; Variance</h3>
+            <div className="space-y-1 font-mono text-[11px]">
+              <div className="flex justify-between"><span>Physical Drawer Count:</span><strong>₹{totalPhysicalCounted.toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between"><span>System Expected Cash:</span><strong>₹{financialMetrics.expectedDrawerCash.toLocaleString('en-IN')}</strong></div>
+              <div className="flex justify-between border-t pt-1 font-bold">
+                <span>Variance (Diff):</span>
+                <strong className={cashVariance === 0 ? 'text-emerald-700' : 'text-rose-700'}>
+                  {cashVariance >= 0 ? '+₹' + cashVariance : '-₹' + Math.abs(cashVariance)} ({cashVariance === 0 ? 'BALANCED' : 'VARIANCE'})
+                </strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Signatures */}
+        <div className="pt-6 border-t-2 border-slate-800 grid grid-cols-3 gap-6 text-[10px] text-slate-600">
+          <div>
+            <div className="border-b border-slate-400 h-8 mb-1.5" />
+            <p className="font-bold text-slate-900 uppercase">Cashier ({shiftMeta.cashierName})</p>
+            <p>Physical Till Count Sign-off</p>
+          </div>
+          <div>
+            <div className="border-b border-slate-400 h-8 mb-1.5" />
+            <p className="font-bold text-slate-900 uppercase">Front Office Manager</p>
+            <p>Verification &amp; Audit Approval</p>
+          </div>
+          <div>
+            <div className="border-b border-slate-400 h-8 mb-1.5" />
+            <p className="font-bold text-slate-900 uppercase">Next Shift Cashier</p>
+            <p>Handover &amp; Float Acceptance</p>
+          </div>
+        </div>
+      </div>
 
       {/* =========================================================================
        * STEP 6: BOTTOM HOTKEY TELEMETRY BAR

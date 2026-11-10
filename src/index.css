@@ -88,14 +88,52 @@ button:focus-visible,
     color: #000000 !important;
   }
 
-  #printable-reservation-voucher {
+  #printable-reservation-voucher,
+  #printable-housekeeping-sheet,
+  #printable-maintenance-sheet,
+  #printable-cash-register,
+  #printable-expense-voucher,
+  #printable-expense-book,
+  #printable-executive-report,
+  #printable-category-report,
+  #printable-rbac-audit {
     display: block !important;
+    visibility: visible !important;
     width: 100% !important;
     background: #ffffff !important;
     color: #000000 !important;
-    padding: 10px !important;
     margin: 0 !important;
     box-shadow: none !important;
+  }
+
+  #printable-reservation-voucher {
+    padding: 10px !important;
+  }
+
+  #printable-housekeeping-sheet,
+  #printable-maintenance-sheet,
+  #printable-cash-register,
+  #printable-expense-voucher,
+  #printable-expense-book,
+  #printable-executive-report,
+  #printable-category-report,
+  #printable-rbac-audit {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    padding: 10mm 12mm !important;
+    z-index: 999999 !important;
+  }
+
+  #printable-housekeeping-sheet *,
+  #printable-maintenance-sheet *,
+  #printable-cash-register *,
+  #printable-expense-voucher *,
+  #printable-expense-book *,
+  #printable-executive-report *,
+  #printable-category-report *,
+  #printable-rbac-audit * {
+    visibility: visible !important;
   }
 
   @page {

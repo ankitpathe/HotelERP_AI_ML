@@ -433,6 +433,24 @@ export const KitchenKOTModule = () => {
       console.warn('Failed to persist moliaan_kitchen_kot_tickets', e);
     }
   }, [tickets]);
+
+  // Sync tickets on storage or custom event from POS
+  useEffect(() => {
+    const handleSync = () => {
+      try {
+        const saved = localStorage.getItem('moliaan_kitchen_kot_tickets');
+        if (saved) setTickets(JSON.parse(saved));
+      } catch (e) {
+        console.warn(e);
+      }
+    };
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('moliaan_kot_created', handleSync);
+    return () => {
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('moliaan_kot_created', handleSync);
+    };
+  }, []);
   const [selectedKotId, setSelectedKotId] = useState('KOT-00234');
   const [selectedOutlet, setSelectedOutlet] = useState('ALL');
   const [kotSearch, setKotSearch] = useState('');

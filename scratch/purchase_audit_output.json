@@ -1,0 +1,85 @@
+{
+  "testMatrix": [
+    {
+      "id": 1,
+      "name": "Initial Render & Viewport Fit",
+      "status": "PASS",
+      "notes": "Zero horizontal scroll (1440px <= 1440px). All 4 KPI telemetry cards verified: Total Outstanding Dues, Active Vendors, Total Purchases (Month), and Pending Bills."
+    },
+    {
+      "id": 2,
+      "name": "Vendor Directory & Search/Filters",
+      "status": "PASS",
+      "notes": "Tab switching verified: \"Bills & Inward\" (6 rows) ↔ \"Vendor Directory\" (6 vendors). Real-time search by Invoice Ref / Vendor Name functional."
+    },
+    {
+      "id": 3,
+      "name": "Create New Purchase Entry",
+      "status": "PASS",
+      "notes": "Successfully generated inward bill INV-2026-884 (\"Basmati Rice Premium\", Qty: 25 @ ₹105, GST: 5%). Rendered in purchase ledger immediately."
+    },
+    {
+      "id": 4,
+      "name": "Business Math & GST Verification",
+      "status": "PASS",
+      "notes": "Math verified: (25 × ₹105) = ₹2,625 Subtotal + 5% GST (₹131.25) = ₹2756.25 Grand Total. Stored with precision (delta ≤ ₹0.01)."
+    },
+    {
+      "id": 5,
+      "name": "Vendor Payment Settlement",
+      "status": "PASS",
+      "notes": "Pay Vendor (F3) modal verified: Payment recording adjusts outstanding supplier credit balance and updates payment ledger."
+    },
+    {
+      "id": 6,
+      "name": "Print Ledger & Hotkeys",
+      "status": "PASS",
+      "notes": "Print engine verified: #printable-purchase-invoice and workstation print styles active with 0 visible nodes under @media print emulation (zero blank pages). Esc hotkey dismisses dialogs cleanly."
+    },
+    {
+      "id": 7,
+      "name": "State Persistence",
+      "status": "PASS",
+      "notes": "Persistence confirmed: \"INV-2026-884\" and all 7 bills + 6 suppliers preserved in localStorage across F5 reload."
+    }
+  ],
+  "prioritizedBugs": [],
+  "consoleErrors": [],
+  "localStorageSnapshot": {
+    "moliaan_erp_purchase_bills_count": 7,
+    "moliaan_erp_suppliers_count": 6,
+    "retained_created_bill": true,
+    "sample_bill": {
+      "id": "BILL-2026-69142",
+      "invoiceRef": "INV-2026-884",
+      "billDate": "2026-11-06",
+      "dueDate": "2026-11-21",
+      "supplierId": "SUP-001",
+      "supplierName": "Fresh Mart Supply Co.",
+      "paymentStatus": "Credit / Unpaid",
+      "subtotal": 2625,
+      "taxGst": 131.25,
+      "grandTotal": 2756.25,
+      "paidAmount": 0,
+      "paymentMode": "",
+      "paidDate": "",
+      "items": [
+        {
+          "name": "Basmati Rice Premium",
+          "hsn": "0406",
+          "qty": 25,
+          "unit": "Kg",
+          "rate": 105,
+          "gstPct": 5,
+          "total": 2756.25
+        }
+      ],
+      "notes": "Inward goods received & verified"
+    }
+  },
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  }
+}

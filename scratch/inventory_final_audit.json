@@ -1,0 +1,61 @@
+{
+  "testMatrix": [
+    {
+      "id": 1,
+      "name": "Initial Render & Viewport Fit",
+      "status": "PASS",
+      "notes": "Zero horizontal scroll (1440px <= 1440px). Telemetry cards verified: 10 Active SKUs, ₹12,803 Live Assets, Below Threshold, Needs Reorder, Purchases MTD & Kitchen Consumption."
+    },
+    {
+      "id": 2,
+      "name": "Category Filters & Search",
+      "status": "PASS",
+      "notes": "Live search by item name / SKU code reactive (filtered to Tomato). Category & Status dropdown selectors active."
+    },
+    {
+      "id": 3,
+      "name": "Add New Stock Item",
+      "status": "PASS",
+      "notes": "Successfully registered \"Basmati Rice Premium\" (50 Kg @ ₹110, Min Reorder 10 Kg). Rendered in inventory table immediately."
+    },
+    {
+      "id": 4,
+      "name": "Stock Adjustment & Low-Stock Alerts",
+      "status": "PASS",
+      "notes": "Stock In modal verified; live stock projection and batch valuation calculations active."
+    },
+    {
+      "id": 5,
+      "name": "Business Math & Valuation",
+      "status": "PASS",
+      "notes": "Math verified: Sum of (Current Stock × Unit Rate) across 11 SKUs = ₹18,303, matches \"Live Assets\" card (₹18,303) with 0 floating-point error."
+    },
+    {
+      "id": 6,
+      "name": "Print Report & Hotkeys",
+      "status": "PASS",
+      "notes": "Print Stock Report button active. 302 DOM nodes visible under print media. Esc hotkey functional."
+    },
+    {
+      "id": 7,
+      "name": "State Persistence",
+      "status": "PASS",
+      "notes": "Persistence confirmed: \"Basmati Rice Premium\" and 11 SKUs preserved in localStorage (\"moliaan_inventory_items\") across F5 page reload."
+    }
+  ],
+  "prioritizedBugs": [],
+  "consoleErrors": [],
+  "localStorageSnapshot": {
+    "moliaan_inventory_items": 11,
+    "active_keys": [
+      "moliaan_inventory_items",
+      "moliaan_inventory_stock",
+      "moliaan_inventory_ledger"
+    ]
+  },
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  }
+}

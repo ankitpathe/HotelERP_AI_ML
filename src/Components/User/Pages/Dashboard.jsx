@@ -67,6 +67,7 @@ export const Dashboard = () => {
 
   // Search states
   const [arrivalSearch, setArrivalSearch] = useState('');
+  const [showArrivalSearch, setShowArrivalSearch] = useState(false);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
   const [settlementMode, setSettlementMode] = useState('UPI');
 
@@ -264,6 +265,7 @@ export const Dashboard = () => {
 
       // Allow Escape to dismiss search focus or modals
       if (e.key === 'Escape') {
+        setShowArrivalSearch(false);
         setShowHelpModal(false);
         setShowNewBookingModal(false);
         setShowExpressCheckInModal(false);
@@ -460,11 +462,14 @@ export const Dashboard = () => {
       } else if (e.key === 'F5' || e.key === '/') {
         e.preventDefault();
         e.stopPropagation();
-        const searchInput = document.getElementById('dashboard-quick-search');
-        if (searchInput) {
-          searchInput.focus();
-          searchInput.select();
-        }
+        setShowArrivalSearch(true);
+        setTimeout(() => {
+          const searchInput = document.getElementById('dashboard-quick-search');
+          if (searchInput) {
+            searchInput.focus();
+            searchInput.select();
+          }
+        }, 50);
         return;
       }
     };
@@ -709,70 +714,117 @@ export const Dashboard = () => {
       </section>
 
       {/* =======================================================================
-       * 2. COMPACT ROOM STATUS RIBBON (Interactive Micro Strip, Height 28px)
+       * 2. EXECUTIVE PMS LIVE ROOM STATUS STRIP (5 Elevated Metric Cards)
        * ======================================================================= */}
-      <section className="h-7 px-3 bg-white border border-slate-200/90 rounded-xl shadow-2xs flex items-center justify-between text-xs shrink-0 select-none">
-        <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-            PMS Live:
-          </span>
-          <button
-            type="button"
-            onClick={() => navigate('/front-desk')}
-            className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100" />
-            <span className="tabular-nums">{roomMetrics?.available?.count || 42}</span> Available Ready
-          </button>
-          <span className="text-slate-300">•</span>
-          <button
-            type="button"
-            onClick={() => navigate('/front-desk')}
-            className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-indigo-500 ring-2 ring-indigo-100" />
-            <span className="tabular-nums">{roomMetrics?.occupied?.count || 8}</span> In-House Occupied
-          </button>
-          <span className="text-slate-300">•</span>
-          <button
-            type="button"
-            onClick={() => navigate('/reservations')}
-            className="flex items-center gap-1.5 text-[11px] font-bold text-sky-700 hover:text-sky-900 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-sky-500 ring-2 ring-sky-100" />
-            <span className="tabular-nums">{roomMetrics?.reserved?.count || 8}</span> Reserved
-          </button>
-          <span className="text-slate-300">•</span>
-          <button
-            type="button"
-            onClick={() => navigate('/housekeeping')}
-            className="flex items-center gap-1.5 text-[11px] font-bold text-amber-700 hover:text-amber-900 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-amber-100" />
-            <span className="tabular-nums">{roomMetrics?.dirty?.count || 1}</span> Cleaning Due
-          </button>
-          <span className="text-slate-300">•</span>
-          <button
-            type="button"
-            onClick={() => navigate('/maintenance')}
-            className="flex items-center gap-1.5 text-[11px] font-bold text-orange-700 hover:text-orange-900 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-orange-500 ring-2 ring-orange-100" />
-            <span className="tabular-nums">{roomMetrics?.maintenance?.count || 1}</span> Blocked OOO
-          </button>
+      <section className="grid grid-cols-5 gap-2.5 shrink-0 select-none">
+        {/* Box 1: Available Ready */}
+        <div
+          onClick={() => navigate('/front-desk')}
+          title="Click to view Room Rack & Available Ready Rooms"
+          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-emerald-500 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+        >
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
+              Available Ready
+            </span>
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
+                {roomMetrics?.available?.count || 42}
+              </span>
+              <span className="text-[10px] text-emerald-700 font-semibold whitespace-nowrap">Rooms</span>
+            </div>
+          </div>
+          <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+            <BedDouble className="w-3.5 h-3.5" />
+          </div>
         </div>
 
-        <div className="hidden xl:flex items-center gap-2.5 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-          <span className="tabular-nums">{(arrivals || []).length} Arrivals • {(departures || []).length} Departures Today</span>
-          <span className="text-slate-300">|</span>
-          <button
-            type="button"
-            onClick={() => navigate('/front-desk')}
-            className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-0.5 cursor-pointer"
-          >
-            <span>Room Rack [F3]</span>
-            <ChevronRight className="w-3 h-3" />
-          </button>
+        {/* Box 2: In-House Occupied */}
+        <div
+          onClick={() => navigate('/front-desk')}
+          title="Click to view In-House Occupied Rooms & Active Folios"
+          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-blue-600 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+        >
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
+              In-House Occupied
+            </span>
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
+                {roomMetrics?.occupied?.count || 8}
+              </span>
+              <span className="text-[10px] text-blue-700 font-semibold whitespace-nowrap">Stay Over</span>
+            </div>
+          </div>
+          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+            <Users className="w-3.5 h-3.5" />
+          </div>
+        </div>
+
+        {/* Box 3: Reserved Today */}
+        <div
+          onClick={() => navigate('/reservations')}
+          title="Click to view Reservations Calendar"
+          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-indigo-600 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+        >
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
+              Reserved Today
+            </span>
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
+                {roomMetrics?.reserved?.count || 8}
+              </span>
+              <span className="text-[10px] text-indigo-700 font-semibold whitespace-nowrap">Guaranteed</span>
+            </div>
+          </div>
+          <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+            <Calendar className="w-3.5 h-3.5" />
+          </div>
+        </div>
+
+        {/* Box 4: Cleaning Due */}
+        <div
+          onClick={() => navigate('/housekeeping')}
+          title="Click to view Housekeeping & Cleaning Schedule"
+          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-amber-500 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+        >
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
+              Cleaning Due
+            </span>
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
+                {roomMetrics?.dirty?.count || 1}
+              </span>
+              <span className="text-[10px] text-amber-700 font-semibold whitespace-nowrap">Turnover</span>
+            </div>
+          </div>
+          <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+            <Sparkles className="w-3.5 h-3.5" />
+          </div>
+        </div>
+
+        {/* Box 5: Blocked / OOO */}
+        <div
+          onClick={() => navigate('/maintenance')}
+          title="Click to view Out-Of-Order Rooms & Maintenance Tickets"
+          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-rose-500 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+        >
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
+              Blocked / OOO
+            </span>
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
+                {roomMetrics?.maintenance?.count || 1}
+              </span>
+              <span className="text-[10px] text-rose-700 font-semibold whitespace-nowrap">Under Repair</span>
+            </div>
+          </div>
+          <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-3.5 h-3.5" />
+          </div>
         </div>
       </section>
 
@@ -1333,7 +1385,7 @@ export const Dashboard = () => {
         {/* -------------------------------------------------------------------
          * RIGHT: DEDICATED PHOTO-RICH LIVE AD & PARTNER SHOWCASE RAIL (Width 270px-295px)
          * ------------------------------------------------------------------- */}
-        <aside className="w-[270px] xl:w-[295px] shrink-0 h-full flex flex-col gap-2 overflow-hidden select-none">
+        <aside id="dashboard-live-ad-rail" className="w-[270px] xl:w-[295px] shrink-0 h-full flex flex-col gap-2 overflow-hidden select-none">
           
           {/* Ad Slot 1: Photo-Rich Live Rotating Hero Banner Card */}
           {activeHeroAd && (
@@ -1558,9 +1610,6 @@ export const Dashboard = () => {
           <span>Moliaan Workstation v2.6</span>
         </div>
       </footer>
-
-        </aside>
-      </div>
 
       {/* =======================================================================
        * MODAL 1: HELP CHEATSHEET MODAL (F1)
@@ -2251,41 +2300,90 @@ export const Dashboard = () => {
        * ======================================================================= */}
       {activePromoModal && (
         <div id="modal-promo-offer" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150">
-            <div className="h-12 px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Gift className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-bold text-slate-900 text-sm">{activePromoModal.sponsor || 'Partner Showcase'}</h3>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150">
+            {/* Top Photo Banner */}
+            <div className="relative h-32 w-full bg-slate-900 overflow-hidden">
+              <img
+                src={activePromoModal.imageUrl || FALLBACK_AD_BANNER_SVG}
+                alt={activePromoModal.title || 'Partner Offer'}
+                onError={(e) => {
+                  if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
+                    e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
+                  }
+                }}
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent pointer-events-none" />
+              
+              <div className="absolute top-3 right-3 z-10">
+                <button
+                  type="button"
+                  onClick={() => setActivePromoModal(null)}
+                  className="w-7 h-7 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                  title="Close (Esc)"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setActivePromoModal(null)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              <div className="absolute bottom-2.5 left-4 right-4 z-10 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/90 text-white font-extrabold text-[10px] tracking-wider uppercase">
+                    OFFICIAL PARTNER
+                  </span>
+                  <span className="text-xs font-bold text-white/90">
+                    {activePromoModal.sponsor || 'Hospitality Partner Network'}
+                  </span>
+                </div>
+                {activePromoModal.category && (
+                  <span className="px-2 py-0.5 rounded bg-white/20 text-white text-[10px] font-semibold">
+                    {activePromoModal.category}
+                  </span>
+                )}
+              </div>
             </div>
 
-            <div className="p-4 space-y-3 text-xs">
-              <div className="p-3.5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl">
-                <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
-                  OFFICIAL PARTNER OFFER
-                </span>
-                <h4 className="text-sm font-black text-slate-900 mt-2">{activePromoModal.title}</h4>
-                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+            <div className="p-4 space-y-3 text-xs max-h-[60vh] overflow-y-auto">
+              <div>
+                <h3 className="text-base font-black text-slate-900 leading-tight">
+                  {activePromoModal.title}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
                   {activePromoModal.details || activePromoModal.subtitle}
                 </p>
               </div>
 
+              {/* Value Metric Highlight */}
+              {activePromoModal.metric && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-emerald-900">
+                  <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="font-extrabold text-xs">
+                    {activePromoModal.metric}
+                  </div>
+                </div>
+              )}
+
+              {/* Estimated Business ROI & Impact */}
+              {activePromoModal.roi && (
+                <div className="p-2.5 bg-blue-50/70 rounded-xl border border-blue-200 text-blue-900 text-[11px] leading-relaxed">
+                  <span className="font-bold block text-[10px] text-blue-700 uppercase tracking-wider mb-0.5">
+                    Estimated Business ROI &amp; Value Impact
+                  </span>
+                  {activePromoModal.roi}
+                </div>
+              )}
+
+              {/* Exclusive Voucher Code with 1-Click Copy */}
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Exclusive Voucher Code</span>
-                  <span className="text-sm font-mono font-black text-indigo-700">{activePromoModal.code}</span>
+                  <span className="text-sm font-mono font-black text-indigo-700">{activePromoModal.code || 'MOLIAAN-PARTNER-VIP'}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    notify(`Promo code ${activePromoModal.code} copied to clipboard!`, 'success');
+                    navigator.clipboard?.writeText(activePromoModal.code || 'MOLIAAN-PARTNER-VIP');
+                    notify(`Promo code ${activePromoModal.code || 'MOLIAAN-PARTNER-VIP'} copied to clipboard!`, 'success');
                   }}
                   className="h-7 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs active:scale-95 cursor-pointer"
                 >
@@ -2294,13 +2392,28 @@ export const Dashboard = () => {
               </div>
             </div>
 
-            <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setActivePromoModal(null)}
-                className="h-8 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                className="h-8 px-4 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer"
               >
                 Close (Esc)
+              </button>
+              <button
+                id="btn-promo-apply"
+                type="button"
+                onClick={() => {
+                  notify(`Request submitted for ${activePromoModal.title}! A partner specialist will contact your front desk within 2 hours.`, 'success');
+                  setActivePromoModal(null);
+                  if (activePromoModal.targetRoute) {
+                    navigate(activePromoModal.targetRoute);
+                  }
+                }}
+                className="h-8 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Apply / Request Callback</span>
               </button>
             </div>
           </div>

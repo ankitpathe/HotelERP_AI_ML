@@ -575,10 +575,10 @@ export const Dashboard = () => {
   };
 
   return (
-    <div className="h-full flex flex-col p-2.5 overflow-hidden bg-[#f8fafc] gap-2 select-none">
+    <div className="flex-1 min-h-0 overflow-y-auto p-4 bg-[#f4f6fa] flex flex-col gap-4 select-none">
       {/* Toast Notification Banner */}
       {notification && (
-        <div className="fixed top-14 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-in slide-in-from-top-3 duration-150 border border-slate-200 bg-white">
+        <div className="fixed top-16 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-xl text-xs font-semibold animate-in slide-in-from-top-3 duration-150 border border-slate-200 bg-white">
           {notification.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
           {notification.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />}
           {notification.type === 'info' && <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />}
@@ -587,1029 +587,645 @@ export const Dashboard = () => {
       )}
 
       {/* =======================================================================
-       * 1. TOP EXECUTIVE PULSE STRIP (4 High-Impact Modern KPI Cards)
+       * 1. TOP ROW: 4 HERO KPI CARDS
        * ======================================================================= */}
-      <section className="grid grid-cols-4 gap-2.5 shrink-0">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 shrink-0">
         {/* KPI 1: Room Occupancy */}
         <div
           onClick={() => navigate('/front-desk')}
-          title="Drill-down to Front Desk & Room Rack (Hot-key [1])"
-          className="h-[68px] px-3.5 py-2 bg-white border border-slate-200/90 rounded-xl shadow-2xs border-l-4 border-l-blue-600 flex flex-col justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+          className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex items-center gap-3.5 cursor-pointer hover:border-slate-300 transition-all hover:shadow-sm"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Room Occupancy</span>
-              <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[9px] font-bold tabular-nums">1</kbd>
-            </div>
-            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 tabular-nums">
-              {roomMetrics?.occupied?.percentage || 70}% Active
-            </span>
+          <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <BedDouble className="w-6 h-6" />
           </div>
-          <div className="flex items-baseline justify-between mt-0.5">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-lg font-black text-slate-900 leading-none tabular-nums">
-                {roomMetrics?.occupied?.count || 42} / {roomMetrics?.total || 60}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">Room Occupancy</span>
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[11px] font-bold">
+                {roomMetrics?.occupied?.percentage || 13}% Active
               </span>
-              <span className="text-[10px] text-slate-500 font-semibold whitespace-nowrap">Rooms</span>
             </div>
-            <span className="text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
+            <div className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
+              {roomMetrics?.occupied?.count || 8} / {roomMetrics?.total || 60}
+            </div>
+            <div className="text-[11px] text-slate-400 font-medium mt-0.5">
               {roomMetrics?.available?.count || 42} Ready • 18 Reserved
-            </span>
-          </div>
-          {/* Micro Progress Bar */}
-          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-blue-600 rounded-full transition-all duration-500" style={{ width: `${roomMetrics?.occupied?.percentage || 70}%` }} />
+            </div>
           </div>
         </div>
 
-        {/* KPI 2: Today's Room Revenue */}
+        {/* KPI 2: Today's Revenue */}
         <div
           onClick={() => navigate('/reports')}
-          title="Drill-down to Financial & Flash Reports (Hot-key [2])"
-          className="h-[68px] px-3.5 py-2 bg-white border border-slate-200/90 rounded-xl shadow-2xs border-l-4 border-l-emerald-500 flex flex-col justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+          className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex items-center gap-3.5 cursor-pointer hover:border-slate-300 transition-all hover:shadow-sm relative overflow-hidden"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Today's Room Revenue</span>
-              <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[9px] font-bold tabular-nums">2</kbd>
-            </div>
-            <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 tabular-nums">
-              <TrendingUp className="w-3 h-3 shrink-0" />
-              <span>+{financials?.roomRevenue?.change || 8}% vs y'day</span>
-            </div>
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <TrendingUp className="w-6 h-6" />
           </div>
-          <div className="flex items-baseline justify-between mt-0.5">
-            <span className="text-lg font-black text-slate-900 leading-none tabular-nums">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">Today's Revenue</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-bold">
+                +12% vs yday
+              </span>
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
               ₹{financials?.roomRevenue?.amount?.toLocaleString('en-IN') || '26,400'}
-            </span>
-            <span className="text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
-              ADR: ₹3,300 • RevPAR: ₹2,310
-            </span>
-          </div>
-          {/* Micro Progress Bar */}
-          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-emerald-500 rounded-full transition-all duration-500 w-[84%]" />
+            </div>
+            {/* Green Sparkline Curve */}
+            <div className="mt-1 flex items-center">
+              <svg viewBox="0 0 100 16" className="w-24 h-3.5 fill-none stroke-emerald-500 stroke-[2.2]">
+                <path d="M0 12 Q 25 15, 45 8 T 75 4 T 100 2" />
+              </svg>
+            </div>
           </div>
         </div>
 
-        {/* KPI 3: Restaurant POS Sales */}
+        {/* KPI 3: Restaurant Pos Sales */}
         <div
           onClick={() => navigate('/restaurant-pos')}
-          title="Drill-down to Restaurant Billing & Tables (Hot-key [3])"
-          className="h-[68px] px-3.5 py-2 bg-white border border-slate-200/90 rounded-xl shadow-2xs border-l-4 border-l-amber-500 flex flex-col justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+          className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex items-center gap-3.5 cursor-pointer hover:border-slate-300 transition-all hover:shadow-sm"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Restaurant POS Sales</span>
-              <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[9px] font-bold tabular-nums">3</kbd>
-            </div>
-            <div className="flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 tabular-nums">
-              <TrendingUp className="w-3 h-3 shrink-0" />
-              <span>+{financials?.restaurantRevenue?.change || 15}% Live</span>
-            </div>
+          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <Utensils className="w-6 h-6" />
           </div>
-          <div className="flex items-baseline justify-between mt-0.5">
-            <span className="text-lg font-black text-slate-900 leading-none tabular-nums">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">Restaurant Pos Sales</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 text-[11px] font-bold">
+                +8%
+              </span>
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
               ₹{financials?.restaurantRevenue?.amount?.toLocaleString('en-IN') || '18,750'}
-            </span>
-            <span className="text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
-              14 Tables • 42 KOTs Dispatched
-            </span>
-          </div>
-          {/* Micro Progress Bar */}
-          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-amber-500 rounded-full transition-all duration-500 w-[65%]" />
+            </div>
+            <div className="text-[11px] text-slate-400 font-medium mt-0.5">
+              14 Tables • 42 KOTs
+            </div>
           </div>
         </div>
 
-        {/* KPI 4: Total Shift Collections */}
+        {/* KPI 4: Total Collections */}
         <div
           onClick={() => navigate('/payments')}
-          title="Drill-down to Cash Register & Shift Drawer (Hot-key [4])"
-          className="h-[68px] px-3.5 py-2 bg-white border border-slate-200/90 rounded-xl shadow-2xs border-l-4 border-l-purple-600 flex flex-col justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
+          className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex items-center gap-3.5 cursor-pointer hover:border-slate-300 transition-all hover:shadow-sm"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">Total Collections</span>
-              <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[9px] font-bold tabular-nums">4</kbd>
-            </div>
-            <div className="flex items-center gap-1 text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 tabular-nums">
-              <CheckCircle2 className="w-3 h-3 shrink-0" />
-              <span>Shift Reconciled</span>
-            </div>
+          <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <CreditCard className="w-6 h-6" />
           </div>
-          <div className="flex items-baseline justify-between mt-0.5">
-            <span className="text-lg font-black text-slate-900 leading-none tabular-nums">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">Total Collections</span>
+              <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-bold">
+                Shift Received
+              </span>
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
               ₹{financials?.totalBilling?.amount?.toLocaleString('en-IN') || '47,320'}
-            </span>
-            <span className="text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
+            </div>
+            <div className="text-[11px] text-slate-400 font-medium mt-0.5">
               ₹24,000 Cash • ₹23,320 UPI
-            </span>
-          </div>
-          {/* Micro Progress Bar */}
-          <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-purple-600 rounded-full transition-all duration-500 w-[91%]" />
+            </div>
           </div>
         </div>
       </section>
 
       {/* =======================================================================
-       * 2. EXECUTIVE PMS LIVE ROOM STATUS STRIP (5 Elevated Metric Cards)
+       * 2. SECOND ROW: 4 SECONDARY METRIC CARDS
        * ======================================================================= */}
-      <section className="grid grid-cols-5 gap-2.5 shrink-0 select-none">
-        {/* Box 1: Available Ready */}
-        <div
-          onClick={() => navigate('/front-desk')}
-          title="Click to view Room Rack & Available Ready Rooms"
-          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-emerald-500 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
-        >
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
-              Available Ready
-            </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
-                {roomMetrics?.available?.count || 42}
-              </span>
-              <span className="text-[10px] text-emerald-700 font-semibold whitespace-nowrap">Rooms</span>
-            </div>
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 shrink-0">
+        {/* Metric 1: Today's Bookings */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Calendar className="w-5 h-5" />
           </div>
-          <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
-            <BedDouble className="w-3.5 h-3.5" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600">Today's Bookings</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[10.5px] font-bold">
+                +20%
+              </span>
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-0.5 tabular-nums">12</div>
+            <div className="text-[10.5px] text-slate-400 font-medium">8 Check-in • 4 Check-out</div>
           </div>
         </div>
 
-        {/* Box 2: In-House Occupied */}
-        <div
-          onClick={() => navigate('/front-desk')}
-          title="Click to view In-House Occupied Rooms & Active Folios"
-          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-blue-600 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
-        >
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
-              In-House Occupied
-            </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
-                {roomMetrics?.occupied?.count || 8}
-              </span>
-              <span className="text-[10px] text-blue-700 font-semibold whitespace-nowrap">Stay Over</span>
-            </div>
+        {/* Metric 2: In-House Guests */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
-          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
-            <Users className="w-3.5 h-3.5" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600">In-House Guests</span>
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[10.5px] font-bold">
+                Stay Over
+              </span>
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-0.5 tabular-nums">8</div>
+            <div className="text-[10.5px] text-slate-400 font-medium">Family • Corporate</div>
           </div>
         </div>
 
-        {/* Box 3: Reserved Today */}
-        <div
-          onClick={() => navigate('/reservations')}
-          title="Click to view Reservations Calendar"
-          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-indigo-600 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
-        >
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
-              Reserved Today
-            </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
-                {roomMetrics?.reserved?.count || 8}
-              </span>
-              <span className="text-[10px] text-indigo-700 font-semibold whitespace-nowrap">Guaranteed</span>
-            </div>
+        {/* Metric 3: Pending Tasks */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0">
+            <Bell className="w-5 h-5" />
           </div>
-          <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
-            <Calendar className="w-3.5 h-3.5" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600">Pending Tasks</span>
+              <button
+                type="button"
+                onClick={() => navigate('/housekeeping')}
+                className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+              >
+                View All →
+              </button>
+            </div>
+            <div className="text-xl font-black text-slate-900 mt-0.5 tabular-nums">5</div>
+            <div className="text-[10.5px] text-slate-400 font-medium">Check-Out • Cleaning</div>
           </div>
         </div>
 
-        {/* Box 4: Cleaning Due */}
-        <div
-          onClick={() => navigate('/housekeeping')}
-          title="Click to view Housekeeping & Cleaning Schedule"
-          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-amber-500 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
-        >
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
-              Cleaning Due
-            </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
-                {roomMetrics?.dirty?.count || 1}
+        {/* Metric 4: Maintenance */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+            <Wrench className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-600">Maintenance</span>
+              <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10.5px] font-bold">
+                Action Required
               </span>
-              <span className="text-[10px] text-amber-700 font-semibold whitespace-nowrap">Turnover</span>
             </div>
-          </div>
-          <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
-          </div>
-        </div>
-
-        {/* Box 5: Blocked / OOO */}
-        <div
-          onClick={() => navigate('/maintenance')}
-          title="Click to view Out-Of-Order Rooms & Maintenance Tickets"
-          className="h-[52px] px-3 py-1.5 bg-white border border-slate-200/90 rounded-xl shadow-xs border-l-4 border-l-rose-500 flex items-center justify-between cursor-pointer hover:border-slate-300 hover:shadow-xs transition-all active:scale-[0.99] group"
-        >
-          <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block truncate">
-              Blocked / OOO
-            </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-lg font-bold text-slate-900 leading-none tabular-nums">
-                {roomMetrics?.maintenance?.count || 1}
-              </span>
-              <span className="text-[10px] text-rose-700 font-semibold whitespace-nowrap">Under Repair</span>
-            </div>
-          </div>
-          <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-3.5 h-3.5" />
+            <div className="text-xl font-black text-slate-900 mt-0.5 tabular-nums">2</div>
+            <div className="text-[10.5px] text-slate-400 font-medium">AC • Water Heater</div>
           </div>
         </div>
       </section>
 
       {/* =======================================================================
-       * 3. ASYMMETRIC SPLIT WORKSPACE:
-       *    Main Operations Workspace (Left) + Dedicated Live Ad & Promo Rail (Right)
+       * 3. MIDDLE SECTION: 3 COLUMNS (Room Activity, Upcoming Reservations, Ads & Live Pulse)
        * ======================================================================= */}
-      <div className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
-        {/* -------------------------------------------------------------------
-         * LEFT: MAIN OPERATIONS WORKSPACE (2x2 Grid of Redesigned Panels)
-         * ------------------------------------------------------------------- */}
-        <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 overflow-hidden">
-          <div className="grid grid-cols-2 gap-2.5 flex-1 min-h-0 overflow-hidden">
-            
-            {/* =================================================================
-             * PANEL 1: TODAY'S EXPECTED ARRIVALS [1]
-             * ================================================================= */}
-            <div
-              id="panel-arrivals"
-              onClick={() => setFocusedPane('arrivals')}
-              className={`flex-1 min-h-0 flex flex-col bg-white rounded-xl border transition-all ${
-                focusedPane === 'arrivals'
-                  ? 'border-indigo-500 ring-2 ring-indigo-500/80 shadow-md'
-                  : 'border-slate-200/90 shadow-2xs hover:border-slate-300'
-              } overflow-hidden`}
-            >
-              {/* Panel Header */}
-              <div className="h-9 px-3 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0 whitespace-nowrap select-none">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider transition-colors ${
-                    focusedPane === 'arrivals' ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    1
-                  </span>
-                  <LogIn className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="text-xs font-bold text-slate-900 whitespace-nowrap">Expected Arrivals</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold tabular-nums">
-                    {filteredArrivals.length}
-                  </span>
-
-                  {/* Segmented Filter Pills */}
-                  <div className="hidden sm:flex items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-lg ml-1.5">
-                    {['ALL', 'PENDING', 'VIP'].map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); setArrivalFilter(f); setFocusedPane('arrivals'); }}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
-                          arrivalFilter === f
-                            ? 'bg-white text-slate-900 shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 shrink-0">
+        
+        {/* Column 1 (lg:col-span-5): Room Activity & Arrivals */}
+        <div id="panel-arrivals" className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            {/* Header */}
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <BedDouble className="w-5 h-5 text-blue-600" />
+                <h3 className="text-sm font-bold text-slate-900">Room Activity & Arrivals</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
+                  <span>All</span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
                 </div>
+                <button
+                  type="button"
+                  id="btn-arrivals-checkin"
+                  onClick={() => setShowExpressCheckInModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Check-In</span>
+                  <kbd className="ml-1 px-1 py-0.2 rounded bg-blue-700/80 text-[9px] font-mono">F4</kbd>
+                </button>
+              </div>
+            </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <div className="relative">
-                    <Search className="w-3 h-3 absolute left-2 top-2 text-slate-400" />
-                    <input
-                      type="text"
-                      id="dashboard-quick-search"
-                      value={arrivalSearch}
-                      onChange={(e) => setArrivalSearch(e.target.value)}
-                      placeholder="Search [F5 / /]"
-                      className="w-28 h-6 pl-5 pr-4 text-[10px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
-                    />
-                    {arrivalSearch && (
-                      <button type="button" onClick={() => setArrivalSearch('')} className="absolute right-1 top-1.5 text-slate-400">
-                        <X className="w-3 h-3" />
-                      </button>
+            {/* Quick Status Sub-Bar (4 pills) */}
+            <div className="grid grid-cols-4 gap-2 p-2 bg-slate-50/80 rounded-xl border border-slate-100 mb-3 text-center">
+              <div className="flex items-center gap-1.5 justify-center">
+                <div className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <UserCheck className="w-3.5 h-3.5" />
+                </div>
+                <div className="text-left">
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">3</span>
+                  <span className="text-[9.5px] text-slate-500 font-medium block">Expected Arrivals</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 justify-center">
+                <div className="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </div>
+                <div className="text-left">
+                  <span className="text-xs font-bold text-emerald-700 block leading-tight">All</span>
+                  <span className="text-[9.5px] text-slate-500 font-medium block">Checked-In</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 justify-center">
+                <div className="w-6 h-6 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                  <Clock className="w-3.5 h-3.5" />
+                </div>
+                <div className="text-left">
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">5</span>
+                  <span className="text-[9.5px] text-slate-500 font-medium block">Checked-Out</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 justify-center">
+                <div className="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <Building2 className="w-3.5 h-3.5" />
+                </div>
+                <div className="text-left">
+                  <span className="text-xs font-bold text-emerald-700 block leading-tight">12</span>
+                  <span className="text-[9.5px] text-slate-500 font-medium block">In House</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Arrivals Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10.5px] font-bold text-slate-400 uppercase">
+                    <th className="pb-2 font-medium">#</th>
+                    <th className="pb-2 font-medium">Guest Name</th>
+                    <th className="pb-2 font-medium">Room No.</th>
+                    <th className="pb-2 font-medium">Status</th>
+                    <th className="pb-2 text-right font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {[
+                    { num: '01', initials: 'VR', color: 'bg-purple-100 text-purple-700', name: 'Vikramaditya Roy', tag: 'Executive Suite • Family Trip', room: '104' },
+                    { num: '02', initials: 'DS', color: 'bg-orange-100 text-orange-700', name: 'Dr. Sunita Deshmukh', tag: 'Deluxe King • Medical', room: '208' },
+                    { num: '03', initials: 'AS', color: 'bg-amber-100 text-amber-700', name: 'Amitabh Sen & Family', tag: 'Family Suite • Booking.com', room: '305' },
+                    { num: '04', initials: 'KC', color: 'bg-indigo-100 text-indigo-700', name: 'Kavita Chawla', tag: 'Standard Twin • Agoda', room: '112' }
+                  ].map((row) => (
+                    <tr key={row.num} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="py-2.5 text-slate-400 font-mono text-[11px]">{row.num}</td>
+                      <td className="py-2.5">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-7 h-7 rounded-full ${row.color} font-bold text-[10px] flex items-center justify-center shrink-0`}>
+                            {row.initials}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900 leading-tight">{row.name}</div>
+                            <div className="text-[10px] text-slate-400 font-medium">{row.tag}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 font-bold text-slate-800">{row.room}</td>
+                      <td className="py-2.5">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-bold">
+                          <Check className="w-3 h-3" />
+                          Checked-In
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => navigate('/front-desk')}
+                          className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          View →
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 mt-2">
+            <button
+              type="button"
+              onClick={() => navigate('/front-desk')}
+              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+            >
+              <span>View All Arrivals</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Column 2 (lg:col-span-3): Upcoming Reservations */}
+        <div id="panel-departures" className="lg:col-span-3 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            {/* Header */}
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-blue-600" />
+                <h3 className="text-sm font-bold text-slate-900">Upcoming Reservations →</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/reservations')}
+                className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+              >
+                View All →
+              </button>
+            </div>
+
+            {/* List */}
+            <div className="space-y-3">
+              {[
+                { date: '24', month: 'Nov', color: 'text-purple-600 bg-purple-50', name: 'Rajesh Agarwal', room: 'Executive Suite • 2 Nights', status: 'Due ₹1,450', statusType: 'due', time: 'Today, 11:00 AM' },
+                { date: '08', month: 'Nov', color: 'text-blue-600 bg-blue-50', name: 'Col. Sanjeev Bakshi', room: 'Executive Suite • 3 Nights', status: 'Cleared ✓', statusType: 'cleared' },
+                { date: '10', month: 'Nov', color: 'text-indigo-600 bg-indigo-50', name: 'Meera & Deepak Singhania', room: 'Presidential Suite • 1 Nights', status: 'Due ₹2,100', statusType: 'due', time: 'Today, 06:00 PM' },
+                { date: '15', month: 'Nov', color: 'text-purple-600 bg-purple-50', name: 'Anand Verma', room: 'Standard Single • 4 Nights', status: 'Due ₹2,100', statusType: 'due' }
+              ].map((res, i) => (
+                <div key={i} className="flex items-center gap-2.5 pb-2.5 border-b border-slate-100 last:border-0 last:pb-0">
+                  <div className={`w-10 h-10 rounded-xl ${res.color} flex flex-col items-center justify-center font-bold shrink-0 text-center`}>
+                    <span className="text-xs leading-none font-black">{res.date}</span>
+                    <span className="text-[9px] uppercase leading-none mt-0.5 font-medium">{res.month}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-xs text-slate-900 truncate">{res.name}</div>
+                    <div className="text-[10px] text-slate-400 font-medium truncate">{res.room}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    {res.statusType === 'cleared' ? (
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                        Cleared ✓
+                      </span>
+                    ) : (
+                      <>
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">
+                          {res.status}
+                        </span>
+                        {res.time && <div className="text-[9px] text-slate-400 mt-0.5">{res.time}</div>}
+                      </>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setShowExpressCheckInModal(true); }}
-                    className="h-6 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-2xs flex items-center gap-1 active:scale-95 cursor-pointer whitespace-nowrap"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>Check-In</span>
-                    <kbd className="px-1 py-0.2 bg-indigo-700 rounded text-[8px] font-bold">F4</kbd>
-                  </button>
-                </div>
-              </div>
-
-              {/* Arrivals List */}
-              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-                {filteredArrivals.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center p-4 text-center text-slate-400">
-                    <UserCheck className="w-7 h-7 text-slate-300 mb-1" />
-                    <p className="text-xs font-semibold text-slate-600">No arrivals matching criteria</p>
-                    <p className="text-[10px] text-slate-400">Press [←→] to switch filters</p>
-                  </div>
-                ) : (
-                  filteredArrivals.map((arr, idx) => {
-                    const isSelected = focusedPane === 'arrivals' && selectedArrivalIdx === idx;
-                    const isCheckedIn = arr.status === 'Checked-In';
-                    return (
-                      <div
-                        key={arr.id}
-                        id={`row-arrivals-${idx}`}
-                        onClick={() => {
-                          setFocusedPane('arrivals');
-                          setSelectedArrivalIdx(idx);
-                        }}
-                        className={`px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer border-l-4 ${
-                          isSelected
-                            ? 'bg-indigo-50/70 border-l-indigo-600 ring-1 ring-indigo-500/20 shadow-2xs'
-                            : 'hover:bg-slate-50 border-l-transparent'
-                        }`}
-                      >
-                        <div className="min-w-0 flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex flex-col items-center justify-center font-bold tabular-nums text-slate-800 text-[11px] shrink-0 shadow-2xs">
-                            {arr.roomNumber || '—'}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-slate-900 truncate whitespace-nowrap">{arr.guestName}</span>
-                              {arr.vip && (
-                                <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[9px] font-black rounded shadow-2xs whitespace-nowrap">VIP</span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
-                              <span>{arr.roomType}</span>
-                              <span>•</span>
-                              <span className="px-1 py-0.2 rounded bg-slate-100 text-slate-700 text-[9px] font-semibold">{arr.channel}</span>
-                              <span>•</span>
-                              <span className="font-bold text-slate-700 flex items-center gap-1 tabular-nums">
-                                <Clock className="w-3 h-3 text-blue-600 inline shrink-0" />
-                                {todayFormatted}, {arr.checkInTime || '12:30 PM'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="text-right">
-                            {arr.amountDue === 0 ? (
-                              <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 tabular-nums whitespace-nowrap text-[10px]">Prepaid</span>
-                            ) : (
-                              <span className="text-amber-700 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 tabular-nums whitespace-nowrap text-[10px]">Due: ₹{arr.amountDue}</span>
-                            )}
-                          </div>
-                          {isCheckedIn ? (
-                            <span className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
-                              <Check className="w-3 h-3" /> Checked In
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCheckIn(arr.id, arr.roomNumber, arr.guestName);
-                              }}
-                              className={`h-7 px-2.5 rounded-lg text-white text-[11px] font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap ${
-                                isSelected ? 'bg-emerald-600 ring-2 ring-emerald-400' : 'bg-emerald-600 hover:bg-emerald-700'
-                              }`}
-                            >
-                              <LogIn className="w-3 h-3" />
-                              <span>Check-In</span>
-                              <kbd className="px-1 py-0.2 bg-emerald-700 rounded text-[8px] font-bold tabular-nums">Enter</kbd>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* =================================================================
-             * PANEL 2: TODAY'S SCHEDULED DEPARTURES [2]
-             * ================================================================= */}
-            <div
-              id="panel-departures"
-              onClick={() => setFocusedPane('departures')}
-              className={`flex-1 min-h-0 flex flex-col bg-white rounded-xl border transition-all ${
-                focusedPane === 'departures'
-                  ? 'border-purple-500 ring-2 ring-purple-500/80 shadow-md'
-                  : 'border-slate-200/90 shadow-2xs hover:border-slate-300'
-              } overflow-hidden`}
-            >
-              {/* Panel Header */}
-              <div className="h-9 px-3 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0 whitespace-nowrap select-none">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider transition-colors ${
-                    focusedPane === 'departures' ? 'bg-purple-600 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    2
-                  </span>
-                  <LogOut className="w-4 h-4 text-purple-600 shrink-0" />
-                  <span className="text-xs font-bold text-slate-900 whitespace-nowrap">Scheduled Departures</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold tabular-nums">
-                    {filteredDepartures.length}
-                  </span>
-
-                  {/* Segmented Filter Pills */}
-                  <div className="hidden sm:flex items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-lg ml-1.5">
-                    {['ALL', 'DUE', 'CLEARED'].map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); setDepartureFilter(f); setFocusedPane('departures'); }}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
-                          departureFilter === f
-                            ? 'bg-white text-slate-900 shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/payments')}
-                    className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                  >
-                    <span>Folio Ledger</span>
-                    <ChevronRight className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Departures List */}
-              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-                {filteredDepartures.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center p-4 text-center text-slate-400">
-                    <CheckCircle2 className="w-7 h-7 text-emerald-400 mb-1" />
-                    <p className="text-xs font-semibold text-slate-600">No departures in this category</p>
-                    <p className="text-[10px] text-slate-400">All check-outs are cleared</p>
-                  </div>
-                ) : (
-                  filteredDepartures.map((dep, idx) => {
-                    const isSelected = focusedPane === 'departures' && selectedDepartureIdx === idx;
-                    const hasBalance = dep.balance > 0;
-                    return (
-                      <div
-                        key={dep.id}
-                        id={`row-departures-${idx}`}
-                        onClick={() => {
-                          setFocusedPane('departures');
-                          setSelectedDepartureIdx(idx);
-                        }}
-                        className={`px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer border-l-4 ${
-                          isSelected
-                            ? 'bg-purple-50/70 border-l-purple-600 ring-1 ring-purple-500/20 shadow-2xs'
-                            : 'hover:bg-slate-50 border-l-transparent'
-                        }`}
-                      >
-                        <div className="min-w-0 flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 text-purple-900 flex items-center justify-center font-bold tabular-nums text-[11px] shrink-0 shadow-2xs">
-                            {dep.roomNumber}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-slate-900 truncate whitespace-nowrap">{dep.guestName}</span>
-                            </div>
-                            <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
-                              <span>{dep.roomType}</span>
-                              <span>•</span>
-                              <span className="tabular-nums">{dep.nightsStayed} Nights</span>
-                              <span>•</span>
-                              <span className="text-slate-600 tabular-nums">Out Today, {dep.checkOutTime || '11:00 AM'}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="text-right">
-                            {hasBalance ? (
-                              <span className="text-rose-700 font-bold bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 tabular-nums whitespace-nowrap text-[10px]">Due ₹{dep.balance}</span>
-                            ) : (
-                              <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 tabular-nums whitespace-nowrap text-[10px]">Cleared ₹0</span>
-                            )}
-                            <div className="text-[9px] text-slate-400 tabular-nums">Bill ₹{dep.billAmount}</div>
-                          </div>
-
-                          {hasBalance ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSettleModalDeparture(dep);
-                              }}
-                              className={`h-7 px-2.5 rounded-lg text-white text-[11px] font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap ${
-                                isSelected ? 'bg-amber-600 ring-2 ring-amber-400' : 'bg-amber-500 hover:bg-amber-600'
-                              }`}
-                            >
-                              <CreditCard className="w-3 h-3" />
-                              <span>Settle</span>
-                              <kbd className="px-1 py-0.2 bg-amber-700 rounded text-[8px] font-bold">S</kbd>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCheckOut(dep.id, dep.roomNumber);
-                              }}
-                              className={`h-7 px-2.5 rounded-lg text-white text-[11px] font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap ${
-                                isSelected ? 'bg-emerald-600 ring-2 ring-emerald-400' : 'bg-emerald-600 hover:bg-emerald-700'
-                              }`}
-                            >
-                              <Check className="w-3 h-3" />
-                              <span>Check-Out</span>
-                              <kbd className="px-1 py-0.2 bg-emerald-700 rounded text-[8px] font-bold">Enter</kbd>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* =================================================================
-             * PANEL 3: RECENT RESERVATIONS [3]
-             * ================================================================= */}
-            <div
-              id="panel-bookings"
-              onClick={() => setFocusedPane('bookings')}
-              className={`flex-1 min-h-0 flex flex-col bg-white rounded-xl border transition-all ${
-                focusedPane === 'bookings'
-                  ? 'border-blue-500 ring-2 ring-blue-500/80 shadow-md'
-                  : 'border-slate-200/90 shadow-2xs hover:border-slate-300'
-              } overflow-hidden`}
-            >
-              {/* Panel Header */}
-              <div className="h-9 px-3 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0 whitespace-nowrap select-none">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider transition-colors ${
-                    focusedPane === 'bookings' ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    3
-                  </span>
-                  <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span className="text-xs font-bold text-slate-900 whitespace-nowrap">Recent Reservations</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold tabular-nums">
-                    {filteredBookings.length}
-                  </span>
-
-                  {/* Segmented Filter Pills */}
-                  <div className="hidden sm:flex items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-lg ml-1.5">
-                    {['ALL', 'OTA', 'DIRECT'].map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); setBookingFilter(f); setFocusedPane('bookings'); }}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
-                          bookingFilter === f
-                            ? 'bg-white text-slate-900 shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowNewBookingModal(true)}
-                  className="h-6 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-2xs flex items-center gap-1 active:scale-95 cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>+ New</span>
-                  <kbd className="px-1 py-0.2 bg-blue-700 rounded text-[8px] font-bold">F2</kbd>
-                </button>
-              </div>
-
-              {/* Bookings List */}
-              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-                {filteredBookings.map((bk, idx) => {
-                  const isSelected = focusedPane === 'bookings' && selectedBookingIdx === idx;
-                  return (
-                    <div
-                      key={bk.id}
-                      id={`row-bookings-${idx}`}
-                      onClick={() => {
-                        setFocusedPane('bookings');
-                        setSelectedBookingIdx(idx);
-                        setSelectedBookingDetails(bk);
-                      }}
-                      className={`px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer border-l-4 ${
-                        isSelected
-                          ? 'bg-blue-50/70 border-l-blue-600 ring-1 ring-blue-500/20 shadow-2xs'
-                          : 'hover:bg-slate-50 border-l-transparent'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 hover:text-indigo-600 transition-colors truncate whitespace-nowrap">{bk.guestName}</span>
-                          <span className="text-[10px] text-slate-400 tabular-nums whitespace-nowrap">{bk.id}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5 whitespace-nowrap">
-                          <span>{bk.roomType}</span>
-                          <span>•</span>
-                          <span className="font-semibold text-slate-700 tabular-nums">
-                            {todayFormatted} → {bk.checkOut}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right">
-                          <div className="font-extrabold text-slate-900 tabular-nums whitespace-nowrap">₹{bk.amount?.toLocaleString('en-IN') || bk.amount}</div>
-                          <div className="text-[9px] text-slate-400 whitespace-nowrap">{bk.source}</div>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap ${bk.badgeColor || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                          {bk.status}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* =================================================================
-             * PANEL 4: CRITICAL STOCK & DEFECTS ALERTS [4]
-             * ================================================================= */}
-            <div
-              id="panel-alerts"
-              onClick={() => setFocusedPane('alerts')}
-              className={`flex-1 min-h-0 flex flex-col bg-white rounded-xl border transition-all ${
-                focusedPane === 'alerts'
-                  ? 'border-amber-500 ring-2 ring-amber-500/80 shadow-md'
-                  : 'border-slate-200/90 shadow-2xs hover:border-slate-300'
-              } overflow-hidden`}
-            >
-              {/* Panel Header */}
-              <div className="h-9 px-3 bg-slate-50/80 border-b border-slate-200/80 flex items-center justify-between shrink-0 whitespace-nowrap select-none">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider transition-colors ${
-                    focusedPane === 'alerts' ? 'bg-amber-600 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                    4
-                  </span>
-                  <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span className="text-xs font-bold text-slate-900 whitespace-nowrap">Stock & Defect Alerts</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold tabular-nums">
-                    {combinedAlerts.length}
-                  </span>
-
-                  {/* Segmented Filter Pills */}
-                  <div className="hidden sm:flex items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-lg ml-1.5">
-                    {['ALL', 'STOCK', 'DEFECTS'].map(f => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); setAlertFilter(f); setFocusedPane('alerts'); }}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
-                          alertFilter === f
-                            ? 'bg-white text-slate-900 shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/inventory')}
-                    className="text-[10px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap"
-                  >
-                    Inventory →
-                  </button>
-                  <span className="text-slate-300">|</span>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/maintenance')}
-                    className="text-[10px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap"
-                  >
-                    Repairs →
-                  </button>
-                </div>
-              </div>
-
-              {/* Alerts List */}
-              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-                {combinedAlerts.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center p-4 text-center text-slate-400">
-                    <CheckCircle2 className="w-7 h-7 text-emerald-500 mb-1" />
-                    <p className="text-xs font-semibold text-slate-600">Zero pending alerts</p>
-                    <p className="text-[10px] text-slate-400">All materials and defect tickets are cleared</p>
-                  </div>
-                ) : (
-                  combinedAlerts.map((item, idx) => {
-                    const isSelected = focusedPane === 'alerts' && selectedAlertIdx === idx;
-                    return (
-                      <div
-                        key={item.id}
-                        id={`row-alerts-${idx}`}
-                        onClick={() => {
-                          setFocusedPane('alerts');
-                          setSelectedAlertIdx(idx);
-                        }}
-                        className={`px-3 py-2 flex items-center justify-between text-xs transition-colors cursor-pointer border-l-4 ${
-                          isSelected
-                            ? 'bg-amber-50/70 border-l-amber-600 ring-1 ring-amber-500/20 shadow-2xs'
-                            : 'hover:bg-slate-50 border-l-transparent'
-                        }`}
-                      >
-                        <div className="min-w-0 flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full shrink-0 ${
-                            item.severity === 'Critical' ? 'bg-rose-500 ring-2 ring-rose-200' : 'bg-amber-500 ring-2 ring-amber-200'
-                          }`} />
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900 truncate whitespace-nowrap">{item.title}</div>
-                            <div className="text-[10px] text-slate-500 mt-0.5 truncate whitespace-nowrap">{item.subtitle}</div>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 flex items-center gap-1.5">
-                          {item.type === 'STOCK' ? (
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); setPoModalItem(item.raw); }}
-                              className="h-6 px-2 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10px] font-bold shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap flex items-center gap-1"
-                            >
-                              <span>Create PO</span>
-                              <kbd className="px-1 py-0.2 bg-slate-100 text-slate-600 rounded text-[8px] font-bold">P</kbd>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); setTicketModalItem(item.raw); }}
-                              className="h-6 px-2 rounded-md bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 text-[10px] font-bold shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap flex items-center gap-1"
-                            >
-                              <span>View Ticket</span>
-                              <kbd className="px-1 py-0.2 bg-indigo-50 text-indigo-700 rounded text-[8px] font-bold">Enter</kbd>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        {/* -------------------------------------------------------------------
-         * RIGHT: DEDICATED PHOTO-RICH LIVE AD & PARTNER SHOWCASE RAIL (Width 270px-295px)
-         * ------------------------------------------------------------------- */}
-        <aside id="dashboard-live-ad-rail" className="w-[270px] xl:w-[295px] shrink-0 h-full flex flex-col gap-2 overflow-hidden select-none">
-          
-          {/* Ad Slot 1: Photo-Rich Live Rotating Hero Banner Card */}
-          {activeHeroAd && (
-            <div
-              onMouseEnter={() => setIsAdPaused(true)}
-              onMouseLeave={() => setIsAdPaused(false)}
-              className="h-[210px] shrink-0 rounded-2xl relative overflow-hidden shadow-xs group transition-all duration-300 flex flex-col justify-between p-3 select-none"
-            >
-              {/* High-Resolution Photo Background */}
-              <img
-                src={activeHeroAd.imageUrl || FALLBACK_AD_BANNER_SVG}
-                alt={activeHeroAd.title}
-                onError={(e) => {
-                  if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
-                    e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
-                  }
-                }}
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-              />
-
-              {/* Dark Gradient Overlay for Crisp Text Contrast */}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-900/40 pointer-events-none" />
-
-              {/* Top Sponsor & Control Bar */}
-              <div className="relative z-10 flex items-center justify-between">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="relative flex h-2 w-2 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-                  </span>
-                  <span className="text-[9px] font-black tracking-wider uppercase text-white whitespace-nowrap">
-                    PARTNER OFFER • LIVE
-                  </span>
-                  <span className="px-1.5 py-0.2 rounded bg-white/20 backdrop-blur-xs text-[8.5px] font-bold text-white/90 truncate max-w-[85px]">
-                    {activeHeroAd.category || 'Hospitality'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setActiveHeroAdIdx(prev => (prev - 1 + activeHeroAds.length) % activeHeroAds.length)}
-                    className="w-5 h-5 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/90 transition-colors cursor-pointer"
-                    title="Previous Campaign"
-                  >
-                    <ChevronLeft className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveHeroAdIdx(prev => (prev + 1) % activeHeroAds.length)}
-                    className="w-5 h-5 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/90 transition-colors cursor-pointer"
-                    title="Next Campaign"
-                  >
-                    <ChevronRight className="w-3 h-3" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Campaign Content */}
-              <div className="relative z-10 mt-1 min-w-0">
-                <span className="text-[10px] text-white/80 font-bold block truncate">{activeHeroAd.sponsor}</span>
-                <h4 className="text-xs font-black leading-tight text-white mt-0.5 line-clamp-1">{activeHeroAd.title}</h4>
-                <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/90 backdrop-blur-xs text-white text-[9.5px] font-black shadow-xs my-0.5 truncate max-w-full">
-                  <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
-                  <span className="truncate">{activeHeroAd.metric || activeHeroAd.badge || 'Verified Partner Offer'}</span>
-                </div>
-                <p className="text-[10px] text-white/85 leading-snug line-clamp-2 mt-0.5">{activeHeroAd.subtitle}</p>
-              </div>
-
-              {/* Bottom CTA Bar & Dot Indicators */}
-              <div className="relative z-10 flex items-center justify-between pt-1 border-t border-white/20">
-                {/* Dots */}
-                <div className="flex items-center gap-1">
-                  {activeHeroAds.map((ad, i) => (
-                    <button
-                      key={ad.id || i}
-                      type="button"
-                      onClick={() => setActiveHeroAdIdx(i)}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        safeHeroIdx === i ? 'w-4 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70'
-                      }`}
-                      title={ad.title}
-                    />
-                  ))}
-                </div>
-
-                {/* Action Button */}
-                <button
-                  id="hero-ad-cta"
-                  type="button"
-                  onClick={() => setActivePromoModal(activeHeroAd)}
-                  className="h-6 px-2.5 rounded-lg font-bold text-[10px] bg-white text-slate-900 hover:bg-slate-100 shadow-sm active:scale-95 transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
-                >
-                  <span>{activeHeroAd.ctaText || 'Claim Offer →'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Ad Slot 2: Compact Secondary Partner Card */}
-          {secondaryAd && (
-            <div className="h-[105px] shrink-0 bg-white border border-slate-200/90 rounded-xl p-2.5 flex flex-col justify-between shadow-2xs hover:border-slate-300 transition-all overflow-hidden relative group">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black uppercase tracking-wider text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                  {secondaryAd.badge || secondaryAd.category || 'PARTNER DEAL'}
-                </span>
-                <span className="text-[10px] font-extrabold text-emerald-700 tabular-nums">
-                  {secondaryAd.metric || secondaryAd.price || 'Exclusive Offer'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 mt-0.5 min-w-0">
-                {secondaryAd.imageUrl && (
-                  <img
-                    src={secondaryAd.imageUrl}
-                    alt=""
-                    onError={(e) => {
-                      if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
-                        e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
-                      }
-                    }}
-                    className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <h5 className="text-[11px] font-bold text-slate-900 leading-tight truncate">{secondaryAd.title}</h5>
-                  <p className="text-[9.5px] text-slate-500 leading-snug line-clamp-1 mt-0.5">{secondaryAd.subtitle}</p>
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                <span className="text-[9px] text-slate-400 font-semibold truncate max-w-[120px]">{secondaryAd.sponsor}</span>
-                <button
-                  type="button"
-                  onClick={() => setActivePromoModal(secondaryAd)}
-                  className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
-                >
-                  <span>{secondaryAd.ctaText || 'Explore Deal →'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Ad Slot 3: Quick Operational Ticker / Live Hotel Feed */}
-          <div className="flex-1 min-h-0 bg-white border border-slate-200/90 rounded-xl p-2.5 flex flex-col shadow-2xs overflow-hidden">
-            <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-100 shrink-0">
-              <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">HOTEL LIVE PULSE</span>
-              </div>
-              <span className="text-[9px] font-bold text-slate-400 tabular-nums">AUTO-SYNC</span>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
-              {LIVE_FEED_ITEMS.map(feed => (
-                <div key={feed.id} className="text-[10.5px] leading-tight text-slate-600 p-1.5 rounded-lg bg-slate-50/70 border border-slate-100 flex items-start gap-1.5">
-                  <span className="text-[9px] font-extrabold text-slate-400 shrink-0 tabular-nums mt-0.5">{feed.time}</span>
-                  <span className="flex-1 min-w-0 line-clamp-2 font-medium text-slate-700">{feed.text}</span>
                 </div>
               ))}
             </div>
           </div>
+        </div>
 
-        </aside>
-      </div>
+        {/* Column 3 (lg:col-span-4): Live Ad + Hotel Live Pulse */}
+        <div className="lg:col-span-4 flex flex-col gap-3.5">
+          {/* Ad Slot: 300TC Egyptian Hotel Linen Supply */}
+          <div className="relative h-[175px] rounded-2xl overflow-hidden p-4 flex flex-col justify-between text-white shadow-xs group">
+            <img
+              src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80"
+              alt="Hotel Linen Supply"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-slate-900/30" />
+            <div className="relative z-10 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white">Partner Offer • Live</span>
+            </div>
+            <div className="relative z-10">
+              <h4 className="text-sm font-black leading-tight text-white">300TC Egyptian Hotel Linen Supply</h4>
+              <p className="text-[10px] text-slate-300 font-medium mt-0.5">Premium Quality • Long Lasting • Hotel Grade</p>
+              <button
+                type="button"
+                onClick={() => setActivePromoModal({ title: '300TC Egyptian Linen', ctaText: 'Claim 15% Partner Discount' })}
+                className="mt-2 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>Know More</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Hotel Live Pulse */}
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col gap-2.5">
+            <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-xs font-bold text-slate-900">Hotel Live Pulse</span>
+              </div>
+              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-[9px] font-bold text-slate-500 uppercase tracking-wider">
+                <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                <span>AUTO-SYNC</span>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-start gap-2 text-xs">
+                <span className="text-[10px] font-mono text-slate-400 shrink-0 mt-0.5">12:30 PM</span>
+                <div className="w-5 h-5 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <BedDouble className="w-3 h-3" />
+                </div>
+                <span className="text-slate-700 text-[11px] font-medium leading-tight">Room 104 guest checked in via MakeMyTrip</span>
+              </div>
+              <div className="flex items-start gap-2 text-xs">
+                <span className="text-[10px] font-mono text-slate-400 shrink-0 mt-0.5">12:15 PM</span>
+                <div className="w-5 h-5 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <Utensils className="w-3 h-3" />
+                </div>
+                <span className="text-slate-700 text-[11px] font-medium leading-tight">Table 12 served KOT #42 Paneer Butter Masala</span>
+              </div>
+              <div className="flex items-start gap-2 text-xs">
+                <span className="text-[10px] font-mono text-slate-400 shrink-0 mt-0.5">11:45 AM</span>
+                <div className="w-5 h-5 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <CreditCard className="w-3 h-3" />
+                </div>
+                <span className="text-slate-700 text-[11px] font-medium leading-tight">Shift cash drawer verified at ₹24,000 by GM</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
 
       {/* =======================================================================
-       * 4. BOTTOM KEYBOARD SHORTCUT DOCK (Crisp Single Line, Height 28px)
+       * 4. BOTTOM SECTION: 2 CARDS (Recent Reservations & Alerts)
        * ======================================================================= */}
-      <footer className="h-7 px-3 bg-white border border-slate-200/90 rounded-xl shadow-2xs flex items-center justify-between text-xs shrink-0 select-none overflow-hidden">
-        <div className="flex items-center gap-3 overflow-hidden text-[11px] font-semibold text-slate-600 whitespace-nowrap">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">SHORTCUTS:</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[9px] font-bold tabular-nums">1-4</kbd>
-            <span>Focus Panels</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[9px] font-bold">↑↓</kbd>
-            <span>Navigate Rows</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[9px] font-bold">←→</kbd>
-            <span>Filter Tabs</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[9px] font-bold">Enter</kbd>
-            <span>Action</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[9px] font-bold">S</kbd>
-            <span>Settle Folio</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[9px] font-bold">P</kbd>
-            <span>Create PO</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 text-[9px] font-bold">F2</kbd>
-            <span>New Booking</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[9px] font-bold">F4</kbd>
-            <span>Check-In</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[9px] font-bold">/</kbd>
-            <span>Search</span>
-          </span>
-          <span className="text-slate-300">•</span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1 py-0.2 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[9px] font-bold">Esc</kbd>
-            <span>Close</span>
-          </span>
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 shrink-0">
+        
+        {/* Left: Recent Reservations (lg:col-span-8) */}
+        <div id="panel-bookings" className="lg:col-span-8 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-900">Recent Reservations</h3>
+                <span className="px-2 py-0.2 rounded-full bg-blue-50 text-blue-600 text-[11px] font-bold">5</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
+                  {['All', 'OTA', 'Direct'].map(f => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setBookingFilter(f.toUpperCase())}
+                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
+                        bookingFilter === f.toUpperCase() || (f === 'All' && bookingFilter === 'ALL')
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNewBookingModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ New</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10.5px] font-bold text-slate-400 uppercase">
+                    <th className="pb-2 font-medium">Guest Name</th>
+                    <th className="pb-2 font-medium">Booking No.</th>
+                    <th className="pb-2 font-medium">Check-In</th>
+                    <th className="pb-2 font-medium">Check-Out</th>
+                    <th className="pb-2 font-medium">Amount</th>
+                    <th className="pb-2 font-medium">Status</th>
+                    <th className="pb-2 text-right font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {[
+                    { name: 'Harish Choudhury', bkg: 'BK-9024', in: '10 Nov 2026', out: '- 20 Oct 2028', amt: '₹11,400', status: 'Confirmed', statusColor: 'bg-emerald-50 text-emerald-700' },
+                    { name: 'Shalini Saxena', bkg: 'BK-9023', in: '10 Nov 2026', out: '- 19 Oct 2028', amt: '₹4,800', status: 'Guaranteed', statusColor: 'bg-blue-50 text-blue-700' },
+                    { name: 'Tarun Joshi', bkg: 'BK-9022', in: '10 Nov 2026', out: '- 22 Oct 2026', amt: '₹32,500', status: 'Checked-In', statusColor: 'bg-blue-50 text-blue-700' },
+                    { name: 'Pooja Bhatt', bkg: 'BK-9021', in: '10 Nov 2026', out: '- 21 Oct 2026', amt: '₹6,200', status: 'Reserved', statusColor: 'bg-amber-50 text-amber-700' },
+                    { name: 'Capt. Varun Pillai', bkg: 'BK-9020', in: '10 Nov 2026', out: '- 21 Oct 2026', amt: '₹9,600', status: 'Confirmed', statusColor: 'bg-emerald-50 text-emerald-700' }
+                  ].map((row) => (
+                    <tr key={row.bkg} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="py-2.5 font-bold text-slate-900">{row.name}</td>
+                      <td className="py-2.5 font-mono text-[11px] text-slate-500">{row.bkg}</td>
+                      <td className="py-2.5 text-slate-600">{row.in}</td>
+                      <td className="py-2.5 text-slate-600">{row.out}</td>
+                      <td className="py-2.5 font-black text-slate-900 tabular-nums">{row.amt}</td>
+                      <td className="py-2.5">
+                        <span className={`inline-block px-2 py-0.5 rounded-full ${row.statusColor} text-[10.5px] font-bold`}>
+                          {row.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => navigate('/reservations')}
+                          className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                        >
+                          View →
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
-        <div className="hidden lg:flex items-center gap-2 text-[10px] text-slate-400 font-bold whitespace-nowrap">
-          <span>Moliaan Workstation v2.6</span>
+        {/* Right: Alerts & Notifications (lg:col-span-4) */}
+        <div id="panel-alerts" className="lg:col-span-4 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-1.5">
+                <Bell className="w-4 h-4 text-amber-500" />
+                <h3 className="text-sm font-bold text-slate-900">Alerts & Notifications →</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/maintenance')}
+                className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+              >
+                View All →
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {/* Alert 1 */}
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div className="flex items-start gap-2 min-w-0">
+                  <div className="w-5 h-5 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs text-slate-900 truncate">Luxury Toiletries Kit (5-in-1)</p>
+                    <p className="text-[10px] text-slate-400 font-medium">Current: 14 Boxes • Reorder: 50</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPoModalItem({ name: 'Luxury Toiletries Kit', currentStock: 14, reorderLevel: 50, unit: 'Boxes' })}
+                  className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                >
+                  Create PO
+                </button>
+              </div>
+
+              {/* Alert 2 */}
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div className="flex items-start gap-2 min-w-0">
+                  <div className="w-5 h-5 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs text-slate-900 truncate">King Size Cotton Bedsheets (White)</p>
+                    <p className="text-[10px] text-slate-400 font-medium">Current: 38 Pieces • Reorder: 40</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPoModalItem({ name: 'King Size Cotton Bedsheets', currentStock: 38, reorderLevel: 40, unit: 'Pieces' })}
+                  className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                >
+                  Create PO
+                </button>
+              </div>
+
+              {/* Alert 3 */}
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div className="flex items-start gap-2 min-w-0">
+                  <div className="w-5 h-5 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs text-slate-900 truncate">Arabica Coffee Pods (Box of 100)</p>
+                    <p className="text-[10px] text-slate-400 font-medium">Current: 3 Boxes • Reorder: 10</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPoModalItem({ name: 'Arabica Coffee Pods', currentStock: 3, reorderLevel: 10, unit: 'Boxes' })}
+                  className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                >
+                  Create PO
+                </button>
+              </div>
+
+              {/* Alert 4 */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start gap-2 min-w-0">
+                  <div className="w-5 h-5 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs text-slate-900 truncate">Room 101: AC Compressor cooling failure</p>
+                    <p className="text-[10px] text-slate-400 font-medium">Reported 10:45 AM • In Progress (Sujit Verma, HVAC)</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTicketModalItem({ id: 'TKT-101', room: '101', issue: 'AC Compressor cooling failure', status: 'In Progress' })}
+                  className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                >
+                  View Ticket
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      </footer>
+
+      </section>
 
       {/* =======================================================================
        * MODAL 1: HELP CHEATSHEET MODAL (F1)

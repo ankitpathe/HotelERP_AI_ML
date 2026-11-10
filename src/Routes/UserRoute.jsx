@@ -141,7 +141,7 @@ export const DashboardLayout = () => {
   return (
     <div className="flex h-screen w-full max-w-full overflow-hidden bg-[#f8fafc] text-[#0f172a]">
       {/* 1. Desktop Persistent Sidebar (>= 1024px) */}
-      <aside className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-screen sticky top-0 bg-white border-r border-slate-200 transition-all duration-300`}>
+      <aside className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-screen sticky top-0 bg-[#070D1E] border-r border-slate-800 transition-all duration-300`}>
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
@@ -158,31 +158,35 @@ export const DashboardLayout = () => {
             onClick={() => setIsMobileMenuOpen(false)}
           />
           {/* Drawer Panel */}
-          <div className="relative w-[85%] max-w-xs bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
-            <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-xs shadow-2xs">
-                  M
+          <div className="relative w-[85%] max-w-xs bg-[#070D1E] h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
+            <div className="p-3.5 border-b border-slate-800 flex items-center justify-between bg-[#070D1E] shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="relative w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-400 p-[1px] shadow-sm flex items-center justify-center">
+                  <div className="w-full h-full rounded-full bg-[#070D1E] flex items-center justify-center">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 text-sky-400 fill-none stroke-current stroke-[2.2]">
+                      <path d="M4 18V7l8 6 8-6v11" />
+                    </svg>
+                  </div>
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 leading-tight">Moliaan ERP</h3>
-                  <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
+                  <h3 className="text-xs font-bold text-white leading-tight">MOLIAAN</h3>
+                  <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Operations Active
+                    Hotel ERP
                   </span>
                 </div>
               </div>
               <button 
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800 active:scale-95 transition-all cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-slate-800/80 border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
               >
                 <X className="w-4 h-4"/>
               </button>
             </div>
 
             {/* Sidebar Module Navigation List */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto dark-sidebar-scroll">
               <Sidebar
                 hideHeader={true}
                 className="w-full border-r-0 shadow-none h-full"

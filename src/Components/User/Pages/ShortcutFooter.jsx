@@ -24,6 +24,10 @@ export const ShortcutFooter = ({ lastKeyStroke, className = '' }) => {
     { key: 'P', label: 'Create PO', action: null },
     { key: 'F2', label: 'Booking', action: 'NEW_BOOKING', highlight: true },
     { key: 'F4', label: 'Check-In', action: 'CHECK_IN' },
+    { key: '/', label: 'Search', action: () => {
+      const el = document.getElementById('dashboard-quick-search');
+      if (el) { el.focus(); el.select(); }
+    }},
     { key: 'Esc', label: 'Close', action: () => setActiveModal(null) },
   ];
 

@@ -343,28 +343,27 @@ export default function TopHeader({
           </button>
         </div>
       )}
-      <header className="h-12 bg-white border-b border-slate-200/90 px-3.5 flex items-center justify-between select-none shrink-0 z-30 shadow-2xs">
-        {/* Left: Sidebar Collapse Toggle + Property Switcher Dropdown */}
-        <div className="flex items-center gap-2.5 shrink-0 relative">
+      <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between select-none shrink-0 z-30 shadow-xs">
+        {/* Left: Sidebar Collapse Toggle + Property Switcher */}
+        <div className="flex items-center gap-2 shrink-0 relative">
           <button
             type="button"
             onClick={toggleSidebar}
-            className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
+            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
             title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
           >
-            {isSidebarCollapsed ? <ChevronRight className="w-4 h-4"/> : <ChevronLeft className="w-4 h-4"/>}
+            <Menu className="w-4.5 h-4.5" />
           </button>
 
-          {/* Property Switcher Dropdown Trigger */}
+          {/* Property Context Button */}
           <div
             onClick={() => setIsPropertyDropdownOpen(prev => !prev)}
-            className="flex items-center gap-2 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-100/80 transition-all shadow-2xs active:scale-[0.99]"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 border border-slate-200/90 rounded-xl cursor-pointer hover:bg-slate-100 transition-all shadow-2xs"
+            title="Switch Hotel Property"
           >
-            <div className="w-6 h-6 rounded-lg bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
-              <Building2 className="w-3.5 h-3.5" />
-            </div>
-            <span className="text-xs font-bold text-slate-900 max-w-[210px] truncate">{selectedProperty}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400"/>
+            <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+            <span className="text-xs font-semibold text-slate-700 max-w-[140px] truncate">{selectedProperty}</span>
+            <ChevronDown className="w-3 h-3 text-slate-400" />
           </div>
 
           {/* Property Switcher Modal Dropdown */}
@@ -415,17 +414,17 @@ export default function TopHeader({
         </div>
 
         {/* Center: Omni Search Command Palette Trigger */}
-        <div className="flex-1 max-w-lg mx-3">
+        <div className="flex-1 max-w-xl mx-4">
           <div
             onClick={() => setIsCommandPaletteOpen(true)}
             className="relative w-full cursor-pointer group"
           >
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-indigo-600 transition-colors"/>
-            <div className="w-full h-8 pl-9 pr-14 bg-slate-50 hover:bg-white border border-slate-200 hover:border-indigo-400 rounded-xl text-xs text-slate-500 flex items-center shadow-2xs transition-all font-medium">
-              <span>Omni Search: guest, invoice, room, food, routes...</span>
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-600 transition-colors"/>
+            <div className="w-full h-9 pl-10 pr-12 bg-slate-50 hover:bg-white border border-slate-200 hover:border-blue-400 rounded-xl text-xs text-slate-500 flex items-center shadow-xs transition-all font-medium">
+              <span>Search: guest, invoice, room, food, routes...</span>
             </div>
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-              <kbd className="bg-slate-200 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <kbd className="bg-slate-200/80 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
                 /
               </kbd>
             </div>
@@ -433,25 +432,27 @@ export default function TopHeader({
         </div>
 
         {/* Right: Operational Telemetry & Profile */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Live Clock */}
-          <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-xl font-medium shadow-2xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400"/>
-            <span>{currentTime.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}</span>
-            <span className="text-slate-300">|</span>
-            <Clock className="w-3.5 h-3.5 text-slate-400"/>
-            <span className="font-mono font-bold text-slate-800">{currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          {/* Live Date Pill */}
+          <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-700 bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl font-medium shadow-2xs">
+            <Calendar className="w-3.5 h-3.5 text-blue-600" />
+            <span>{currentTime.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
           </div>
 
-          {/* Live Shift Cash Pill (Click opens Quick Cash Drawer slide-over summary) */}
+          {/* Live Time Pill */}
+          <div className="hidden xl:flex items-center gap-1.5 text-xs text-slate-800 bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl font-bold shadow-2xs">
+            <Clock className="w-3.5 h-3.5 text-blue-600" />
+            <span className="font-mono">{currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}</span>
+          </div>
+
+          {/* Live Shift Cash Pill */}
           <div
             onClick={() => setIsCashDrawerOpen(true)}
-            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 shadow-2xs active:scale-95"
+            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-2 shadow-2xs active:scale-95"
             title="Click to view Cash Register details"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/>
-            <span className="text-emerald-700">Shift Cash:</span>
-            <strong className="font-mono font-bold text-emerald-900">₹ {shiftCash}</strong>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Shift Cash: ₹ {shiftCash}</span>
           </div>
 
           {/* Notification Center (Bell Icon) */}
@@ -462,10 +463,8 @@ export default function TopHeader({
               className="relative p-2 text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95"
               title="Notifications & Alerts"
             >
-              <Bell className="w-3.5 h-3.5"/>
-              {notifications.length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white"/>
-              )}
+              <Bell className="w-4 h-4"/>
+              <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white"/>
             </button>
 
             {/* Notification Drawer Popover */}

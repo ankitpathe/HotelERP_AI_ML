@@ -141,37 +141,35 @@ export const DashboardLayout = () => {
   return (
     <div className="flex h-screen w-full max-w-full overflow-hidden bg-[#f8fafc] text-[#0f172a]">
       {/* 1. Desktop Persistent Sidebar (>= 1024px) */}
-      <aside className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-screen sticky top-0 bg-[#070D1E] border-r border-slate-800 transition-all duration-300`}>
+      <div className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-screen sticky top-0 bg-white border-r border-slate-200 shadow-xs transition-all duration-300`}>
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
           className="w-full h-full border-r-0 shadow-none"
         />
-      </aside>
+      </div>
 
       {/* 2. Global Mobile Slide-Over Sidebar Drawer (< 1024px) */}
       {isMobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           {/* Backdrop */}
           <div 
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-200"
             onClick={() => setIsMobileMenuOpen(false)}
           />
           {/* Drawer Panel */}
-          <div className="relative w-[85%] max-w-xs bg-[#070D1E] h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
-            <div className="p-3.5 border-b border-slate-800 flex items-center justify-between bg-[#070D1E] shrink-0">
+          <div className="relative w-[85%] max-w-xs bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200 border-r border-slate-200">
+            <div className="p-3.5 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="relative w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-400 p-[1px] shadow-sm flex items-center justify-center">
-                  <div className="w-full h-full rounded-full bg-[#070D1E] flex items-center justify-center">
-                    <svg viewBox="0 0 24 24" className="w-4 h-4 text-sky-400 fill-none stroke-current stroke-[2.2]">
-                      <path d="M4 18V7l8 6 8-6v11" />
-                    </svg>
-                  </div>
+                <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-xs">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current stroke-[2.2]">
+                    <path d="M4 18V7l8 6 8-6v11" />
+                  </svg>
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-white leading-tight">MOLIAAN</h3>
-                  <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <h3 className="text-xs font-bold text-slate-900 leading-tight">MOLIAAN</h3>
+                  <span className="text-[10px] text-blue-600 font-semibold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
                     Hotel ERP
                   </span>
                 </div>
@@ -179,14 +177,14 @@ export const DashboardLayout = () => {
               <button 
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="w-8 h-8 rounded-lg bg-slate-800/80 border border-slate-700/80 flex items-center justify-center text-slate-400 hover:text-white active:scale-95 transition-all cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 active:scale-95 transition-all cursor-pointer"
               >
                 <X className="w-4 h-4"/>
               </button>
             </div>
 
             {/* Sidebar Module Navigation List */}
-            <div className="flex-1 overflow-y-auto dark-sidebar-scroll">
+            <div className="flex-1 overflow-y-auto">
               <Sidebar
                 hideHeader={true}
                 className="w-full border-r-0 shadow-none h-full"

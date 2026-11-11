@@ -2905,6 +2905,7 @@ export const RoomRackModule = () => {
                           return (
                             <div
                               key={room.roomNo || room.roomNumber || room.id}
+                              id={`room-card-${room.roomNo || room.roomNumber || room.id}`}
                               ref={(el) => {
                                 roomCardRefs.current[room.id] = el;
                               }}

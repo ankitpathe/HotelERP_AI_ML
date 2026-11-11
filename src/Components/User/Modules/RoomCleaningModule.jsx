@@ -358,19 +358,76 @@ export const RoomCleaningModule = () => {
   const navigate = useNavigate();
   const { notify, updateRoomCleaning } = useHotelContext?.() || {};
 
-  // Rooms Mutable State with localStorage persistence
-  const [rooms, setRooms] = useState(() => {
+  // Load and merge rooms with Front Desk moliaan_hotel_rooms & moliaan_erp_room_cleaning
+  const loadMergedRooms = useCallback(() => {
     try {
+      let cleaningList = [];
       const saved = localStorage.getItem('moliaan_erp_room_cleaning');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          cleaningList = parsed;
+        }
       }
+      if (cleaningList.length === 0) {
+        cleaningList = [...INITIAL_ROOMS_DATA];
+      }
+
+      // Check moliaan_hotel_rooms for any rooms marked Dirty on Front Desk
+      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (rawHotelRooms) {
+        const hotelRooms = JSON.parse(rawHotelRooms);
+        hotelRooms.forEach((hr) => {
+          const roomNum = String(hr.roomNumber || hr.id);
+          const existing = cleaningList.find((c) => String(c.roomNo || c.id) === roomNum);
+          if (hr.status === 'Dirty') {
+            if (existing) {
+              existing.status = 'Dirty';
+              if (hr.notes && hr.notes.includes('Turnover requested on Front Desk')) {
+                existing.isUrgentFrontDesk = true;
+                existing.badge = 'Urgent Front Desk Request';
+              }
+            } else {
+              cleaningList.unshift({
+                roomNo: roomNum,
+                roomType: hr.type || 'Standard Room',
+                floor: hr.floor || '1st Floor',
+                guest: '-',
+                checkinId: null,
+                checkout: '-',
+                status: 'Dirty',
+                assignedTo: 'Sunita Devi',
+                priority: 'Urgent / Guest Dissatisfaction',
+                badge: 'Urgent Front Desk Request',
+                isUrgentFrontDesk: true,
+                requestedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
+                lastCleaned: 'Requested by Front Desk',
+                startedAt: null,
+                completedAt: null
+              });
+            }
+          }
+        });
+      }
+
+      // Always sort so that 'Urgent Front Desk Request' tasks are positioned at the very top
+      cleaningList.sort((a, b) => {
+        const aUrgent = a.isUrgentFrontDesk || a.badge === 'Urgent Front Desk Request';
+        const bUrgent = b.isUrgentFrontDesk || b.badge === 'Urgent Front Desk Request';
+        if (aUrgent && !bUrgent) return -1;
+        if (!aUrgent && bUrgent) return 1;
+        return 0;
+      });
+
+      return cleaningList;
     } catch (e) {
       console.error(e);
+      return INITIAL_ROOMS_DATA;
     }
-    return INITIAL_ROOMS_DATA;
-  });
+  }, []);
+
+  // Rooms Mutable State with localStorage persistence
+  const [rooms, setRooms] = useState(() => loadMergedRooms());
 
   // Filters State
   const [floorFilter, setFloorFilter] = useState('All Floors');
@@ -385,6 +442,18 @@ export const RoomCleaningModule = () => {
   const [showInspectionModal, setShowInspectionModal] = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
   const [showAmenitiesModal, setShowAmenitiesModal] = useState(false);
+  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+
+  // Manual Cleaning Task Form State
+  const [manualTaskForm, setManualTaskForm] = useState({
+    roomNo: '105',
+    roomType: 'Deluxe Room',
+    floor: '1st Floor',
+    cleaningType: 'Deep Clean',
+    priority: 'Urgent / Guest Dissatisfaction',
+    assignedTo: 'Sunita Devi',
+    notes: ''
+  });
 
   // Active Selected Room
   const [selectedRoom, setSelectedRoom] = useState(rooms[0] || null);
@@ -447,8 +516,8 @@ export const RoomCleaningModule = () => {
       const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
       if (rawHotelRooms) {
         const hotelRooms = JSON.parse(rawHotelRooms);
-        const updatedHotelRooms = hotelRooms.map(hr => {
-          const matchHk = updated.find(r => String(r.roomNo || r.id) === String(hr.roomNumber || hr.id));
+        const updatedHotelRooms = hotelRooms.map((hr) => {
+          const matchHk = updated.find((r) => String(r.roomNo || r.id) === String(hr.roomNumber || hr.id));
           if (matchHk) {
             const hkStatus = String(matchHk.status || '').toUpperCase();
             let newStatus = hr.status;
@@ -472,16 +541,14 @@ export const RoomCleaningModule = () => {
     }
   }, []);
 
-  // Sync to localStorage on initial mount if empty
+  // Listen to Storage events from Front Desk
   useEffect(() => {
-    try {
-      if (!localStorage.getItem('moliaan_erp_room_cleaning')) {
-        persistRooms(rooms);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [persistRooms, rooms]);
+    const handleStorage = () => {
+      setRooms(loadMergedRooms());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [loadMergedRooms]);
 
   // KPI Calculations
   const metrics = useMemo(() => {
@@ -563,6 +630,132 @@ export const RoomCleaningModule = () => {
     persistRooms(updated);
     notify?.(`Cleaning started for Room ${selectedRoom.roomNo}. Assigned to ${assignForm.staff}.`, 'info');
     setShowAssignModal(false);
+  };
+
+  const handleStartCleaningDirect = useCallback((room) => {
+    const updated = rooms.map((r) => {
+      if (r.roomNo === room.roomNo) {
+        return {
+          ...r,
+          status: 'In Progress',
+          startedAt: Date.now(),
+          completedAt: null
+        };
+      }
+      return r;
+    });
+    persistRooms(updated);
+    notify?.(`Cleaning started for Room ${room.roomNo}.`, 'info');
+  }, [rooms, persistRooms, notify]);
+
+  const handleReleaseToFrontDesk = useCallback((room) => {
+    const todayStr = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    const updated = rooms.map((r) => {
+      if (r.roomNo === room.roomNo) {
+        return {
+          ...r,
+          status: 'Clean',
+          lastCleaned: todayStr,
+          completedAt: Date.now(),
+          startedAt: null,
+          isUrgentFrontDesk: false,
+          badge: null
+        };
+      }
+      return r;
+    });
+    persistRooms(updated);
+
+    // Sync to moliaan_hotel_rooms: mark status = 'Available'
+    try {
+      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (rawHotelRooms) {
+        const hotelRooms = JSON.parse(rawHotelRooms);
+        const nextHotelRooms = hotelRooms.map((hr) => {
+          if (String(hr.roomNumber || hr.id) === String(room.roomNo)) {
+            return {
+              ...hr,
+              status: 'Available',
+              guestName: '',
+              checkIn: null,
+              checkOut: null,
+              notes: 'Cleaned and released by Housekeeping'
+            };
+          }
+          return hr;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(nextHotelRooms));
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    updateRoomCleaning?.(room.roomNo, 'Clean');
+    notify?.(`Room ${room.roomNo} released to Front Desk as Available.`, 'success');
+  }, [rooms, persistRooms, updateRoomCleaning, notify]);
+
+  const handleInlineAssignStaff = useCallback((roomNo, staffName) => {
+    const updated = rooms.map((r) => {
+      if (r.roomNo === roomNo) {
+        return { ...r, assignedTo: staffName };
+      }
+      return r;
+    });
+    persistRooms(updated);
+    notify?.(`Room ${roomNo} assigned to ${staffName}.`, 'info');
+  }, [rooms, persistRooms, notify]);
+
+  const handleManualTaskSubmit = (e) => {
+    e.preventDefault();
+    if (!manualTaskForm.roomNo) return;
+
+    let updated = [...rooms];
+    const existingIdx = updated.findIndex((r) => String(r.roomNo) === String(manualTaskForm.roomNo));
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    if (existingIdx >= 0) {
+      updated[existingIdx] = {
+        ...updated[existingIdx],
+        status: 'Dirty',
+        priority: manualTaskForm.priority,
+        assignedTo: manualTaskForm.assignedTo,
+        roomType: manualTaskForm.roomType,
+        floor: manualTaskForm.floor,
+        badge: 'Manual Task',
+        requestedAt: nowTimeStr,
+        notes: manualTaskForm.notes
+      };
+    } else {
+      updated.unshift({
+        roomNo: String(manualTaskForm.roomNo),
+        roomType: manualTaskForm.roomType,
+        floor: manualTaskForm.floor,
+        guest: '-',
+        checkinId: null,
+        checkout: '-',
+        status: 'Dirty',
+        assignedTo: manualTaskForm.assignedTo,
+        priority: manualTaskForm.priority,
+        badge: 'Manual Task',
+        isUrgentFrontDesk: false,
+        requestedAt: nowTimeStr,
+        lastCleaned: 'Manual Dispatch',
+        startedAt: null,
+        completedAt: null,
+        notes: manualTaskForm.notes
+      });
+    }
+
+    persistRooms(updated);
+    setIsManualModalOpen(false);
+    notify?.(`Manual cleaning task created for Room ${manualTaskForm.roomNo}.`, 'success');
   };
 
   const handleMarkCleanDirect = useCallback((room) => {
@@ -1053,6 +1246,18 @@ export const RoomCleaningModule = () => {
               </span>
             </button>
 
+            {/* Add Manual Cleaning Task */}
+            <button
+              type="button"
+              data-testid="btn-add-manual-task"
+              onClick={() => setIsManualModalOpen(true)}
+              className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 whitespace-nowrap shrink-0"
+              title="Add Manual Cleaning Task"
+            >
+              <Plus className="w-3.5 h-3.5 text-white shrink-0" />
+              <span className="whitespace-nowrap">+ Add Cleaning Task</span>
+            </button>
+
             {/* Dispatch All Dirty (F4) */}
             <button
               type="button"
@@ -1259,245 +1464,202 @@ export const RoomCleaningModule = () => {
             </div>
           </div>
 
-          {/* SAAS ROOM CARDS GRID WITH 4PX LEFT SEMANTIC INDICATORS */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pr-1">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
-              {filteredRooms.map((room, index) => {
-                const isFocused = focusedRoomIdx === index;
+          {/* EXECUTIVE TURNAROUND OPERATIONS TABLE */}
+          <div className="flex-1 overflow-y-auto overflow-x-auto min-h-0 bg-white rounded-xl border border-slate-200 shadow-2xs">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 text-[11px] font-bold text-slate-500 uppercase tracking-wider font-mono">
+                <tr>
+                  <th className="py-2.5 px-3">Room No. & Type</th>
+                  <th className="py-2.5 px-3">Floor</th>
+                  <th className="py-2.5 px-3">Cleaning Priority</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Requested At</th>
+                  <th className="py-2.5 px-3">Assigned Attendant</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filteredRooms.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-slate-400">
+                      No housekeeping tasks match the active filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRooms.map((room, index) => {
+                    const isFocused = focusedRoomIdx === index;
+                    const isUrgent = room.isUrgentFrontDesk || room.badge === 'Urgent Front Desk Request';
 
-                // 4px Semantic Bar color definition
-                const barColor =
-                  room.status === 'Dirty'
-                    ? 'bg-amber-500'
-                    : room.status === 'In Progress'
-                    ? 'bg-indigo-600'
-                    : room.status === 'Inspection'
-                    ? 'bg-sky-500'
-                    : room.status === 'Clean'
-                    ? 'bg-emerald-500'
-                    : 'bg-orange-600';
-
-                // Status Badge pill styles
-                const statusPillStyle =
-                  room.status === 'Dirty'
-                    ? 'bg-amber-100 text-amber-900 border-amber-300'
-                    : room.status === 'In Progress'
-                    ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
-                    : room.status === 'Inspection'
-                    ? 'bg-sky-100 text-sky-900 border-sky-300'
-                    : room.status === 'Clean'
-                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                    : 'bg-orange-100 text-orange-900 border-orange-300';
-
-                // Elapsed calculation
-                const elapsedMin = room.startedAt
-                  ? Math.max(1, Math.round((Date.now() - room.startedAt) / 60000))
-                  : null;
-
-                return (
-                  <div
-                    key={room.roomNo}
-                    onClick={() => {
-                      setFocusedRoomIdx(index);
-                      setSelectedRoom(room);
-                    }}
-                    className={`relative bg-white rounded-xl border shadow-2xs transition-all p-3 flex flex-col justify-between min-h-[156px] overflow-hidden cursor-pointer ${
-                      isFocused
-                        ? 'ring-2 ring-indigo-600 border-indigo-600 shadow-md'
-                        : 'border-slate-200 hover:border-slate-300 hover:shadow-md'
-                    }`}
-                  >
-                    {/* 4px Left Semantic Accent Indicator */}
-                    <div className={`w-1 absolute left-0 top-0 bottom-0 ${barColor}`} />
-
-                    <div className="pl-1">
-                      {/* Card Header */}
-                      <div className="flex items-start justify-between gap-1.5">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-black text-slate-900 leading-none">
-                              Room {room.roomNo}
+                    return (
+                      <tr
+                        key={room.roomNo}
+                        id={`room-cleaning-row-${room.roomNo}`}
+                        onClick={() => {
+                          setSelectedRoom(room);
+                          setFocusedRoomIdx(index);
+                        }}
+                        className={`transition-colors cursor-pointer ${
+                          isUrgent
+                            ? 'bg-rose-50/50 hover:bg-rose-100/50 border-l-4 border-l-rose-500'
+                            : isFocused
+                            ? 'bg-blue-50/80 hover:bg-blue-100/60 border-l-4 border-l-blue-600'
+                            : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        {/* 1. Room No & Type */}
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-slate-900 text-sm">
+                              {room.roomNo}
                             </span>
-                            {room.priority && room.priority !== 'Regular' && (
-                              <span className="bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-black px-1.5 py-0.5 rounded">
-                                {room.priority}
+                            <div className="flex flex-col">
+                              <span className="font-medium text-slate-700 text-xs">
+                                {room.roomType}
                               </span>
+                              {isUrgent && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded border border-rose-300 w-fit mt-0.5">
+                                  <Flame className="w-2.5 h-2.5 fill-rose-600 text-rose-600" />
+                                  Urgent Front Desk Request
+                                </span>
+                              )}
+                              {!isUrgent && room.badge && (
+                                <span className="inline-flex items-center text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 w-fit mt-0.5">
+                                  {room.badge}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* 2. Floor */}
+                        <td className="py-2.5 px-3 font-medium text-slate-600">
+                          {room.floor || '1st Floor'}
+                        </td>
+
+                        {/* 3. Priority */}
+                        <td className="py-2.5 px-3">
+                          {room.priority && room.priority.toLowerCase().includes('urgent') ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                              <AlertTriangle className="w-3 h-3 text-rose-600" />
+                              Urgent Turnaround
+                            </span>
+                          ) : room.priority && room.priority.toLowerCase().includes('high') ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                              High Priority
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                              {room.priority || 'Standard'}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* 4. Status */}
+                        <td className="py-2.5 px-3">
+                          {room.status === 'Dirty' ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                              Dirty
+                            </span>
+                          ) : room.status === 'In Progress' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">
+                              <Clock className="w-3 h-3 animate-spin text-indigo-600" />
+                              In Progress
+                            </span>
+                          ) : room.status === 'Inspection' ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300">
+                              Inspection
+                            </span>
+                          ) : room.status === 'Clean' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              Clean
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-900 border border-orange-300">
+                              Out of Order
+                            </span>
+                          )}
+                        </td>
+
+                        {/* 5. Requested At */}
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
+                          {room.requestedAt || room.lastCleaned || '10:00 AM'}
+                        </td>
+
+                        {/* 6. Assigned Attendant (Interactive dropdown) */}
+                        <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
+                          <select
+                            id={`assign-staff-select-${room.roomNo}`}
+                            data-testid={`assign-staff-select-${room.roomNo}`}
+                            value={room.assignedTo || 'Sunita Devi'}
+                            onChange={(e) => handleInlineAssignStaff(room.roomNo, e.target.value)}
+                            className="h-7 text-xs font-semibold rounded-lg border border-slate-200 bg-white px-2 py-0 text-slate-800 focus:ring-2 focus:ring-blue-500 outline-none shadow-2xs cursor-pointer hover:border-slate-300 transition-all"
+                          >
+                            {STAFF_MEMBERS.map((staff) => (
+                              <option key={staff} value={staff}>
+                                {staff}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+
+                        {/* 7. Action Button */}
+                        <td className="py-2.5 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-2">
+                            {room.status === 'Dirty' ? (
+                              <button
+                                type="button"
+                                id={`btn-start-cleaning-${room.roomNo}`}
+                                data-testid={`btn-start-cleaning-${room.roomNo}`}
+                                onClick={() => handleStartCleaningDirect(room)}
+                                className="h-7 px-3 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                              >
+                                <Play className="w-3 h-3 fill-white" />
+                                <span>Start Cleaning</span>
+                              </button>
+                            ) : room.status === 'In Progress' ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  id={`btn-mark-clean-${room.roomNo}`}
+                                  data-testid={`btn-mark-clean-${room.roomNo}`}
+                                  onClick={() => handleMarkCleanDirect(room)}
+                                  className="h-7 px-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                                >
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                  <span>Mark Cleaned</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  id={`btn-release-room-${room.roomNo}`}
+                                  data-testid={`btn-release-room-${room.roomNo}`}
+                                  onClick={() => handleReleaseToFrontDesk(room)}
+                                  className="h-7 px-2.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg inline-flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                                  title="Release directly to Front Desk"
+                                >
+                                  <span>Release</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                id={`btn-release-room-${room.roomNo}`}
+                                data-testid={`btn-release-room-${room.roomNo}`}
+                                onClick={() => handleReleaseToFrontDesk(room)}
+                                className="h-7 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                              >
+                                <CheckCircle2 className="w-3 h-3 text-white" />
+                                <span>Release to Front Desk</span>
+                              </button>
                             )}
                           </div>
-                          <p className="text-[10px] text-slate-500 truncate mt-0.5">
-                            {room.roomType} • {room.floor}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${statusPillStyle}`}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${barColor}`} />
-                            <span>{room.status}</span>
-                          </span>
-
-                          {/* Quick Amenities Replenishment Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenAmenities(room);
-                            }}
-                            className="hover:bg-blue-100 text-slate-400 hover:text-blue-700 p-1 rounded-lg transition-colors cursor-pointer"
-                            title="Log Amenities / Minibar Replenishment"
-                          >
-                            <Package className="w-3.5 h-3.5" />
-                          </button>
-
-                          {/* Quick Maintenance Flag Wrench Button */}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenMaintenance(room);
-                            }}
-                            className="hover:bg-orange-100 text-slate-400 hover:text-orange-700 p-1 rounded-lg transition-colors cursor-pointer"
-                            title="Report Maintenance Issue for this room"
-                          >
-                            <Wrench className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Card Body: Occupancy & Staff Telemetry */}
-                      <div className="mt-2 bg-slate-50 p-2 rounded-lg border border-slate-100 text-[11px] space-y-0.5">
-                        <div className="flex items-center justify-between text-slate-700">
-                          <span className="text-slate-500">Guest:</span>
-                          <span className="font-semibold text-slate-900 truncate">
-                            {room.guest && room.guest !== '-' ? room.guest : 'Vacant / Checked-Out'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between text-slate-500 text-[10px]">
-                          <span>Checkout:</span>
-                          <span className="font-mono">{room.checkout || '-'}</span>
-                        </div>
-                      </div>
-
-                      {/* Attendant & Live Cleaning Timer */}
-                      <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
-                        <span className="flex items-center gap-1 font-semibold text-slate-800 text-[11px]">
-                          <User className="w-3 h-3 text-slate-400" />
-                          <span>{room.assignedTo || 'Unassigned'}</span>
-                        </span>
-
-                        <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-400" />
-                          <span>
-                            {room.status === 'In Progress' && elapsedMin
-                              ? `${elapsedMin} min in progress`
-                              : room.lastCleaned || 'Checked out 11:00 AM'}
-                          </span>
-                        </span>
-                      </div>
-
-                      {/* Maintenance reason banner if Out of Order */}
-                      {room.maintenanceReason && (
-                        <div className="mt-1.5 p-1 bg-orange-50 border border-orange-200 rounded text-[10px] text-orange-800 font-medium truncate flex items-center gap-1">
-                          <Wrench className="w-3 h-3 shrink-0 text-orange-600" />
-                          <span className="truncate">{room.maintenanceReason}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Card Footer Action Buttons */}
-                    <div className="pt-2 border-t border-slate-100 pl-1 mt-2">
-                      {room.status === 'Dirty' ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleStartCleaning(room);
-                          }}
-                          className="w-full bg-slate-900 text-white hover:bg-slate-800 h-7 rounded-lg text-xs font-bold flex items-center justify-between px-2.5 shadow-2xs cursor-pointer active:scale-98 transition-all"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <Play className="w-3 h-3 fill-white" />
-                            <span>Start Cleaning</span>
-                          </div>
-                          <kbd className="text-[10px] font-mono px-1 py-0.2 rounded bg-slate-800 text-slate-300 font-bold border border-slate-700">
-                            Enter
-                          </kbd>
-                        </button>
-                      ) : room.status === 'In Progress' ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMarkCleanDirect(room);
-                          }}
-                          className="w-full bg-indigo-600 text-white hover:bg-indigo-700 h-7 rounded-lg text-xs font-bold flex items-center justify-between px-2.5 shadow-xs cursor-pointer active:scale-98 transition-all"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            <span>Mark Cleaned</span>
-                          </div>
-                          <kbd className="text-[10px] font-mono px-1 py-0.2 rounded bg-indigo-700 text-indigo-100 font-bold border border-indigo-400/40">
-                            Enter
-                          </kbd>
-                        </button>
-                      ) : room.status === 'Inspection' ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenInspection(room);
-                          }}
-                          className="w-full bg-sky-600 text-white hover:bg-sky-700 h-7 rounded-lg text-xs font-bold flex items-center justify-between px-2.5 shadow-xs cursor-pointer active:scale-98 transition-all"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Audit Checklist</span>
-                          </div>
-                          <kbd className="text-[10px] font-mono px-1 py-0.2 rounded bg-sky-700 text-sky-100 font-bold border border-sky-400/40">
-                            Enter
-                          </kbd>
-                        </button>
-                      ) : room.status === 'Clean' ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMarkCleanDirect(room);
-                          }}
-                          className="w-full bg-emerald-50 text-emerald-800 border border-emerald-300 h-7 rounded-lg text-xs font-bold flex items-center justify-between px-2.5 shadow-2xs hover:bg-emerald-100 cursor-pointer active:scale-98 transition-all"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Release / Refresh</span>
-                          </div>
-                          <kbd className="text-[10px] font-mono px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold border border-emerald-300">
-                            Enter
-                          </kbd>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleResolveMaintenance(room);
-                          }}
-                          className="w-full bg-orange-600 text-white hover:bg-orange-700 h-7 rounded-lg text-xs font-bold flex items-center justify-between px-2.5 shadow-xs cursor-pointer active:scale-98 transition-all"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <Wrench className="w-3.5 h-3.5" />
-                            <span>Resolve Fix</span>
-                          </div>
-                          <kbd className="text-[10px] font-mono px-1 py-0.2 rounded bg-orange-700 text-orange-100 font-bold border border-orange-400/40">
-                            Enter
-                          </kbd>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
 
           {/* Desktop Status Bar & Keyboard Guide */}
@@ -2439,6 +2601,164 @@ export const RoomCleaningModule = () => {
                 >
                   <Package className="w-4 h-4 stroke-[2.5]" />
                   <span>Save &amp; Deduct Stock</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ADD MANUAL CLEANING TASK MODAL */}
+      {isManualModalOpen && (
+        <div
+          id="manual-cleaning-modal"
+          data-testid="manual-cleaning-modal"
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setIsManualModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm tracking-tight">Create Manual Cleaning Task</h3>
+                  <p className="text-[11px] text-slate-400">Dispatch an ad-hoc room turnover or deep clean</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btn-close-manual-modal"
+                data-testid="btn-close-manual-modal"
+                onClick={() => setIsManualModalOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleManualTaskSubmit} className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                {/* Room No */}
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Room Number *</label>
+                  <input
+                    type="text"
+                    id="manual-task-room-no"
+                    data-testid="manual-task-room-no"
+                    required
+                    value={manualTaskForm.roomNo}
+                    onChange={(e) => setManualTaskForm({ ...manualTaskForm, roomNo: e.target.value })}
+                    placeholder="e.g. 103, 205"
+                    className="w-full text-xs font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
+                  />
+                </div>
+
+                {/* Room Type */}
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Room Category</label>
+                  <select
+                    id="manual-task-room-type"
+                    value={manualTaskForm.roomType}
+                    onChange={(e) => setManualTaskForm({ ...manualTaskForm, roomType: e.target.value })}
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900 cursor-pointer"
+                  >
+                    <option value="Deluxe Room">Deluxe Room</option>
+                    <option value="Executive Suite">Executive Suite</option>
+                    <option value="Presidential Suite">Presidential Suite</option>
+                    <option value="Standard Room">Standard Room</option>
+                    <option value="Standard Single">Standard Single</option>
+                  </select>
+                </div>
+
+                {/* Floor */}
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Floor Level</label>
+                  <select
+                    id="manual-task-floor"
+                    value={manualTaskForm.floor}
+                    onChange={(e) => setManualTaskForm({ ...manualTaskForm, floor: e.target.value })}
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900 cursor-pointer"
+                  >
+                    <option value="Ground Floor">Ground Floor</option>
+                    <option value="1st Floor">1st Floor</option>
+                    <option value="2nd Floor">2nd Floor</option>
+                    <option value="3rd Floor">3rd Floor</option>
+                    <option value="4th Floor">4th Floor</option>
+                  </select>
+                </div>
+
+                {/* Cleaning Priority */}
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Cleaning Priority</label>
+                  <select
+                    id="manual-task-priority"
+                    value={manualTaskForm.priority}
+                    onChange={(e) => setManualTaskForm({ ...manualTaskForm, priority: e.target.value })}
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900 cursor-pointer"
+                  >
+                    <option value="Urgent / Guest Dissatisfaction">Urgent / Guest Dissatisfaction</option>
+                    <option value="Urgent Checkout">Urgent Checkout</option>
+                    <option value="High Priority Turnover">High Priority Turnover</option>
+                    <option value="Routine / Standard">Routine / Standard</option>
+                    <option value="Touch-up Service">Touch-up Service</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Attendant Assignment */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Assigned Attendant</label>
+                <select
+                  id="manual-task-staff"
+                  value={manualTaskForm.assignedTo}
+                  onChange={(e) => setManualTaskForm({ ...manualTaskForm, assignedTo: e.target.value })}
+                  className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900 cursor-pointer"
+                >
+                  {STAFF_MEMBERS.map((staff) => (
+                    <option key={staff} value={staff}>
+                      {staff}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Special Instructions */}
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Special Instructions / Defect Notes</label>
+                <textarea
+                  id="manual-task-notes"
+                  rows={2}
+                  value={manualTaskForm.notes}
+                  onChange={(e) => setManualTaskForm({ ...manualTaskForm, notes: e.target.value })}
+                  placeholder="e.g. Extra pillows requested, spill on carpet near balcony"
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-800"
+                />
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsManualModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  id="btn-submit-manual-task"
+                  data-testid="btn-submit-manual-task"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Dispatch Task</span>
                 </button>
               </div>
             </form>

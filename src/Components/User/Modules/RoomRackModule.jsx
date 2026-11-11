@@ -2167,19 +2167,22 @@ export const RoomRackModule = () => {
         checkinId: null,
         checkout: '-',
         status: 'Dirty',
-        assignedTo: 'Housekeeping Pool',
-        priority: 'Urgent Guest Turnover',
-        lastCleaned: `Turnaround Requested (${nowStr})`,
+        assignedTo: 'Sunita Devi',
+        priority: 'Urgent / Guest Dissatisfaction',
+        badge: 'Urgent Front Desk Request',
+        isUrgentFrontDesk: true,
+        source: 'Front Desk [D]',
+        requestedAt: nowStr,
+        lastCleaned: `Requested at ${nowStr}`,
         startedAt: null,
         completedAt: null,
-        notes: 'Guest room reject / cleanliness turnover - immediate sanitization required.'
+        notes: 'Front Desk urgent request: immediate turnaround cleaning needed.'
       };
 
       if (existingIndex >= 0) {
-        cleaningList[existingIndex] = { ...cleaningList[existingIndex], ...cleaningTask };
-      } else {
-        cleaningList.push(cleaningTask);
+        cleaningList.splice(existingIndex, 1);
       }
+      cleaningList.unshift(cleaningTask);
 
       localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
 
@@ -2917,13 +2920,13 @@ export const RoomRackModule = () => {
                                 }
                               }}
                               onClick={() => handleRoomCardClick(room, overallIndex)}
-                              className={`relative rounded-xl border transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[92px] max-h-[96px] overflow-hidden outline-none ${statusStyle.cardSurface} ${
-                                isFocused ? 'ring-2 ring-blue-600 outline-none shadow-md z-10' : 'border-slate-200/80 shadow-2xs hover:shadow-md'
+                              className={`relative rounded-xl border transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[96px] max-h-[100px] overflow-visible outline-none ${statusStyle.cardSurface} ${
+                                isFocused ? 'ring-4 ring-blue-600 ring-offset-2 ring-offset-white shadow-xl scale-[1.02] transition-all z-20' : 'border-slate-200/80 shadow-2xs hover:shadow-md'
                               }`}
                             >
                               {/* Visible Active Focus / Action Badge (ENTER ↵) */}
                               {isFocused && (
-                                <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-mono font-black px-2 py-0.5 rounded-full shadow-md flex items-center gap-1 z-20 pointer-events-none tracking-wider whitespace-nowrap">
+                                <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-mono font-black px-2 py-0.5 rounded-full shadow-md flex items-center gap-1 z-30 pointer-events-none tracking-wider whitespace-nowrap">
                                   <span>ENTER</span>
                                   <span>↵</span>
                                 </div>
@@ -2999,9 +3002,9 @@ export const RoomRackModule = () => {
                               </div>
 
                               {/* Bottom Action Row */}
-                              <div className="pt-1 border-t border-slate-100 pl-1">
+                              <div className="pt-1.5 border-t border-slate-100 pl-0.5 overflow-visible">
                                 {(normStatus === 'AVAILABLE' || normStatus === 'READY') ? (
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 overflow-visible">
                                     <button
                                       type="button"
                                       data-testid={`btn-book-room-${room.roomNumber || room.id}`}
@@ -3009,29 +3012,29 @@ export const RoomRackModule = () => {
                                         e.stopPropagation();
                                         setSelectedRoom(room);
                                       }}
-                                      className="h-5 px-2 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 shadow-2xs transition-all cursor-pointer flex-1 shrink-0"
+                                      className="h-6 px-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 shadow-2xs transition-all cursor-pointer flex-1 shrink-0 overflow-visible whitespace-nowrap"
                                     >
-                                      <Plus className="w-3 h-3" />
-                                      <span>Book</span>
+                                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                                      <span className="whitespace-nowrap leading-none">Book</span>
                                     </button>
                                     <button
                                       type="button"
                                       data-testid={`mark-dirty-${room.roomNumber || room.id}`}
                                       onClick={(e) => handleMarkRoomDirty(room, e)}
                                       title="Mark Dirty [D]"
-                                      className="h-5 px-1.5 rounded-md bg-amber-50 hover:bg-amber-100 active:scale-90 border border-amber-200 text-amber-700 flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                      className="h-6 px-1.5 rounded-md bg-amber-50 hover:bg-amber-100 active:scale-90 border border-amber-200 text-amber-700 flex items-center gap-1 shrink-0 transition-colors cursor-pointer overflow-visible whitespace-nowrap"
                                     >
-                                      <Broom className="w-3 h-3 text-amber-700" />
-                                      <span className="text-[9px] font-mono font-bold text-amber-700 bg-amber-100 px-1 py-0.2 rounded leading-none">[D]</span>
+                                      <Broom className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                                      <span className="text-[9px] font-mono font-bold text-amber-700 bg-amber-100 px-1 py-0.5 rounded leading-none whitespace-nowrap">[D]</span>
                                     </button>
                                   </div>
                                 ) : (normStatus === 'OCCUPIED' || normStatus === 'STAYING') ? (
-                                  <div className="flex items-center justify-between text-xs">
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
-                                      Staying
+                                  <div className="flex items-center justify-between text-xs overflow-visible whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                                      <span>Staying</span>
                                     </span>
-                                    <span className="text-[10px] font-bold text-indigo-700 hover:underline">
+                                    <span className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer overflow-visible whitespace-nowrap">
                                       Folio →
                                     </span>
                                   </div>
@@ -3043,24 +3046,26 @@ export const RoomRackModule = () => {
                                       e.stopPropagation();
                                       handleRoomAction('MARK_CLEAN', room);
                                     }}
-                                    className="w-full h-6 px-2 text-xs font-semibold bg-amber-600 hover:bg-emerald-600 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
+                                    className="w-full h-6 px-2 text-xs font-semibold bg-amber-600 hover:bg-emerald-600 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs overflow-visible whitespace-nowrap"
                                   >
-                                    <Broom className="w-3 h-3" />
-                                    <span>Clean Room</span>
+                                    <Broom className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="whitespace-nowrap leading-none">Clean Room</span>
                                   </button>
                                 ) : normStatus === 'RESERVED' ? (
                                   <button
                                     type="button"
+                                    data-testid={`btn-checkin-room-${room.roomNumber || room.id}`}
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setSelectedRoom(room);
                                     }}
-                                    className="w-full h-6 px-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs"
+                                    className="w-full h-6 px-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs overflow-visible whitespace-nowrap"
                                   >
-                                    <span>Check-In →</span>
+                                    <LogIn className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="whitespace-nowrap leading-none">Check-In →</span>
                                   </button>
                                 ) : (
-                                  <div className="flex items-center justify-between text-[10px] text-purple-700 font-medium">
+                                  <div className="flex items-center justify-between text-[10px] text-purple-700 font-medium overflow-visible whitespace-nowrap">
                                     <span>Work Order</span>
                                     <span className="font-bold underline cursor-pointer">Inspect</span>
                                   </div>

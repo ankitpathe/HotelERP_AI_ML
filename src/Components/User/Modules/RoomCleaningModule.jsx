@@ -373,14 +373,56 @@ export const RoomCleaningModule = () => {
         cleaningList = [...INITIAL_ROOMS_DATA];
       }
 
-      // Check moliaan_hotel_rooms for any rooms marked Dirty on Front Desk
+      // Check moliaan_hotel_rooms for any rooms marked Dirty or In-House Make-Up on Front Desk
       const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
       if (rawHotelRooms) {
         const hotelRooms = JSON.parse(rawHotelRooms);
         hotelRooms.forEach((hr) => {
           const roomNum = String(hr.roomNumber || hr.id);
           const existing = cleaningList.find((c) => String(c.roomNo || c.id) === roomNum);
-          if (hr.status === 'Dirty') {
+
+          // 1. In-House Guest Daily Make-Up Request Sync
+          if (hr.cleaningState === 'make_up_requested' || hr.cleaningState === 'make_up_in_progress' || hr.housekeepingStatus === 'make_up_requested') {
+            const guestName = hr.guest || hr.guestName || (roomNum === '102' ? 'Amit Verma' : 'In-House Guest');
+            if (existing) {
+              existing.status = (hr.cleaningState === 'make_up_in_progress') ? 'In Progress' : 'Dirty';
+              existing.taskType = 'IN_HOUSE_DAILY_CLEAN';
+              existing.cleaningType = 'Daily Make-Up';
+              existing.guest = guestName;
+              existing.guestName = guestName;
+              existing.priority = 'HIGH (Guest Out for Short Duration)';
+              existing.securityInstruction = 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.';
+              existing.staffSecurityInstruction = 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.';
+              existing.badge = 'Daily Make-Up (In-House)';
+              existing.isUrgentFrontDesk = true;
+              existing.isMakeUp = true;
+            } else {
+              cleaningList.unshift({
+                roomNo: roomNum,
+                roomType: hr.type || 'Standard Room',
+                floor: hr.floor || '1st Floor',
+                guest: guestName,
+                guestName: guestName,
+                checkinId: hr.checkinId || `CHK-${roomNum}`,
+                checkout: hr.checkOut || 'In-House',
+                status: hr.cleaningState === 'make_up_in_progress' ? 'In Progress' : 'Dirty',
+                taskType: 'IN_HOUSE_DAILY_CLEAN',
+                cleaningType: 'Daily Make-Up',
+                assignedTo: 'Sunita Devi',
+                priority: 'HIGH (Guest Out for Short Duration)',
+                securityInstruction: 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.',
+                staffSecurityInstruction: 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.',
+                badge: 'Daily Make-Up (In-House)',
+                isUrgentFrontDesk: true,
+                isMakeUp: true,
+                requestedAt: hr.cleaningRequestedAt || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
+                lastCleaned: 'Make-Up Requested by Front Desk',
+                startedAt: hr.cleaningState === 'make_up_in_progress' ? Date.now() : null,
+                completedAt: null,
+                notes: 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.'
+              });
+            }
+          } else if (hr.status === 'Dirty') {
             if (existing) {
               existing.status = 'Dirty';
               if (hr.notes && hr.notes.includes('Turnover requested on Front Desk')) {
@@ -410,10 +452,10 @@ export const RoomCleaningModule = () => {
         });
       }
 
-      // Always sort so that 'Urgent Front Desk Request' tasks are positioned at the very top
+      // Always sort so that 'Urgent Front Desk Request' and 'IN_HOUSE_DAILY_CLEAN' tasks are positioned at the very top
       cleaningList.sort((a, b) => {
-        const aUrgent = a.isUrgentFrontDesk || a.badge === 'Urgent Front Desk Request';
-        const bUrgent = b.isUrgentFrontDesk || b.badge === 'Urgent Front Desk Request';
+        const aUrgent = a.isUrgentFrontDesk || a.badge === 'Urgent Front Desk Request' || a.taskType === 'IN_HOUSE_DAILY_CLEAN';
+        const bUrgent = b.isUrgentFrontDesk || b.badge === 'Urgent Front Desk Request' || b.taskType === 'IN_HOUSE_DAILY_CLEAN';
         if (aUrgent && !bUrgent) return -1;
         if (!aUrgent && bUrgent) return 1;
         return 0;
@@ -520,6 +562,32 @@ export const RoomCleaningModule = () => {
           const matchHk = updated.find((r) => String(r.roomNo || r.id) === String(hr.roomNumber || hr.id));
           if (matchHk) {
             const hkStatus = String(matchHk.status || '').toUpperCase();
+            const isStayingGuest =
+              matchHk.taskType === 'IN_HOUSE_DAILY_CLEAN' ||
+              matchHk.isMakeUp ||
+              hr.status === 'Occupied' ||
+              hr.status === 'Staying' ||
+              hr.cleaningState === 'make_up_requested' ||
+              hr.cleaningState === 'make_up_in_progress';
+
+            if (isStayingGuest && (hr.status === 'Occupied' || hr.status === 'Staying' || matchHk.taskType === 'IN_HOUSE_DAILY_CLEAN')) {
+              let newCleaningState = hr.cleaningState;
+              if (hkStatus === 'IN PROGRESS') {
+                newCleaningState = 'make_up_in_progress';
+              } else if (hkStatus === 'CLEAN' || hkStatus === 'READY' || hkStatus === 'INSPECTED') {
+                newCleaningState = 'ready';
+              } else if (hkStatus === 'DIRTY') {
+                newCleaningState = 'make_up_requested';
+              }
+              return {
+                ...hr,
+                status: 'Occupied',
+                cleaningState: newCleaningState,
+                housekeepingStatus: matchHk.status,
+                lastCleaned: matchHk.lastCleaned || hr.lastCleaned
+              };
+            }
+
             let newStatus = hr.status;
             if (hkStatus === 'READY' || hkStatus === 'CLEAN' || hkStatus === 'INSPECTED') {
               if (hr.status === 'Dirty') newStatus = 'Available';
@@ -613,6 +681,8 @@ export const RoomCleaningModule = () => {
     if (e) e.preventDefault();
     if (!selectedRoom) return;
 
+    const isMakeUp = selectedRoom.taskType === 'IN_HOUSE_DAILY_CLEAN' || selectedRoom.isMakeUp;
+
     const updated = rooms.map((r) => {
       if (r.roomNo === selectedRoom.roomNo) {
         return {
@@ -628,11 +698,36 @@ export const RoomCleaningModule = () => {
     });
 
     persistRooms(updated);
+
+    try {
+      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (rawHotelRooms) {
+        const hotelRooms = JSON.parse(rawHotelRooms);
+        const nextHotelRooms = hotelRooms.map((hr) => {
+          if (String(hr.roomNumber || hr.id) === String(selectedRoom.roomNo)) {
+            if (isMakeUp || hr.status === 'Occupied' || hr.cleaningState === 'make_up_requested') {
+              return {
+                ...hr,
+                cleaningState: 'make_up_in_progress',
+                housekeepingStatus: 'In Progress'
+              };
+            }
+          }
+          return hr;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(nextHotelRooms));
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (err) {
+      console.error(err);
+    }
+
     notify?.(`Cleaning started for Room ${selectedRoom.roomNo}. Assigned to ${assignForm.staff}.`, 'info');
     setShowAssignModal(false);
   };
 
   const handleStartCleaningDirect = useCallback((room) => {
+    const isMakeUp = room.taskType === 'IN_HOUSE_DAILY_CLEAN' || room.isMakeUp;
     const updated = rooms.map((r) => {
       if (r.roomNo === room.roomNo) {
         return {
@@ -645,6 +740,30 @@ export const RoomCleaningModule = () => {
       return r;
     });
     persistRooms(updated);
+
+    try {
+      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (rawHotelRooms) {
+        const hotelRooms = JSON.parse(rawHotelRooms);
+        const nextHotelRooms = hotelRooms.map((hr) => {
+          if (String(hr.roomNumber || hr.id) === String(room.roomNo)) {
+            if (isMakeUp || hr.status === 'Occupied' || hr.cleaningState === 'make_up_requested') {
+              return {
+                ...hr,
+                cleaningState: 'make_up_in_progress',
+                housekeepingStatus: 'In Progress'
+              };
+            }
+          }
+          return hr;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(nextHotelRooms));
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (err) {
+      console.error(err);
+    }
+
     notify?.(`Cleaning started for Room ${room.roomNo}.`, 'info');
   }, [rooms, persistRooms, notify]);
 
@@ -656,6 +775,8 @@ export const RoomCleaningModule = () => {
       minute: '2-digit'
     });
 
+    const isMakeUp = room.taskType === 'IN_HOUSE_DAILY_CLEAN' || room.isMakeUp;
+
     const updated = rooms.map((r) => {
       if (r.roomNo === room.roomNo) {
         return {
@@ -665,20 +786,37 @@ export const RoomCleaningModule = () => {
           completedAt: Date.now(),
           startedAt: null,
           isUrgentFrontDesk: false,
-          badge: null
+          badge: isMakeUp ? 'Daily Make-Up Done' : null
         };
       }
       return r;
     });
     persistRooms(updated);
 
-    // Sync to moliaan_hotel_rooms: mark status = 'Available'
+    // Sync to moliaan_hotel_rooms: mark status = 'Available' ONLY if NOT staying guest
     try {
       const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
       if (rawHotelRooms) {
         const hotelRooms = JSON.parse(rawHotelRooms);
         const nextHotelRooms = hotelRooms.map((hr) => {
           if (String(hr.roomNumber || hr.id) === String(room.roomNo)) {
+            const isStayingGuest =
+              isMakeUp ||
+              hr.status === 'Occupied' ||
+              hr.status === 'Staying' ||
+              hr.cleaningState === 'make_up_requested' ||
+              hr.cleaningState === 'make_up_in_progress';
+
+            if (isStayingGuest && (hr.status === 'Occupied' || hr.status === 'Staying' || isMakeUp)) {
+              return {
+                ...hr,
+                status: 'Occupied',
+                cleaningState: 'ready',
+                housekeepingStatus: 'Clean',
+                lastCleaned: todayStr,
+                notes: `Daily make-up completed by Housekeeping (Guest in-house) at ${todayStr}`
+              };
+            }
             return {
               ...hr,
               status: 'Available',
@@ -698,7 +836,11 @@ export const RoomCleaningModule = () => {
     }
 
     updateRoomCleaning?.(room.roomNo, 'Clean');
-    notify?.(`Room ${room.roomNo} released to Front Desk as Available.`, 'success');
+    if (isMakeUp || room.guest) {
+      notify?.(`Room ${room.roomNo} daily make-up completed and released to Front Desk. Room remains Occupied.`, 'success');
+    } else {
+      notify?.(`Room ${room.roomNo} released to Front Desk as Available.`, 'success');
+    }
   }, [rooms, persistRooms, updateRoomCleaning, notify]);
 
   const handleInlineAssignStaff = useCallback((roomNo, staffName) => {
@@ -766,6 +908,8 @@ export const RoomCleaningModule = () => {
       minute: '2-digit'
     });
 
+    const isMakeUp = room.taskType === 'IN_HOUSE_DAILY_CLEAN' || room.isMakeUp;
+
     const updated = rooms.map((r) => {
       if (r.roomNo === room.roomNo) {
         return {
@@ -773,15 +917,55 @@ export const RoomCleaningModule = () => {
           status: 'Clean',
           lastCleaned: todayStr,
           completedAt: Date.now(),
-          startedAt: null
+          startedAt: null,
+          isUrgentFrontDesk: false,
+          badge: isMakeUp ? 'Daily Make-Up Done' : null
         };
       }
       return r;
     });
 
     persistRooms(updated);
+
+    try {
+      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (rawHotelRooms) {
+        const hotelRooms = JSON.parse(rawHotelRooms);
+        const nextHotelRooms = hotelRooms.map((hr) => {
+          if (String(hr.roomNumber || hr.id) === String(room.roomNo)) {
+            const isStayingGuest =
+              isMakeUp ||
+              hr.status === 'Occupied' ||
+              hr.status === 'Staying' ||
+              hr.cleaningState === 'make_up_requested' ||
+              hr.cleaningState === 'make_up_in_progress';
+
+            if (isStayingGuest && (hr.status === 'Occupied' || hr.status === 'Staying' || isMakeUp)) {
+              return {
+                ...hr,
+                status: 'Occupied',
+                cleaningState: 'ready',
+                housekeepingStatus: 'Clean',
+                lastCleaned: todayStr,
+                notes: `Daily make-up completed by Housekeeping (Guest in-house) at ${todayStr}`
+              };
+            }
+          }
+          return hr;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(nextHotelRooms));
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
     updateRoomCleaning?.(room.roomNo, 'Clean');
-    notify?.(`Room ${room.roomNo} marked Clean and released to Front Desk inventory.`, 'success');
+    if (isMakeUp || room.guest) {
+      notify?.(`Room ${room.roomNo} daily make-up completed and released to Front Desk. Room remains Occupied.`, 'success');
+    } else {
+      notify?.(`Room ${room.roomNo} marked Clean and released to Front Desk inventory.`, 'success');
+    }
   }, [rooms, persistRooms, updateRoomCleaning, notify]);
 
   const handleOpenInspection = useCallback((room) => {
@@ -842,6 +1026,8 @@ export const RoomCleaningModule = () => {
       minute: '2-digit'
     });
 
+    const isMakeUp = selectedRoom.taskType === 'IN_HOUSE_DAILY_CLEAN' || selectedRoom.isMakeUp;
+
     const updated = rooms.map((r) => {
       if (r.roomNo === selectedRoom.roomNo) {
         return {
@@ -849,7 +1035,9 @@ export const RoomCleaningModule = () => {
           status: 'Clean',
           lastCleaned: todayStr,
           completedAt: Date.now(),
-          startedAt: null
+          startedAt: null,
+          isUrgentFrontDesk: false,
+          badge: isMakeUp ? 'Daily Make-Up Done' : null
         };
       }
       return r;
@@ -1499,7 +1687,9 @@ export const RoomCleaningModule = () => {
                           setFocusedRoomIdx(index);
                         }}
                         className={`transition-colors cursor-pointer ${
-                          isUrgent
+                          room.taskType === 'IN_HOUSE_DAILY_CLEAN'
+                            ? 'bg-amber-50/50 hover:bg-amber-100/50 border-l-4 border-l-amber-500'
+                            : isUrgent
                             ? 'bg-rose-50/50 hover:bg-rose-100/50 border-l-4 border-l-rose-500'
                             : isFocused
                             ? 'bg-blue-50/80 hover:bg-blue-100/60 border-l-4 border-l-blue-600'
@@ -1516,17 +1706,36 @@ export const RoomCleaningModule = () => {
                               <span className="font-medium text-slate-700 text-xs">
                                 {room.roomType}
                               </span>
-                              {isUrgent && (
+                              {room.taskType === 'IN_HOUSE_DAILY_CLEAN' ? (
+                                <div className="flex flex-col gap-1 mt-1">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300 w-fit">
+                                      <Sparkles className="w-2.5 h-2.5 text-amber-600" />
+                                      In-House Daily Clean
+                                    </span>
+                                    {room.guest && room.guest !== '-' && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200 w-fit">
+                                        <User className="w-2.5 h-2.5" />
+                                        {room.guest} (In-House)
+                                      </span>
+                                    )}
+                                  </div>
+                                  {room.staffSecurityInstruction && (
+                                    <div className="text-[10px] text-amber-900 bg-amber-50 px-2 py-1 rounded border border-amber-200 font-medium max-w-md">
+                                      <span className="font-bold">⚠️ Security:</span> {room.staffSecurityInstruction}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : isUrgent ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.2 rounded border border-rose-300 w-fit mt-0.5">
                                   <Flame className="w-2.5 h-2.5 fill-rose-600 text-rose-600" />
                                   Urgent Front Desk Request
                                 </span>
-                              )}
-                              {!isUrgent && room.badge && (
+                              ) : room.badge ? (
                                 <span className="inline-flex items-center text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 w-fit mt-0.5">
                                   {room.badge}
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                           </div>
                         </td>
@@ -1538,14 +1747,15 @@ export const RoomCleaningModule = () => {
 
                         {/* 3. Priority */}
                         <td className="py-2.5 px-3">
-                          {room.priority && room.priority.toLowerCase().includes('urgent') ? (
+                          {room.taskType === 'IN_HOUSE_DAILY_CLEAN' || (room.priority && room.priority.toLowerCase().includes('high')) ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                              <Flame className="w-3 h-3 text-amber-600" />
+                              {room.priority || 'HIGH (Guest Out for Short Duration)'}
+                            </span>
+                          ) : room.priority && room.priority.toLowerCase().includes('urgent') ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
                               <AlertTriangle className="w-3 h-3 text-rose-600" />
                               Urgent Turnaround
-                            </span>
-                          ) : room.priority && room.priority.toLowerCase().includes('high') ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
-                              High Priority
                             </span>
                           ) : (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
@@ -1888,6 +2098,21 @@ export const RoomCleaningModule = () => {
                         </span>
                       </div>
                     </div>
+
+                    {room.taskType === 'IN_HOUSE_DAILY_CLEAN' && (
+                      <div className="bg-amber-50 p-2 rounded-xl border border-amber-200 text-xs space-y-1">
+                        <div className="flex items-center gap-1 font-bold text-amber-900 text-[11px]">
+                          <Sparkles className="w-3 h-3 text-amber-600" />
+                          <span>In-House Daily Clean</span>
+                          <span className="ml-auto text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded font-mono font-bold">HIGH PRIORITY</span>
+                        </div>
+                        {room.staffSecurityInstruction && (
+                          <p className="text-[10px] text-amber-800 leading-tight">
+                            <b>Security:</b> {room.staffSecurityInstruction}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Action Button */}
                     <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
@@ -2250,6 +2475,19 @@ export const RoomCleaningModule = () => {
             </div>
 
             <form onSubmit={handleConfirmAssignAndStart} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              {/* Staff Security Instruction Banner for In-House Room */}
+              {selectedRoom?.staffSecurityInstruction && (
+                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-xs text-amber-950">
+                    <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span>In-House Guest Security Instruction</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-amber-900 font-medium">
+                    {selectedRoom.staffSecurityInstruction}
+                  </p>
+                </div>
+              )}
+
               <div>
                 <label className="font-bold text-slate-800 block mb-1">
                   Select Housekeeping Staff <span className="text-rose-500">*</span>

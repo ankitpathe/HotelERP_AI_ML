@@ -178,8 +178,8 @@ export const normalizeRoom = (r) => {
     id: rNum,
     roomNo: rNum,
     roomNumber: rNum,
-    guest: r.guest || r.guestName || (rNum === '102' ? 'Rajesh Agrawal' : ''),
-    guestName: r.guestName || r.guest || (rNum === '102' ? 'Rajesh Agrawal' : ''),
+    guest: r.guest || r.guestName || (rNum === '102' ? 'Amit Verma' : ''),
+    guestName: r.guestName || r.guest || (rNum === '102' ? 'Amit Verma' : ''),
     floor: floorNormalized,
     type: r.type || 'Deluxe King',
     rate: rateVal,
@@ -189,7 +189,10 @@ export const normalizeRoom = (r) => {
     paid: roomPaid,
     balance: roomBalance,
     maxGuests: Number(r.maxGuests || (r.type?.includes('Suite') || r.type?.includes('Family') ? 4 : 2)),
-    status: rNum === '102' ? 'Occupied' : normalizedStatus,
+    status: rNum === '102' ? (normalizedStatus || 'Occupied') : normalizedStatus,
+    cleaningState: r.cleaningState,
+    housekeepingStatus: r.housekeepingStatus,
+    cleaningRequestedAt: r.cleaningRequestedAt,
     bed: r.bed || '1 King Bed',
     isOta: isOta,
     isOtaEnabled: isOta,
@@ -657,11 +660,14 @@ export const RoomRackModule = () => {
   // Sync rooms across other tabs or modules if moliaan_hotel_rooms changes
   useEffect(() => {
     const handleStorageChange = (e) => {
-      if (e.key === 'moliaan_hotel_rooms' && e.newValue) {
+      if (!e.key || e.key === 'moliaan_hotel_rooms') {
         try {
-          const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setLocalRooms(parsed.map(normalizeRoom));
+          const raw = (e.key === 'moliaan_hotel_rooms' && e.newValue) ? e.newValue : localStorage.getItem('moliaan_hotel_rooms');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setLocalRooms(parsed.map(normalizeRoom));
+            }
           }
         } catch (err) {
           console.warn('Error syncing moliaan_hotel_rooms from storage event', err);
@@ -670,6 +676,18 @@ export const RoomRackModule = () => {
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  // Discreet Bottom-Right Toast Notification State for Housekeeping Dispatches
+  const [bottomRightToast, setBottomRightToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  const showBottomRightToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setBottomRightToast({ message, type, id: Date.now() });
+    toastTimerRef.current = setTimeout(() => {
+      setBottomRightToast(null);
+    }, 4500);
   }, []);
 
   // Sync rooms changes to localStorage and HotelContext immediately
@@ -2208,6 +2226,152 @@ export const RoomRackModule = () => {
     }
   }, [handleUpdateRoomStatus, notify, selectedRoom]);
 
+  // Handle In-House Guest Daily Make-Up Room Request
+  const handleRequestMakeUpRoom = useCallback((room) => {
+    if (!room) return;
+    const roomNum = String(room.roomNumber || room.roomNo || room.id);
+    const guestName = room.guestName || room.guest || (roomNum === '102' ? 'Amit Verma' : 'In-House Guest');
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    // 1. Safe status transition: keep status 'Occupied', update cleaning state to 'make_up_requested'
+    handleUpdateRoomStatus(room.id, 'Occupied', {
+      cleaningState: 'make_up_requested',
+      housekeepingStatus: 'make_up_requested',
+      cleaningRequestedAt: nowStr
+    });
+
+    // 2. Cross-module sync with Housekeeping (moliaan_erp_room_cleaning & moliaan_housekeeping_tasks)
+    try {
+      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      let cleaningList = savedCleaning ? JSON.parse(savedCleaning) : [];
+
+      const existingIndex = cleaningList.findIndex(
+        (c) => String(c.roomNo || c.id) === String(roomNum)
+      );
+
+      const makeUpTask = {
+        roomNo: String(roomNum),
+        roomType: room.type || 'Standard Room',
+        floor: room.floor || '1st Floor',
+        guest: guestName,
+        guestName: guestName,
+        checkinId: room.checkinId || `CHK-${roomNum}`,
+        checkout: room.checkOut || 'In-House',
+        status: 'Dirty', // in housekeeping queue, ready for attendant
+        taskType: 'IN_HOUSE_DAILY_CLEAN',
+        cleaningType: 'Daily Make-Up',
+        priority: 'HIGH (Guest Out for Short Duration)',
+        securityInstruction: 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.',
+        staffSecurityInstruction: 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.',
+        assignedTo: (existingIndex >= 0 && cleaningList[existingIndex].assignedTo) ? cleaningList[existingIndex].assignedTo : 'Sunita Devi',
+        badge: 'Daily Make-Up (In-House)',
+        isUrgentFrontDesk: true,
+        isMakeUp: true,
+        source: 'Front Desk [Make-Up Room]',
+        requestedAt: nowStr,
+        lastCleaned: `Make-Up requested at ${nowStr}`,
+        startedAt: null,
+        completedAt: null,
+        notes: 'Guest in-house (luggage & valuables inside). Surface cleaning, towel replacement, and bed make-up only. DO NOT TOUCH OR MOVE GUEST BELONGINGS.'
+      };
+
+      if (existingIndex >= 0) {
+        cleaningList.splice(existingIndex, 1);
+      }
+      cleaningList.unshift(makeUpTask);
+
+      localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
+
+      const hkTasks = cleaningList.map((r) => ({
+        id: `HK-${r.roomNo}`,
+        roomNumber: r.roomNo,
+        roomNo: r.roomNo,
+        task: `In-House Daily Make-Up Room ${r.roomNo}`,
+        taskType: r.taskType || 'IN_HOUSE_DAILY_CLEAN',
+        status: r.status,
+        priority: r.priority,
+        assignedTo: r.assignedTo,
+        floor: r.floor,
+        guest: r.guest,
+        securityInstruction: r.staffSecurityInstruction
+      }));
+      localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(hkTasks));
+
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.warn('Failed to dispatch in-house make-up cleaning task', err);
+    }
+
+    // 3. Discreet bottom-right toast notification & context notify
+    const toastMsg = `Room ${roomNum} daily make-up cleaning dispatched to Housekeeping (Guest in-house).`;
+    showBottomRightToast(toastMsg, 'success');
+    notify?.(toastMsg, 'success');
+  }, [handleUpdateRoomStatus, notify, showBottomRightToast]);
+
+  // Handle Complete Make-Up Room (from Front Desk)
+  const handleCompleteMakeUpRoom = useCallback((room) => {
+    if (!room) return;
+    const roomNum = String(room.roomNumber || room.roomNo || room.id);
+    const todayStr = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    // 1. Reset cleanly to Staying (Fresh / Ready) while keeping guest data & status 'Occupied'
+    handleUpdateRoomStatus(room.id, 'Occupied', {
+      cleaningState: 'ready',
+      housekeepingStatus: 'Clean',
+      lastCleaned: todayStr,
+      notes: `Daily make-up completed at ${todayStr}. Room is Staying (Fresh / Ready).`
+    });
+
+    // 2. Sync to moliaan_erp_room_cleaning & moliaan_housekeeping_tasks
+    try {
+      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      if (savedCleaning) {
+        let cleaningList = JSON.parse(savedCleaning);
+        cleaningList = cleaningList.map((c) => {
+          if (String(c.roomNo || c.id) === String(roomNum)) {
+            return {
+              ...c,
+              status: 'Clean',
+              lastCleaned: todayStr,
+              completedAt: Date.now(),
+              startedAt: null,
+              isUrgentFrontDesk: false,
+              badge: c.taskType === 'IN_HOUSE_DAILY_CLEAN' ? 'Daily Make-Up Done' : null
+            };
+          }
+          return c;
+        });
+        localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
+
+        const hkTasks = cleaningList.map((r) => ({
+          id: `HK-${r.roomNo}`,
+          roomNumber: r.roomNo,
+          roomNo: r.roomNo,
+          task: `In-House Daily Make-Up Room ${r.roomNo}`,
+          taskType: r.taskType || 'IN_HOUSE_DAILY_CLEAN',
+          status: r.status,
+          priority: r.priority,
+          assignedTo: r.assignedTo,
+          floor: r.floor
+        }));
+        localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(hkTasks));
+
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (err) {
+      console.warn('Failed to sync completed make-up task to housekeeping', err);
+    }
+
+    const toastMsg = `Room ${roomNum} daily make-up completed. Room is Staying (Fresh / Ready).`;
+    showBottomRightToast(toastMsg, 'success');
+    notify?.(toastMsg, 'success');
+  }, [handleUpdateRoomStatus, notify, showBottomRightToast]);
+
   // Operational Action Handlers
   const handleRoomAction = (actionType, room) => {
     if (!room) return;
@@ -2901,6 +3065,10 @@ export const RoomRackModule = () => {
                           const statusStyle = STATUS_CONFIG[room.status] || STATUS_CONFIG[normStatus] || STATUS_CONFIG.Available;
                           const overallIndex = filteredRooms.findIndex((r) => r.id === room.id);
                           const isFocused = overallIndex === focusedRoomIndex;
+                          const isMakeUpRequested = room.cleaningState === 'make_up_requested';
+                          const isMakeUpInProgress = room.cleaningState === 'make_up_in_progress';
+                          const isUnderCleaning = isMakeUpRequested || isMakeUpInProgress;
+                          const isCleanFresh = room.cleaningState === 'ready' || room.cleaningState === 'fresh';
 
                           return (
                             <div
@@ -2921,7 +3089,11 @@ export const RoomRackModule = () => {
                                 }
                               }}
                               onClick={() => handleRoomCardClick(room, overallIndex)}
-                              className={`relative rounded-xl border transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[96px] max-h-[100px] overflow-visible outline-none ${statusStyle.cardSurface} ${
+                              className={`relative rounded-xl border transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[104px] overflow-visible outline-none ${
+                                isUnderCleaning
+                                  ? 'bg-amber-50/70 hover:bg-amber-100/70 border-2 border-amber-300 hover:border-amber-400'
+                                  : statusStyle.cardSurface
+                              } ${
                                 isFocused ? 'ring-4 ring-blue-600 ring-offset-2 ring-offset-white shadow-xl scale-[1.02] transition-all z-20' : 'border-slate-200/80 shadow-2xs hover:shadow-md'
                               }`}
                             >
@@ -2934,7 +3106,7 @@ export const RoomRackModule = () => {
                               )}
 
                               {/* Left Accent Strip */}
-                              <div className={`absolute left-0 top-0 bottom-0 w-1 ${statusStyle.accentStrip}`} />
+                              <div className={`absolute left-0 top-0 bottom-0 w-1 ${isUnderCleaning ? 'bg-amber-500' : statusStyle.accentStrip}`} />
 
                               {/* Header Row */}
                               <div className="flex items-center justify-between gap-1 pl-1">
@@ -2949,9 +3121,20 @@ export const RoomRackModule = () => {
 
                                 {/* Header Status Badge */}
                                 {(normStatus === 'OCCUPIED' || normStatus === 'STAYING') && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-                                    Occupied
-                                  </span>
+                                  isUnderCleaning ? (
+                                    <span
+                                      data-testid={`badge-makeup-header-${room.roomNumber || room.id}`}
+                                      className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0 inline-flex items-center gap-1 animate-pulse"
+                                      title={isMakeUpInProgress ? 'Make-Up In Progress' : 'In-House Cleaning Requested'}
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                      <span>{isMakeUpInProgress ? 'In Cleaning' : 'Make-Up Req'}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                                      Occupied
+                                    </span>
+                                  )
                                 )}
                                 {normStatus === 'RESERVED' && (
                                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 shrink-0">
@@ -2973,11 +3156,24 @@ export const RoomRackModule = () => {
                                     <span className="text-xs font-semibold text-emerald-700">Available</span>
                                   </div>
                                 ) : (normStatus === 'OCCUPIED' || normStatus === 'STAYING') ? (
-                                  <div className="flex items-center gap-1 overflow-hidden">
-                                    <User className="w-3 h-3 text-slate-400 shrink-0" />
-                                    <span className="font-bold text-slate-900 text-xs truncate" title={room.guestName || room.guest}>
-                                      {room.guestName || room.guest || 'In-House Guest'}
-                                    </span>
+                                  <div className="flex flex-col gap-0.5 overflow-hidden">
+                                    <div className="flex items-center gap-1 overflow-hidden">
+                                      <User className="w-3 h-3 text-slate-400 shrink-0" />
+                                      <span className="font-bold text-slate-900 text-xs truncate" title={room.guestName || room.guest}>
+                                        {room.guestName || room.guest || (room.roomNo === '102' ? 'Amit Verma' : 'In-House Guest')}
+                                      </span>
+                                    </div>
+                                    {isUnderCleaning && (
+                                      <div className="flex items-center">
+                                        <span
+                                          data-testid={`badge-makeup-${room.roomNumber || room.id}`}
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100/90 text-amber-900 border border-amber-300 animate-pulse whitespace-nowrap"
+                                        >
+                                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                          <span>{isMakeUpInProgress ? '● Make-Up In Progress' : '● In-House Cleaning Requested'}</span>
+                                        </span>
+                                      </div>
+                                    )}
                                   </div>
                                 ) : normStatus === 'RESERVED' ? (
                                   <div className="flex items-center gap-1 overflow-hidden">
@@ -3030,14 +3226,80 @@ export const RoomRackModule = () => {
                                     </button>
                                   </div>
                                 ) : (normStatus === 'OCCUPIED' || normStatus === 'STAYING') ? (
-                                  <div className="flex items-center justify-between text-xs overflow-visible whitespace-nowrap">
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-                                      <span>Staying</span>
-                                    </span>
-                                    <span className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer overflow-visible whitespace-nowrap">
-                                      Folio →
-                                    </span>
+                                  <div className="flex items-center justify-between text-xs overflow-visible whitespace-nowrap gap-1">
+                                    {isUnderCleaning ? (
+                                      <span
+                                        data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap animate-pulse"
+                                        title={isMakeUpInProgress ? 'Make-Up In Progress' : 'In-House Cleaning Requested'}
+                                      >
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                        <span>{isMakeUpInProgress ? 'Make-Up' : 'Cleaning Req'}</span>
+                                      </span>
+                                    ) : isCleanFresh ? (
+                                      <span
+                                        data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap"
+                                      >
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                        <span>Staying (Fresh / Ready)</span>
+                                      </span>
+                                    ) : (
+                                      <span
+                                        data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap"
+                                      >
+                                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                                        <span>Staying</span>
+                                      </span>
+                                    )}
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      {/* Make-Up Room Action Button */}
+                                      {isUnderCleaning ? (
+                                        <button
+                                          type="button"
+                                          id={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                          data-testid={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleCompleteMakeUpRoom(room);
+                                          }}
+                                          title="In-House daily cleaning in progress. Click to mark complete from Front Desk."
+                                          className="h-5 px-1.5 text-[9.5px] font-bold bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 rounded flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+                                        >
+                                          <Clock className="w-2.5 h-2.5 text-amber-700 animate-spin shrink-0" />
+                                          <span>In Cleaning...</span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          id={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                          data-testid={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleRequestMakeUpRoom(room);
+                                          }}
+                                          title="Dispatch In-House Daily Make-Up Room to Housekeeping"
+                                          className="h-5 px-1.5 text-[9.5px] font-bold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded flex items-center gap-1 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                                        >
+                                          <Broom className="w-2.5 h-2.5 shrink-0" />
+                                          <span>Make-Up Room</span>
+                                        </button>
+                                      )}
+
+                                      {/* Folio Link */}
+                                      <span
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedRoom(room);
+                                          setDrawerTab('FOLIO');
+                                        }}
+                                        className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer overflow-visible whitespace-nowrap ml-0.5"
+                                      >
+                                        Folio →
+                                      </span>
+                                    </div>
                                   </div>
                                 ) : (normStatus === 'DIRTY' || normStatus === 'CLEANING') ? (
                                   <button
@@ -3118,10 +3380,28 @@ export const RoomRackModule = () => {
                       <td className="py-2.5 px-4 text-slate-600">{room.floor}</td>
                       <td className="py-2.5 px-4 font-semibold text-slate-800">{room.type}</td>
                       <td className="py-2.5 px-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${config.badge}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${config.indicator}`} />
-                          {config.label}
-                        </span>
+                        {(room.status === 'Occupied' || room.status === 'Staying') && (room.cleaningState === 'make_up_requested' || room.cleaningState === 'make_up_in_progress') ? (
+                          <div className="flex flex-col gap-1">
+                            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${config.badge}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${config.indicator}`} />
+                              {config.label}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-300 w-fit animate-pulse">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                              {room.cleaningState === 'make_up_in_progress' ? 'Make-Up In Progress' : 'In-House Cleaning Requested'}
+                            </span>
+                          </div>
+                        ) : (room.status === 'Occupied' || room.status === 'Staying') && (room.cleaningState === 'ready' || room.cleaningState === 'fresh') ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Staying (Fresh / Ready)
+                          </span>
+                        ) : (
+                          <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold border ${config.badge}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${config.indicator}`} />
+                            {config.label}
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5 px-4 text-slate-800 font-semibold">
                         <div>
@@ -3170,6 +3450,35 @@ export const RoomRackModule = () => {
                         ₹{room.rate.toLocaleString('en-IN')}
                       </td>
                       <td className="py-2.5 px-4 text-right space-x-2">
+                        {(room.status === 'Occupied' || room.status === 'Staying') && (
+                          room.cleaningState === 'make_up_requested' || room.cleaningState === 'make_up_in_progress' ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCompleteMakeUpRoom(room);
+                              }}
+                              className="text-amber-700 hover:text-emerald-700 font-bold focus:underline cursor-pointer inline-flex items-center gap-1"
+                              title="In cleaning... Click to mark complete from Front Desk"
+                            >
+                              <Clock className="w-3 h-3 text-amber-600 animate-spin" />
+                              <span>In Cleaning...</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRequestMakeUpRoom(room);
+                              }}
+                              className="text-amber-700 hover:text-amber-800 font-bold focus:underline cursor-pointer inline-flex items-center gap-1"
+                              title="Dispatch In-House Daily Make-Up Room to Housekeeping"
+                            >
+                              <Broom className="w-3 h-3 text-amber-600" />
+                              <span>Make-Up</span>
+                            </button>
+                          )
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -4131,6 +4440,32 @@ export const RoomRackModule = () => {
                     <div className="space-y-3">
                       {drawerTab === 'STAY' && (
                         <>
+                          {/* In-House Daily Make-Up Status Banner */}
+                          {(selectedRoom.cleaningState === 'make_up_requested' || selectedRoom.cleaningState === 'make_up_in_progress') && (
+                            <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex items-center justify-between gap-2 shadow-2xs animate-pulse">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-700 flex items-center justify-center shrink-0">
+                                  <Broom className="w-4 h-4" />
+                                </div>
+                                <div>
+                                  <span className="text-xs font-bold text-amber-950 block">
+                                    {selectedRoom.cleaningState === 'make_up_in_progress' ? 'Daily Make-Up In Progress by Housekeeping' : 'In-House Daily Make-Up Requested'}
+                                  </span>
+                                  <span className="text-[10px] text-amber-800">
+                                    Guest in-house (luggage & valuables inside). Surface cleaning & bed make-up only.
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleCompleteMakeUpRoom(selectedRoom)}
+                                className="px-2.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs cursor-pointer shrink-0"
+                              >
+                                Mark Complete
+                              </button>
+                            </div>
+                          )}
+
                           {/* Guest Stay Profile */}
                           <div className="bg-blue-50/70 rounded-xl p-3.5 border border-blue-200 space-y-2">
                             <div className="flex items-center justify-between border-b border-blue-200/70 pb-1.5">
@@ -4580,7 +4915,30 @@ export const RoomRackModule = () => {
                       <span>Add Charge / POS</span>
                     </button>
 
-                    {/* 6. Check-Out */}
+                    {/* 6. Make-Up Room */}
+                    <button
+                      type="button"
+                      id="btn-drawer-makeup-room"
+                      data-testid="btn-drawer-makeup-room"
+                      onClick={() => {
+                        if (selectedRoom.cleaningState === 'make_up_requested' || selectedRoom.cleaningState === 'make_up_in_progress') {
+                          handleCompleteMakeUpRoom(selectedRoom);
+                        } else {
+                          handleRequestMakeUpRoom(selectedRoom);
+                        }
+                      }}
+                      className={`border font-bold py-2 px-2 rounded-xl text-xs flex flex-col items-center justify-center gap-1 shadow-2xs transition-all active:scale-[0.98] cursor-pointer ${
+                        selectedRoom.cleaningState === 'make_up_requested' || selectedRoom.cleaningState === 'make_up_in_progress'
+                          ? 'bg-amber-100 hover:bg-emerald-100 border-amber-300 hover:border-emerald-300 text-amber-900 hover:text-emerald-900'
+                          : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
+                      }`}
+                      title={selectedRoom.cleaningState === 'make_up_requested' || selectedRoom.cleaningState === 'make_up_in_progress' ? 'Click to mark make-up complete' : 'Request in-house daily room make-up'}
+                    >
+                      <Broom className="w-4 h-4 text-amber-600" />
+                      <span>{selectedRoom.cleaningState === 'make_up_requested' || selectedRoom.cleaningState === 'make_up_in_progress' ? 'In Cleaning...' : 'Make-Up Room'}</span>
+                    </button>
+
+                    {/* 7. Check-Out */}
                     <button
                       type="button"
                       id="btn-drawer-checkout"
@@ -6161,6 +6519,36 @@ export const RoomRackModule = () => {
           onOpenNewBooking={handleOpenNewBooking}
         />
       </div>
+
+      {/* Discreet, Professional Bottom-Right Toast Notification for Housekeeping Dispatches */}
+      {bottomRightToast && (
+        <aside
+          role="status"
+          aria-live="polite"
+          data-testid="bottom-right-housekeeping-toast"
+          className="fixed bottom-6 right-6 z-[9999] pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border border-slate-700 bg-slate-900/95 text-white backdrop-blur-md max-w-sm ring-1 ring-black/20 animate-in slide-in-from-bottom-3 fade-in duration-200"
+        >
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-amber-500/20 text-amber-400 border border-amber-500/30">
+            <Broom className="w-4 h-4" />
+          </div>
+          <div className="text-xs min-w-0 flex-1">
+            <p className="font-bold text-[10px] uppercase tracking-wider text-amber-400">
+              Housekeeping Dispatch
+            </p>
+            <p className="text-slate-100 mt-0.5 leading-snug font-medium">
+              {bottomRightToast.message}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBottomRightToast(null)}
+            className="text-slate-400 hover:text-white p-1 rounded-md transition-colors cursor-pointer"
+            title="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </aside>
+      )}
     </>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useHotelContext } from '../../Context/HotelContext';
 import { useAuthContext } from '../../Context/AuthProvider';
 import { STORAGE_WARNING_EVENT } from '../../Utils/safeStorage';
@@ -100,7 +100,9 @@ export default function TopHeader({
   propertyName = "ABC Grand Hotel"
 }) {
   const navigate = useNavigate();
-  const { notify = () => {} } = useHotelContext() || {};
+  const location = useLocation();
+  const isFrontDesk = location.pathname === '/front-desk';
+  const { notify = () => {}, lowStockAlerts = [], arrivals = [] } = useHotelContext() || {};
   const { user = null, logout = () => {} } = useAuthContext() || {};
 
   // Current Clock Time
@@ -176,6 +178,26 @@ export default function TopHeader({
   const [selectedResultIndex, setSelectedResultIndex] = useState(0);
   const paletteInputRef = useRef(null);
 
+  // Contextual Front Desk Search State (/front-desk route)
+  const [frontDeskSearchQuery, setFrontDeskSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_frontdesk_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const frontDeskInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isFrontDesk && frontDeskSearchQuery) {
+      setFrontDeskSearchQuery('');
+      try {
+        sessionStorage.removeItem('moliaan_frontdesk_search');
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+    }
+  }, [isFrontDesk]);
+
   // 3. Quick Cash Drawer Slide-Over State & Live Shift Cash Sync
   const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
   const computeShiftCash = useCallback(() => {
@@ -212,13 +234,163 @@ export default function TopHeader({
     };
   }, [computeShiftCash]);
 
-  // 4. Notification Center State
+  // 4. Notification Center State (Pre-memoized & 0ms latency)
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [notifications, setNotifications] = useState([
-    { id: 1, title: 'Room 101 AC repair pending', desc: 'Engineering ticket #102 assigned to Sunil Tech', time: '10m ago', urgent: true, target: '/maintenance' },
-    { id: 2, title: 'Low Stock: Amul Butter & Milk', desc: 'Central kitchen pantry is below 10% par level', time: '25m ago', urgent: true, target: '/inventory' },
-    { id: 3, title: 'VIP Arrival Due: Vikramaditya Roy', desc: 'MakeMyTrip VIP arrival expected at 12:30 PM (Room 104)', time: '40m ago', urgent: false, target: '/reservations' }
-  ]);
+  const [notificationCategory, setNotificationCategory] = useState('All'); // 'All' | 'Urgent' | 'Stock' | 'Maintenance'
+  const notificationContainerRef = useRef(null);
+  const notificationPopoverRef = useRef(null);
+
+  const [clearedNotificationIds, setClearedNotificationIds] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('moliaan_cleared_notifications');
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  // Pre-memoize raw alert items from ERP sources (zero synchronous storage loops on click)
+  const rawAlerts = useMemo(() => {
+    const items = [];
+
+    // A. Maintenance Alerts from moliaan_erp_maintenance_requests in localStorage
+    try {
+      const savedMaint = localStorage.getItem('moliaan_erp_maintenance_requests');
+      if (savedMaint) {
+        const reqs = JSON.parse(savedMaint);
+        if (Array.isArray(reqs)) {
+          const pending = reqs.filter(r => r.status === 'Pending' || r.status === 'In Progress');
+          pending.slice(0, 3).forEach(r => {
+            items.push({
+              id: `maint-${r.id || r.code}`,
+              title: `${r.room ? `Room ${r.room}: ` : ''}${r.requestType || 'Maintenance'} defect pending`,
+              desc: r.notes || r.progressNotes || `Ticket ${r.code || `#${r.id}`} assigned to ${r.assignedTo || 'Sunil Tech'}`,
+              time: r.time || '10m ago',
+              category: 'Maintenance',
+              urgent: r.priority === 'High' || r.priority === 'Critical',
+              target: '/maintenance',
+              actionLabel: 'View Ticket →'
+            });
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to parse maintenance alerts in TopHeader', e);
+    }
+
+    // Fallback standard maintenance item if none in storage
+    if (!items.some(i => i.category === 'Maintenance')) {
+      items.push({
+        id: 'maint-default-1',
+        title: 'Room 101 AC repair pending',
+        desc: 'Engineering ticket #102 assigned to Sunil Tech',
+        time: '10m ago',
+        category: 'Maintenance',
+        urgent: true,
+        target: '/maintenance',
+        actionLabel: 'View Ticket →'
+      });
+    }
+
+    // B. Low Stock Alerts from HotelContext or inventory
+    if (lowStockAlerts && lowStockAlerts.length > 0) {
+      lowStockAlerts.slice(0, 2).forEach(stk => {
+        items.push({
+          id: `stock-${stk.id}`,
+          title: `Low Stock: ${stk.item || stk.name}`,
+          desc: `Current stock ${stk.currentStock || stk.current || 14} ${stk.unit || stk.uom || 'units'} is below ${stk.reorderLevel || stk.reorder || 50} par`,
+          time: '25m ago',
+          category: 'Stock',
+          urgent: stk.severity === 'Critical',
+          target: '/inventory',
+          actionLabel: 'Create PO →'
+        });
+      });
+    } else {
+      items.push({
+        id: 'stock-default-1',
+        title: 'Low Stock: Amul Butter & Milk',
+        desc: 'Central kitchen pantry is below 10% par level',
+        time: '25m ago',
+        category: 'Stock',
+        urgent: true,
+        target: '/inventory',
+        actionLabel: 'Create PO →'
+      });
+    }
+
+    // C. VIP Front Desk Arrival
+    if (arrivals && arrivals.length > 0) {
+      const nextArr = arrivals[0];
+      items.push({
+        id: `arrival-${nextArr.id}`,
+        title: `VIP Arrival Due: ${nextArr.guestName}`,
+        desc: `${nextArr.roomType || 'Deluxe King'} (${nextArr.roomNumber ? `Room ${nextArr.roomNumber}` : 'Room Pending'}) • MakeMyTrip VIP arrival`,
+        time: '40m ago',
+        category: 'Arrival',
+        urgent: false,
+        target: '/front-desk',
+        actionLabel: 'Check-In →'
+      });
+    } else {
+      items.push({
+        id: 'arrival-default-1',
+        title: 'VIP Arrival Due: Vikramaditya Roy',
+        desc: 'MakeMyTrip VIP arrival expected at 12:30 PM (Room 104)',
+        time: '40m ago',
+        category: 'Arrival',
+        urgent: false,
+        target: '/front-desk',
+        actionLabel: 'Check-In →'
+      });
+    }
+
+    return items;
+  }, [lowStockAlerts, arrivals]);
+
+  // Active un-cleared alerts
+  const activeAlerts = useMemo(() => {
+    return rawAlerts.filter(item => !clearedNotificationIds.has(item.id));
+  }, [rawAlerts, clearedNotificationIds]);
+
+  // Filtered by active tab
+  const filteredAlerts = useMemo(() => {
+    if (notificationCategory === 'Urgent') return activeAlerts.filter(a => a.urgent);
+    if (notificationCategory === 'Stock') return activeAlerts.filter(a => a.category === 'Stock');
+    if (notificationCategory === 'Maintenance') return activeAlerts.filter(a => a.category === 'Maintenance');
+    return activeAlerts;
+  }, [activeAlerts, notificationCategory]);
+
+  const handleClearAllNotifications = useCallback((e) => {
+    if (e) e.stopPropagation();
+    const allIds = new Set(rawAlerts.map(a => a.id));
+    setClearedNotificationIds(allIds);
+    try {
+      sessionStorage.setItem('moliaan_cleared_notifications', JSON.stringify(Array.from(allIds)));
+    } catch (err) {
+      console.warn(err);
+    }
+    if (notify) notify('All live alerts marked as read', 'info');
+  }, [rawAlerts, notify]);
+
+  // Click outside listener for instant dismiss
+  useEffect(() => {
+    if (!isNotificationOpen) return;
+
+    const handleClickOutside = (e) => {
+      if (
+        notificationContainerRef.current &&
+        !notificationContainerRef.current.contains(e.target)
+      ) {
+        setIsNotificationOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside, true);
+    };
+  }, [isNotificationOpen]);
 
   // 5. Manager Profile Dropdown State
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
@@ -253,29 +425,51 @@ export default function TopHeader({
   // Global Keyboard Listener & Custom Event for Header Hotkeys (/ or Ctrl+K or F5)
   useEffect(() => {
     const handleOpenOmni = () => {
-      setIsCommandPaletteOpen(true);
+      if (isFrontDesk) {
+        frontDeskInputRef.current?.focus();
+      } else {
+        setIsCommandPaletteOpen(true);
+      }
     };
     window.addEventListener('moliaan_open_omni_search', handleOpenOmni);
 
     const handleKeyDown = (e) => {
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
 
-      // Press '/' to open command palette
-      if (e.key === '/' && !isInput && !isCommandPaletteOpen) {
+      // Press '/' to focus Front Desk contextual search or open command palette
+      if (e.key === '/' && !isInput) {
         e.preventDefault();
-        setIsCommandPaletteOpen(true);
+        if (isFrontDesk) {
+          frontDeskInputRef.current?.focus();
+          frontDeskInputRef.current?.select?.();
+        } else if (!isCommandPaletteOpen) {
+          setIsCommandPaletteOpen(true);
+        }
         return;
       }
 
       // Ctrl+K / Cmd+K
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
-        setIsCommandPaletteOpen(prev => !prev);
+        if (isFrontDesk) {
+          frontDeskInputRef.current?.focus();
+          frontDeskInputRef.current?.select?.();
+        } else {
+          setIsCommandPaletteOpen(prev => !prev);
+        }
         return;
       }
 
-      // Escape: Close all dropdowns & modals
+      // Escape: Close all dropdowns & modals or clear front desk search
       if (e.key === 'Escape') {
+        if (isFrontDesk && frontDeskSearchQuery) {
+          setFrontDeskSearchQuery('');
+          try {
+            sessionStorage.removeItem('moliaan_frontdesk_search');
+          } catch (err) {}
+          window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+          return;
+        }
         if (isCommandPaletteOpen) { setIsCommandPaletteOpen(false); return; }
         if (isPropertyDropdownOpen) { setIsPropertyDropdownOpen(false); return; }
         if (isCashDrawerOpen) { setIsCashDrawerOpen(false); return; }
@@ -343,7 +537,7 @@ export default function TopHeader({
           </button>
         </div>
       )}
-      <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between select-none shrink-0 z-30 shadow-xs">
+      <header className="h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between select-none shrink-0 z-40 relative shadow-xs">
         {/* Left: Sidebar Collapse Toggle + Property Switcher */}
         <div className="flex items-center gap-2 shrink-0 relative">
           <button
@@ -413,22 +607,67 @@ export default function TopHeader({
           )}
         </div>
 
-        {/* Center: Omni Search Command Palette Trigger */}
+        {/* Center: Omni Search Command Palette Trigger OR Front Desk Direct Contextual Search */}
         <div className="flex-1 max-w-xl mx-4">
-          <div
-            onClick={() => setIsCommandPaletteOpen(true)}
-            className="relative w-full cursor-pointer group"
-          >
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-600 transition-colors"/>
-            <div className="w-full h-9 pl-10 pr-12 bg-slate-50 hover:bg-white border border-slate-200 hover:border-blue-400 rounded-xl text-xs text-slate-500 flex items-center shadow-xs transition-all font-medium">
-              <span>Search: guest, invoice, room, food, routes...</span>
+          {isFrontDesk ? (
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={frontDeskInputRef}
+                type="text"
+                id="top-omni-search-input"
+                data-testid="top-omni-search-input"
+                value={frontDeskSearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFrontDeskSearchQuery(val);
+                  try {
+                    sessionStorage.setItem('moliaan_frontdesk_search', val);
+                  } catch (err) {}
+                  window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: val }));
+                }}
+                placeholder="Search room no, guest name on Front Desk... (Press /)"
+                className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
+              />
+              {frontDeskSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFrontDeskSearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_frontdesk_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+                    frontDeskInputRef.current?.focus();
+                  }}
+                  className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
+                  title="Clear search (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+                <kbd className="bg-slate-200/80 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                  /
+                </kbd>
+              </div>
             </div>
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-              <kbd className="bg-slate-200/80 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
-                /
-              </kbd>
+          ) : (
+            <div
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="relative w-full cursor-pointer group"
+            >
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-blue-600 transition-colors"/>
+              <div className="w-full h-9 pl-10 pr-12 bg-slate-50 hover:bg-white border border-slate-200 hover:border-blue-400 rounded-xl text-xs text-slate-500 flex items-center shadow-xs transition-all font-medium">
+                <span>Search: guest, invoice, room, food, routes...</span>
+              </div>
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                <kbd className="bg-slate-200/80 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                  /
+                </kbd>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Right: Operational Telemetry & Profile */}
@@ -456,66 +695,161 @@ export default function TopHeader({
           </div>
 
           {/* Notification Center (Bell Icon) */}
-          <div className="relative">
+          <div className="relative" ref={notificationContainerRef}>
             <button
               type="button"
-              onClick={() => setIsNotificationOpen(prev => !prev)}
+              id="btn-bell-notifications"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsNotificationOpen(prev => !prev);
+              }}
               className="relative p-2 text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95"
               title="Notifications & Alerts"
             >
               <Bell className="w-4 h-4"/>
-              <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white"/>
+              {activeAlerts.length > 0 && (
+                <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white animate-pulse"/>
+              )}
             </button>
 
             {/* Notification Drawer Popover */}
             {isNotificationOpen && (
-              <div className="absolute right-0 top-11 w-84 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-2">
-                  <div className="flex items-center gap-1.5">
+              <div
+                ref={notificationPopoverRef}
+                id="popover-notifications"
+                className="absolute right-0 top-full mt-2 w-[360px] sm:w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100"
+              >
+                {/* Popover Header */}
+                <div className="p-3 bg-white border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                      <Bell className="w-3.5 h-3.5" />
+                    </div>
                     <span className="text-xs font-bold text-slate-900">Live Alerts & Tasks</span>
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                      {notifications.length}
+                    <span
+                      id="badge-notification-count"
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-mono"
+                    >
+                      {activeAlerts.length} New
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setNotifications([]);
-                      if (notify) notify('All alerts marked as read', 'info');
-                    }}
-                    className="text-[10px] font-bold text-indigo-600 hover:underline"
+                    id="btn-clear-notifications"
+                    onClick={handleClearAllNotifications}
+                    className="text-xs font-medium text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
                   >
                     Clear All
                   </button>
                 </div>
 
-                <div className="space-y-1.5 max-h-72 overflow-y-auto">
-                  {notifications.length === 0 ? (
-                    <div className="py-6 text-center text-slate-400 text-xs">
-                      <Check className="w-6 h-6 text-emerald-500 mx-auto mb-1" />
-                      All alerts cleared
+                {/* Quick Category Filter Tabs */}
+                <div className="px-3 py-2 bg-slate-50/70 border-b border-slate-100 flex items-center gap-1 overflow-x-auto scrollbar-none">
+                  {['All', 'Urgent', 'Stock', 'Maintenance'].map((cat) => {
+                    const isActive = notificationCategory === cat;
+                    const count = cat === 'All'
+                      ? activeAlerts.length
+                      : cat === 'Urgent'
+                      ? activeAlerts.filter(a => a.urgent).length
+                      : cat === 'Stock'
+                      ? activeAlerts.filter(a => a.category === 'Stock').length
+                      : activeAlerts.filter(a => a.category === 'Maintenance').length;
+
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        id={`tab-notif-${cat.toLowerCase()}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setNotificationCategory(cat);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
+                          isActive
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:bg-slate-200/60'
+                        }`}
+                      >
+                        <span>{cat}</span>
+                        <span className={`text-[9px] px-1 py-0.2 rounded-full font-mono ${
+                          isActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Notification Rows List */}
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100" id="notification-list">
+                  {filteredAlerts.length === 0 ? (
+                    <div className="py-8 text-center text-slate-400 text-xs">
+                      <Check className="w-7 h-7 text-emerald-500 mx-auto mb-1.5" />
+                      <p className="font-bold text-slate-700">All alerts cleared</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">No pending tasks in this category</p>
                     </div>
                   ) : (
-                    notifications.map(n => (
-                      <div
-                        key={n.id}
-                        onClick={() => {
-                          setIsNotificationOpen(false);
-                          if (n.target) navigate(n.target);
-                        }}
-                        className="p-2.5 bg-slate-50 hover:bg-indigo-50/60 rounded-xl border border-slate-100 hover:border-indigo-200 transition-all cursor-pointer space-y-0.5"
-                      >
-                        <div className="flex items-start justify-between gap-1">
-                          <strong className="text-xs text-slate-800 leading-tight">{n.title}</strong>
-                          <span className="text-[9px] font-mono text-slate-400 shrink-0">{n.time}</span>
+                    filteredAlerts.map((n) => {
+                      const isMaintenance = n.category === 'Maintenance';
+                      const isStock = n.category === 'Stock';
+                      const CategoryIcon = isMaintenance ? Wrench : isStock ? Package : BedDouble;
+
+                      return (
+                        <div
+                          key={n.id}
+                          onClick={() => {
+                            setIsNotificationOpen(false);
+                            if (n.target) navigate(n.target);
+                          }}
+                          className="p-3 bg-white hover:bg-slate-50/80 transition-colors cursor-pointer flex items-start gap-3 group"
+                        >
+                          {/* Semantic Icon with Soft Tint */}
+                          <div
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+                              isMaintenance
+                                ? 'bg-amber-50 text-amber-600 border-amber-200/70'
+                                : isStock
+                                ? 'bg-rose-50 text-rose-600 border-rose-200/70'
+                                : 'bg-blue-50 text-blue-600 border-blue-200/70'
+                            }`}
+                          >
+                            <CategoryIcon className="w-4 h-4" />
+                          </div>
+
+                          {/* Content Body */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-1">
+                              <h4 className="text-xs font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight">
+                                {n.title}
+                              </h4>
+                              <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">
+                                {n.time}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 leading-snug mt-0.5 line-clamp-2">
+                              {n.desc}
+                            </p>
+
+                            {/* Footer Strip with Action Button */}
+                            <div className="flex items-center justify-between pt-1.5 mt-1 border-t border-slate-100/60">
+                              {n.urgent ? (
+                                <span className="text-[9px] font-bold uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded font-mono">
+                                  Urgent
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-medium text-slate-400 capitalize">
+                                  {n.category}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-bold text-indigo-600 group-hover:text-indigo-700 flex items-center gap-0.5 group-hover:underline">
+                                <span>{n.actionLabel || 'View Details →'}</span>
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <p className="text-[11px] text-slate-500 leading-snug">{n.desc}</p>
-                        <div className="text-[10px] font-bold text-indigo-600 flex items-center gap-1 mt-1">
-                          <span>View Details</span>
-                          <ChevronRight className="w-3 h-3" />
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

@@ -2,247 +2,60 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { safeSetItem, hashPin, verifyPin, obfuscateSecret, deobfuscateSecret } from '../../../Utils/safeStorage';
-import {
-  getStoredDashboardAds,
-  saveStoredDashboardAds,
-  compressImageFile,
-  FALLBACK_AD_BANNER_SVG,
-  DEFAULT_DASHBOARD_ADS
-} from '../../../Utils/defaultAds';
+import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 import {
   Settings,
   Search,
   Building2,
   BedDouble,
   Utensils,
-  Boxes,
   CreditCard,
-  Users,
-  Sparkles,
-  Wrench,
-  ShieldAlert,
-  Bell,
-  Printer,
-  Globe,
-  Check,
-  X,
-  ChevronRight,
+  ShieldCheck,
+  CheckCircle2,
   Download,
   Save,
   RotateCcw,
-  Smartphone,
-  QrCode,
-  ShieldCheck,
-  Lock,
-  Tv,
-  Wifi,
-  Coffee,
-  CheckCircle2,
-  Clock,
-  Radio,
-  SlidersHorizontal,
-  FileText,
-  AlertCircle,
   Plus,
   Trash2,
-  ExternalLink,
-  Megaphone,
-  Image as ImageIcon,
-  Upload,
+  Edit3,
+  X,
+  ChevronRight,
+  Wifi,
+  Tv,
+  Coffee,
+  Sparkles,
+  Wrench,
+  Bell,
+  Printer,
+  QrCode,
+  ShieldAlert,
+  SlidersHorizontal,
+  KeyRound,
   Eye,
-  ArrowUp,
-  ArrowDown
+  EyeOff,
+  Filter,
+  Check,
+  AlertCircle,
+  HelpCircle,
+  Hash,
+  Layers,
+  LayoutGrid,
+  Users,
+  DollarSign,
+  Clock,
+  MapPin,
+  FileText,
+  Copy,
+  Ban,
+  RefreshCw,
+  Smartphone,
+  ExternalLink,
+  ChefHat
 } from 'lucide-react';
 
 /* =========================================================================
- * 12 MASTER CONFIGURATION MODULES REGISTRY (4x3 GRID = 12 MODULES)
- * Titles standardized to prevent truncation at 1366x768
- * ========================================================================= */
-const MODULES_REGISTRY = [
-  {
-    id: 0,
-    key: 'hotelProperty',
-    title: 'Hotel & Property Settings',
-    desc: 'Property metadata, GSTIN, legal address & check-in timings',
-    icon: Building2,
-    role: 'Admin',
-    color: 'blue',
-    tabs: [
-      { id: 'hotelInfo', label: 'Property Info', desc: 'Trade name, star rating & contact lines' },
-      { id: 'gstTax', label: 'GST & Tax Details', desc: 'GSTIN, legal entity & state parameters' },
-      { id: 'businessHours', label: 'Timings & Check-In', desc: 'Standard check-in (12:00 PM) & check-out' },
-      { id: 'earlyLateGrace', label: 'Grace Policies', desc: 'Complimentary grace & late hourly tariffs' }
-    ]
-  },
-  {
-    id: 1,
-    key: 'roomSettings',
-    title: 'Room & Tariff Settings',
-    desc: 'Room categories, rack rates, weekend markup & amenities',
-    icon: BedDouble,
-    role: 'GM',
-    color: 'indigo',
-    tabs: [
-      { id: 'roomCategories', label: 'Room Categories', desc: 'Deluxe King, Standard Twin, Suites' },
-      { id: 'baseTariffs', label: 'Tariffs & Add-ons', desc: 'Base rack rates & extra child charges' },
-      { id: 'surgePricing', label: 'Weekend Surge', desc: '+15% dynamic Friday/Saturday markup' },
-      { id: 'roomAmenities', label: 'In-Room Amenities', desc: 'Free Wi-Fi, Smart TV, Mini-bar checklist' }
-    ]
-  },
-  {
-    id: 2,
-    key: 'restaurantPOS',
-    title: 'Restaurant & POS Settings',
-    desc: 'Table layout, F&B GST slabs, service charges & KOT dispatch',
-    icon: Utensils,
-    role: 'GM',
-    color: 'amber',
-    tabs: [
-      { id: 'tableSections', label: 'Dining Sections', desc: 'Main Hall, AC Lounge, Garden Terrace' },
-      { id: 'restaurantGst', label: 'F&B GST Slabs', desc: '5% without ITC vs 18% with ITC' },
-      { id: 'serviceCharge', label: 'Service Charge', desc: 'Optional 5% auto-calculated levy' },
-      { id: 'kotDispatch', label: 'KOT Prep Warnings', desc: 'Target prep thresholds: 15m & 25m' }
-    ]
-  },
-  {
-    id: 3,
-    key: 'inventorySettings',
-    title: 'Inventory & Store Settings',
-    desc: 'Unit measures, low stock thresholds, wastage & store departments',
-    icon: Boxes,
-    role: 'GM',
-    color: 'emerald',
-    tabs: [
-      { id: 'uomDefinitions', label: 'Units of Measure', desc: 'Kg, Litre, Pieces, Packets & Bundles' },
-      { id: 'lowStockThreshold', label: 'Low-Stock Alerts', desc: 'Auto-flag supplies under 10% par' },
-      { id: 'wastageExpiry', label: 'Expiry & Wastage', desc: 'Alert buffers 3 days prior to expiration' },
-      { id: 'storeDepartments', label: 'Store Controls', desc: 'Central store, kitchen pantry & linen' }
-    ]
-  },
-  {
-    id: 4,
-    key: 'paymentBilling',
-    title: 'Payment & Billing Settings',
-    desc: 'Razorpay, UPI soundbox, invoice numbering & round-off rules',
-    icon: CreditCard,
-    role: 'Admin',
-    color: 'purple',
-    tabs: [
-      { id: 'onlineGateways', label: 'Payment Gateways', desc: 'Razorpay & Cashfree API key credentials' },
-      { id: 'upiSoundbox', label: 'UPI & Soundbox', desc: 'Merchant VPA & Dynamic QR display' },
-      { id: 'invoicePrefixes', label: 'Invoicing Prefixes', desc: 'INV-2026/, POS-2026/ & KOT- prefixes' },
-      { id: 'settlementRules', label: 'Rounding Rules', desc: 'Auto round-off paise to nearest ₹1' }
-    ]
-  },
-  {
-    id: 5,
-    key: 'guestReservation',
-    title: 'Guest & Reservation Policies',
-    desc: 'ID proof verification, retention rules & loyalty accrual',
-    icon: Users,
-    role: 'GM',
-    color: 'cyan',
-    tabs: [
-      { id: 'mandatoryIdProof', label: 'Mandatory ID Proof', desc: 'Aadhaar, Passport, Voter ID & DL' },
-      { id: 'cancellationRules', label: 'Cancellation Rules', desc: '24 hr free cancel & 1 night retention' },
-      { id: 'loyaltyTiers', label: 'Guest Loyalty Tiers', desc: 'Silver, Gold & Platinum points accrual' },
-      { id: 'bookingChannels', label: 'Channel Rules', desc: 'Direct corporate & walk-in rate rules' }
-    ]
-  },
-  {
-    id: 6,
-    key: 'housekeepingSettings',
-    title: 'Housekeeping & Linen Settings',
-    desc: 'Turnaround standards, linen stock auto-deduction & checklist',
-    icon: Sparkles,
-    role: 'GM',
-    color: 'teal',
-    tabs: [
-      { id: 'turnaroundStandards', label: 'Turnaround Timers', desc: 'Standard room 25m, Suite room 45m' },
-      { id: 'linenConsumption', label: 'Linen Auto-Deduct', desc: 'Auto-deduct 2 towels & soap on check-in' },
-      { id: 'inspectionChecklist', label: 'Room Inspection', desc: '5-step floor supervisor checklist' },
-      { id: 'shiftAllocation', label: 'HK Shift Rosters', desc: 'Morning, evening & night allocations' }
-    ]
-  },
-  {
-    id: 7,
-    key: 'maintenanceSettings',
-    title: 'Repairs & Maintenance Settings',
-    desc: 'Defect categories, AMC contracts & preventive schedules',
-    icon: Wrench,
-    role: 'GM',
-    color: 'orange',
-    tabs: [
-      { id: 'defectCategories', label: 'Defect Categories', desc: 'HVAC, plumbing, electrical & carpentry' },
-      { id: 'amcTracker', label: 'AMC Contracts', desc: 'Elevator, Generator & RO Plant tracker' },
-      { id: 'preventiveSchedules', label: 'Preventive Calendar', desc: 'AC 30d wash, tank 90d disinfection' },
-      { id: 'technicianAlerts', label: 'Technician Alerts', desc: 'Urgent guest room dispatch notifications' }
-    ]
-  },
-  {
-    id: 8,
-    key: 'staffSecurity',
-    title: 'Staff & Security Settings',
-    desc: 'Inactivity session timeout, 2FA & manager void authorization',
-    icon: ShieldAlert,
-    role: 'Admin',
-    color: 'rose',
-    tabs: [
-      { id: 'sessionTimeout', label: 'Session Timeout', desc: '15, 30 or 60 mins auto-logout' },
-      { id: 'twoFactorAuth', label: 'Two-Factor Auth', desc: 'Mandatory 2FA for Admin & GM logins' },
-      { id: 'voidSecurity', label: 'Void Bill Security', desc: 'Requires Manager PIN for cancellation' },
-      { id: 'auditPolicy', label: 'Audit Retention', desc: '365-day immutable security logging' }
-    ]
-  },
-  {
-    id: 9,
-    key: 'notificationSettings',
-    title: 'SMS & WhatsApp Gateway',
-    desc: 'WhatsApp Business API, automated triggers & SMTP mail',
-    icon: Bell,
-    role: 'GM',
-    color: 'sky',
-    tabs: [
-      { id: 'whatsappGateway', label: 'WhatsApp Gateway', desc: 'Gupshup / Wati API credentials' },
-      { id: 'automatedTriggers', label: 'Automated Triggers', desc: 'Booking voucher, digital bill & KOT' },
-      { id: 'emailSmtp', label: 'SMTP Email Host', desc: 'SendGrid credentials & audit reports' },
-      { id: 'soundAlarms', label: 'Sound Alarms', desc: 'Audible chimes on new guest booking' }
-    ]
-  },
-  {
-    id: 10,
-    key: 'hardwarePrinters',
-    title: 'Printers & POS Hardware',
-    desc: '80mm/58mm thermal printers, network LAN & KOT routing',
-    icon: Printer,
-    role: 'Admin',
-    color: 'slate',
-    tabs: [
-      { id: 'printerWidth', label: 'Thermal Paper Size', desc: '80mm Standard vs 58mm Compact rolls' },
-      { id: 'connectionInterface', label: 'Connection LAN/USB', desc: 'ESC/POS 192.168.1.200 LAN interface' },
-      { id: 'autocutToggle', label: 'Auto-Cut Paper', desc: 'Hardware cutter trigger after print' },
-      { id: 'kotPrinterMapping', label: 'Kitchen KOT Routing', desc: 'Hot Food Line -> P1; Bar -> P2' }
-    ]
-  },
-  {
-    id: 11,
-    key: 'channelManager',
-    title: 'Channel Manager & OTAs',
-    desc: '2-way Staah/SiteMinder engine, active channels & overbooking guard',
-    icon: Globe,
-    role: 'Admin',
-    color: 'violet',
-    tabs: [
-      { id: 'otaEngine', label: 'Channel Engine', desc: 'Staah / SiteMinder / DJUBO API credentials' },
-      { id: 'activeChannels', label: 'Active OTAs', desc: 'MakeMyTrip, Agoda, Booking.com, Goibibo' },
-      { id: 'overbookingGuard', label: 'Overbooking Guard', desc: 'Auto-stop sales when inventory hits 0' },
-      { id: 'rateParity', label: 'Rate Parity Sync', desc: 'Instant 2-way room rate updates' }
-    ]
-  }
-];
-
-/* =========================================================================
- * DEFAULT CONFIGURATION STATE (INDIAN HOSPITALITY STANDARD)
+ * 1. DEFAULT CONFIGURATION STATE (INDIAN HOSPITALITY STANDARD)
+ * Preserves 100% of underlying configuration keys for ERP compatibility
  * ========================================================================= */
 const DEFAULT_CONFIG = {
   hotelProperty: {
@@ -256,19 +69,23 @@ const DEFAULT_CONFIG = {
     state: 'Madhya Pradesh',
     pinCode: '480001',
     gstin: '23AAAAA0000A1Z5',
+    sacCode: '996311 (Hotel Accommodation)',
+    restaurantSacCode: '996331 (Restaurant Service)',
+    legalEntityName: 'ABC Grand Hospitality Pvt Ltd',
     checkInTime: '12:00 PM',
     checkOutTime: '11:00 AM',
     gracePeriodMins: 60,
     lateCheckoutHourlyPercent: 30,
     currencySymbol: '₹',
-    currencyCode: 'INR'
+    currencyCode: 'INR',
+    timezone: 'Asia/Kolkata (GMT +05:30)'
   },
   roomSettings: {
     categories: [
-      { id: 'cat-1', name: 'Deluxe King Room', baseTariff: 3500, extraBed: 800, maxGuests: 3, totalRooms: 12 },
-      { id: 'cat-2', name: 'Standard Twin Room', baseTariff: 2800, extraBed: 700, maxGuests: 2, totalRooms: 8 },
-      { id: 'cat-3', name: 'Executive Suite', baseTariff: 6500, extraBed: 1200, maxGuests: 4, totalRooms: 4 },
-      { id: 'cat-4', name: 'Presidential Suite', baseTariff: 12000, extraBed: 2000, maxGuests: 4, totalRooms: 2 }
+      { id: 'cat-1', name: 'Deluxe King', baseTariff: 3200, extraBed: 800, maxGuests: 2, bedType: '1 King Bed' },
+      { id: 'cat-2', name: 'Standard Twin', baseTariff: 2800, extraBed: 700, maxGuests: 2, bedType: '2 Twin Beds' },
+      { id: 'cat-3', name: 'Executive Suite', baseTariff: 6500, extraBed: 1200, maxGuests: 4, bedType: '1 King Bed + 1 Sofa' },
+      { id: 'cat-4', name: 'Presidential Suite', baseTariff: 12000, extraBed: 2000, maxGuests: 4, bedType: '2 King Beds' }
     ],
     weekendSurgeEnabled: true,
     weekendSurgePercent: 15,
@@ -285,12 +102,28 @@ const DEFAULT_CONFIG = {
   },
   restaurantPOS: {
     sections: ['Main Dining Hall', 'AC Family Section', 'Garden Terrace', 'Rooftop Lounge'],
+    sectionsList: [
+      { id: 'sec-1', name: 'Main Dining Hall', steward: 'Suresh Kumar', serviceChargePercent: 5, floor: 'Ground Floor' },
+      { id: 'sec-2', name: 'AC Family Section', steward: 'Ramesh Singh', serviceChargePercent: 5, floor: 'Ground Floor' },
+      { id: 'sec-3', name: 'Garden Terrace', steward: 'Vikram Joshi', serviceChargePercent: 5, floor: '1st Floor' },
+      { id: 'sec-4', name: 'Rooftop Lounge', steward: 'Amit Sharma', serviceChargePercent: 5, floor: 'Rooftop' }
+    ],
     gstSlab: '5% (Without ITC)',
     serviceChargeEnabled: true,
     serviceChargePercent: 5,
+    takeawayPackagingFee: 30,
+    containerChargePerItem: 10,
+    autoRoundOffPaise: true,
+    billFootnote: 'Thank you for dining with ABC Grand Hotel & Convention Center! FSSAI Lic #12345678901234. Taxes as applicable.',
     kotNormalWarningMins: 15,
     kotRushWarningMins: 25,
-    autoPrintKOTOnPunch: true
+    autoPrintKOTOnPunch: true,
+    stationRouting: [
+      { id: 'stn-1', station: 'Hot Kitchen', printerWidth: '80mm (Standard)', ip: '192.168.1.201', port: 9100, kdsChannel: 'KDS-01 (Mains & Curries)' },
+      { id: 'stn-2', station: 'Tandoori Bhatti', printerWidth: '80mm (Standard)', ip: '192.168.1.202', port: 9100, kdsChannel: 'KDS-02 (Tandoor & Starters)' },
+      { id: 'stn-3', station: 'Bar/Pantry', printerWidth: '58mm (Compact)', ip: '192.168.1.203', port: 9100, kdsChannel: 'KDS-03 (Beverages & Desserts)' },
+      { id: 'stn-4', station: 'Bakery', printerWidth: '58mm (Compact)', ip: '192.168.1.204', port: 9100, kdsChannel: 'KDS-04 (Bakery & Breads)' }
+    ]
   },
   inventorySettings: {
     uoms: ['Kg', 'Ltr', 'Pcs', 'Packets', 'Bundle', 'Boxes', 'Cans'],
@@ -339,11 +172,7 @@ const DEFAULT_CONFIG = {
       'Minibar Restocked & Documented',
       'Floor Sanitized & Fragranced'
     ],
-    shiftStaffCounts: {
-      morning: 4,
-      evening: 3,
-      night: 1
-    },
+    shiftStaffCounts: { morning: 4, evening: 3, night: 1 },
     autoAssignDirtyRooms: true
   },
   maintenanceSettings: {
@@ -416,9 +245,47 @@ const DEFAULT_CONFIG = {
   }
 };
 
-/**
- * Obfuscate and hash sensitive credentials before saving to persistent storage
- */
+/* =========================================================================
+ * 2. INITIAL RESTAURANT TABLES (12 TABLES)
+ * Synced with moliaan_pos_tables
+ * ========================================================================= */
+const DEFAULT_RESTAURANT_TABLES = [
+  { id: 'T-01', code: 'T-01', name: 'Table 1', section: 'Main Dining Hall', capacity: '2-Seater', seats: 2, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
+  { id: 'T-02', code: 'T-02', name: 'Table 2', section: 'Main Dining Hall', capacity: '4-Seater', seats: 4, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Occupied', active: true, items: [{ code: '101', name: 'Paneer Butter Masala', qty: 2 }] },
+  { id: 'T-03', code: 'T-03', name: 'Table 3', section: 'Main Dining Hall', capacity: '2-Seater', seats: 2, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
+  { id: 'T-04', code: 'T-04', name: 'Table 4', section: 'Main Dining Hall', capacity: '2-Seater', seats: 2, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Occupied', active: true, items: [{ code: '103', name: 'Dum Murgh Biryani', qty: 1 }] },
+  { id: 'T-05', code: 'T-05', name: 'Table 5', section: 'AC Family Section', capacity: '4-Seater', seats: 4, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
+  { id: 'T-06', code: 'T-06', name: 'Table 6', section: 'AC Family Section', capacity: '4-Seater', seats: 4, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
+  { id: 'T-07', code: 'T-07', name: 'Table 7', section: 'AC Family Section', capacity: '6-Seater', seats: 6, shape: 'Round', floor: 'Ground Floor', minSpend: 500, isVip: true, status: 'Available', active: true, items: [] },
+  { id: 'T-08', code: 'T-08', name: 'Table 8', section: 'Garden Terrace', capacity: '4-Seater', seats: 4, shape: 'Round', floor: '1st Floor', minSpend: 0, isVip: false, status: 'Occupied', active: true, items: [{ code: '104', name: 'Butter Tandoori Roti', qty: 4 }] },
+  { id: 'T-09', code: 'T-09', name: 'Table 9', section: 'Garden Terrace', capacity: '2-Seater', seats: 2, shape: 'Square', floor: '1st Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
+  { id: 'T-10', code: 'T-10', name: 'Table 10', section: 'Garden Terrace', capacity: '4-Seater', seats: 4, shape: 'Square', floor: '1st Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
+  { id: 'T-11', code: 'T-11', name: 'Table 11', section: 'Rooftop Lounge', capacity: '4-Seater', seats: 4, shape: 'Booth', floor: 'Rooftop', minSpend: 800, isVip: true, status: 'Occupied', active: true, items: [{ code: '101', name: 'Paneer Butter Masala', qty: 2 }] },
+  { id: 'T-12', code: 'T-12', name: 'Table 12', section: 'Rooftop Lounge', capacity: '8-Seater Family', seats: 8, shape: 'Family Long', floor: 'Rooftop', minSpend: 1500, isVip: true, status: 'Available', active: true, items: [] }
+];
+
+/* =========================================================================
+ * 3. INITIAL F&B MENU CATALOG
+ * Synced with moliaan_pos_menu_master & moliaan_pos_menu_items
+ * ========================================================================= */
+const DEFAULT_MENU_MASTER = [
+  { id: 'menu-1', code: '001', barcode: 'DOSA001', name: 'Masala Dosa', description: 'Crispy fermented rice crepe filled with fragrant spiced potato masala', category: 'Breakfast', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 120, halfRate: 75, packagingRate: 15, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-1', name: 'Extra Butter', price: 20 }] },
+  { id: 'menu-2', code: '002', barcode: 'IDLI002', name: 'Idli Sambar (2 Pcs)', description: 'Steamed rice & lentil cakes served with piping hot dal sambar and coconut chutney', category: 'Breakfast', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 90, halfRate: 55, packagingRate: 15, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [] },
+  { id: 'menu-3', code: '003', barcode: 'POHA003', name: 'Indori Poha', description: 'Flattened rice tempered with mustard, fennel seeds, peanuts & fresh coriander', category: 'Breakfast', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 70, halfRate: 45, packagingRate: 10, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-2', name: 'Extra Sev / Ratlami', price: 10 }] },
+  { id: 'menu-4', code: '004', barcode: 'PARA004', name: 'Aloo Pyaz Paratha', description: 'Stuffed whole wheat tandoor paratha served with curd and homemade pickle', category: 'Breakfast', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 90, halfRate: 55, packagingRate: 15, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-3', name: 'Extra White Makhan', price: 25 }] },
+  { id: 'menu-5', code: '101', barcode: 'PBM101', name: 'Paneer Butter Masala', description: 'Succulent cottage cheese in satin-smooth tomato cashew gravy finished with cream', category: 'Main Course', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 220, halfRate: 140, packagingRate: 20, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-4', name: 'Extra Cream Swirl', price: 25 }, { id: 'm-5', name: 'Less Spicy', price: 0 }] },
+  { id: 'menu-6', code: '102', barcode: 'DAL102', name: 'Dal Makhani Bukhara', description: 'Black lentils slow-cooked overnight with ginger, garlic and creamy churned butter', category: 'Main Course', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 190, halfRate: 120, packagingRate: 20, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [] },
+  { id: 'menu-7', code: '103', barcode: 'BIRY103', name: 'Dum Murgh Biryani', description: 'Aromatic basmati rice layered with spiced marinated chicken and saffron notes', category: 'Main Course', diet: 'Non-Veg', isVeg: false, station: 'Hot Kitchen', rate: 320, halfRate: 200, packagingRate: 25, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-6', name: 'Extra Burani Raita', price: 35 }] },
+  { id: 'menu-8', code: '104', barcode: 'ROTI104', name: 'Butter Tandoori Roti', description: 'Crisp whole wheat bread baked in clay tandoor glazed with farm butter', category: 'Breads', diet: 'Pure Veg', isVeg: true, station: 'Tandoori Bhatti', rate: 30, halfRate: 20, packagingRate: 5, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [] },
+  { id: 'menu-9', code: '105', barcode: 'NAAN105', name: 'Garlic Butter Naan', description: 'Fine flour leavened bread infused with roasted garlic and coriander sprigs', category: 'Breads', diet: 'Pure Veg', isVeg: true, station: 'Tandoori Bhatti', rate: 65, halfRate: 40, packagingRate: 10, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-7', name: 'Extra Cheese Stuffed', price: 40 }] },
+  { id: 'menu-10', code: '201', barcode: 'CHAI201', name: 'Masala Cutting Chai', description: 'Brewed Assam CTC tea leaves infused with ginger, cardamom and whole spices', category: 'Beverages', diet: 'Pure Veg', isVeg: true, station: 'Bar/Pantry', rate: 25, halfRate: 15, packagingRate: 10, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [] },
+  { id: 'menu-11', code: '202', barcode: 'COFF202', name: 'South Indian Filter Coffee', description: 'Traditional chicory blend frothed with scalded milk in dabara set', category: 'Beverages', diet: 'Pure Veg', isVeg: true, station: 'Bar/Pantry', rate: 45, halfRate: 30, packagingRate: 10, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [] },
+  { id: 'menu-12', code: '301', barcode: 'GUL301', name: 'Hot Gulab Jamun (2 Pcs)', description: 'Khoya dumplings fried to deep copper and soaked in green cardamom syrup', category: 'Desserts', diet: 'Pure Veg', isVeg: true, station: 'Bar/Pantry', rate: 85, halfRate: 50, packagingRate: 15, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-8', name: 'With Vanilla Scoop', price: 45 }] }
+];
+
+/* =========================================================================
+ * 4. SANITIZATION HELPERS FOR PERSISTENT STORAGE
+ * ========================================================================= */
 export const sanitizeSettingsForStorage = (cfg) => {
   if (!cfg) return cfg;
   const cloned = JSON.parse(JSON.stringify(cfg));
@@ -429,7 +296,6 @@ export const sanitizeSettingsForStorage = (cfg) => {
     } else if (!cloned.staffSecurity.managerPinHash) {
       cloned.staffSecurity.managerPinHash = hashPin('8821');
     }
-    // Never store plaintext pin in storage
     cloned.staffSecurity.managerPin = '••••';
   }
   if (cloned.notificationSettings?.whatsappApiKey) {
@@ -441,9 +307,6 @@ export const sanitizeSettingsForStorage = (cfg) => {
   return cloned;
 };
 
-/**
- * Deobfuscate secrets for active editing in UI
- */
 export const deserializeSettingsFromStorage = (parsed) => {
   if (!parsed) return null;
   const cloned = JSON.parse(JSON.stringify(parsed));
@@ -457,54 +320,198 @@ export const deserializeSettingsFromStorage = (parsed) => {
 };
 
 /* =========================================================================
- * MAIN COMPONENT: HotelSettingsModule
+ * 5. MASTER NAVIGATION CONFIGURATION (TWO-TIER WORKSPACE)
  * ========================================================================= */
-export default function HotelSettingsModule() {
-  const navigate = useNavigate();
-  const { notify = () => {} } = useHotelContext() || {};
+const MASTER_TABS = [
+  {
+    id: 'property',
+    label: 'Property & Tax Profile',
+    desc: 'Hotel info, GSTIN & check-in/out timings',
+    icon: Building2,
+    badge: 'Master 1'
+  },
+  {
+    id: 'rooms',
+    label: 'Rooms & Floors Master',
+    desc: 'Room inventory, floor series & tariffs',
+    icon: BedDouble,
+    badge: 'Master 2'
+  },
+  {
+    id: 'restaurant',
+    label: 'Restaurant, Tables & Menu Master',
+    desc: 'Dining tables, seating capacity & dishes',
+    icon: Utensils,
+    badge: 'Master 3'
+  },
+  {
+    id: 'billing',
+    label: 'Billing, UPI & Hardware',
+    desc: 'Gateways, UPI VPA & thermal printers',
+    icon: CreditCard,
+    badge: 'Master 4'
+  },
+  {
+    id: 'policies',
+    label: 'Policies & Automation',
+    desc: 'ID proof rules, 2FA & WhatsApp alerts',
+    icon: ShieldCheck,
+    badge: 'Master 5'
+  }
+];
 
-  // 1. Master Configuration Persistent State (Primary: moliaan_hotel_master_settings)
+export default function HotelSettingsModule({ notify: externalNotify }) {
+  const navigate = useNavigate();
+  const hotelCtx = useHotelContext();
+
+  const notify = useCallback((msg, type = 'success') => {
+    if (externalNotify) {
+      externalNotify(msg, type);
+    }
+    setToastMessage(msg);
+    setShowSaveToast(true);
+    setTimeout(() => setShowSaveToast(false), 3000);
+  }, [externalNotify]);
+
+  // 1. Core Config State
   const [config, setConfig] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_master_settings') || localStorage.getItem('moliaan_master_settings');
+      const saved = localStorage.getItem('moliaan_hotel_master_settings');
       if (saved) {
-        const parsed = deserializeSettingsFromStorage(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        const deserialized = deserializeSettingsFromStorage(parsed);
         return {
           ...DEFAULT_CONFIG,
-          ...parsed,
-          hotelProperty: { ...DEFAULT_CONFIG.hotelProperty, ...(parsed.hotelProperty || {}) },
-          roomSettings: {
-            ...DEFAULT_CONFIG.roomSettings,
-            ...(parsed.roomSettings || {}),
-            amenities: { ...DEFAULT_CONFIG.roomSettings.amenities, ...(parsed.roomSettings?.amenities || {}) }
-          },
-          restaurantPOS: { ...DEFAULT_CONFIG.restaurantPOS, ...(parsed.restaurantPOS || {}) },
-          inventorySettings: { ...DEFAULT_CONFIG.inventorySettings, ...(parsed.inventorySettings || {}) },
-          paymentBilling: { ...DEFAULT_CONFIG.paymentBilling, ...(parsed.paymentBilling || {}) },
-          guestReservation: { ...DEFAULT_CONFIG.guestReservation, ...(parsed.guestReservation || {}) },
-          housekeepingSettings: {
-            ...DEFAULT_CONFIG.housekeepingSettings,
-            ...(parsed.housekeepingSettings || {}),
-            linenDeductionOnCheckin: { ...DEFAULT_CONFIG.housekeepingSettings.linenDeductionOnCheckin, ...(parsed.housekeepingSettings?.linenDeductionOnCheckin || {}) }
-          },
-          maintenanceSettings: { ...DEFAULT_CONFIG.maintenanceSettings, ...(parsed.maintenanceSettings || {}) },
-          staffSecurity: { ...DEFAULT_CONFIG.staffSecurity, ...(parsed.staffSecurity || {}) },
-          notificationSettings: { ...DEFAULT_CONFIG.notificationSettings, ...(parsed.notificationSettings || {}) },
-          hardwarePrinters: { ...DEFAULT_CONFIG.hardwarePrinters, ...(parsed.hardwarePrinters || {}) },
-          channelManager: { ...DEFAULT_CONFIG.channelManager, ...(parsed.channelManager || {}) }
+          ...deserialized,
+          hotelProperty: { ...DEFAULT_CONFIG.hotelProperty, ...(deserialized?.hotelProperty || {}) },
+          roomSettings: { ...DEFAULT_CONFIG.roomSettings, ...(deserialized?.roomSettings || {}) },
+          restaurantPOS: { ...DEFAULT_CONFIG.restaurantPOS, ...(deserialized?.restaurantPOS || {}) },
+          inventorySettings: { ...DEFAULT_CONFIG.inventorySettings, ...(deserialized?.inventorySettings || {}) },
+          paymentBilling: { ...DEFAULT_CONFIG.paymentBilling, ...(deserialized?.paymentBilling || {}) },
+          guestReservation: { ...DEFAULT_CONFIG.guestReservation, ...(deserialized?.guestReservation || {}) },
+          housekeepingSettings: { ...DEFAULT_CONFIG.housekeepingSettings, ...(deserialized?.housekeepingSettings || {}) },
+          maintenanceSettings: { ...DEFAULT_CONFIG.maintenanceSettings, ...(deserialized?.maintenanceSettings || {}) },
+          staffSecurity: { ...DEFAULT_CONFIG.staffSecurity, ...(deserialized?.staffSecurity || {}) },
+          notificationSettings: { ...DEFAULT_CONFIG.notificationSettings, ...(deserialized?.notificationSettings || {}) },
+          hardwarePrinters: { ...DEFAULT_CONFIG.hardwarePrinters, ...(deserialized?.hardwarePrinters || {}) },
+          channelManager: { ...DEFAULT_CONFIG.channelManager, ...(deserialized?.channelManager || {}) }
         };
       }
     } catch (e) {
-      console.warn('Could not load master settings from localStorage', e);
+      console.warn('Could not parse moliaan_hotel_master_settings', e);
     }
     return DEFAULT_CONFIG;
   });
 
-  // Track Unsaved Changes & Show Save Toast
+  // 2. Physical Dining Tables State (moliaan_pos_tables)
+  const [tables, setTables] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_pos_tables');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(t => ({
+            ...t,
+            code: t.code || t.id || 'T-01',
+            seats: t.seats || (t.capacity?.includes('2') ? 2 : t.capacity?.includes('4') ? 4 : t.capacity?.includes('6') ? 6 : 8),
+            shape: t.shape || 'Square',
+            floor: t.floor || 'Ground Floor',
+            minSpend: t.minSpend !== undefined ? Number(t.minSpend) : 0,
+            isVip: t.isVip !== undefined ? Boolean(t.isVip) : false,
+            active: t.active !== undefined ? t.active : true,
+            section: t.section || 'Main Dining Hall',
+            items: Array.isArray(t.items) ? t.items : []
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn('Could not parse moliaan_pos_tables', e);
+    }
+    return DEFAULT_RESTAURANT_TABLES;
+  });
+
+  // 3. F&B Menu Catalog State (moliaan_pos_menu_master & moliaan_pos_menu_items)
+  const [menuDishes, setMenuDishes] = useState(() => {
+    try {
+      const savedMaster = localStorage.getItem('moliaan_pos_menu_master');
+      if (savedMaster) {
+        const parsed = JSON.parse(savedMaster);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map(item => ({
+            ...item,
+            barcode: item.barcode || '',
+            description: item.description || '',
+            packagingRate: Number(item.packagingRate || 10),
+            inStock: item.inStock !== false && item.isAvailable !== false,
+            isAvailable: item.inStock !== false && item.isAvailable !== false,
+            modifiers: Array.isArray(item.modifiers) ? item.modifiers : []
+          }));
+        }
+      }
+      const savedItems = localStorage.getItem('moliaan_pos_menu_items');
+      if (savedItems) {
+        const parsed = JSON.parse(savedItems);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((item, idx) => ({
+            id: item.id || `menu-auto-${idx}`,
+            code: item.code || String(idx + 101),
+            barcode: item.barcode || '',
+            name: item.name,
+            description: item.description || '',
+            category: item.category || 'Main Course',
+            diet: item.diet || (item.isVeg ? 'Pure Veg' : 'Non-Veg'),
+            isVeg: item.isVeg !== undefined ? item.isVeg : true,
+            station: item.station || 'Hot Kitchen',
+            rate: Number(item.price || item.rate) || 180,
+            halfRate: Number(item.halfRate) || Math.round(Number(item.price || item.rate || 180) * 0.65) || 110,
+            packagingRate: Number(item.packagingRate || 10),
+            gstSlab: item.gstSlab || '5%',
+            inStock: item.inStock !== false && item.isAvailable !== false,
+            isAvailable: item.inStock !== false && item.isAvailable !== false,
+            modifiers: Array.isArray(item.modifiers) ? item.modifiers : []
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn('Could not parse moliaan_pos_menu_master', e);
+    }
+    return DEFAULT_MENU_MASTER;
+  });
+
+  // 4. Physical Rooms Inventory State (moliaan_hotel_rooms)
+  const [rooms, setRooms] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not parse moliaan_hotel_rooms', e);
+    }
+    return INITIAL_ROOMS;
+  });
+
+  // Save changes indicators
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showSaveToast, setShowSaveToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
 
-  // Seed default master settings to localStorage if not yet initialized
+  // Two-Tier Navigation State
+  const [activeMaster, setActiveMaster] = useState('property');
+  const [subTab, setSubTab] = useState('tables'); // contextual based on activeMaster
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef(null);
+
+  // Sync subTab defaults when activeMaster changes
+  useEffect(() => {
+    if (activeMaster === 'restaurant') setSubTab('tables');
+    else if (activeMaster === 'rooms') setSubTab('inventory');
+    else if (activeMaster === 'billing') setSubTab('gateways');
+    else if (activeMaster === 'policies') setSubTab('guest');
+  }, [activeMaster]);
+
+  // Seed storage once on mount
   useEffect(() => {
     try {
       if (!localStorage.getItem('moliaan_hotel_master_settings')) {
@@ -512,204 +519,22 @@ export default function HotelSettingsModule() {
         safeSetItem('moliaan_hotel_master_settings', sanitized);
         safeSetItem('moliaan_master_settings', sanitized);
       }
+      if (!localStorage.getItem('moliaan_pos_tables')) {
+        safeSetItem('moliaan_pos_tables', tables);
+      }
+      if (!localStorage.getItem('moliaan_pos_menu_master')) {
+        safeSetItem('moliaan_pos_menu_master', menuDishes);
+        safeSetItem('moliaan_pos_menu_items', menuDishes);
+      }
+      if (!localStorage.getItem('moliaan_hotel_rooms')) {
+        safeSetItem('moliaan_hotel_rooms', rooms);
+      }
     } catch (e) {
-      console.warn('Could not seed initial master settings', e);
+      console.warn('Could not seed initial storage', e);
     }
-  }, [config]);
-
-  // 2. Search & Omnibar State
-  const [searchQuery, setSearchQuery] = useState('');
-  const searchInputRef = useRef(null);
-
-  // 3. Grid Keyboard Navigation (0 to 11 cards)
-  const [focusedCardIdx, setFocusedCardIdx] = useState(0);
-
-  // 4. Universal Slide-Over Drawer State
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [activeModuleId, setActiveModuleId] = useState(0);
-  const [activeTabId, setActiveTabId] = useState('');
-
-  // Inline input state holders for add operations
-  const [newSectionInput, setNewSectionInput] = useState('');
-  const [newUomInput, setNewUomInput] = useState('');
-  const [newDefectInput, setNewDefectInput] = useState('');
-  const [newChecklistInput, setNewChecklistInput] = useState('');
-
-  // ---------------------------------------------------------------------------
-  // PART 3: AD & PARTNER BANNER CAMPAIGN MANAGER STATE
-  // ---------------------------------------------------------------------------
-  const [dashboardAds, setDashboardAds] = useState(() => getStoredDashboardAds());
-  const [isAdsDrawerOpen, setIsAdsDrawerOpen] = useState(false);
-  const [adsManagerTab, setAdsManagerTab] = useState('list'); // 'list' | 'create'
-  const [editingAdId, setEditingAdId] = useState(null);
-  const [isCompressingImg, setIsCompressingImg] = useState(false);
-
-  const initialAdForm = useMemo(() => ({
-    id: '',
-    slot: 'hero', // 'hero' | 'secondary'
-    active: true,
-    category: 'Fintech & POS',
-    badge: 'PARTNER OFFER',
-    sponsor: '',
-    title: '',
-    subtitle: '',
-    metric: '',
-    roi: '',
-    ctaText: 'Claim Offer →',
-    code: '',
-    imageUrl: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?auto=format&fit=crop&w=800&q=80',
-    targetRoute: '/settings',
-    details: ''
-  }), []);
-
-  const [adForm, setAdForm] = useState(initialAdForm);
-
-  // Sync ads with storage and custom event
-  useEffect(() => {
-    const handleSync = (e) => {
-      if (e.detail && Array.isArray(e.detail)) {
-        setDashboardAds(e.detail);
-      } else {
-        setDashboardAds(getStoredDashboardAds());
-      }
-    };
-    window.addEventListener('storage', handleSync);
-    window.addEventListener('moliaan:ads-updated', handleSync);
-    return () => {
-      window.removeEventListener('storage', handleSync);
-      window.removeEventListener('moliaan:ads-updated', handleSync);
-    };
   }, []);
 
-  // Reset ad form to blank/default
-  const resetAdForm = useCallback(() => {
-    setAdForm({
-      ...initialAdForm,
-      id: `ad-${Date.now()}`
-    });
-    setEditingAdId(null);
-  }, [initialAdForm]);
-
-  // Handle image file upload with automatic canvas compression (<150KB)
-  const handleImageFileUpload = useCallback(async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      setIsCompressingImg(true);
-      const compressedBase64 = await compressImageFile(file, 800, 500, 0.82);
-      setAdForm(prev => ({ ...prev, imageUrl: compressedBase64 }));
-      notify('Campaign photo compressed & loaded successfully (<150KB)', 'success');
-    } catch (err) {
-      console.error('Image upload failed:', err);
-      notify('Failed to process image file. Using fallback URL.', 'error');
-    } finally {
-      setIsCompressingImg(false);
-    }
-  }, [notify]);
-
-  // Save or Update Ad
-  const handleSaveAdForm = useCallback(() => {
-    if (!adForm.title.trim()) {
-      notify('Please enter a Campaign Title', 'error');
-      return;
-    }
-    if (!adForm.metric.trim()) {
-      notify('Please enter an Informative Value Metric (e.g. Save ₹18,500/mo)', 'error');
-      return;
-    }
-
-    const currentList = getStoredDashboardAds();
-    let updated;
-
-    if (editingAdId) {
-      // Update existing
-      updated = currentList.map(a => a.id === editingAdId ? { ...adForm, id: editingAdId } : a);
-      notify(`Campaign "${adForm.title}" updated successfully!`, 'success');
-    } else {
-      // Create new
-      const newAd = {
-        ...adForm,
-        id: adForm.id || `ad-${Date.now()}`
-      };
-      updated = [newAd, ...currentList];
-      notify(`New Campaign "${newAd.title}" published live to Dashboard!`, 'success');
-    }
-
-    setDashboardAds(updated);
-    saveStoredDashboardAds(updated);
-    resetAdForm();
-    setAdsManagerTab('list');
-  }, [adForm, editingAdId, notify, resetAdForm]);
-
-  // Edit existing ad
-  const handleStartEditAd = useCallback((ad) => {
-    setAdForm({ ...ad });
-    setEditingAdId(ad.id);
-    setAdsManagerTab('create');
-  }, []);
-
-  // Delete ad
-  const handleDeleteAd = useCallback((id) => {
-    const currentList = getStoredDashboardAds();
-    const updated = currentList.filter(a => a.id !== id);
-    setDashboardAds(updated);
-    saveStoredDashboardAds(updated);
-    notify('Campaign deleted from Dashboard showcase.', 'info');
-  }, [notify]);
-
-  // Toggle active/paused
-  const handleToggleAdActive = useCallback((id) => {
-    const currentList = getStoredDashboardAds();
-    const updated = currentList.map(a => a.id === id ? { ...a, active: !a.active } : a);
-    setDashboardAds(updated);
-    saveStoredDashboardAds(updated);
-    const target = updated.find(a => a.id === id);
-    notify(`Campaign "${target?.title}" is now ${target?.active ? 'LIVE' : 'PAUSED'}.`, 'info');
-  }, [notify]);
-
-  // Reorder ad up or down
-  const handleReorderAd = useCallback((id, direction) => {
-    const currentList = [...getStoredDashboardAds()];
-    const idx = currentList.findIndex(a => a.id === id);
-    if (idx < 0) return;
-    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (targetIdx < 0 || targetIdx >= currentList.length) return;
-
-    const temp = currentList[idx];
-    currentList[idx] = currentList[targetIdx];
-    currentList[targetIdx] = temp;
-
-    setDashboardAds(currentList);
-    saveStoredDashboardAds(currentList);
-  }, []);
-
-  // Active Module Object
-  const currentModule = useMemo(() => {
-    return MODULES_REGISTRY.find(m => m.id === activeModuleId) || MODULES_REGISTRY[0];
-  }, [activeModuleId]);
-
-  // Set initial tab whenever activeModule changes
-  useEffect(() => {
-    if (currentModule && currentModule.tabs && currentModule.tabs.length > 0) {
-      if (!currentModule.tabs.some(t => t.id === activeTabId)) {
-        setActiveTabId(currentModule.tabs[0].id);
-      }
-    }
-  }, [currentModule, activeTabId]);
-
-  // Open Drawer at specific module and optional tab
-  const handleOpenModuleDrawer = useCallback((moduleId, tabId = null) => {
-    setActiveModuleId(moduleId);
-    const targetModule = MODULES_REGISTRY.find(m => m.id === moduleId) || MODULES_REGISTRY[0];
-    if (tabId) {
-      setActiveTabId(tabId);
-    } else if (targetModule.tabs && targetModule.tabs.length > 0) {
-      setActiveTabId(targetModule.tabs[0].id);
-    }
-    setDrawerOpen(true);
-  }, []);
-
-  // 5. Update nested config property helper
+  // Update nested config
   const updateConfig = useCallback((moduleKey, key, value) => {
     setConfig(prev => ({
       ...prev,
@@ -721,228 +546,880 @@ export default function HotelSettingsModule() {
     setHasUnsavedChanges(true);
   }, []);
 
-  // Save All Changes (F8 / Ctrl+S)
+  /* =========================================================================
+   * DINING TABLES CRUD STATE & HANDLERS (FULL POS FLOOR SPEC)
+   * ========================================================================= */
+  const [showAddTableModal, setShowAddTableModal] = useState(false);
+  const [showBulkTableModal, setShowBulkTableModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [qrTable, setQrTable] = useState(null);
+  const [editingTableId, setEditingTableId] = useState(null);
+  const [tableFilterSection, setTableFilterSection] = useState('All');
+  const [tableFilterCapacity, setTableFilterCapacity] = useState('All');
+
+  const initialTableForm = useMemo(() => ({
+    code: '',
+    name: '',
+    section: 'Main Dining Hall',
+    capacity: '4-Seater',
+    seats: 4,
+    shape: 'Square',
+    floor: 'Ground Floor',
+    minSpend: 0,
+    isVip: false,
+    active: true
+  }), []);
+
+  const [tableForm, setTableForm] = useState(initialTableForm);
+
+  const [bulkTableForm, setBulkTableForm] = useState({
+    prefix: 'T-',
+    fromNumber: 11,
+    toNumber: 15,
+    section: 'Garden Terrace',
+    capacity: '4-Seater',
+    seats: 4,
+    shape: 'Square',
+    floor: '1st Floor',
+    minSpend: 0,
+    isVip: false
+  });
+
+  const handleOpenAddTable = () => {
+    setEditingTableId(null);
+    const nextNum = tables.length + 1;
+    const nextCode = nextNum < 10 ? `T-0${nextNum}` : `T-${nextNum}`;
+    setTableForm({
+      code: nextCode,
+      name: `Table ${nextNum}`,
+      section: config.restaurantPOS.sections[0] || 'Main Dining Hall',
+      capacity: '4-Seater',
+      seats: 4,
+      shape: 'Square',
+      floor: 'Ground Floor',
+      minSpend: 0,
+      isVip: false,
+      active: true
+    });
+    setShowAddTableModal(true);
+  };
+
+  const handleOpenEditTable = (t) => {
+    setEditingTableId(t.id || t.code);
+    setTableForm({
+      code: t.code || t.id,
+      name: t.name || t.code,
+      section: t.section || 'Main Dining Hall',
+      capacity: t.capacity || '4-Seater',
+      seats: t.seats || 4,
+      shape: t.shape || 'Square',
+      floor: t.floor || 'Ground Floor',
+      minSpend: t.minSpend || 0,
+      isVip: Boolean(t.isVip),
+      active: t.active !== undefined ? t.active : true
+    });
+    setShowAddTableModal(true);
+  };
+
+  const handleOpenQrModal = (t) => {
+    setQrTable(t);
+    setShowQrModal(true);
+  };
+
+  const handleSaveTableForm = (e) => {
+    if (e) e.preventDefault();
+    const cleanCode = tableForm.code.trim().toUpperCase();
+    if (!cleanCode) {
+      notify('Please enter a valid Table Code (e.g. T-05)', 'error');
+      return;
+    }
+
+    // Unique Table Code enforcement
+    const isDuplicate = tables.some(t => {
+      const existing = (t.code || t.id || '').toUpperCase();
+      if (editingTableId) {
+        return existing === cleanCode && (t.id !== editingTableId && t.code !== editingTableId);
+      }
+      return existing === cleanCode;
+    });
+
+    if (isDuplicate) {
+      notify(`Table code "${cleanCode}" already exists! Please use a unique table code.`, 'error');
+      return;
+    }
+
+    const seatsNum = parseInt(tableForm.seats, 10) || (tableForm.capacity?.includes('2') ? 2 : tableForm.capacity?.includes('4') ? 4 : tableForm.capacity?.includes('6') ? 6 : 8);
+
+    let updated;
+    if (editingTableId) {
+      updated = tables.map(t => {
+        if ((t.id === editingTableId) || (t.code === editingTableId)) {
+          return {
+            ...t,
+            code: cleanCode,
+            name: tableForm.name.trim() || cleanCode,
+            section: tableForm.section,
+            capacity: `${seatsNum}-Seater`,
+            seats: seatsNum,
+            shape: tableForm.shape,
+            floor: tableForm.floor,
+            minSpend: Number(tableForm.minSpend) || 0,
+            isVip: Boolean(tableForm.isVip),
+            active: tableForm.active
+          };
+        }
+        return t;
+      });
+      notify(`Table "${cleanCode}" updated successfully!`, 'success');
+    } else {
+      const newTable = {
+        id: cleanCode,
+        code: cleanCode,
+        name: tableForm.name.trim() || cleanCode,
+        section: tableForm.section,
+        capacity: `${seatsNum}-Seater`,
+        seats: seatsNum,
+        shape: tableForm.shape,
+        floor: tableForm.floor,
+        minSpend: Number(tableForm.minSpend) || 0,
+        isVip: Boolean(tableForm.isVip),
+        status: 'Available',
+        startedAt: null,
+        steward: 'Suresh',
+        notes: '',
+        items: [],
+        active: tableForm.active
+      };
+      updated = [...tables, newTable];
+      notify(`Table "${cleanCode}" (${seatsNum} Seats) added to ${tableForm.section}!`, 'success');
+    }
+
+    setTables(updated);
+    safeSetItem('moliaan_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('moliaan:tables-updated', { detail: updated }));
+    setShowAddTableModal(false);
+    setEditingTableId(null);
+  };
+
+  // Bulk Table Generator Handler
+  const handleGenerateBulkTables = (e) => {
+    if (e) e.preventDefault();
+    const start = parseInt(bulkTableForm.fromNumber, 10);
+    const end = parseInt(bulkTableForm.toNumber, 10);
+    if (isNaN(start) || isNaN(end) || start > end) {
+      notify('Please enter a valid From and To range', 'error');
+      return;
+    }
+    const prefix = (bulkTableForm.prefix || 'T-').trim().toUpperCase();
+    const seatsNum = Number(bulkTableForm.seats) || 4;
+
+    const generated = [];
+    for (let num = start; num <= end; num++) {
+      const codeStr = `${prefix}${num < 10 ? '0' + num : num}`;
+      generated.push({
+        id: codeStr,
+        code: codeStr,
+        name: `Table ${num}`,
+        section: bulkTableForm.section,
+        capacity: `${seatsNum}-Seater`,
+        seats: seatsNum,
+        shape: bulkTableForm.shape || 'Square',
+        floor: bulkTableForm.floor || '1st Floor',
+        minSpend: Number(bulkTableForm.minSpend) || 0,
+        isVip: Boolean(bulkTableForm.isVip),
+        status: 'Available',
+        startedAt: null,
+        steward: 'Suresh',
+        notes: '',
+        items: [],
+        active: true
+      });
+    }
+
+    const existingMap = new Map(tables.map(t => [(t.code || t.id).toUpperCase(), t]));
+    generated.forEach(t => existingMap.set((t.code || t.id).toUpperCase(), t));
+    const updated = Array.from(existingMap.values());
+
+    setTables(updated);
+    safeSetItem('moliaan_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('moliaan:tables-updated', { detail: updated }));
+    notify(`Generated ${generated.length} tables (${prefix}${start < 10 ? '0' + start : start} to ${prefix}${end}) in "${bulkTableForm.section}"!`, 'success');
+    setShowBulkTableModal(false);
+  };
+
+  // ACTIVE RUNNING ORDERS DELETION GUARD
+  const handleDeleteTable = (idOrCode) => {
+    const target = tables.find(t => (t.id === idOrCode || t.code === idOrCode));
+    if (target) {
+      const hasActiveOrders = Array.isArray(target.items) && target.items.length > 0;
+      const isOccupied = target.status === 'Occupied' || target.status === 'Running';
+      if (hasActiveOrders || isOccupied) {
+        notify(`⚠️ Cannot delete Table "${target.code || target.name}": Table has active running orders or is currently Occupied! Please settle or clear the table in Restaurant POS first.`, 'error');
+        return;
+      }
+    }
+
+    const updated = tables.filter(t => (t.id !== idOrCode && t.code !== idOrCode));
+    setTables(updated);
+    safeSetItem('moliaan_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('moliaan:tables-updated', { detail: updated }));
+    notify(`Table removed from restaurant layout.`, 'info');
+  };
+
+  const handleToggleTableActive = (idOrCode) => {
+    const updated = tables.map(t => {
+      if (t.id === idOrCode || t.code === idOrCode) {
+        return { ...t, active: !t.active };
+      }
+      return t;
+    });
+    setTables(updated);
+    safeSetItem('moliaan_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
+  };
+
+  /* =========================================================================
+   * F&B MENU CATALOG CRUD STATE & HANDLERS (FULL POS SPEC + MODIFIERS)
+   * ========================================================================= */
+  const [showAddDishModal, setShowAddDishModal] = useState(false);
+  const [editingDishId, setEditingDishId] = useState(null);
+  const [menuFilterCategory, setMenuFilterCategory] = useState('All');
+  const [menuFilterDiet, setMenuFilterDiet] = useState('All');
+
+  // Modifiers Builder State
+  const [newModifierName, setNewModifierName] = useState('');
+  const [newModifierPrice, setNewModifierPrice] = useState('');
+
+  const initialDishForm = useMemo(() => ({
+    code: '',
+    barcode: '',
+    name: '',
+    description: '',
+    category: 'Starters',
+    diet: 'Pure Veg',
+    isVeg: true,
+    station: 'Hot Kitchen',
+    rate: 220,
+    halfRate: 140,
+    packagingRate: 15,
+    gstSlab: '5%',
+    inStock: true,
+    modifiers: []
+  }), []);
+
+  const [dishForm, setDishForm] = useState(initialDishForm);
+
+  const handleOpenAddDish = () => {
+    setEditingDishId(null);
+    const nextCode = String(menuDishes.length + 101);
+    setDishForm({
+      code: nextCode,
+      barcode: '',
+      name: '',
+      description: '',
+      category: 'Starters',
+      diet: 'Pure Veg',
+      isVeg: true,
+      station: 'Hot Kitchen',
+      rate: 260,
+      halfRate: 160,
+      packagingRate: 15,
+      gstSlab: '5%',
+      inStock: true,
+      modifiers: []
+    });
+    setNewModifierName('');
+    setNewModifierPrice('');
+    setShowAddDishModal(true);
+  };
+
+  const handleOpenEditDish = (d) => {
+    setEditingDishId(d.id || d.code);
+    setDishForm({
+      code: d.code,
+      barcode: d.barcode || '',
+      name: d.name,
+      description: d.description || '',
+      category: d.category || 'Main Course',
+      diet: d.diet || (d.isVeg ? 'Pure Veg' : 'Non-Veg'),
+      isVeg: d.isVeg !== undefined ? d.isVeg : true,
+      station: d.station || 'Hot Kitchen',
+      rate: d.rate || d.price || 180,
+      halfRate: d.halfRate || Math.round((d.rate || 180) * 0.65),
+      packagingRate: d.packagingRate || 15,
+      gstSlab: d.gstSlab || '5%',
+      inStock: d.inStock !== false && d.isAvailable !== false,
+      modifiers: Array.isArray(d.modifiers) ? [...d.modifiers] : []
+    });
+    setNewModifierName('');
+    setNewModifierPrice('');
+    setShowAddDishModal(true);
+  };
+
+  // Modifier Actions
+  const handleAddModifier = () => {
+    if (!newModifierName.trim()) {
+      notify('Please enter an Add-on / Modifier name (e.g. Extra Mint Dip)', 'error');
+      return;
+    }
+    const priceNum = Number(newModifierPrice) || 0;
+    const newMod = {
+      id: `mod-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      name: newModifierName.trim(),
+      price: priceNum
+    };
+    setDishForm(prev => ({
+      ...prev,
+      modifiers: [...(prev.modifiers || []), newMod]
+    }));
+    setNewModifierName('');
+    setNewModifierPrice('');
+    notify(`Added modifier "${newMod.name}" (+₹${priceNum})`, 'info');
+  };
+
+  const handleRemoveModifier = (index) => {
+    setDishForm(prev => ({
+      ...prev,
+      modifiers: (prev.modifiers || []).filter((_, i) => i !== index)
+    }));
+  };
+
+  // Toggle Live Stock / 86 Out of Stock
+  const handleToggleDishStock = (idOrCode) => {
+    let dishName = '';
+    let nextStatus = false;
+    const updated = menuDishes.map(d => {
+      if (d.id === idOrCode || d.code === idOrCode) {
+        dishName = d.name;
+        nextStatus = !Boolean(d.inStock !== false && d.isAvailable !== false);
+        return {
+          ...d,
+          inStock: nextStatus,
+          isAvailable: nextStatus
+        };
+      }
+      return d;
+    });
+
+    setMenuDishes(updated);
+    safeSetItem('moliaan_pos_menu_master', updated);
+    safeSetItem('moliaan_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_items', newValue: JSON.stringify(updated) }));
+
+    if (nextStatus) {
+      notify(`Dish "${dishName}" is now IN-STOCK! Accepting orders in POS.`, 'success');
+    } else {
+      notify(`Dish "${dishName}" marked 86 OUT OF STOCK! Disabled in POS.`, 'info');
+    }
+  };
+
+  // Duplicate Dish
+  const handleDuplicateDish = (d) => {
+    const newCode = `${d.code}-CP`;
+    const duplicated = {
+      ...d,
+      id: `menu-dup-${Date.now()}`,
+      code: newCode,
+      name: `${d.name} (Copy)`,
+      barcode: d.barcode ? `${d.barcode}-CP` : '',
+      inStock: true,
+      isAvailable: true
+    };
+    const updated = [...menuDishes, duplicated];
+    setMenuDishes(updated);
+    safeSetItem('moliaan_pos_menu_master', updated);
+    safeSetItem('moliaan_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_items', newValue: JSON.stringify(updated) }));
+    notify(`Duplicated "${d.name}" as "${duplicated.name}" (Code #${newCode})!`, 'success');
+  };
+
+  const handleSaveDishForm = (e) => {
+    if (e) e.preventDefault();
+    const cleanName = dishForm.name.trim();
+    const cleanCode = dishForm.code.trim();
+
+    if (!cleanName) {
+      notify('Please enter a valid Dish Name (e.g. Murgh Malai Tikka)', 'error');
+      return;
+    }
+    if (!cleanCode) {
+      notify('Please enter an Item Code (e.g. 108)', 'error');
+      return;
+    }
+
+    const rateNum = Number(dishForm.rate);
+    if (isNaN(rateNum) || rateNum <= 0) {
+      notify('Dish rate must be greater than ₹0!', 'error');
+      return;
+    }
+
+    // Unique Item Code Validation
+    const codeConflict = menuDishes.some(d => {
+      const existing = String(d.code).toLowerCase();
+      if (editingDishId) {
+        return existing === cleanCode.toLowerCase() && (d.id !== editingDishId && d.code !== editingDishId);
+      }
+      return existing === cleanCode.toLowerCase();
+    });
+
+    if (codeConflict) {
+      notify(`An item with Code "${cleanCode}" already exists! Please use a unique code.`, 'error');
+      return;
+    }
+
+    const halfRateNum = dishForm.halfRate ? Number(dishForm.halfRate) : Math.round(rateNum * 0.65);
+    const packagingNum = dishForm.packagingRate ? Number(dishForm.packagingRate) : 15;
+    const isVegVal = dishForm.diet === 'Pure Veg' || dishForm.diet === 'Vegan' || dishForm.isVeg;
+
+    let updated;
+    if (editingDishId) {
+      updated = menuDishes.map(d => {
+        if (d.id === editingDishId || d.code === editingDishId) {
+          return {
+            ...d,
+            code: cleanCode,
+            barcode: dishForm.barcode.trim(),
+            name: cleanName,
+            description: dishForm.description.trim(),
+            category: dishForm.category,
+            diet: dishForm.diet,
+            isVeg: isVegVal,
+            station: dishForm.station,
+            rate: rateNum,
+            price: rateNum,
+            halfRate: halfRateNum,
+            packagingRate: packagingNum,
+            gstSlab: dishForm.gstSlab,
+            inStock: dishForm.inStock !== false,
+            isAvailable: dishForm.inStock !== false,
+            modifiers: dishForm.modifiers || []
+          };
+        }
+        return d;
+      });
+      notify(`Dish "${cleanName}" updated successfully!`, 'success');
+    } else {
+      const newDish = {
+        id: `menu-${Date.now()}`,
+        code: cleanCode,
+        barcode: dishForm.barcode.trim(),
+        name: cleanName,
+        description: dishForm.description.trim(),
+        category: dishForm.category,
+        diet: dishForm.diet,
+        isVeg: isVegVal,
+        station: dishForm.station,
+        rate: rateNum,
+        price: rateNum,
+        halfRate: halfRateNum,
+        packagingRate: packagingNum,
+        gstSlab: dishForm.gstSlab,
+        inStock: dishForm.inStock !== false,
+        isAvailable: dishForm.inStock !== false,
+        modifiers: dishForm.modifiers || []
+      };
+      updated = [...menuDishes, newDish];
+      notify(`Dish "${cleanName}" (₹${rateNum}) added to menu catalog!`, 'success');
+    }
+
+    setMenuDishes(updated);
+    safeSetItem('moliaan_pos_menu_master', updated);
+    safeSetItem('moliaan_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_items', newValue: JSON.stringify(updated) }));
+    setShowAddDishModal(false);
+    setEditingDishId(null);
+  };
+
+  const handleDeleteDish = (idOrCode) => {
+    const updated = menuDishes.filter(d => d.id !== idOrCode && d.code !== idOrCode);
+    setMenuDishes(updated);
+    safeSetItem('moliaan_pos_menu_master', updated);
+    safeSetItem('moliaan_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
+    notify(`Dish removed from menu.`, 'info');
+  };
+
+  /* =========================================================================
+   * DINING SECTIONS MANAGEMENT (FULL CRUD)
+   * ========================================================================= */
+  const [showAddSectionModal, setShowAddSectionModal] = useState(false);
+  const [sectionForm, setSectionForm] = useState({
+    name: '',
+    steward: 'Suresh Kumar',
+    serviceChargePercent: 5,
+    floor: 'Ground Floor'
+  });
+
+  const handleSaveSection = (e) => {
+    if (e) e.preventDefault();
+    const sName = sectionForm.name.trim();
+    if (!sName) {
+      notify('Please enter a Section Name (e.g. Poolside Cabana)', 'error');
+      return;
+    }
+    const currentSections = config.restaurantPOS.sectionsList || [];
+    if (currentSections.some(s => s.name.toLowerCase() === sName.toLowerCase())) {
+      notify(`Section "${sName}" already exists!`, 'error');
+      return;
+    }
+    const newSec = {
+      id: `sec-${Date.now()}`,
+      name: sName,
+      steward: sectionForm.steward.trim() || 'Suresh Kumar',
+      serviceChargePercent: Number(sectionForm.serviceChargePercent) || 5,
+      floor: sectionForm.floor || 'Ground Floor'
+    };
+    const updatedList = [...currentSections, newSec];
+    const updatedNames = [...(config.restaurantPOS.sections || []), sName];
+    updateConfig('restaurantPOS', 'sectionsList', updatedList);
+    updateConfig('restaurantPOS', 'sections', updatedNames);
+    setShowAddSectionModal(false);
+    setSectionForm({ name: '', steward: 'Suresh Kumar', serviceChargePercent: 5, floor: 'Ground Floor' });
+    notify(`Section "${sName}" added to restaurant layout!`, 'success');
+  };
+
+  const handleDeleteSection = (secName) => {
+    const tablesWithSec = tables.filter(t => t.section === secName);
+    if (tablesWithSec.length > 0) {
+      notify(`Cannot delete Section "${secName}": ${tablesWithSec.length} tables are currently assigned! Reassign tables first.`, 'error');
+      return;
+    }
+    const updatedList = (config.restaurantPOS.sectionsList || []).filter(s => s.name !== secName);
+    const updatedNames = (config.restaurantPOS.sections || []).filter(s => s !== secName);
+    updateConfig('restaurantPOS', 'sectionsList', updatedList);
+    updateConfig('restaurantPOS', 'sections', updatedNames);
+    notify(`Section "${secName}" removed from layout.`, 'info');
+  };
+
+  /* =========================================================================
+   * ROOMS & INVENTORY CRUD HANDLERS
+   * ========================================================================= */
+  const [showAddRoomModal, setShowAddRoomModal] = useState(false);
+  const [showBulkRoomModal, setShowBulkRoomModal] = useState(false);
+  const [roomFilterFloor, setRoomFilterFloor] = useState('All');
+  const [roomFilterCategory, setRoomFilterCategory] = useState('All');
+
+  const [roomForm, setRoomForm] = useState({
+    roomNumber: '111',
+    floor: '1st Floor',
+    type: 'Deluxe King',
+    rate: 3200,
+    bed: '1 King Bed',
+    status: 'Available'
+  });
+
+  const [bulkRoomForm, setBulkRoomForm] = useState({
+    startNumber: 101,
+    endNumber: 110,
+    floor: '1st Floor',
+    type: 'Deluxe King',
+    rate: 3200,
+    bed: '1 King Bed'
+  });
+
+  const handleSaveSingleRoom = (e) => {
+    if (e) e.preventDefault();
+    if (!roomForm.roomNumber.trim()) {
+      notify('Please enter a Room Number', 'error');
+      return;
+    }
+
+    const newRoom = {
+      id: roomForm.roomNumber.trim(),
+      roomNumber: roomForm.roomNumber.trim(),
+      floor: roomForm.floor,
+      type: roomForm.type,
+      rate: Number(roomForm.rate) || 3200,
+      basePrice: Number(roomForm.rate) || 3200,
+      bed: roomForm.bed,
+      status: roomForm.status,
+      maxGuests: roomForm.type.includes('Suite') ? 4 : 2,
+      isOtaEnabled: true,
+      otaChannels: ['MMT', 'OYO', 'BOOKING_COM'],
+      otaDynamicRate: Number(roomForm.rate) || 3200
+    };
+
+    const updated = [newRoom, ...rooms.filter(r => r.roomNumber !== newRoom.roomNumber)];
+    setRooms(updated);
+    safeSetItem('moliaan_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
+    notify(`Room ${newRoom.roomNumber} (${newRoom.type}) added to inventory!`, 'success');
+    setShowAddRoomModal(false);
+  };
+
+  const handleGenerateBulkRooms = (e) => {
+    if (e) e.preventDefault();
+    const start = parseInt(bulkRoomForm.startNumber, 10);
+    const end = parseInt(bulkRoomForm.endNumber, 10);
+
+    if (isNaN(start) || isNaN(end) || start > end) {
+      notify('Please enter a valid start and end room range', 'error');
+      return;
+    }
+
+    const generated = [];
+    for (let num = start; num <= end; num++) {
+      const roomStr = String(num);
+      generated.push({
+        id: roomStr,
+        roomNumber: roomStr,
+        floor: bulkRoomForm.floor,
+        type: bulkRoomForm.type,
+        rate: Number(bulkRoomForm.rate) || 3200,
+        basePrice: Number(bulkRoomForm.rate) || 3200,
+        bed: bulkRoomForm.bed,
+        status: 'Available',
+        maxGuests: bulkRoomForm.type.includes('Suite') ? 4 : 2,
+        isOtaEnabled: true,
+        otaChannels: ['MMT', 'OYO'],
+        otaDynamicRate: Number(bulkRoomForm.rate) || 3200
+      });
+    }
+
+    const existingMap = new Map(rooms.map(r => [r.roomNumber, r]));
+    generated.forEach(r => existingMap.set(r.roomNumber, r));
+    const updated = Array.from(existingMap.values()).sort((a, b) => parseInt(a.roomNumber, 10) - parseInt(b.roomNumber, 10));
+
+    setRooms(updated);
+    safeSetItem('moliaan_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
+    notify(`Generated ${generated.length} rooms (${start} to ${end}) on ${bulkRoomForm.floor}!`, 'success');
+    setShowBulkRoomModal(false);
+  };
+
+  const handleDeleteRoom = (roomNum) => {
+    const updated = rooms.filter(r => r.roomNumber !== roomNum && r.id !== roomNum);
+    setRooms(updated);
+    safeSetItem('moliaan_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
+    notify(`Room ${roomNum} removed from inventory.`, 'info');
+  };
+
+  /* =========================================================================
+   * GLOBAL SAVE ALL CHANGES (F8 / CTRL+S)
+   * ========================================================================= */
   const handleSaveAllChanges = useCallback(() => {
     try {
       const sanitized = sanitizeSettingsForStorage(config);
       safeSetItem('moliaan_hotel_master_settings', sanitized);
       safeSetItem('moliaan_master_settings', sanitized);
+      safeSetItem('moliaan_pos_tables', tables);
+      safeSetItem('moliaan_pos_menu_master', menuDishes);
+      safeSetItem('moliaan_pos_menu_items', menuDishes);
+      safeSetItem('moliaan_hotel_rooms', rooms);
+
+      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_master_settings', newValue: JSON.stringify(sanitized) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(tables) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(menuDishes) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(rooms) }));
+
+      setHasUnsavedChanges(false);
+      notify('All 5 Master Configurations & Real-Time Data successfully saved to local database!', 'success');
     } catch (e) {
-      console.warn('Save failed', e);
+      console.error('Error saving settings:', e);
+      notify('Failed to save master settings', 'error');
     }
-    setHasUnsavedChanges(false);
-    setShowSaveToast(true);
-    setTimeout(() => setShowSaveToast(false), 3000);
-    if (typeof notify === 'function') {
-      notify('All hotel master settings successfully saved and applied!', 'success');
-    }
-  }, [config, notify]);
+  }, [config, tables, menuDishes, rooms, notify]);
 
-  // Backup System JSON Export (F4)
+  /* =========================================================================
+   * BACKUP SYSTEM (F4)
+   * ========================================================================= */
   const handleBackupSystem = useCallback(() => {
-    const payload = {
-      system: 'HotelERP Master Settings Snapshot',
-      exportedAt: new Date().toISOString(),
-      version: '2026.4',
-      configuration: config
-    };
-    const jsonStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(payload, null, 2));
-    const dlAnchor = document.createElement('a');
-    dlAnchor.setAttribute('href', jsonStr);
-    dlAnchor.setAttribute('download', 'Moliaan_Hotel_Master_Settings_Backup_' + Date.now() + '.json');
-    document.body.appendChild(dlAnchor);
-    dlAnchor.click();
-    document.body.removeChild(dlAnchor);
+    try {
+      const backupData = {
+        meta: {
+          app: 'Moliaan Hotel ERP Enterprise Workstation',
+          version: '2.4.0',
+          exportedAt: new Date().toISOString(),
+          hotelName: config.hotelProperty.tradeName,
+          gstin: config.hotelProperty.gstin
+        },
+        hotelMasterSettings: config,
+        restaurantTables: tables,
+        menuCatalog: menuDishes,
+        roomInventory: rooms
+      };
 
-    if (typeof notify === 'function') {
-      notify('Hotel settings JSON backup successfully exported', 'info');
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backupData, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute('href', dataStr);
+      downloadAnchor.setAttribute('download', `hotel-master-backup-${new Date().toISOString().split('T')[0]}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+
+      notify('Full System JSON Backup successfully generated and downloaded!', 'success');
+    } catch (e) {
+      console.error('Backup error:', e);
+      notify('Failed to export system backup', 'error');
     }
-  }, [config, notify]);
+  }, [config, tables, menuDishes, rooms, notify]);
 
-  // 6. Real-time Search Filtering across 12 Modules & 48 Sub-Settings
-  const filteredModules = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return MODULES_REGISTRY;
-
-    return MODULES_REGISTRY.map(mod => {
-      const matchTitle = mod.title.toLowerCase().includes(q);
-      const matchDesc = mod.desc.toLowerCase().includes(q);
-      const matchingTabs = mod.tabs.filter(t =>
-        t.label.toLowerCase().includes(q) ||
-        t.desc.toLowerCase().includes(q) ||
-        t.id.toLowerCase().includes(q)
-      );
-
-      if (matchTitle || matchDesc || matchingTabs.length > 0) {
-        return {
-          ...mod,
-          hasMatch: true,
-          matchedTabs: matchingTabs
-        };
-      }
-      return null;
-    }).filter(Boolean);
-  }, [searchQuery]);
-
-  // Auto open first match on Enter in search bar
-  const handleSearchKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (filteredModules.length > 0) {
-        const first = filteredModules[0];
-        const targetTab = first.matchedTabs && first.matchedTabs.length > 0 ? first.matchedTabs[0].id : null;
-        handleOpenModuleDrawer(first.id, targetTab);
-      }
-    }
-    if (e.key === 'Escape') {
-      setSearchQuery('');
-      if (searchInputRef.current) searchInputRef.current.blur();
-    }
-  };
-
-  // 7. MOUSE-FREE NAVIGATION & HOTKEYS LOOP
+  /* =========================================================================
+   * KEYBOARD WORKSTATION SHORTCUTS ENGINE
+   * F3: Search | F4: Backup | F8: Save All | 1-5: Switch Master Tabs | Esc: Cancel
+   * ========================================================================= */
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      const isInput = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
 
-      // F3 or '/': Focus Omnibar Search
-      if (e.key === 'F3' || (e.key === '/' && !isInput)) {
+      // F3 or /: Focus Search
+      if (e.key === 'F3' || (!isInput && e.key === '/')) {
         e.preventDefault();
-        if (searchInputRef.current) {
-          searchInputRef.current.focus();
-          searchInputRef.current.select();
-        }
+        searchInputRef.current?.focus();
         return;
       }
 
-      // F4: Backup System
+      // F4: Backup JSON
       if (e.key === 'F4') {
         e.preventDefault();
         handleBackupSystem();
         return;
       }
 
-      // F8 or Ctrl+S: Save All Changes (or Save Ad if Ads Drawer is active in create mode)
-      if (e.key === 'F8' || ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S'))) {
+      // F8 or Ctrl+S: Save All
+      if (e.key === 'F8' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) {
         e.preventDefault();
-        if (isAdsDrawerOpen && adsManagerTab === 'create') {
-          handleSaveAdForm();
-          return;
-        }
         handleSaveAllChanges();
         return;
       }
 
-      // Escape: Close drawer or clear search
+      // Esc: Close Modals or Clear Search
       if (e.key === 'Escape') {
-        if (isAdsDrawerOpen) {
-          setIsAdsDrawerOpen(false);
-          return;
-        }
-        if (drawerOpen) {
-          setDrawerOpen(false);
-          return;
-        }
-        if (searchQuery) {
-          setSearchQuery('');
-          return;
-        }
+        if (showAddTableModal) setShowAddTableModal(false);
+        else if (showBulkTableModal) setShowBulkTableModal(false);
+        else if (showQrModal) setShowQrModal(false);
+        else if (showAddDishModal) setShowAddDishModal(false);
+        else if (showAddSectionModal) setShowAddSectionModal(false);
+        else if (showAddRoomModal) setShowAddRoomModal(false);
+        else if (showBulkRoomModal) setShowBulkRoomModal(false);
+        else if (searchQuery) setSearchQuery('');
+        return;
       }
 
-      // Inside Open Drawer: 1, 2, 3, 4 switch tabs
-      if (drawerOpen && !isInput) {
-        if (['1', '2', '3', '4'].includes(e.key)) {
-          const tabIdx = parseInt(e.key, 10) - 1;
-          if (currentModule.tabs && currentModule.tabs[tabIdx]) {
-            e.preventDefault();
-            setActiveTabId(currentModule.tabs[tabIdx].id);
-            return;
-          }
-        }
-      }
-
-      // Grid Navigation when Drawer is closed & no input focused
-      if (!drawerOpen && !isInput) {
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          setFocusedCardIdx(prev => (prev + 1) % 12);
-          return;
-        }
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          setFocusedCardIdx(prev => (prev - 1 + 12) % 12);
-          return;
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setFocusedCardIdx(prev => (prev + 4) % 12);
-          return;
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          setFocusedCardIdx(prev => (prev - 4 + 12) % 12);
-          return;
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleOpenModuleDrawer(focusedCardIdx);
-          return;
-        }
+      // 1 to 5: Switch Master Tabs (when no input focused)
+      if (!isInput && !showAddTableModal && !showBulkTableModal && !showQrModal && !showAddDishModal && !showAddSectionModal && !showAddRoomModal && !showBulkRoomModal) {
+        if (e.key === '1') setActiveMaster('property');
+        else if (e.key === '2') setActiveMaster('rooms');
+        else if (e.key === '3') setActiveMaster('restaurant');
+        else if (e.key === '4') setActiveMaster('billing');
+        else if (e.key === '5') setActiveMaster('policies');
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    drawerOpen,
-    searchQuery,
-    focusedCardIdx,
-    currentModule,
-    handleOpenModuleDrawer,
+    handleBackupSystem,
     handleSaveAllChanges,
-    handleBackupSystem
+    showAddTableModal,
+    showAddDishModal,
+    showAddRoomModal,
+    showBulkRoomModal,
+    searchQuery
   ]);
+
+  /* =========================================================================
+   * FILTERED DATA COMPUTATIONS
+   * ========================================================================= */
+  const filteredTables = useMemo(() => {
+    return tables.filter(t => {
+      const matchSection = tableFilterSection === 'All' || t.section === tableFilterSection;
+      const matchCapacity = tableFilterCapacity === 'All' || t.capacity === tableFilterCapacity || String(t.seats) === tableFilterCapacity;
+      const matchSearch = !searchQuery.trim() ||
+        (t.code || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (t.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (t.section || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (t.floor || '').toLowerCase().includes(searchQuery.toLowerCase());
+      return matchSection && matchCapacity && matchSearch;
+    });
+  }, [tables, tableFilterSection, tableFilterCapacity, searchQuery]);
+
+  const filteredDishes = useMemo(() => {
+    return menuDishes.filter(d => {
+      const matchCat = menuFilterCategory === 'All' || d.category === menuFilterCategory;
+      const matchDiet = menuFilterDiet === 'All' ||
+        (menuFilterDiet === 'Pure Veg' || menuFilterDiet === 'Veg' ? Boolean(d.isVeg) : !d.isVeg);
+      const q = searchQuery.trim().toLowerCase();
+      const matchSearch = !q ||
+        (d.name || '').toLowerCase().includes(q) ||
+        (d.code || '').toLowerCase().includes(q) ||
+        (d.barcode || '').toLowerCase().includes(q) ||
+        (d.station || '').toLowerCase().includes(q) ||
+        (d.category || '').toLowerCase().includes(q);
+      return matchCat && matchDiet && matchSearch;
+    });
+  }, [menuDishes, menuFilterCategory, menuFilterDiet, searchQuery]);
+
+  const filteredRooms = useMemo(() => {
+    return rooms.filter(r => {
+      const matchFloor = roomFilterFloor === 'All' || r.floor === roomFilterFloor;
+      const matchCat = roomFilterCategory === 'All' || r.type === roomFilterCategory;
+      const matchSearch = !searchQuery.trim() ||
+        String(r.roomNumber).includes(searchQuery.trim()) ||
+        r.type.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchFloor && matchCat && matchSearch;
+    });
+  }, [rooms, roomFilterFloor, roomFilterCategory, searchQuery]);
+
+  const diningCapacityTotal = useMemo(() => {
+    return tables.reduce((sum, t) => sum + (t.active ? (t.seats || 4) : 0), 0);
+  }, [tables]);
 
   return (
     <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
       {/* Toast Notification Banner */}
       {showSaveToast && (
-        <div className="fixed bottom-10 right-6 z-50 bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 border border-emerald-500 animate-in fade-in slide-in-from-bottom-2 duration-150">
+        <div className="fixed bottom-6 right-6 z-50 bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 border border-emerald-500 animate-in fade-in slide-in-from-bottom-2 duration-150">
           <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-          <span>Master configurations successfully saved to local database!</span>
+          <span>{toastMessage || 'Settings successfully saved to local database!'}</span>
         </div>
       )}
 
       {/* =========================================================================
-       * STEP 1: HERO ACTION BAR & INSTANT SEARCH PALETTE (COMMAND+K / F3)
-       * Uniform h-9 (36px) action buttons and zero right-edge clipping at 1366x768
+       * STEP 1: CLEAN HEADER (ZERO ADS BUTTON)
+       * Search [F3] • Backup JSON [F4] • Save All Changes [F8]
        * ========================================================================= */}
-      <header className="h-12 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10">
-        {/* Left: Icon + Title + Subtitle Badge */}
+      <header className="h-13 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-20 shadow-2xs">
+        {/* Left: Icon + Title + Breadcrumbs */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
             <Settings className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
-            Hotel Master Settings
-          </span>
-          <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1.5 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>● Role: Administrator</span>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
+                Hotel Master Settings & Workstation
+              </span>
+              <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Admin Level</span>
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-500 font-medium hidden sm:block">
+              {config.hotelProperty.tradeName} • GSTIN: {config.hotelProperty.gstin}
+            </div>
           </div>
         </div>
 
-        {/* Center: Quick Omnibar Search (F3 or /) */}
-        <div className="relative w-80 lg:w-96 shrink-0">
+        {/* Center: Search Omnibar [F3] */}
+        <div className="relative w-72 lg:w-96 shrink-0">
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
           <input
             ref={searchInputRef}
+            id="input-omnibar-search"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder="Search all 48 settings (e.g. GST, Printer, OTA, Razorpay)..."
-            className="w-full h-9 pl-9 pr-14 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 placeholder-slate-400"
+            placeholder="Search tables, menu, rooms, tax settings... (F3 or /)"
+            className="w-full h-9 pl-9 pr-14 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-800 placeholder-slate-400 font-medium"
           />
           {searchQuery ? (
             <button
@@ -959,41 +1436,26 @@ export default function HotelSettingsModule() {
           )}
         </div>
 
-        {/* Right Quick Actions (Uniform h-9 / 36px) */}
+        {/* Right: Clean Actions (NO AD BANNER BUTTON) */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Ad & Partner Banners Manager (Synced with Dashboard Rail) */}
-          <button
-            type="button"
-            id="btn-open-ads-manager"
-            onClick={() => {
-              setIsAdsDrawerOpen(true);
-              setAdsManagerTab('list');
-            }}
-            className="h-9 px-3 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
-          >
-            <Megaphone className="w-4 h-4 text-emerald-600" />
-            <span>Ad & Partner Banners</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-emerald-200 text-emerald-900 text-[10px] font-mono tabular-nums">
-              {dashboardAds.length}
-            </span>
-          </button>
-
           {/* Backup System (F4) */}
           <button
             type="button"
+            id="btn-backup-json"
             onClick={handleBackupSystem}
-            className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition-all"
+            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
           >
             <Download className="w-4 h-4 text-slate-600" />
-            <span>Backup System</span>
+            <span>Backup JSON</span>
             <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F4</kbd>
           </button>
 
           {/* Save All Changes (F8) */}
           <button
             type="button"
+            id="btn-save-all"
             onClick={handleSaveAllChanges}
-            className={'h-9 px-3.5 rounded-lg text-white text-xs font-bold shadow-xs flex items-center gap-1.5 whitespace-nowrap transition-all ' + (
+            className={'h-9 px-3.5 rounded-lg text-white text-xs font-bold shadow-xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ' + (
               hasUnsavedChanges
                 ? 'bg-indigo-600 hover:bg-indigo-700 ring-2 ring-indigo-400 animate-pulse'
                 : 'bg-indigo-600 hover:bg-indigo-700'
@@ -1007,2523 +1469,2265 @@ export default function HotelSettingsModule() {
       </header>
 
       {/* =========================================================================
-       * STEP 2: 12-MODULE CONFIGURATION HUB WITH ACTIVE STATE CARDS (4x3 GRID)
+       * STEP 2: TWO-TIER WORKSPACE NAVIGATION TABS (5 CORE MASTERS)
        * ========================================================================= */}
-      <main className="flex-1 overflow-y-auto p-3.5">
-        {filteredModules.length === 0 ? (
-          <div className="py-24 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
-            <Search className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
-            <div className="text-sm font-bold text-slate-700">No settings matched "{searchQuery}"</div>
-            <div className="text-xs text-slate-400 mt-0.5">Try searching for GST, Printer, Room, OTA, Soundbox, or Checkout</div>
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="mt-3 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-bold text-slate-700"
-            >
-              Clear Search Query
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-4 gap-2.5 pb-8">
-            {filteredModules.map((mod) => {
-              const ModIcon = mod.icon || Settings;
-              const isFocused = focusedCardIdx === mod.id;
-              const hasQuery = searchQuery.trim().length > 0;
+      <div className="bg-white border-b border-slate-200 px-4 pt-2.5 pb-0 shrink-0 shadow-2xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          {MASTER_TABS.map((tab, idx) => {
+            const Icon = tab.icon;
+            const isActive = activeMaster === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`tab-master-${tab.id}`}
+                onClick={() => setActiveMaster(tab.id)}
+                className={'flex items-center gap-2 px-3.5 py-2.5 rounded-t-lg border-b-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ' + (
+                  isActive
+                    ? 'border-indigo-600 text-indigo-700 bg-indigo-50/60 shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                )}
+              >
+                <Icon className={'w-4 h-4 ' + (isActive ? 'text-indigo-600' : 'text-slate-400')} />
+                <span>{tab.label}</span>
+                <span className={'text-[9px] px-1.5 py-0.2 rounded font-mono ' + (
+                  isActive ? 'bg-indigo-200/70 text-indigo-900' : 'bg-slate-100 text-slate-500'
+                )}>
+                  [{idx + 1}]
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-              return (
-                <div
-                  key={mod.id}
-                  data-card-id={mod.id}
-                  onClick={() => handleOpenModuleDrawer(mod.id)}
-                  className={'group relative bg-white border rounded-xl p-2.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between select-none cursor-pointer min-h-[160px] ' + (
-                    isFocused
-                      ? 'border-indigo-500 ring-2 ring-indigo-500/20 shadow-sm'
-                      : 'border-slate-200/90 hover:border-indigo-500'
+      {/* =========================================================================
+       * STEP 3: DEDICATED FULL-PAGE WORKSPACE (ZERO SLIDE DRAWERS)
+       * ========================================================================= */}
+      <main className="flex-1 overflow-y-auto p-4">
+        {/* =====================================================================
+         * MASTER 1: PROPERTY & TAX PROFILE
+         * ===================================================================== */}
+        {activeMaster === 'property' && (
+          <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
+            {/* Header Banner */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">Property Identity & Statutory Tax Profile</h2>
+                  <p className="text-xs text-slate-500">Official trade name, GSTIN compliance, check-in rules & operational grace timings</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+                <Clock className="w-3.5 h-3.5 text-slate-500" />
+                <span>Check-in: <b>{config.hotelProperty.checkInTime}</b> • Check-out: <b>{config.hotelProperty.checkOutTime}</b></span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Hotel Information */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                  <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Property Contact & Metadata</span>
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Hotel Trade Name</label>
+                    <input
+                      type="text"
+                      id="input-hotel-name"
+                      value={config.hotelProperty.tradeName}
+                      onChange={(e) => updateConfig('hotelProperty', 'tradeName', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold text-slate-900"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Star Category</label>
+                      <select
+                        value={config.hotelProperty.starCategory}
+                        onChange={(e) => updateConfig('hotelProperty', 'starCategory', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                      >
+                        <option>3-Star Premium</option>
+                        <option>4-Star Luxury</option>
+                        <option>5-Star Heritage</option>
+                        <option>Boutique Resort</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Primary Email</label>
+                      <input
+                        type="email"
+                        value={config.hotelProperty.primaryEmail}
+                        onChange={(e) => updateConfig('hotelProperty', 'primaryEmail', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Front Desk Landline</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.landline}
+                        onChange={(e) => updateConfig('hotelProperty', 'landline', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Mobile / WhatsApp Alert</label>
+                      <input
+                        type="text"
+                        id="input-hotel-phone"
+                        value={config.hotelProperty.mobile}
+                        onChange={(e) => updateConfig('hotelProperty', 'mobile', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-mono font-bold text-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Complete Physical Address</label>
+                    <textarea
+                      rows={2}
+                      value={config.hotelProperty.address}
+                      onChange={(e) => updateConfig('hotelProperty', 'address', e.target.value)}
+                      className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs resize-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Tax & Operational Grace Policies */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                  <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>GSTIN & Check-in / Grace Standards</span>
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">GSTIN Number (Indian Tax)</label>
+                    <input
+                      type="text"
+                      id="input-hotel-gstin"
+                      value={config.hotelProperty.gstin}
+                      onChange={(e) => updateConfig('hotelProperty', 'gstin', e.target.value.toUpperCase())}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 uppercase tracking-wider"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Room SAC Code</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.sacCode}
+                        onChange={(e) => updateConfig('hotelProperty', 'sacCode', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">F&B SAC Code</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.restaurantSacCode}
+                        onChange={(e) => updateConfig('hotelProperty', 'restaurantSacCode', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-In Time</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.checkInTime}
+                        onChange={(e) => updateConfig('hotelProperty', 'checkInTime', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-Out Time</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.checkOutTime}
+                        onChange={(e) => updateConfig('hotelProperty', 'checkOutTime', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Complimentary Grace (Mins)</label>
+                      <input
+                        type="number"
+                        value={config.hotelProperty.gracePeriodMins}
+                        onChange={(e) => updateConfig('hotelProperty', 'gracePeriodMins', Number(e.target.value))}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Late Checkout Tariff (%/Hr)</label>
+                      <input
+                        type="number"
+                        value={config.hotelProperty.lateCheckoutHourlyPercent}
+                        onChange={(e) => updateConfig('hotelProperty', 'lateCheckoutHourlyPercent', Number(e.target.value))}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =====================================================================
+         * MASTER 2: ROOMS & FLOORS MASTER
+         * ===================================================================== */}
+        {activeMaster === 'rooms' && (
+          <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
+            {/* Sub-Tabs Selector */}
+            <div className="flex items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSubTab('inventory')}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (
+                    subTab === 'inventory' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                   )}
                 >
-                  {/* Top Row: Icon + Module Title + Access Badge */}
+                  Physical Room Inventory ({rooms.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('categories')}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (
+                    subTab === 'categories' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  )}
+                >
+                  Room Categories & Tariffs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('amenities')}
+                  className={'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ' + (
+                    subTab === 'amenities' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  )}
+                >
+                  In-Room Amenities
+                </button>
+              </div>
+
+              {subTab === 'inventory' && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    id="btn-bulk-rooms"
+                    onClick={() => setShowBulkRoomModal(true)}
+                    className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Layers className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Bulk Room Generator</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-add-room"
+                    onClick={() => setShowAddRoomModal(true)}
+                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Add Room</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Sub-Tab 1: Physical Room Inventory */}
+            {subTab === 'inventory' && (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                {/* Filters Strip */}
+                <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-3">
+                    <span className="font-bold text-slate-700">Filter by Floor:</span>
+                    <select
+                      value={roomFilterFloor}
+                      onChange={(e) => setRoomFilterFloor(e.target.value)}
+                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
+                    >
+                      <option>All</option>
+                      <option>Ground Floor</option>
+                      <option>1st Floor</option>
+                      <option>2nd Floor</option>
+                      <option>3rd Floor</option>
+                    </select>
+
+                    <span className="font-bold text-slate-700 ml-2">Category:</span>
+                    <select
+                      value={roomFilterCategory}
+                      onChange={(e) => setRoomFilterCategory(e.target.value)}
+                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
+                    >
+                      <option>All</option>
+                      <option>Deluxe King</option>
+                      <option>Standard Twin</option>
+                      <option>Executive Suite</option>
+                      <option>Presidential Suite</option>
+                    </select>
+                  </div>
+                  <div className="text-slate-500 font-medium">
+                    Showing <b>{filteredRooms.length}</b> of {rooms.length} configured rooms
+                  </div>
+                </div>
+
+                {/* Rooms Table */}
+                <div className="overflow-x-auto max-h-[500px]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] font-bold sticky top-0 z-10">
+                      <tr>
+                        <th className="py-2.5 px-3">Room #</th>
+                        <th className="py-2.5 px-3">Floor</th>
+                        <th className="py-2.5 px-3">Category</th>
+                        <th className="py-2.5 px-3">Bedding</th>
+                        <th className="py-2.5 px-3">Base Tariff</th>
+                        <th className="py-2.5 px-3">Live Status</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredRooms.map((r) => (
+                        <tr key={r.roomNumber || r.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-2 px-3 font-bold text-slate-900 font-mono">
+                            Room {r.roomNumber}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600">{r.floor}</td>
+                          <td className="py-2 px-3 font-medium text-slate-800">{r.type}</td>
+                          <td className="py-2 px-3 text-slate-500">{r.bed || '1 King Bed'}</td>
+                          <td className="py-2 px-3 font-bold font-mono text-slate-900">
+                            ₹{(r.rate || r.basePrice || 3200).toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2 px-3">
+                            <span className={'px-2 py-0.5 rounded text-[10px] font-bold uppercase ' + (
+                              r.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                              r.status === 'Occupied' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                              r.status === 'Dirty' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                              'bg-slate-100 text-slate-600'
+                            )}>
+                              {r.status || 'Available'}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRoom(r.roomNumber)}
+                              className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                              title="Delete Room"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Sub-Tab 2: Room Categories */}
+            {subTab === 'categories' && (
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <div>
-                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                        <div className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0 border border-indigo-100">
-                          <ModIcon className="w-3.5 h-3.5" />
-                        </div>
-                        <span className="text-xs font-bold text-slate-900 truncate" title={mod.title}>
-                          {mod.title}
-                        </span>
+                    <h3 className="text-xs font-bold text-slate-900 uppercase">Tariff Master & Weekend Dynamic Surge</h3>
+                    <p className="text-xs text-slate-500">Base rack rates, extra guest bed charges, and Friday/Saturday markup</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.roomSettings.weekendSurgeEnabled}
+                        onChange={(e) => updateConfig('roomSettings', 'weekendSurgeEnabled', e.target.checked)}
+                        className="rounded text-indigo-600"
+                      />
+                      <span>Weekend Dynamic Surge (+{config.roomSettings.weekendSurgePercent}%)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {config.roomSettings.categories.map((cat, idx) => (
+                    <div key={cat.id || idx} className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
+                      <div className="flex items-center justify-between font-bold text-slate-900">
+                        <span>{cat.name}</span>
+                        <span className="text-[10px] text-slate-500 font-mono">Max {cat.maxGuests} Pax</span>
                       </div>
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono shrink-0">
-                        {mod.role}
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-0.5">Base Rack Rate (₹)</label>
+                        <input
+                          type="number"
+                          value={cat.baseTariff}
+                          onChange={(e) => {
+                            const updated = [...config.roomSettings.categories];
+                            updated[idx].baseTariff = Number(e.target.value);
+                            updateConfig('roomSettings', 'categories', updated);
+                          }}
+                          className="w-full h-7 px-2 border border-slate-200 rounded bg-white font-mono font-bold text-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-bold mb-0.5">Extra Bed Tariff (₹)</label>
+                        <input
+                          type="number"
+                          value={cat.extraBed}
+                          onChange={(e) => {
+                            const updated = [...config.roomSettings.categories];
+                            updated[idx].extraBed = Number(e.target.value);
+                            updateConfig('roomSettings', 'categories', updated);
+                          }}
+                          className="w-full h-7 px-2 border border-slate-200 rounded bg-white font-mono text-slate-700"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Sub-Tab 3: In-Room Amenities */}
+            {subTab === 'amenities' && (
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2">
+                  Complimentary Guest In-Room Amenities Checklist
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  {Object.entries(config.roomSettings.amenities).map(([key, isChecked]) => (
+                    <label key={key} className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 cursor-pointer hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          const updated = { ...config.roomSettings.amenities, [key]: e.target.checked };
+                          updateConfig('roomSettings', 'amenities', updated);
+                        }}
+                        className="rounded text-indigo-600"
+                      />
+                      <span className="font-medium text-slate-800 capitalize">
+                        {key.replace(/([A-Z])/g, ' $1')}
                       </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* =====================================================================
+         * MASTER 3: RESTAURANT, TABLES & MENU MASTER (FULL POS SPEC)
+         * ===================================================================== */}
+        {activeMaster === 'restaurant' && (
+          <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
+            {/* Top Metrics & Sub-Tabs Toolbar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  id="btn-subtab-tables"
+                  onClick={() => setSubTab('tables')}
+                  className={'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                    subTab === 'tables' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                  )}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Physical Dining Tables ({tables.length})</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-subtab-menu"
+                  onClick={() => setSubTab('menu')}
+                  className={'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                    subTab === 'menu' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                  )}
+                >
+                  <Utensils className="w-3.5 h-3.5" />
+                  <span>F&B Menu Catalog ({menuDishes.length})</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-subtab-sections"
+                  onClick={() => setSubTab('sections')}
+                  className={'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                    subTab === 'sections' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                  )}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Dining Sections & Service Taxes</span>
+                </button>
+              </div>
+
+              {/* Action Buttons based on subTab */}
+              {subTab === 'tables' && (
+                <div className="flex items-center gap-2">
+                  <div className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 font-medium px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200">
+                    <Users className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Total Seating Capacity: <b>{tables.reduce((acc, t) => acc + (t.seats || 4), 0)} Guests</b></span>
+                  </div>
+                  <button
+                    type="button"
+                    id="btn-bulk-tables"
+                    onClick={() => setShowBulkTableModal(true)}
+                    className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all"
+                  >
+                    <Layers className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Bulk Table Generator</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-add-table"
+                    onClick={handleOpenAddTable}
+                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Add Table</span>
+                  </button>
+                </div>
+              )}
+
+              {subTab === 'menu' && (
+                <button
+                  type="button"
+                  id="btn-add-dish"
+                  onClick={handleOpenAddDish}
+                  className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add Menu Dish</span>
+                </button>
+              )}
+
+              {subTab === 'sections' && (
+                <button
+                  type="button"
+                  id="btn-add-section"
+                  onClick={() => setShowAddSectionModal(true)}
+                  className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add Section</span>
+                </button>
+              )}
+            </div>
+
+            {/* Sub-Tab 1: Physical Dining Tables Grid */}
+            {subTab === 'tables' && (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                {/* Filter and Section Selector */}
+                <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-700">Section:</span>
+                    <select
+                      value={tableFilterSection}
+                      onChange={(e) => setTableFilterSection(e.target.value)}
+                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
+                    >
+                      <option>All</option>
+                      {config.restaurantPOS.sections.map(s => <option key={s}>{s}</option>)}
+                    </select>
+
+                    <span className="font-bold text-slate-700 ml-2">Capacity:</span>
+                    <select
+                      value={tableFilterCapacity}
+                      onChange={(e) => setTableFilterCapacity(e.target.value)}
+                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
+                    >
+                      <option>All</option>
+                      <option value="2-Seater">2-Seater (2 Seats)</option>
+                      <option value="4-Seater">4-Seater (4 Seats)</option>
+                      <option value="6-Seater">6-Seater (6 Seats)</option>
+                      <option value="8-Seater Family">8-Seater Family (8 Seats)</option>
+                    </select>
+                  </div>
+                  <div className="text-slate-500 font-medium">
+                    Showing <b>{filteredTables.length}</b> of {tables.length} tables
+                  </div>
+                </div>
+
+                {/* Real Physical Dining Tables Table */}
+                <div className="overflow-x-auto max-h-[520px]">
+                  <table className="w-full text-left border-collapse text-xs" id="table-dining-grid">
+                    <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] font-bold sticky top-0 z-10">
+                      <tr>
+                        <th className="py-2.5 px-3">Table Code</th>
+                        <th className="py-2.5 px-3">Display Name</th>
+                        <th className="py-2.5 px-3">Dining Section</th>
+                        <th className="py-2.5 px-3">Seating Capacity</th>
+                        <th className="py-2.5 px-3">Floor / Zone</th>
+                        <th className="py-2.5 px-3">Min Spend / Cover</th>
+                        <th className="py-2.5 px-3">Live Status</th>
+                        <th className="py-2.5 px-3 text-center">Active</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredTables.map((t) => (
+                        <tr key={t.id || t.code} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-2.5 px-3 font-bold text-indigo-700 font-mono text-xs">
+                            <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 rounded inline-flex items-center gap-1">
+                              <span>{t.code || t.id}</span>
+                              {t.isVip && (
+                                <span className="text-[9px] px-1 py-0.2 bg-amber-100 text-amber-800 rounded font-bold uppercase tracking-wider">
+                                  VIP
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-bold text-slate-900">
+                            {t.name || t.code}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700 font-medium">
+                            {t.section || 'Main Dining Hall'}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold font-mono text-[11px]">
+                              {t.seats || 4} Seats ({t.capacity || '4-Seater'})
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 font-medium">
+                            {t.floor || 'Ground Floor'}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
+                            ₹{(t.minSpend || 0).toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className={'px-2 py-0.5 rounded text-[10px] font-bold uppercase ' + (
+                              t.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+                              'bg-blue-50 text-blue-700 border border-blue-200'
+                            )}>
+                              {t.status || 'Available'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={t.active !== false}
+                              onChange={() => handleToggleTableActive(t.id || t.code)}
+                              className="rounded text-indigo-600 cursor-pointer"
+                              title="Toggle Active/Inactive"
+                            />
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                id={`btn-view-qr-${t.code || t.id}`}
+                                onClick={() => handleOpenQrModal(t)}
+                                className="p-1 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 rounded transition-colors"
+                                title="View Table Standee QR Code"
+                              >
+                                <QrCode className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                id={`btn-edit-table-${t.code || t.id}`}
+                                onClick={() => handleOpenEditTable(t)}
+                                className="p-1 hover:bg-slate-100 text-slate-500 hover:text-indigo-600 rounded transition-colors"
+                                title="Edit Table"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                id={`btn-delete-table-${t.code || t.id}`}
+                                onClick={() => handleDeleteTable(t.id || t.code)}
+                                className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                                title="Delete Table"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Sub-Tab 2: F&B Menu Catalog & Pricing */}
+            {subTab === 'menu' && (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                {/* Category & Diet Filters */}
+                <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-700">Category:</span>
+                    <select
+                      value={menuFilterCategory}
+                      onChange={(e) => setMenuFilterCategory(e.target.value)}
+                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
+                    >
+                      <option>All</option>
+                      <option>Breakfast</option>
+                      <option>Starters</option>
+                      <option>Main Course</option>
+                      <option>Breads</option>
+                      <option>Beverages</option>
+                      <option>Desserts</option>
+                      <option>Combos</option>
+                    </select>
+
+                    <span className="font-bold text-slate-700 ml-2">Diet:</span>
+                    <select
+                      value={menuFilterDiet}
+                      onChange={(e) => setMenuFilterDiet(e.target.value)}
+                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
+                    >
+                      <option>All</option>
+                      <option value="Pure Veg">Pure Veg</option>
+                      <option value="Non-Veg">Non-Veg</option>
+                    </select>
+                  </div>
+                  <div className="text-slate-500 font-medium">
+                    Showing <b>{filteredDishes.length}</b> of {menuDishes.length} dishes in catalog
+                  </div>
+                </div>
+
+                {/* Real Menu Dishes Table */}
+                <div className="overflow-x-auto max-h-[520px]">
+                  <table className="w-full text-left border-collapse text-xs" id="table-menu-catalog">
+                    <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] font-bold sticky top-0 z-10">
+                      <tr>
+                        <th className="py-2.5 px-3">Item Code & Shortcode</th>
+                        <th className="py-2.5 px-3">Dish Name & Description</th>
+                        <th className="py-2.5 px-3">Category</th>
+                        <th className="py-2.5 px-3">Diet Type</th>
+                        <th className="py-2.5 px-3">Kitchen Station</th>
+                        <th className="py-2.5 px-3">Full Rate</th>
+                        <th className="py-2.5 px-3">Half Rate</th>
+                        <th className="py-2.5 px-3">Takeaway Charge</th>
+                        <th className="py-2.5 px-3">GST Slab</th>
+                        <th className="py-2.5 px-3 text-center">Stock Status</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredDishes.map((d) => {
+                        const inStockNow = d.inStock !== false && d.isAvailable !== false;
+                        return (
+                          <tr key={d.id || d.code} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-2.5 px-3 font-mono font-bold text-slate-700">
+                              <span className="text-indigo-700">#{d.code}</span>
+                              {d.barcode && (
+                                <span className="block text-[10px] text-slate-400 font-mono font-normal">
+                                  {d.barcode}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-slate-900">{d.name}</div>
+                              {d.description && (
+                                <div className="text-[10px] text-slate-500 line-clamp-1 max-w-xs">{d.description}</div>
+                              )}
+                              {d.modifiers && d.modifiers.length > 0 && (
+                                <span className="inline-flex items-center gap-0.5 mt-0.5 text-[9px] font-semibold bg-indigo-50 text-indigo-700 px-1.5 py-0.2 rounded border border-indigo-100">
+                                  +{d.modifiers.length} Add-on{d.modifiers.length > 1 ? 's' : ''} ({d.modifiers.map(m => m.name).join(', ')})
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700 font-medium">{d.category}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ' + (
+                                d.isVeg ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                              )}>
+                                <span className={'w-1.5 h-1.5 rounded-full ' + (d.isVeg ? 'bg-emerald-500' : 'bg-rose-500')} />
+                                <span>{d.diet || (d.isVeg ? 'PURE VEG' : 'NON-VEG')}</span>
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 font-medium">{d.station || 'Hot Kitchen'}</td>
+                            <td className="py-2.5 px-3 font-bold font-mono text-slate-900">
+                              ₹{(d.rate || d.price || 150).toLocaleString('en-IN')}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-500">
+                              ₹{(d.halfRate || Math.round((d.rate || 150) * 0.65)).toLocaleString('en-IN')}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-slate-500">
+                              ₹{(d.packagingRate || 15).toLocaleString('en-IN')}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 font-mono text-[11px]">{d.gstSlab || '5%'}</td>
+                            <td className="py-2.5 px-3 text-center">
+                              <button
+                                type="button"
+                                id={`btn-toggle-stock-${d.code}`}
+                                onClick={() => handleToggleDishStock(d.id || d.code)}
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all cursor-pointer inline-flex items-center gap-1 ${
+                                  inStockNow
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 shadow-2xs'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shadow-2xs'
+                                }`}
+                                title="Click to toggle In-Stock / 86 Out of Stock"
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${inStockNow ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                                <span>{inStockNow ? 'In-Stock' : '86 Out of Stock'}</span>
+                              </button>
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  id={`btn-edit-dish-${d.code}`}
+                                  onClick={() => handleOpenEditDish(d)}
+                                  className="p-1 hover:bg-slate-100 text-slate-500 hover:text-indigo-600 rounded transition-colors"
+                                  title="Edit Dish & Modifiers"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  id={`btn-duplicate-dish-${d.code}`}
+                                  onClick={() => handleDuplicateDish(d)}
+                                  className="p-1 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 rounded transition-colors"
+                                  title="Duplicate Dish"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  id={`btn-delete-dish-${d.code}`}
+                                  onClick={() => handleDeleteDish(d.id || d.code)}
+                                  className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                                  title="Delete Dish"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Sub-Tab 3: Dining Sections & Taxes */}
+            {subTab === 'sections' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Dining Sections CRUD */}
+                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                      <h3 className="text-xs font-bold text-slate-900 uppercase flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Dining Area Sections ({(config.restaurantPOS.sectionsList || []).length})</span>
+                      </h3>
+                      <button
+                        type="button"
+                        id="btn-add-section-inner"
+                        onClick={() => setShowAddSectionModal(true)}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Add Section</span>
+                      </button>
                     </div>
 
-                    {/* Subtitle */}
-                    <p className="text-[11px] text-slate-500 line-clamp-1 mb-2">
-                      {mod.desc}
-                    </p>
-
-                    {/* 4 Clickable Sub-Setting Links */}
-                    <div className="space-y-0.5 border-t border-slate-100 pt-1.5">
-                      {mod.tabs.map((tab) => {
-                        const isMatch = hasQuery && (
-                          tab.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          tab.desc.toLowerCase().includes(searchQuery.toLowerCase())
-                        );
-
+                    <div className="space-y-2">
+                      {(config.restaurantPOS.sectionsList || [
+                        { id: 'sec-1', name: 'Main Dining Hall', steward: 'Suresh Kumar', serviceChargePercent: 5, floor: 'Ground Floor' },
+                        { id: 'sec-2', name: 'AC Family Section', steward: 'Ramesh Singh', serviceChargePercent: 5, floor: 'Ground Floor' },
+                        { id: 'sec-3', name: 'Garden Terrace', steward: 'Vikram Joshi', serviceChargePercent: 5, floor: '1st Floor' },
+                        { id: 'sec-4', name: 'Rooftop Lounge', steward: 'Amit Sharma', serviceChargePercent: 5, floor: 'Rooftop' }
+                      ]).map((sec, idx) => {
+                        const tableCount = tables.filter(t => t.section === sec.name).length;
                         return (
-                          <div
-                            key={tab.id}
-                            data-tab-link={tab.id}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenModuleDrawer(mod.id, tab.id);
-                            }}
-                            className={'text-[11px] font-semibold flex items-center justify-between py-0.5 px-1 rounded transition-colors group/item ' + (
-                              isMatch
-                                ? 'bg-amber-50 text-amber-900 font-bold'
-                                : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-50'
-                            )}
-                          >
-                            <span className="truncate">{tab.label}</span>
-                            <ChevronRight className="w-3 h-3 text-slate-400 group-hover/item:text-indigo-600 group-hover/item:translate-x-0.5 transition-all shrink-0" />
+                          <div key={sec.id || idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                            <div>
+                              <div className="font-bold text-slate-900">{sec.name}</div>
+                              <div className="text-[11px] text-slate-500 font-medium">
+                                Captain: <b>{sec.steward || 'Suresh'}</b> • Floor: <b>{sec.floor || 'Ground Floor'}</b> • Service Charge: <b>{sec.serviceChargePercent || 5}%</b>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                                {tableCount} Tables
+                              </span>
+                              <button
+                                type="button"
+                                id={`btn-delete-section-${idx}`}
+                                onClick={() => handleDeleteSection(sec.name)}
+                                className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                                title="Delete Section"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Bottom Hotkey Indicator */}
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 pt-2 border-t border-slate-100 mt-2">
-                    <span className="font-mono">{mod.tabs.length} Configurations</span>
-                    <span className="text-indigo-600 font-bold group-hover:underline flex items-center gap-0.5">
-                      <span>Open Drawer</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </span>
+                  {/* Taxes & Global POS Billing Rules */}
+                  <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                    <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Global POS Billing & Tax Rules</span>
+                    </h3>
+                    <div className="space-y-2.5 text-xs">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">F&B GST Slab Structure</label>
+                        <select
+                          value={config.restaurantPOS.gstSlab}
+                          onChange={(e) => updateConfig('restaurantPOS', 'gstSlab', e.target.value)}
+                          className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                        >
+                          <option>5% (Without ITC)</option>
+                          <option>18% (With Input Tax Credit)</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/50">
+                        <div>
+                          <div className="font-bold text-slate-800">Auto-Apply Service Charge</div>
+                          <div className="text-[11px] text-slate-500">Discretionary levy on dine-in guest bills</div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            value={config.restaurantPOS.serviceChargePercent}
+                            onChange={(e) => updateConfig('restaurantPOS', 'serviceChargePercent', Number(e.target.value))}
+                            className="w-14 h-7 px-1.5 border border-slate-200 rounded text-center font-mono font-bold"
+                          />
+                          <span className="font-bold text-slate-600">%</span>
+                          <input
+                            type="checkbox"
+                            checked={config.restaurantPOS.serviceChargeEnabled}
+                            onChange={(e) => updateConfig('restaurantPOS', 'serviceChargeEnabled', e.target.checked)}
+                            className="rounded text-indigo-600 cursor-pointer ml-1"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Takeaway Order Packaging (₹)</label>
+                          <input
+                            type="number"
+                            value={config.restaurantPOS.takeawayPackagingFee || 30}
+                            onChange={(e) => updateConfig('restaurantPOS', 'takeawayPackagingFee', Number(e.target.value))}
+                            className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Per Container Charge (₹)</label>
+                          <input
+                            type="number"
+                            value={config.restaurantPOS.containerChargePerItem || 10}
+                            onChange={(e) => updateConfig('restaurantPOS', 'containerChargePerItem', Number(e.target.value))}
+                            className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/50">
+                        <div>
+                          <div className="font-bold text-slate-800">Auto-Round Off Bill (Nearest ₹1)</div>
+                          <div className="text-[11px] text-slate-500">Eliminates decimal paise on POS invoices</div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={config.restaurantPOS.autoRoundOffPaise !== false}
+                          onChange={(e) => updateConfig('restaurantPOS', 'autoRoundOffPaise', e.target.checked)}
+                          className="rounded text-indigo-600 cursor-pointer"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">POS Bill Footnote / Tax Invoice Terms</label>
+                        <input
+                          type="text"
+                          id="input-pos-footnote"
+                          value={config.restaurantPOS.billFootnote || ''}
+                          onChange={(e) => updateConfig('restaurantPOS', 'billFootnote', e.target.value)}
+                          placeholder="e.g. Thank you for dining with ABC Grand! FSSAI Lic #..."
+                          className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
-              );
-            })}
+
+                {/* KOT & Kitchen Station Routing Matrix */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Printer className="w-3.5 h-3.5 text-slate-600" />
+                      <span>KOT & Kitchen Station Routing Matrix</span>
+                    </span>
+                    <span className="text-[10px] text-slate-500 normal-case font-normal">
+                      Maps menu stations to thermal KOT ticket printers and KDS screens
+                    </span>
+                  </h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] font-bold">
+                        <tr>
+                          <th className="py-2 px-3">Kitchen Station</th>
+                          <th className="py-2 px-3">Thermal Printer Slip Width</th>
+                          <th className="py-2 px-3">Station IP Interface</th>
+                          <th className="py-2 px-3">KDS Screen Channel</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {(config.restaurantPOS.stationRouting || [
+                          { id: 'stn-1', station: 'Hot Kitchen', printerWidth: '80mm (Standard)', ip: '192.168.1.201', port: 9100, kdsChannel: 'KDS-01 (Mains & Curries)' },
+                          { id: 'stn-2', station: 'Tandoori Bhatti', printerWidth: '80mm (Standard)', ip: '192.168.1.202', port: 9100, kdsChannel: 'KDS-02 (Tandoor & Starters)' },
+                          { id: 'stn-3', station: 'Bar/Pantry', printerWidth: '58mm (Compact)', ip: '192.168.1.203', port: 9100, kdsChannel: 'KDS-03 (Beverages & Desserts)' },
+                          { id: 'stn-4', station: 'Bakery', printerWidth: '58mm (Compact)', ip: '192.168.1.204', port: 9100, kdsChannel: 'KDS-04 (Bakery & Breads)' }
+                        ]).map((rt, idx) => (
+                          <tr key={rt.id || idx} className="hover:bg-slate-50/70">
+                            <td className="py-2.5 px-3 font-bold text-slate-900 flex items-center gap-1.5">
+                              <ChefHat className="w-3.5 h-3.5 text-indigo-600" />
+                              <span>{rt.station}</span>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <select
+                                value={rt.printerWidth}
+                                onChange={(e) => {
+                                  const currentRouting = config.restaurantPOS.stationRouting || [];
+                                  const updated = currentRouting.map((r, i) => i === idx ? { ...r, printerWidth: e.target.value } : r);
+                                  updateConfig('restaurantPOS', 'stationRouting', updated);
+                                }}
+                                className="h-7 px-2 border border-slate-200 rounded bg-slate-50 font-medium"
+                              >
+                                <option>80mm (Standard)</option>
+                                <option>58mm (Compact)</option>
+                              </select>
+                            </td>
+                            <td className="py-2.5 px-3 font-mono">
+                              <input
+                                type="text"
+                                value={rt.ip}
+                                onChange={(e) => {
+                                  const currentRouting = config.restaurantPOS.stationRouting || [];
+                                  const updated = currentRouting.map((r, i) => i === idx ? { ...r, ip: e.target.value } : r);
+                                  updateConfig('restaurantPOS', 'stationRouting', updated);
+                                }}
+                                className="h-7 px-2 border border-slate-200 rounded bg-slate-50 font-mono text-slate-800"
+                              />
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <input
+                                type="text"
+                                value={rt.kdsChannel}
+                                onChange={(e) => {
+                                  const currentRouting = config.restaurantPOS.stationRouting || [];
+                                  const updated = currentRouting.map((r, i) => i === idx ? { ...r, kdsChannel: e.target.value } : r);
+                                  updateConfig('restaurantPOS', 'stationRouting', updated);
+                                }}
+                                className="h-7 px-2 border border-slate-200 rounded bg-slate-50 font-semibold text-slate-800"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* =====================================================================
+         * MASTER 4: BILLING, UPI & HARDWARE
+         * ===================================================================== */}
+        {activeMaster === 'billing' && (
+          <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Payment Gateways & UPI */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-purple-600" />
+                  <span>Online Gateways & Merchant UPI VPA</span>
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Payment Gateway Provider</label>
+                    <select
+                      value={config.paymentBilling.gatewayProvider}
+                      onChange={(e) => updateConfig('paymentBilling', 'gatewayProvider', e.target.value)}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-semibold"
+                    >
+                      <option>Razorpay</option>
+                      <option>Cashfree Payments</option>
+                      <option>Paytm Payment Gateway</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Razorpay Live Key ID</label>
+                    <input
+                      type="text"
+                      value={config.paymentBilling.razorpayKeyId}
+                      onChange={(e) => updateConfig('paymentBilling', 'razorpayKeyId', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Razorpay Secret Key</label>
+                    <input
+                      type="password"
+                      value={config.paymentBilling.razorpayKeySecret}
+                      onChange={(e) => updateConfig('paymentBilling', 'razorpayKeySecret', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Merchant UPI VPA (Dynamic QR & Soundbox)</label>
+                    <input
+                      type="text"
+                      id="input-hotel-vpa"
+                      value={config.paymentBilling.merchantVpa}
+                      onChange={(e) => updateConfig('paymentBilling', 'merchantVpa', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Thermal Printers & Prefixes */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <Printer className="w-3.5 h-3.5 text-slate-600" />
+                  <span>ESC/POS Thermal Printers & Prefix Rules</span>
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Thermal Receipt Width</label>
+                    <select
+                      value={config.hardwarePrinters.receiptPrinterWidth}
+                      onChange={(e) => updateConfig('hardwarePrinters', 'receiptPrinterWidth', e.target.value)}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                    >
+                      <option>80mm (Standard - 576 dots)</option>
+                      <option>58mm (Compact - 384 dots)</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Printer IP Address</label>
+                      <input
+                        type="text"
+                        value={config.hardwarePrinters.printerIpAddress}
+                        onChange={(e) => updateConfig('hardwarePrinters', 'printerIpAddress', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Port (Standard 9100)</label>
+                      <input
+                        type="number"
+                        value={config.hardwarePrinters.printerPort}
+                        onChange={(e) => updateConfig('hardwarePrinters', 'printerPort', Number(e.target.value))}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Room Folio Prefix</label>
+                      <input
+                        type="text"
+                        value={config.paymentBilling.roomInvoicePrefix}
+                        onChange={(e) => updateConfig('paymentBilling', 'roomInvoicePrefix', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">POS Bill Prefix</label>
+                      <input
+                        type="text"
+                        value={config.paymentBilling.posInvoicePrefix}
+                        onChange={(e) => updateConfig('paymentBilling', 'posInvoicePrefix', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">KOT Slip Prefix</label>
+                      <input
+                        type="text"
+                        value={config.paymentBilling.kotSlipPrefix}
+                        onChange={(e) => updateConfig('paymentBilling', 'kotSlipPrefix', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
+                    <span className="font-semibold text-slate-800">Auto-Round Off Paise to Nearest ₹1</span>
+                    <input
+                      type="checkbox"
+                      checked={config.paymentBilling.autoRoundOffPaise}
+                      onChange={(e) => updateConfig('paymentBilling', 'autoRoundOffPaise', e.target.checked)}
+                      className="rounded text-indigo-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =====================================================================
+         * MASTER 5: POLICIES & AUTOMATION
+         * ===================================================================== */}
+        {activeMaster === 'policies' && (
+          <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Mandatory ID Proof Rules */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>Mandatory Government ID Proof Check</span>
+                </h3>
+                <div className="space-y-2 text-xs">
+                  {['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License'].map(idType => {
+                    const isChecked = config.guestReservation.mandatoryIdProof.includes(idType);
+                    return (
+                      <label key={idType} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50/50 cursor-pointer hover:bg-slate-50">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            let updated;
+                            if (e.target.checked) updated = [...config.guestReservation.mandatoryIdProof, idType];
+                            else updated = config.guestReservation.mandatoryIdProof.filter(i => i !== idType);
+                            updateConfig('guestReservation', 'mandatoryIdProof', updated);
+                          }}
+                          className="rounded text-indigo-600 cursor-pointer"
+                        />
+                        <span className="font-semibold text-slate-800">{idType}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Security & WhatsApp Alerts */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5 text-sky-600" />
+                  <span>WhatsApp Triggers & Security Authentication</span>
+                </h3>
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
+                    <span className="font-medium text-slate-800">Send WhatsApp Voucher on Booking Confirmation</span>
+                    <input
+                      type="checkbox"
+                      checked={config.notificationSettings.sendRoomBookingVoucher}
+                      onChange={(e) => updateConfig('notificationSettings', 'sendRoomBookingVoucher', e.target.checked)}
+                      className="rounded text-indigo-600 cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
+                    <span className="font-medium text-slate-800">Send Digital Tax Invoice on Guest Check-out</span>
+                    <input
+                      type="checkbox"
+                      checked={config.notificationSettings.sendDigitalBillOnCheckout}
+                      onChange={(e) => updateConfig('notificationSettings', 'sendDigitalBillOnCheckout', e.target.checked)}
+                      className="rounded text-indigo-600 cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
+                    <span className="font-medium text-slate-800">Mandatory 2FA for Admin & General Manager Logins</span>
+                    <input
+                      type="checkbox"
+                      checked={config.staffSecurity.twoFactorAuthEnabled}
+                      onChange={(e) => updateConfig('staffSecurity', 'twoFactorAuthEnabled', e.target.checked)}
+                      className="rounded text-indigo-600 cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Inactivity Auto-Logout Timeout</label>
+                    <select
+                      value={config.staffSecurity.sessionTimeoutMinutes}
+                      onChange={(e) => updateConfig('staffSecurity', 'sessionTimeoutMinutes', Number(e.target.value))}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-semibold"
+                    >
+                      <option value={15}>15 Minutes</option>
+                      <option value={30}>30 Minutes (Recommended)</option>
+                      <option value={60}>60 Minutes</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </main>
 
       {/* =========================================================================
-       * STEP 3: THE DEEP CONFIGURATION DRAWER (UNIVERSAL SLIDE-OVER WORKSTATION)
+       * INLINE ACCESSIBLE MODALS (ZERO SLIDE DRAWERS)
        * ========================================================================= */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
-          {/* Backdrop */}
-          <div
-            onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity duration-200"
-          />
+      {/* 1. ADD / EDIT DINING TABLE MODAL */}
+      {showAddTableModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <LayoutGrid className="w-4 h-4 text-indigo-600" />
+                <h3 className="font-bold text-sm text-slate-900">
+                  {editingTableId ? 'Edit Dining Table' : 'Add Physical Dining Table'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddTableModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-          {/* Slide-over Container */}
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10 z-50">
-            <div className="w-[620px] max-w-full bg-white border-l border-slate-200 shadow-2xl flex flex-col justify-between h-full animate-in slide-in-from-right duration-200">
-              {/* Drawer Header */}
-              <div className="p-4 bg-slate-900 text-white flex items-start justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center font-bold shrink-0">
-                    <Settings className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-black text-sm tracking-tight">{currentModule.title}</h3>
-                    <p className="text-[11px] text-slate-300 mt-0.5">{currentModule.desc}</p>
-                  </div>
+            <form onSubmit={handleSaveTableForm} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Table Code *</label>
+                  <input
+                    type="text"
+                    id="input-table-code"
+                    required
+                    value={tableForm.code}
+                    onChange={(e) => setTableForm({ ...tableForm, code: e.target.value.toUpperCase() })}
+                    placeholder="e.g. T-05"
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 uppercase"
+                  />
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[10px] text-slate-400 font-mono">Esc to close</span>
-                  <button
-                    type="button"
-                    onClick={() => setDrawerOpen(false)}
-                    className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Table Display Name</label>
+                  <input
+                    type="text"
+                    id="input-table-name"
+                    value={tableForm.name}
+                    onChange={(e) => setTableForm({ ...tableForm, name: e.target.value })}
+                    placeholder="e.g. Table 5"
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  />
                 </div>
               </div>
 
-              {/* Sub-Category Selector Tabs */}
-              <div className="h-10 px-3 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0 select-none">
-                {currentModule.tabs.map((tab, idx) => (
-                  <button
-                    key={tab.id}
-                    data-subtab-btn={tab.id}
-                    type="button"
-                    onClick={() => setActiveTabId(tab.id)}
-                    className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 whitespace-nowrap ' + (
-                      activeTabId === tab.id
-                        ? 'bg-slate-900 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                    )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Dining Section</label>
+                  <select
+                    id="select-table-section"
+                    value={tableForm.section}
+                    onChange={(e) => setTableForm({ ...tableForm, section: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
                   >
-                    <span>{tab.label}</span>
-                    <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (
-                      activeTabId === tab.id ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-500'
-                    )}>
-                      {idx + 1}
-                    </kbd>
-                  </button>
-                ))}
+                    {config.restaurantPOS.sections.map(sec => (
+                      <option key={sec} value={sec}>{sec}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor / Zone</label>
+                  <select
+                    id="select-table-floor"
+                    value={tableForm.floor}
+                    onChange={(e) => setTableForm({ ...tableForm, floor: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    <option>Ground Floor</option>
+                    <option>1st Floor</option>
+                    <option>2nd Floor</option>
+                    <option>Rooftop</option>
+                    <option>Poolside</option>
+                  </select>
+                </div>
               </div>
 
-              {/* Drawer Content Body: Deep Operational Forms */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-                {/* 1. HOTEL & PROPERTY SETTINGS */}
-                {activeModuleId === 0 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'hotelInfo' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Hotel Registered Trade Name *</label>
-                          <input
-                            type="text"
-                            value={config.hotelProperty.tradeName}
-                            onChange={(e) => updateConfig('hotelProperty', 'tradeName', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Star Category</label>
-                            <select
-                              value={config.hotelProperty.starCategory}
-                              onChange={(e) => updateConfig('hotelProperty', 'starCategory', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                            >
-                              <option value="3-Star Deluxe">3-Star Deluxe</option>
-                              <option value="4-Star Luxury">4-Star Luxury</option>
-                              <option value="5-Star Heritage">5-Star Heritage</option>
-                              <option value="Boutique Resort">Boutique Resort</option>
-                            </select>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Primary Reception Landline</label>
-                            <input
-                              type="text"
-                              value={config.hotelProperty.landline}
-                              onChange={(e) => updateConfig('hotelProperty', 'landline', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Duty Manager Mobile</label>
-                            <input
-                              type="text"
-                              value={config.hotelProperty.mobile}
-                              onChange={(e) => updateConfig('hotelProperty', 'mobile', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Official Desk Email</label>
-                            <input
-                              type="email"
-                              value={config.hotelProperty.primaryEmail}
-                              onChange={(e) => updateConfig('hotelProperty', 'primaryEmail', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'gstTax' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Legal Tax Invoice Address</label>
-                          <input
-                            type="text"
-                            value={config.hotelProperty.address}
-                            onChange={(e) => updateConfig('hotelProperty', 'address', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">City</label>
-                            <input
-                              type="text"
-                              value={config.hotelProperty.city}
-                              onChange={(e) => updateConfig('hotelProperty', 'city', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">State</label>
-                            <input
-                              type="text"
-                              value={config.hotelProperty.state}
-                              onChange={(e) => updateConfig('hotelProperty', 'state', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">PIN Code</label>
-                            <input
-                              type="text"
-                              value={config.hotelProperty.pinCode}
-                              onChange={(e) => updateConfig('hotelProperty', 'pinCode', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-1 bg-amber-50/60 p-3 rounded-xl border border-amber-200">
-                          <label className="font-bold text-amber-900 block">GSTIN Identification Number *</label>
-                          <input
-                            type="text"
-                            value={config.hotelProperty.gstin}
-                            onChange={(e) => updateConfig('hotelProperty', 'gstin', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white font-mono font-bold text-amber-950 uppercase"
-                          />
-                          <span className="text-[10px] text-amber-800">State code 23 (Madhya Pradesh) format verified</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'businessHours' && (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Standard Check-In Time</label>
-                            <select
-                              value={config.hotelProperty.checkInTime}
-                              onChange={(e) => updateConfig('hotelProperty', 'checkInTime', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                            >
-                              <option value="11:00 AM">11:00 AM</option>
-                              <option value="12:00 PM">12:00 PM (Standard Noon)</option>
-                              <option value="01:00 PM">01:00 PM</option>
-                              <option value="02:00 PM">02:00 PM (Global Standard)</option>
-                            </select>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Standard Check-Out Time</label>
-                            <select
-                              value={config.hotelProperty.checkOutTime}
-                              onChange={(e) => updateConfig('hotelProperty', 'checkOutTime', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                            >
-                              <option value="10:00 AM">10:00 AM</option>
-                              <option value="11:00 AM">11:00 AM (Standard)</option>
-                              <option value="12:00 PM">12:00 PM (Noon Late)</option>
-                            </select>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'earlyLateGrace' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Complimentary Grace Period (Minutes)</label>
-                          <input
-                            type="number"
-                            value={config.hotelProperty.gracePeriodMins}
-                            onChange={(e) => updateConfig('hotelProperty', 'gracePeriodMins', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                          <span className="text-[10px] text-slate-400">Guests checking out within 60 mins will not incur penalty</span>
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Hourly Late Surcharge Rate (% of Daily Room Tariff)</label>
-                          <input
-                            type="number"
-                            value={config.hotelProperty.lateCheckoutHourlyPercent}
-                            onChange={(e) => updateConfig('hotelProperty', 'lateCheckoutHourlyPercent', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 2. ROOM & TARIFF SETTINGS */}
-                {activeModuleId === 1 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'roomCategories' && (
-                      <div className="space-y-2.5">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="font-bold text-slate-700">Configured Room Inventory</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const newCat = {
-                                id: 'cat-' + Date.now(),
-                                name: 'New Category',
-                                baseTariff: 3000,
-                                extraBed: 800,
-                                maxGuests: 2,
-                                totalRooms: 4
-                              };
-                              updateConfig('roomSettings', 'categories', [...config.roomSettings.categories, newCat]);
-                            }}
-                            className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2 py-1 rounded-md border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add Category</span>
-                          </button>
-                        </div>
-                        {config.roomSettings.categories.map((cat, idx) => (
-                          <div key={cat.id} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <input
-                                type="text"
-                                value={cat.name}
-                                onChange={(e) => {
-                                  const updated = [...config.roomSettings.categories];
-                                  updated[idx] = { ...updated[idx], name: e.target.value };
-                                  updateConfig('roomSettings', 'categories', updated);
-                                }}
-                                className="font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded text-xs flex-1"
-                              />
-                              {config.roomSettings.categories.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateConfig('roomSettings', 'categories', config.roomSettings.categories.filter((_, i) => i !== idx));
-                                  }}
-                                  className="text-rose-500 hover:text-rose-700 p-1 rounded"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                            <div className="grid grid-cols-3 gap-2 text-[11px]">
-                              <div>
-                                <span className="text-slate-400 block">Total Rooms:</span>
-                                <input
-                                  type="number"
-                                  value={cat.totalRooms}
-                                  onChange={(e) => {
-                                    const updated = [...config.roomSettings.categories];
-                                    updated[idx] = { ...updated[idx], totalRooms: Number(e.target.value) };
-                                    updateConfig('roomSettings', 'categories', updated);
-                                  }}
-                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono font-bold"
-                                />
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block">Max Guests:</span>
-                                <input
-                                  type="number"
-                                  value={cat.maxGuests}
-                                  onChange={(e) => {
-                                    const updated = [...config.roomSettings.categories];
-                                    updated[idx] = { ...updated[idx], maxGuests: Number(e.target.value) };
-                                    updateConfig('roomSettings', 'categories', updated);
-                                  }}
-                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono font-bold"
-                                />
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block">Tariff (₹):</span>
-                                <input
-                                  type="number"
-                                  value={cat.baseTariff}
-                                  onChange={(e) => {
-                                    const updated = [...config.roomSettings.categories];
-                                    updated[idx] = { ...updated[idx], baseTariff: Number(e.target.value) };
-                                    updateConfig('roomSettings', 'categories', updated);
-                                  }}
-                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono font-bold text-indigo-700"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {activeTabId === 'baseTariffs' && (
-                      <div className="space-y-3">
-                        <p className="text-slate-500">Edit base tariffs and extra bed charges across categories:</p>
-                        {config.roomSettings.categories.map((cat, idx) => (
-                          <div key={cat.id} className="grid grid-cols-3 gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200 items-center">
-                            <span className="font-bold text-slate-800">{cat.name}</span>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Base Tariff</span>
-                              <div className="flex items-center gap-1">
-                                <span className="text-slate-400">₹</span>
-                                <input
-                                  type="number"
-                                  value={cat.baseTariff}
-                                  onChange={(e) => {
-                                    const updated = [...config.roomSettings.categories];
-                                    updated[idx] = { ...updated[idx], baseTariff: Number(e.target.value) };
-                                    updateConfig('roomSettings', 'categories', updated);
-                                  }}
-                                  className="w-full h-7 px-2 rounded border border-slate-200 bg-white font-mono font-bold"
-                                />
-                              </div>
-                            </div>
-                            <div>
-                              <span className="text-[10px] text-slate-400 block">Extra Bed</span>
-                              <div className="flex items-center gap-1">
-                                <span className="text-slate-400">₹</span>
-                                <input
-                                  type="number"
-                                  value={cat.extraBed || 0}
-                                  onChange={(e) => {
-                                    const updated = [...config.roomSettings.categories];
-                                    updated[idx] = { ...updated[idx], extraBed: Number(e.target.value) };
-                                    updateConfig('roomSettings', 'categories', updated);
-                                  }}
-                                  className="w-full h-7 px-2 rounded border border-slate-200 bg-white font-mono font-bold"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {activeTabId === 'surgePricing' && (
-                      <div className="p-3.5 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <strong className="text-indigo-950 block">Weekend Surge Pricing</strong>
-                            <span className="text-[11px] text-indigo-700">Auto markup tariffs on Friday &amp; Saturday</span>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={config.roomSettings.weekendSurgeEnabled}
-                            onChange={(e) => updateConfig('roomSettings', 'weekendSurgeEnabled', e.target.checked)}
-                            className="w-5 h-5 rounded text-indigo-600 cursor-pointer"
-                          />
-                        </div>
-                        {config.roomSettings.weekendSurgeEnabled && (
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Surge Markup Rate (%)</label>
-                            <input
-                              type="number"
-                              value={config.roomSettings.weekendSurgePercent}
-                              onChange={(e) => updateConfig('roomSettings', 'weekendSurgePercent', Number(e.target.value))}
-                              className="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {activeTabId === 'roomAmenities' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Standard Room Amenities Checklist</span>
-                        <div className="grid grid-cols-2 gap-2">
-                          {Object.keys(config.roomSettings.amenities).map(key => (
-                            <label key={key} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={config.roomSettings.amenities[key]}
-                                onChange={(e) => {
-                                  const next = { ...config.roomSettings.amenities, [key]: e.target.checked };
-                                  updateConfig('roomSettings', 'amenities', next);
-                                }}
-                                className="rounded border-slate-300 text-indigo-600 cursor-pointer"
-                              />
-                              <span className="font-semibold text-slate-800 capitalize">{key.replace(/([A-Z])/g, ' $1')}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 3. RESTAURANT & POS SETTINGS */}
-                {activeModuleId === 2 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'tableSections' && (
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center">
-                          <span className="font-bold text-slate-700 block">Configured Dining Areas</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{config.restaurantPOS.sections.length} Active</span>
-                        </div>
-                        <div className="space-y-1.5">
-                          {config.restaurantPOS.sections.map((sec, idx) => (
-                            <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                              <span className="font-bold text-slate-800">{sec}</span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">Active</span>
-                                {config.restaurantPOS.sections.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      updateConfig('restaurantPOS', 'sections', config.restaurantPOS.sections.filter((_, i) => i !== idx));
-                                    }}
-                                    className="text-rose-500 hover:text-rose-700 p-0.5"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <input
-                            type="text"
-                            placeholder="Add new section (e.g. Poolside Cabana)..."
-                            value={newSectionInput}
-                            onChange={(e) => setNewSectionInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (newSectionInput.trim()) {
-                                  updateConfig('restaurantPOS', 'sections', [...config.restaurantPOS.sections, newSectionInput.trim()]);
-                                  setNewSectionInput('');
-                                }
-                              }
-                            }}
-                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (newSectionInput.trim()) {
-                                updateConfig('restaurantPOS', 'sections', [...config.restaurantPOS.sections, newSectionInput.trim()]);
-                                setNewSectionInput('');
-                              }
-                            }}
-                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'restaurantGst' && (
-                      <div className="space-y-3">
-                        <label className="font-bold text-slate-700 block">Restaurant F&B GST Rate</label>
-                        <select
-                          value={config.restaurantPOS.gstSlab}
-                          onChange={(e) => updateConfig('restaurantPOS', 'gstSlab', e.target.value)}
-                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                        >
-                          <option value="5% (Without ITC)">5% (Without ITC - Standard Restaurant)</option>
-                          <option value="18% (With ITC)">18% (With ITC - Bar / Luxury Banquet)</option>
-                          <option value="0% (Exempt Non-AC)">0% (Exempt Non-AC)</option>
-                        </select>
-                      </div>
-                    )}
-
-                    {activeTabId === 'serviceCharge' && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <strong className="text-slate-900 block">Optional F&B Service Charge</strong>
-                            <span className="text-[10px] text-slate-500">Auto-add service charge to dining folios</span>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={config.restaurantPOS.serviceChargeEnabled}
-                            onChange={(e) => updateConfig('restaurantPOS', 'serviceChargeEnabled', e.target.checked)}
-                            className="w-5 h-5 rounded text-indigo-600 cursor-pointer"
-                          />
-                        </div>
-                        {config.restaurantPOS.serviceChargeEnabled && (
-                          <div className="space-y-1 pt-2">
-                            <label className="font-bold text-slate-700">Service Charge (%)</label>
-                            <input
-                              type="number"
-                              value={config.restaurantPOS.serviceChargePercent}
-                              onChange={(e) => updateConfig('restaurantPOS', 'serviceChargePercent', Number(e.target.value))}
-                              className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {activeTabId === 'kotDispatch' && (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Normal Warning (Mins)</label>
-                            <input
-                              type="number"
-                              value={config.restaurantPOS.kotNormalWarningMins}
-                              onChange={(e) => updateConfig('restaurantPOS', 'kotNormalWarningMins', Number(e.target.value))}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Rush Prep Warning (Mins)</label>
-                            <input
-                              type="number"
-                              value={config.restaurantPOS.kotRushWarningMins}
-                              onChange={(e) => updateConfig('restaurantPOS', 'kotRushWarningMins', Number(e.target.value))}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                            />
-                          </div>
-                        </div>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.restaurantPOS.autoPrintKOTOnPunch}
-                            onChange={(e) => updateConfig('restaurantPOS', 'autoPrintKOTOnPunch', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Auto-Print Kitchen Slip Immediately on Order Punch</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 4. INVENTORY & STORE SETTINGS */}
-                {activeModuleId === 3 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'uomDefinitions' && (
-                      <div className="space-y-3">
-                        <span className="font-bold text-slate-700 block">Units of Measurement (UOM)</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {config.inventorySettings.uoms.map((u, i) => (
-                            <span key={i} className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-bold font-mono text-slate-800 flex items-center gap-1.5">
-                              <span>{u}</span>
-                              {config.inventorySettings.uoms.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateConfig('inventorySettings', 'uoms', config.inventorySettings.uoms.filter((_, idx) => idx !== i));
-                                  }}
-                                  className="text-slate-400 hover:text-rose-600"
-                                >
-                                  <X className="w-3 h-3" />
-                                </button>
-                              )}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <input
-                            type="text"
-                            placeholder="Add UOM (e.g. Dozen, Roll)..."
-                            value={newUomInput}
-                            onChange={(e) => setNewUomInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (newUomInput.trim() && !config.inventorySettings.uoms.includes(newUomInput.trim())) {
-                                  updateConfig('inventorySettings', 'uoms', [...config.inventorySettings.uoms, newUomInput.trim()]);
-                                  setNewUomInput('');
-                                }
-                              }
-                            }}
-                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (newUomInput.trim() && !config.inventorySettings.uoms.includes(newUomInput.trim())) {
-                                updateConfig('inventorySettings', 'uoms', [...config.inventorySettings.uoms, newUomInput.trim()]);
-                                setNewUomInput('');
-                              }
-                            }}
-                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'lowStockThreshold' && (
-                      <div className="space-y-1">
-                        <label className="font-bold text-slate-700">Global Low-Stock Threshold (%)</label>
-                        <input
-                          type="number"
-                          value={config.inventorySettings.lowStockThresholdPercent}
-                          onChange={(e) => updateConfig('inventorySettings', 'lowStockThresholdPercent', Number(e.target.value))}
-                          className="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                        />
-                        <span className="text-[10px] text-slate-400 block">Items below standard par level trigger PO warning</span>
-                      </div>
-                    )}
-
-                    {activeTabId === 'wastageExpiry' && (
-                      <div className="space-y-1">
-                        <label className="font-bold text-slate-700">Expiry Buffer Warning (Days Prior)</label>
-                        <input
-                          type="number"
-                          value={config.inventorySettings.expiryAlertDaysBuffer}
-                          onChange={(e) => updateConfig('inventorySettings', 'expiryAlertDaysBuffer', Number(e.target.value))}
-                          className="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                        />
-                      </div>
-                    )}
-
-                    {activeTabId === 'storeDepartments' && (
-                      <div className="space-y-2">
-                        <label className="flex items-center gap-2 cursor-pointer p-2 bg-slate-50 rounded-lg border border-slate-200">
-                          <input
-                            type="checkbox"
-                            checked={config.inventorySettings.mandatoryGRN}
-                            onChange={(e) => updateConfig('inventorySettings', 'mandatoryGRN', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Mandatory Goods Received Note (GRN) on Supplier Inward</span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer p-2 bg-slate-50 rounded-lg border border-slate-200">
-                          <input
-                            type="checkbox"
-                            checked={config.inventorySettings.autoDeductRecipeIngredients}
-                            onChange={(e) => updateConfig('inventorySettings', 'autoDeductRecipeIngredients', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Auto-Deduct Raw Inventory from Recipes on KOT Settlement</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 5. PAYMENT GATEWAYS & INVOICING SETTINGS */}
-                {activeModuleId === 4 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'onlineGateways' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Active Gateway Provider</label>
-                          <select
-                            value={config.paymentBilling.gatewayProvider}
-                            onChange={(e) => updateConfig('paymentBilling', 'gatewayProvider', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          >
-                            <option value="Razorpay">Razorpay Enterprise (UPI, Netbanking & Cards)</option>
-                            <option value="Cashfree">Cashfree Payments</option>
-                            <option value="Paytm Business">Paytm Business Gateway</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">API Key ID</label>
-                          <input
-                            type="text"
-                            value={config.paymentBilling.razorpayKeyId}
-                            onChange={(e) => updateConfig('paymentBilling', 'razorpayKeyId', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">API Key Secret</label>
-                          <input
-                            type="password"
-                            value={config.paymentBilling.razorpayKeySecret}
-                            onChange={(e) => updateConfig('paymentBilling', 'razorpayKeySecret', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'upiSoundbox' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Merchant UPI VPA ID</label>
-                          <input
-                            type="text"
-                            value={config.paymentBilling.merchantVpa}
-                            onChange={(e) => updateConfig('paymentBilling', 'merchantVpa', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono font-bold text-indigo-900"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Soundbox Hardware</label>
-                          <select
-                            value={config.paymentBilling.soundboxProvider}
-                            onChange={(e) => updateConfig('paymentBilling', 'soundboxProvider', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                          >
-                            <option value="Paytm Soundbox 4G">Paytm Soundbox 4G (Voice Confirmation)</option>
-                            <option value="PhonePe Smart Speaker">PhonePe Smart Speaker</option>
-                            <option value="Disabled">None (Silent Webhook)</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'invoicePrefixes' && (
-                      <div className="space-y-3">
-                        <div className="grid grid-cols-3 gap-2">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Room Invoice Prefix</label>
-                            <input
-                              type="text"
-                              value={config.paymentBilling.roomInvoicePrefix}
-                              onChange={(e) => updateConfig('paymentBilling', 'roomInvoicePrefix', e.target.value)}
-                              className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono font-bold"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">POS Invoice Prefix</label>
-                            <input
-                              type="text"
-                              value={config.paymentBilling.posInvoicePrefix}
-                              onChange={(e) => updateConfig('paymentBilling', 'posInvoicePrefix', e.target.value)}
-                              className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono font-bold"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">KOT Slip Prefix</label>
-                            <input
-                              type="text"
-                              value={config.paymentBilling.kotSlipPrefix}
-                              onChange={(e) => updateConfig('paymentBilling', 'kotSlipPrefix', e.target.value)}
-                              className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono font-bold"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'settlementRules' && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.paymentBilling.autoRoundOffPaise}
-                            onChange={(e) => updateConfig('paymentBilling', 'autoRoundOffPaise', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Auto Round-Off Paise to Nearest ₹1</span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.paymentBilling.allowPartialSettlement}
-                            onChange={(e) => updateConfig('paymentBilling', 'allowPartialSettlement', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Allow Split Payments Across Cash, UPI and Cards</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 6. GUEST & RESERVATION POLICIES */}
-                {activeModuleId === 5 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'mandatoryIdProof' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Accepted Government Identity Proofs</span>
-                        <div className="space-y-1">
-                          {['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License', 'PAN Card'].map((idType) => {
-                            const isMandatory = (config.guestReservation.mandatoryIdProof || []).includes(idType);
-                            return (
-                              <label key={idType} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between cursor-pointer">
-                                <span className="font-bold text-slate-800">{idType}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={isMandatory}
-                                  onChange={(e) => {
-                                    const current = config.guestReservation.mandatoryIdProof || [];
-                                    const next = e.target.checked
-                                      ? [...current, idType]
-                                      : current.filter(t => t !== idType);
-                                    updateConfig('guestReservation', 'mandatoryIdProof', next);
-                                  }}
-                                  className="w-4 h-4 rounded text-indigo-600"
-                                />
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'cancellationRules' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Free Cancellation Window (Hours Prior)</label>
-                          <input
-                            type="number"
-                            value={config.guestReservation.freeCancellationHoursPrior}
-                            onChange={(e) => updateConfig('guestReservation', 'freeCancellationHoursPrior', Number(e.target.value))}
-                            className="w-32 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Late Cancellation Fee</label>
-                          <input
-                            type="text"
-                            value={config.guestReservation.retentionChargeWithinHours}
-                            onChange={(e) => updateConfig('guestReservation', 'retentionChargeWithinHours', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'loyaltyTiers' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Guest Loyalty Club Tiers</span>
-                        {config.guestReservation.loyaltyTiers.map((t, idx) => (
-                          <div key={t.tier} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
-                            <div>
-                              <strong className="text-slate-900 block">{t.tier} Tier</strong>
-                              <span className="text-[10px] text-slate-500">Min stays: {t.minStays}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400">Discount:</span>
-                              <input
-                                type="number"
-                                value={t.discountPercent}
-                                onChange={(e) => {
-                                  const updated = [...config.guestReservation.loyaltyTiers];
-                                  updated[idx] = { ...updated[idx], discountPercent: Number(e.target.value) };
-                                  updateConfig('guestReservation', 'loyaltyTiers', updated);
-                                }}
-                                className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                              <span className="font-bold text-slate-600">%</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {activeTabId === 'bookingChannels' && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                        <label className="flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.guestReservation.allowUnmarriedCouples}
-                            onChange={(e) => updateConfig('guestReservation', 'allowUnmarriedCouples', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Couple-Friendly Check-In Policy Allowed</span>
-                        </label>
-                        <div className="space-y-1 pt-1">
-                          <label className="font-bold text-slate-700">Corporate & Walk-In Partner Discount (%)</label>
-                          <input
-                            type="number"
-                            value={config.guestReservation.corporateDiscountPercent || 10}
-                            onChange={(e) => updateConfig('guestReservation', 'corporateDiscountPercent', Number(e.target.value))}
-                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 7. HOUSEKEEPING & LINEN SETTINGS */}
-                {activeModuleId === 6 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'turnaroundStandards' && (
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Standard Room Clean (Mins)</label>
-                          <input
-                            type="number"
-                            value={config.housekeepingSettings.standardRoomMins}
-                            onChange={(e) => updateConfig('housekeepingSettings', 'standardRoomMins', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Suite Room Clean (Mins)</label>
-                          <input
-                            type="number"
-                            value={config.housekeepingSettings.suiteRoomMins}
-                            onChange={(e) => updateConfig('housekeepingSettings', 'suiteRoomMins', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'linenConsumption' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Inventory Deducted on 1 Room Check-In:</span>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
-                            <span>Bath Towels:</span>
-                            <input
-                              type="number"
-                              value={config.housekeepingSettings.linenDeductionOnCheckin.bathTowels}
-                              onChange={(e) => {
-                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, bathTowels: Number(e.target.value) };
-                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
-                              }}
-                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
-                            />
-                          </div>
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
-                            <span>Soaps:</span>
-                            <input
-                              type="number"
-                              value={config.housekeepingSettings.linenDeductionOnCheckin.soaps}
-                              onChange={(e) => {
-                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, soaps: Number(e.target.value) };
-                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
-                              }}
-                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
-                            />
-                          </div>
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
-                            <span>Dental Kit:</span>
-                            <input
-                              type="number"
-                              value={config.housekeepingSettings.linenDeductionOnCheckin.dentalKits}
-                              onChange={(e) => {
-                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, dentalKits: Number(e.target.value) };
-                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
-                              }}
-                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
-                            />
-                          </div>
-                          <div className="p-2 bg-slate-50 rounded border border-slate-200 flex justify-between items-center">
-                            <span>Shampoo:</span>
-                            <input
-                              type="number"
-                              value={config.housekeepingSettings.linenDeductionOnCheckin.shampooBottles}
-                              onChange={(e) => {
-                                const next = { ...config.housekeepingSettings.linenDeductionOnCheckin, shampooBottles: Number(e.target.value) };
-                                updateConfig('housekeepingSettings', 'linenDeductionOnCheckin', next);
-                              }}
-                              className="w-16 h-7 px-1.5 rounded border border-slate-200 bg-white font-mono font-bold text-right"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'inspectionChecklist' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">5-Step Room Inspection Items:</span>
-                        <div className="space-y-1.5">
-                          {config.housekeepingSettings.inspectionChecklist.map((item, idx) => (
-                            <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2">
-                              <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-[10px] shrink-0">
-                                {idx + 1}
-                              </span>
-                              <span className="font-medium text-slate-800 flex-1">{item}</span>
-                              {config.housekeepingSettings.inspectionChecklist.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateConfig('housekeepingSettings', 'inspectionChecklist', config.housekeepingSettings.inspectionChecklist.filter((_, i) => i !== idx));
-                                  }}
-                                  className="text-rose-500 hover:text-rose-700 p-0.5"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <input
-                            type="text"
-                            placeholder="Add inspection checklist step..."
-                            value={newChecklistInput}
-                            onChange={(e) => setNewChecklistInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (newChecklistInput.trim()) {
-                                  updateConfig('housekeepingSettings', 'inspectionChecklist', [...config.housekeepingSettings.inspectionChecklist, newChecklistInput.trim()]);
-                                  setNewChecklistInput('');
-                                }
-                              }
-                            }}
-                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (newChecklistInput.trim()) {
-                                updateConfig('housekeepingSettings', 'inspectionChecklist', [...config.housekeepingSettings.inspectionChecklist, newChecklistInput.trim()]);
-                                setNewChecklistInput('');
-                              }
-                            }}
-                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'shiftAllocation' && (
-                      <div className="space-y-3">
-                        <span className="font-bold text-slate-700 block">Housekeeping Shift Allocations</span>
-                        <div className="space-y-2">
-                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-800 block">Morning Shift (07:00 – 15:30)</strong>
-                              <span className="text-[10px] text-slate-400">Checkout cleans & luggage handling</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400 text-xs">Staff:</span>
-                              <input
-                                type="number"
-                                value={config.housekeepingSettings.shiftStaffCounts?.morning || 4}
-                                onChange={(e) => {
-                                  const counts = { ...config.housekeepingSettings.shiftStaffCounts, morning: Number(e.target.value) };
-                                  updateConfig('housekeepingSettings', 'shiftStaffCounts', counts);
-                                }}
-                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                            </div>
-                          </div>
-                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-800 block">Evening Shift (15:00 – 23:30)</strong>
-                              <span className="text-[10px] text-slate-400">Turndown service & rush arrivals</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400 text-xs">Staff:</span>
-                              <input
-                                type="number"
-                                value={config.housekeepingSettings.shiftStaffCounts?.evening || 3}
-                                onChange={(e) => {
-                                  const counts = { ...config.housekeepingSettings.shiftStaffCounts, evening: Number(e.target.value) };
-                                  updateConfig('housekeepingSettings', 'shiftStaffCounts', counts);
-                                }}
-                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                            </div>
-                          </div>
-                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-800 block">Night Shift (23:00 – 07:30)</strong>
-                              <span className="text-[10px] text-slate-400">Emergency guest amenities & lobby</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400 text-xs">Staff:</span>
-                              <input
-                                type="number"
-                                value={config.housekeepingSettings.shiftStaffCounts?.night || 1}
-                                onChange={(e) => {
-                                  const counts = { ...config.housekeepingSettings.shiftStaffCounts, night: Number(e.target.value) };
-                                  updateConfig('housekeepingSettings', 'shiftStaffCounts', counts);
-                                }}
-                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.housekeepingSettings.autoAssignDirtyRooms}
-                            onChange={(e) => updateConfig('housekeepingSettings', 'autoAssignDirtyRooms', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Auto-Assign Dirty Rooms to On-Duty Staff on Checkout</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 8. REPAIRS & MAINTENANCE SETTINGS */}
-                {activeModuleId === 7 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'defectCategories' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Active Engineering Defect Categories:</span>
-                        <div className="space-y-1.5">
-                          {config.maintenanceSettings.defectCategories.map((c, i) => (
-                            <div key={i} className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
-                              <span className="font-bold text-slate-800">{c}</span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] text-slate-400 font-mono">CAT-{i + 1}</span>
-                                {config.maintenanceSettings.defectCategories.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      updateConfig('maintenanceSettings', 'defectCategories', config.maintenanceSettings.defectCategories.filter((_, idx) => idx !== i));
-                                    }}
-                                    className="text-rose-500 hover:text-rose-700 p-0.5"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <input
-                            type="text"
-                            placeholder="Add defect category (e.g. Smart Locks, Pest Control)..."
-                            value={newDefectInput}
-                            onChange={(e) => setNewDefectInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (newDefectInput.trim()) {
-                                  updateConfig('maintenanceSettings', 'defectCategories', [...config.maintenanceSettings.defectCategories, newDefectInput.trim()]);
-                                  setNewDefectInput('');
-                                }
-                              }
-                            }}
-                            className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (newDefectInput.trim()) {
-                                updateConfig('maintenanceSettings', 'defectCategories', [...config.maintenanceSettings.defectCategories, newDefectInput.trim()]);
-                                setNewDefectInput('');
-                              }
-                            }}
-                            className="px-3 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'amcTracker' && (
-                      <div className="space-y-2.5">
-                        <div className="flex justify-between items-center">
-                          <span className="font-bold text-slate-700 block">Registered Annual Maintenance Contracts</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const newAmc = {
-                                vendor: 'New Vendor Enterprise',
-                                equipment: 'Facility Equipment',
-                                renewalDate: '01 Jan 2027',
-                                phone: '+91 98000 00000'
-                              };
-                              updateConfig('maintenanceSettings', 'amcContracts', [...config.maintenanceSettings.amcContracts, newAmc]);
-                            }}
-                            className="text-xs bg-indigo-50 text-indigo-700 font-bold px-2 py-1 rounded-md border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add AMC</span>
-                          </button>
-                        </div>
-                        {config.maintenanceSettings.amcContracts.map((amc, idx) => (
-                          <div key={idx} className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-                            <div className="flex justify-between items-center">
-                              <input
-                                type="text"
-                                value={amc.equipment}
-                                onChange={(e) => {
-                                  const updated = [...config.maintenanceSettings.amcContracts];
-                                  updated[idx] = { ...updated[idx], equipment: e.target.value };
-                                  updateConfig('maintenanceSettings', 'amcContracts', updated);
-                                }}
-                                className="font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded text-xs flex-1"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  updateConfig('maintenanceSettings', 'amcContracts', config.maintenanceSettings.amcContracts.filter((_, i) => i !== idx));
-                                }}
-                                className="text-rose-500 hover:text-rose-700 p-1"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-[11px]">
-                              <div>
-                                <span className="text-slate-400 block">Vendor:</span>
-                                <input
-                                  type="text"
-                                  value={amc.vendor}
-                                  onChange={(e) => {
-                                    const updated = [...config.maintenanceSettings.amcContracts];
-                                    updated[idx] = { ...updated[idx], vendor: e.target.value };
-                                    updateConfig('maintenanceSettings', 'amcContracts', updated);
-                                  }}
-                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded"
-                                />
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block">Renewal:</span>
-                                <input
-                                  type="text"
-                                  value={amc.renewalDate}
-                                  onChange={(e) => {
-                                    const updated = [...config.maintenanceSettings.amcContracts];
-                                    updated[idx] = { ...updated[idx], renewalDate: e.target.value };
-                                    updateConfig('maintenanceSettings', 'amcContracts', updated);
-                                  }}
-                                  className="w-full bg-white border border-slate-200 px-1.5 py-0.5 rounded font-mono"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {activeTabId === 'preventiveSchedules' && (
-                      <div className="space-y-3">
-                        <span className="font-bold text-slate-700 block">Preventive Maintenance Auto-Schedule Cadence</span>
-                        <div className="space-y-2">
-                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-800 block">AC Filter & Coil Deep Clean</strong>
-                              <span className="text-[10px] text-slate-400">Regular guest room HVAC servicing</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400 text-xs">Every:</span>
-                              <input
-                                type="number"
-                                value={config.maintenanceSettings.preventiveIntervals?.acDeepWashDays || 30}
-                                onChange={(e) => {
-                                  const intervals = { ...config.maintenanceSettings.preventiveIntervals, acDeepWashDays: Number(e.target.value) };
-                                  updateConfig('maintenanceSettings', 'preventiveIntervals', intervals);
-                                }}
-                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                              <span className="text-slate-600 font-bold text-xs">Days</span>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-800 block">Water Tank & RO Disinfection</strong>
-                              <span className="text-[10px] text-slate-400">Drinking water hygiene compliance</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400 text-xs">Every:</span>
-                              <input
-                                type="number"
-                                value={config.maintenanceSettings.preventiveIntervals?.tankDisinfectionDays || 90}
-                                onChange={(e) => {
-                                  const intervals = { ...config.maintenanceSettings.preventiveIntervals, tankDisinfectionDays: Number(e.target.value) };
-                                  updateConfig('maintenanceSettings', 'preventiveIntervals', intervals);
-                                }}
-                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                              <span className="text-slate-600 font-bold text-xs">Days</span>
-                            </div>
-                          </div>
-
-                          <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between">
-                            <div>
-                              <strong className="text-slate-800 block">DG Standby Generator Servicing</strong>
-                              <span className="text-[10px] text-slate-400">Power backup load test & oil change</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-400 text-xs">Every:</span>
-                              <input
-                                type="number"
-                                value={config.maintenanceSettings.preventiveIntervals?.generatorServicingDays || 60}
-                                onChange={(e) => {
-                                  const intervals = { ...config.maintenanceSettings.preventiveIntervals, generatorServicingDays: Number(e.target.value) };
-                                  updateConfig('maintenanceSettings', 'preventiveIntervals', intervals);
-                                }}
-                                className="w-14 h-7 px-1.5 rounded border border-slate-200 bg-white font-bold font-mono text-center"
-                              />
-                              <span className="text-slate-600 font-bold text-xs">Days</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.maintenanceSettings.autoTriggerMaintenanceTickets}
-                            onChange={(e) => updateConfig('maintenanceSettings', 'autoTriggerMaintenanceTickets', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Auto-Generate Work Tickets 5 Days Prior to Service Due Dates</span>
-                        </label>
-                      </div>
-                    )}
-
-                    {activeTabId === 'technicianAlerts' && (
-                      <div className="space-y-3">
-                        <span className="font-bold text-slate-700 block">Engineering Dispatch Alerts</span>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.maintenanceSettings.technicianSmsAlertsEnabled}
-                            onChange={(e) => updateConfig('maintenanceSettings', 'technicianSmsAlertsEnabled', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Send Instant SMS to On-Duty Technician on High-Priority Tickets</span>
-                        </label>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.maintenanceSettings.audibleChimeOnWorkstation}
-                            onChange={(e) => updateConfig('maintenanceSettings', 'audibleChimeOnWorkstation', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Play High-Priority Alarm on Maintenance Workstation</span>
-                        </label>
-                        <div className="space-y-1 pt-1">
-                          <label className="font-bold text-slate-700">Auto-Escalation Threshold if Unassigned (Minutes)</label>
-                          <input
-                            type="number"
-                            value={config.maintenanceSettings.escalationMinutes || 30}
-                            onChange={(e) => updateConfig('maintenanceSettings', 'escalationMinutes', Number(e.target.value))}
-                            className="w-28 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 9. STAFF & SECURITY SETTINGS */}
-                {activeModuleId === 8 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'sessionTimeout' && (
-                      <div className="space-y-1">
-                        <label className="font-bold text-slate-700">Auto-Logout Session Inactivity Timeout</label>
-                        <select
-                          value={config.staffSecurity.sessionTimeoutMinutes}
-                          onChange={(e) => updateConfig('staffSecurity', 'sessionTimeoutMinutes', Number(e.target.value))}
-                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                        >
-                          <option value={15}>15 Minutes</option>
-                          <option value={30}>30 Minutes (Recommended)</option>
-                          <option value={60}>60 Minutes</option>
-                        </select>
-                      </div>
-                    )}
-
-                    {activeTabId === 'twoFactorAuth' && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <strong className="text-slate-900 block">Two-Factor Authentication (2FA)</strong>
-                            <span className="text-[10px] text-slate-500">Mandatory OTP for Admin &amp; General Manager logins</span>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={config.staffSecurity.twoFactorAuthEnabled}
-                            onChange={(e) => updateConfig('staffSecurity', 'twoFactorAuthEnabled', e.target.checked)}
-                            className="w-5 h-5 rounded text-indigo-600 cursor-pointer"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'voidSecurity' && (
-                      <div className="p-3 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <strong className="text-rose-950 block">Bill Void Security Protocol</strong>
-                            <span className="text-[10px] text-rose-800">Requires Manager PIN for bill cancellation or voids</span>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={config.staffSecurity.managerPinRequiredForVoid}
-                            onChange={(e) => updateConfig('staffSecurity', 'managerPinRequiredForVoid', e.target.checked)}
-                            className="w-5 h-5 rounded text-rose-600 cursor-pointer"
-                          />
-                        </div>
-                        {config.staffSecurity.managerPinRequiredForVoid && (
-                          <div className="space-y-1 pt-1">
-                            <label className="font-bold text-slate-700">Master Manager Authorization PIN</label>
-                            <input
-                              type="password"
-                              maxLength={4}
-                              value={config.staffSecurity.managerPin}
-                              onChange={(e) => updateConfig('staffSecurity', 'managerPin', e.target.value)}
-                              className="w-32 h-8 px-2.5 rounded-lg border border-rose-300 bg-white font-mono font-bold tracking-widest text-center"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {activeTabId === 'auditPolicy' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Audit Trail Retention Duration</label>
-                          <select
-                            value={config.staffSecurity.auditRetentionDays || 365}
-                            onChange={(e) => updateConfig('staffSecurity', 'auditRetentionDays', Number(e.target.value))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          >
-                            <option value={365}>365 Days (1 Full Financial Year)</option>
-                            <option value={730}>730 Days (2 Financial Years)</option>
-                            <option value={1825}>5 Years (Permanent Statutory Compliance)</option>
-                          </select>
-                        </div>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.staffSecurity.immutableAuditLogging}
-                            onChange={(e) => updateConfig('staffSecurity', 'immutableAuditLogging', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Cryptographic Hash Verification on Security Audit Records</span>
-                        </label>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.staffSecurity.logFailedLogins || true}
-                            onChange={(e) => updateConfig('staffSecurity', 'logFailedLogins', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Log All Failed Login Attempts & Suspicious IP Addresses</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 10. SMS & WHATSAPP GATEWAY SETTINGS */}
-                {activeModuleId === 9 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'whatsappGateway' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">WhatsApp API Gateway Provider</label>
-                          <select
-                            value={config.notificationSettings.whatsappGatewayProvider}
-                            onChange={(e) => updateConfig('notificationSettings', 'whatsappGatewayProvider', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          >
-                            <option value="Wati / Gupshup">Wati / Gupshup Official Business API</option>
-                            <option value="Interakt">Interakt WhatsApp Business</option>
-                            <option value="Fast2SMS">Fast2SMS Indian SMS Gateway</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">API Gateway Secret Token</label>
-                          <input
-                            type="password"
-                            value={config.notificationSettings.whatsappApiKey}
-                            onChange={(e) => updateConfig('notificationSettings', 'whatsappApiKey', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'automatedTriggers' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Automated WhatsApp Messaging Triggers</span>
-                        <label className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.notificationSettings.sendRoomBookingVoucher}
-                            onChange={(e) => updateConfig('notificationSettings', 'sendRoomBookingVoucher', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Send WhatsApp Room Confirmation Voucher on Booking</span>
-                        </label>
-
-                        <label className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.notificationSettings.sendDigitalBillOnCheckout}
-                            onChange={(e) => updateConfig('notificationSettings', 'sendDigitalBillOnCheckout', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Send Digital Tax Invoice PDF on Guest Checkout</span>
-                        </label>
-
-                        <label className="p-2 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.notificationSettings.sendDiningKotBill}
-                            onChange={(e) => updateConfig('notificationSettings', 'sendDiningKotBill', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-semibold text-slate-800">Send Dining Receipt on Table Settlement</span>
-                        </label>
-                      </div>
-                    )}
-
-                    {activeTabId === 'emailSmtp' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">SMTP Host Server</label>
-                          <input
-                            type="text"
-                            value={config.notificationSettings.smtpHost}
-                            onChange={(e) => updateConfig('notificationSettings', 'smtpHost', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Port (587 / 465)</label>
-                            <input
-                              type="number"
-                              value={config.notificationSettings.smtpPort || 587}
-                              onChange={(e) => updateConfig('notificationSettings', 'smtpPort', Number(e.target.value))}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">User / Sender</label>
-                            <input
-                              type="text"
-                              value={config.notificationSettings.smtpUser || 'apikey'}
-                              onChange={(e) => updateConfig('notificationSettings', 'smtpUser', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'soundAlarms' && (
-                      <div className="space-y-3">
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.notificationSettings.soundAlarmOnNewBooking}
-                            onChange={(e) => updateConfig('notificationSettings', 'soundAlarmOnNewBooking', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Play Audio Chime Sound on New Reservation Arrival</span>
-                        </label>
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Alert Sound Tone</label>
-                          <select
-                            value={config.notificationSettings.chimeSound || 'Standard Bell'}
-                            onChange={(e) => updateConfig('notificationSettings', 'chimeSound', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                          >
-                            <option value="Standard Bell">Standard Reception Bell</option>
-                            <option value="Soft Chime">Soft Digital Chime</option>
-                            <option value="High Priority Chime">High Priority Attention Alarm</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 11. HARDWARE & THERMAL PRINTERS SETTINGS */}
-                {activeModuleId === 10 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'printerWidth' && (
-                      <div className="space-y-1">
-                        <label className="font-bold text-slate-700">Standard Receipt Thermal Paper Width</label>
-                        <select
-                          value={config.hardwarePrinters.receiptPrinterWidth}
-                          onChange={(e) => updateConfig('hardwarePrinters', 'receiptPrinterWidth', e.target.value)}
-                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                        >
-                          <option value="80mm (Standard)">80mm (Standard Front Desk &amp; POS Rolls)</option>
-                          <option value="58mm (Compact)">58mm (Compact Handheld Slip Rolls)</option>
-                        </select>
-                      </div>
-                    )}
-
-                    {activeTabId === 'connectionInterface' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Connection Interface</label>
-                          <select
-                            value={config.hardwarePrinters.connectionInterface}
-                            onChange={(e) => updateConfig('hardwarePrinters', 'connectionInterface', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
-                          >
-                            <option value="Network LAN (IP: 192.168.1.200)">Network LAN (Ethernet / Wi-Fi IP)</option>
-                            <option value="USB Direct COM">USB Direct COM Port</option>
-                            <option value="Bluetooth ESC/POS">Bluetooth ESC/POS</option>
-                          </select>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Printer Static IP</label>
-                            <input
-                              type="text"
-                              value={config.hardwarePrinters.printerIpAddress}
-                              onChange={(e) => updateConfig('hardwarePrinters', 'printerIpAddress', e.target.value)}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">Port (Default 9100)</label>
-                            <input
-                              type="number"
-                              value={config.hardwarePrinters.printerPort}
-                              onChange={(e) => updateConfig('hardwarePrinters', 'printerPort', Number(e.target.value))}
-                              className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'autocutToggle' && (
-                      <div className="space-y-2">
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.hardwarePrinters.autoCutPaper}
-                            onChange={(e) => updateConfig('hardwarePrinters', 'autoCutPaper', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Trigger Hardware Cutter After Each Receipt Print</span>
-                        </label>
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.hardwarePrinters.cashDrawerOpenPulse || true}
-                            onChange={(e) => updateConfig('hardwarePrinters', 'cashDrawerOpenPulse', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Send RJ11 Cash Drawer Kick Pulse on Receipt Settlement</span>
-                        </label>
-                      </div>
-                    )}
-
-                    {activeTabId === 'kotPrinterMapping' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Kitchen Hot Food Line Printer</label>
-                          <input
-                            type="text"
-                            value={config.hardwarePrinters.hotFoodStationPrinter}
-                            onChange={(e) => updateConfig('hardwarePrinters', 'hotFoodStationPrinter', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono text-xs"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Bar &amp; Lounge KOT Printer</label>
-                          <input
-                            type="text"
-                            value={config.hardwarePrinters.barStationPrinter}
-                            onChange={(e) => updateConfig('hardwarePrinters', 'barStationPrinter', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono text-xs"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 12. CHANNEL MANAGER & OTA INTEGRATION SETTINGS */}
-                {activeModuleId === 11 && (
-                  <div className="space-y-4">
-                    {activeTabId === 'otaEngine' && (
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">2-Way Channel Engine</label>
-                          <select
-                            value={config.channelManager.engineProvider}
-                            onChange={(e) => updateConfig('channelManager', 'engineProvider', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          >
-                            <option value="Staah Max 2-Way Sync">Staah Max 2-Way Sync</option>
-                            <option value="SiteMinder Exchange">SiteMinder Exchange</option>
-                            <option value="DJUBO Channel Manager">DJUBO Indian OTA Engine</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Channel Partner API Key</label>
-                          <input
-                            type="password"
-                            value={config.channelManager.apiKey}
-                            onChange={(e) => updateConfig('channelManager', 'apiKey', e.target.value)}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-mono"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'activeChannels' && (
-                      <div className="space-y-2">
-                        <span className="font-bold text-slate-700 block">Synchronized OTA Portals:</span>
-                        <div className="grid grid-cols-2 gap-2">
-                          {(config.channelManager.availableChannels || ['MakeMyTrip', 'Agoda', 'Booking.com', 'Goibibo', 'OYO', 'Airbnb']).map((c) => {
-                            const isSyncing = (config.channelManager.activeChannels || []).includes(c);
-                            return (
-                              <label key={c} className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between cursor-pointer">
-                                <span className="font-bold text-slate-800 text-xs">{c}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={isSyncing}
-                                  onChange={(e) => {
-                                    const current = config.channelManager.activeChannels || [];
-                                    const next = e.target.checked
-                                      ? [...current, c]
-                                      : current.filter(x => x !== c);
-                                    updateConfig('channelManager', 'activeChannels', next);
-                                  }}
-                                  className="w-4 h-4 rounded text-indigo-600"
-                                />
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'overbookingGuard' && (
-                      <div className="space-y-3">
-                        <label className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.channelManager.overbookingProtection}
-                            onChange={(e) => updateConfig('channelManager', 'overbookingProtection', e.target.checked)}
-                            className="rounded border-emerald-400 text-emerald-600"
-                          />
-                          <span className="font-bold text-emerald-950">Auto-Stop Sales across all OTAs when inventory hits 0 rooms</span>
-                        </label>
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Safety Buffer Reserve Rooms</label>
-                          <input
-                            type="number"
-                            value={config.channelManager.bufferRooms || 1}
-                            onChange={(e) => updateConfig('channelManager', 'bufferRooms', Number(e.target.value))}
-                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                          <span className="text-[10px] text-slate-400 block">Keep reserve rooms offline to prevent overbooking collisions</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {activeTabId === 'rateParity' && (
-                      <div className="space-y-3">
-                        <label className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={config.channelManager.rateParityEnforced}
-                            onChange={(e) => updateConfig('channelManager', 'rateParityEnforced', e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
-                          />
-                          <span className="font-bold text-slate-800">Enforce Real-Time Room Rate Parity Across All Online Channels</span>
-                        </label>
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">Maximum Allowed OTA Discrepancy Margin (%)</label>
-                          <input
-                            type="number"
-                            value={config.channelManager.maxAllowedDiscrepancyPercent || 0}
-                            onChange={(e) => updateConfig('channelManager', 'maxAllowedDiscrepancyPercent', Number(e.target.value))}
-                            className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-bold"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Drawer Footer Actions */}
-              <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-                <span className="text-[11px] text-slate-400 font-mono">
-                  Press 1-4 to switch sub-tabs • Esc to close
-                </span>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDrawerOpen(false)}
-                    className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-bold"
-                  >
-                    Close (Esc)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleSaveAllChanges();
-                      setDrawerOpen(false);
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Seats (Capacity)</label>
+                  <select
+                    id="select-table-capacity"
+                    value={tableForm.capacity}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const s = val.includes('2') ? 2 : val.includes('4') ? 4 : val.includes('6') ? 6 : val.includes('8') ? 8 : 12;
+                      setTableForm({ ...tableForm, capacity: val, seats: s });
                     }}
-                    className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
                   >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>Save Changes (F8)</span>
-                  </button>
+                    <option value="2-Seater">2 Seats</option>
+                    <option value="4-Seater">4 Seats</option>
+                    <option value="6-Seater">6 Seats</option>
+                    <option value="8-Seater Family">8 Seats</option>
+                    <option value="12-Seater Banquet">12 Seats</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Table Shape</label>
+                  <select
+                    id="select-table-shape"
+                    value={tableForm.shape}
+                    onChange={(e) => setTableForm({ ...tableForm, shape: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white"
+                  >
+                    <option value="Square">Square</option>
+                    <option value="Round">Round</option>
+                    <option value="Booth">Booth</option>
+                    <option value="Family Long">Family Long</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Min Spend (₹)</label>
+                  <input
+                    type="number"
+                    id="input-table-minspend"
+                    value={tableForm.minSpend || 0}
+                    onChange={(e) => setTableForm({ ...tableForm, minSpend: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                  />
                 </div>
               </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="chk-table-vip"
+                    checked={tableForm.isVip}
+                    onChange={(e) => setTableForm({ ...tableForm, isVip: e.target.checked })}
+                    className="rounded text-amber-600 cursor-pointer"
+                  />
+                  <span className="text-xs font-semibold text-amber-900">Priority / VIP Table</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="chk-table-active"
+                    checked={tableForm.active}
+                    onChange={(e) => setTableForm({ ...tableForm, active: e.target.checked })}
+                    className="rounded text-indigo-600 cursor-pointer"
+                  />
+                  <span className="text-xs font-semibold text-slate-800">Active (Accepting Orders)</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddTableModal(false)}
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  id="btn-save-table"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Save Table
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 2. BULK TABLE GENERATOR MODAL */}
+      {showBulkTableModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-indigo-600" />
+                <h3 className="font-bold text-sm text-slate-900">Bulk Dining Table Generator</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkTableModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGenerateBulkTables} className="space-y-3 text-xs">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Prefix</label>
+                  <input
+                    type="text"
+                    id="input-bulk-prefix"
+                    value={bulkTableForm.prefix}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, prefix: e.target.value })}
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">From No *</label>
+                  <input
+                    type="number"
+                    id="input-bulk-from"
+                    required
+                    value={bulkTableForm.fromNumber}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, fromNumber: Number(e.target.value) })}
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">To No *</label>
+                  <input
+                    type="number"
+                    id="input-bulk-to"
+                    required
+                    value={bulkTableForm.toNumber}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, toNumber: Number(e.target.value) })}
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Dining Section</label>
+                  <select
+                    id="select-bulk-section"
+                    value={bulkTableForm.section}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, section: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    {config.restaurantPOS.sections.map(sec => (
+                      <option key={sec} value={sec}>{sec}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor / Zone</label>
+                  <select
+                    id="select-bulk-floor"
+                    value={bulkTableForm.floor}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, floor: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    <option>Ground Floor</option>
+                    <option>1st Floor</option>
+                    <option>2nd Floor</option>
+                    <option>Rooftop</option>
+                    <option>Garden Terrace</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Seating Capacity</label>
+                  <select
+                    id="select-bulk-capacity"
+                    value={bulkTableForm.seats}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, seats: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                  >
+                    <option value={2}>2 Seats (2-Seater)</option>
+                    <option value={4}>4 Seats (4-Seater)</option>
+                    <option value={6}>6 Seats (6-Seater)</option>
+                    <option value={8}>8 Seats (Family Long)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Min Spend (₹)</label>
+                  <input
+                    type="number"
+                    id="input-bulk-minspend"
+                    value={bulkTableForm.minSpend}
+                    onChange={(e) => setBulkTableForm({ ...bulkTableForm, minSpend: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkTableModal(false)}
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  id="btn-generate-tables"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Generate Tables
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 3. DIGITAL SELF-ORDERING QR STANDEE MODAL */}
+      {showQrModal && qrTable && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-6 text-center space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wide">
+                <QrCode className="w-4 h-4 text-indigo-600" />
+                <span>Digital Self-Ordering QR Standee</span>
+              </div>
+              <button
+                type="button"
+                id="btn-close-qr-modal"
+                onClick={() => setShowQrModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Standee Acrylic Card Preview */}
+            <div className="bg-gradient-to-b from-indigo-950 via-slate-900 to-indigo-950 text-white p-5 rounded-xl shadow-lg border border-indigo-800/40 space-y-3">
+              <div className="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">
+                {config.hotelProperty.tradeName}
+              </div>
+              <div className="text-xl font-black text-white tracking-wide">
+                {qrTable.name || qrTable.code}
+              </div>
+              <div className="text-[11px] text-slate-300 font-medium">
+                {qrTable.section} • {qrTable.seats || 4} Seats
+              </div>
+
+              {/* QR Code Illustration */}
+              <div className="bg-white p-3 rounded-lg inline-block shadow-inner">
+                <svg className="w-36 h-36 mx-auto text-slate-900" viewBox="0 0 100 100" fill="currentColor">
+                  {/* Position detection patterns */}
+                  <rect x="5" y="5" width="26" height="26" fill="black" rx="2" />
+                  <rect x="9" y="9" width="18" height="18" fill="white" />
+                  <rect x="13" y="13" width="10" height="10" fill="black" />
+
+                  <rect x="69" y="5" width="26" height="26" fill="black" rx="2" />
+                  <rect x="73" y="9" width="18" height="18" fill="white" />
+                  <rect x="77" y="13" width="10" height="10" fill="black" />
+
+                  <rect x="5" y="69" width="26" height="26" fill="black" rx="2" />
+                  <rect x="9" y="73" width="18" height="18" fill="white" />
+                  <rect x="13" y="77" width="10" height="10" fill="black" />
+
+                  {/* Simulated matrix cells */}
+                  <rect x="36" y="8" width="6" height="6" />
+                  <rect x="48" y="12" width="6" height="6" />
+                  <rect x="40" y="24" width="6" height="6" />
+                  <rect x="56" y="20" width="6" height="6" />
+                  <rect x="12" y="38" width="6" height="6" />
+                  <rect x="24" y="44" width="6" height="6" />
+                  <rect x="38" y="38" width="8" height="8" fill="#4f46e5" />
+                  <rect x="54" y="44" width="6" height="6" />
+                  <rect x="72" y="38" width="6" height="6" />
+                  <rect x="84" y="48" width="6" height="6" />
+                  <rect x="44" y="56" width="6" height="6" />
+                  <rect x="60" y="62" width="6" height="6" />
+                  <rect x="38" y="74" width="6" height="6" />
+                  <rect x="50" y="82" width="6" height="6" />
+                  <rect x="68" y="74" width="6" height="6" />
+                  <rect x="82" y="82" width="6" height="6" />
+                </svg>
+              </div>
+
+              <div className="text-[11px] font-bold text-amber-300">
+                Scan to View Menu, Call Waiter & Pay UPI
+              </div>
+            </div>
+
+            {/* Direct URL Badge & Copy Action */}
+            <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-lg text-left text-xs space-y-1.5">
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">Direct Table URL:</span>
+              <code className="block text-[11px] text-indigo-700 font-mono font-bold bg-white p-1.5 rounded border border-slate-200 break-all select-all">
+                {`http://localhost:5173/menu?table=${qrTable.code || qrTable.id}`}
+              </code>
+              <button
+                type="button"
+                id="btn-copy-standee-url"
+                onClick={() => {
+                  const url = `http://localhost:5173/menu?table=${qrTable.code || qrTable.id}`;
+                  if (navigator?.clipboard) {
+                    navigator.clipboard.writeText(url);
+                  }
+                  notify(`Standee URL copied for ${qrTable.code || qrTable.name}!`, 'success');
+                }}
+                className="w-full h-7 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition-all"
+              >
+                <Copy className="w-3 h-3" />
+                <span>Copy Standee URL</span>
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* =========================================================================
-       * STEP 3B: AD & PARTNER BANNER MANAGER DRAWER (Synced with Dashboard Rail)
-       * ========================================================================= */}
-      {isAdsDrawerOpen && (
-        <div id="drawer-ads-manager" className="fixed inset-0 z-50 overflow-hidden">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200"
-            onClick={() => setIsAdsDrawerOpen(false)}
-          />
+      {/* 4. ADD / EDIT MENU DISH MODAL (WITH MODIFIERS BUILDER) */}
+      {showAddDishModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Utensils className="w-4 h-4 text-emerald-600" />
+                <h3 className="font-bold text-sm text-slate-900">
+                  {editingDishId ? 'Edit F&B Menu Dish' : 'Add New F&B Menu Dish'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddDishModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-            <div className="w-screen max-w-2xl bg-white shadow-2xl flex flex-col border-l border-slate-200 overflow-hidden animate-in slide-in-from-right duration-200">
-              
-              {/* Drawer Top Bar */}
-              <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0 border-b border-slate-800">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
-                    <Megaphone className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold tracking-tight">Ad &amp; Partner Campaign Manager</h3>
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
-                        Live Sync
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Configure rotating photo ads, value metrics &amp; merchant partner showcases for the Dashboard rail.
-                    </p>
-                  </div>
+            <form onSubmit={handleSaveDishForm} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Item Code *</label>
+                  <input
+                    type="text"
+                    id="input-dish-code"
+                    required
+                    value={dishForm.code}
+                    onChange={(e) => setDishForm({ ...dishForm, code: e.target.value })}
+                    placeholder="e.g. 108"
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsAdsDrawerOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                    title="Close Drawer (Esc)"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                <div className="col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Barcode / POS Shortcode</label>
+                  <input
+                    type="text"
+                    id="input-dish-barcode"
+                    value={dishForm.barcode}
+                    onChange={(e) => setDishForm({ ...dishForm, barcode: e.target.value.toUpperCase() })}
+                    placeholder="e.g. MMT108"
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono uppercase"
+                  />
                 </div>
               </div>
 
-              {/* Segmented Tab Controls */}
-              <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl">
-                  <button
-                    type="button"
-                    id="tab-ads-list"
-                    onClick={() => setAdsManagerTab('list')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      adsManagerTab === 'list'
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Dish Name *</label>
+                <input
+                  type="text"
+                  id="input-dish-name"
+                  required
+                  value={dishForm.name}
+                  onChange={(e) => setDishForm({ ...dishForm, name: e.target.value })}
+                  placeholder="e.g. Murgh Malai Tikka"
+                  className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-bold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Description / Preparation Note</label>
+                <textarea
+                  rows={2}
+                  id="input-dish-desc"
+                  value={dishForm.description}
+                  onChange={(e) => setDishForm({ ...dishForm, description: e.target.value })}
+                  placeholder="e.g. Boneless chicken kebabs marinated in cashew paste, processed cheese, cardamom & cream"
+                  className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+                  <select
+                    id="select-dish-category"
+                    value={dishForm.category}
+                    onChange={(e) => setDishForm({ ...dishForm, category: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
                   >
-                    All Campaigns ({dashboardAds.length})
-                  </button>
-                  <button
-                    type="button"
-                    id="tab-create-ad"
-                    onClick={() => {
-                      resetAdForm();
-                      setAdsManagerTab('create');
+                    <option>Breakfast</option>
+                    <option>Starters</option>
+                    <option>Main Course</option>
+                    <option>Breads</option>
+                    <option>Beverages</option>
+                    <option>Desserts</option>
+                    <option>Combos</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Diet Type</label>
+                  <select
+                    id="select-dish-diet"
+                    value={dishForm.diet || (dishForm.isVeg ? 'Pure Veg' : 'Non-Veg')}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const isVegVal = val === 'Pure Veg' || val === 'Vegan';
+                      setDishForm({ ...dishForm, diet: val, isVeg: isVegVal });
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      adsManagerTab === 'create'
-                        ? 'bg-white text-slate-900 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
                   >
-                    {editingAdId ? 'Edit Campaign' : '+ Create New Ad'}
-                  </button>
+                    <option value="Pure Veg">Pure Veg</option>
+                    <option value="Non-Veg">Non-Veg</option>
+                    <option value="Egg">Egg</option>
+                    <option value="Vegan">Vegan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Kitchen Station</label>
+                  <select
+                    id="select-dish-station"
+                    value={dishForm.station}
+                    onChange={(e) => setDishForm({ ...dishForm, station: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    <option value="Hot Kitchen">Hot Kitchen</option>
+                    <option value="Tandoori Bhatti">Tandoori Bhatti</option>
+                    <option value="Bar/Pantry">Bar/Pantry</option>
+                    <option value="Bakery">Bakery</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Rate (₹) *</label>
+                  <input
+                    type="number"
+                    id="input-dish-rate"
+                    required
+                    value={dishForm.rate}
+                    onChange={(e) => setDishForm({ ...dishForm, rate: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Half Rate (₹)</label>
+                  <input
+                    type="number"
+                    id="input-dish-half-rate"
+                    value={dishForm.halfRate}
+                    onChange={(e) => setDishForm({ ...dishForm, halfRate: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Takeaway (₹)</label>
+                  <input
+                    type="number"
+                    id="input-dish-packaging-rate"
+                    value={dishForm.packagingRate}
+                    onChange={(e) => setDishForm({ ...dishForm, packagingRate: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">GST Slab</label>
+                  <select
+                    id="select-dish-gst"
+                    value={dishForm.gstSlab}
+                    onChange={(e) => setDishForm({ ...dishForm, gstSlab: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                  >
+                    <option value="0%">0%</option>
+                    <option value="5%">5%</option>
+                    <option value="12%">12%</option>
+                    <option value="18%">18%</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Modifiers & Add-ons Builder */}
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
+                    Item Modifiers & Add-ons ({(dishForm.modifiers || []).length})
+                  </span>
+                  <span className="text-[10px] text-slate-500">e.g. Extra Mint Dip, Extra Cheese</span>
                 </div>
 
-                {adsManagerTab === 'list' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      resetAdForm();
-                      setAdsManagerTab('create');
-                    }}
-                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New Campaign</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Drawer Scrollable Content */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                {adsManagerTab === 'list' ? (
-                  /* ===========================================================
-                   * TAB 1: ALL CAMPAIGNS LIST
-                   * =========================================================== */
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-                      <span>Live Campaigns ({dashboardAds.filter(a => a.active).length} Active • {dashboardAds.filter(a => !a.active).length} Paused)</span>
-                      <span>Changes sync immediately across open workstation tabs</span>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {dashboardAds.map((ad, idx) => (
-                        <div
-                          key={ad.id || idx}
-                          id={`ad-row-${ad.id}`}
-                          className={`p-3 bg-white rounded-xl border transition-all ${
-                            ad.active ? 'border-slate-200/90 shadow-2xs hover:border-slate-300' : 'border-slate-200/50 bg-slate-50/60 opacity-60'
-                          }`}
+                {/* Modifiers List */}
+                <div className="space-y-1.5 max-h-24 overflow-y-auto">
+                  {(dishForm.modifiers || []).map((mod, mIdx) => (
+                    <div key={mod.id || mIdx} className="flex items-center justify-between bg-white px-2.5 py-1 rounded-md border border-slate-200 text-xs">
+                      <span className="font-medium text-slate-800">{mod.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-emerald-700">+₹{mod.price}</span>
+                        <button
+                          type="button"
+                          id={`btn-remove-modifier-${mIdx}`}
+                          onClick={() => handleRemoveModifier(mIdx)}
+                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
                         >
-                          <div className="flex items-start gap-3">
-                            {/* Photo Thumbnail */}
-                            <div className="w-20 h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 relative border border-slate-200">
-                              <img
-                                src={ad.imageUrl || FALLBACK_AD_BANNER_SVG}
-                                alt={ad.title}
-                                onError={(e) => {
-                                  if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
-                                    e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
-                                  }
-                                }}
-                                className="w-full h-full object-cover"
-                              />
-                              <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/70 text-[8px] font-bold text-white uppercase">
-                                {ad.slot === 'secondary' ? 'Spotlight' : 'Hero'}
-                              </span>
-                            </div>
-
-                            {/* Details */}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                                  {ad.category || 'General'}
-                                </span>
-                                <span className="text-xs font-bold text-slate-900 truncate">{ad.title}</span>
-                              </div>
-                              <div className="text-[11px] font-extrabold text-emerald-700 mt-1 flex items-center gap-1.5">
-                                <span>{ad.metric || ad.badge}</span>
-                                <span className="text-slate-300 font-normal">•</span>
-                                <span className="text-[10px] text-slate-400 font-normal">{ad.sponsor}</span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{ad.subtitle || ad.details}</p>
-                            </div>
-
-                            {/* Row Action Controls */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {/* Reorder Buttons */}
-                              <div className="flex flex-col gap-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => handleReorderAd(ad.id, 'up')}
-                                  disabled={idx === 0}
-                                  className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 disabled:opacity-30 cursor-pointer"
-                                  title="Move Up"
-                                >
-                                  <ArrowUp className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleReorderAd(ad.id, 'down')}
-                                  disabled={idx === dashboardAds.length - 1}
-                                  className="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 disabled:opacity-30 cursor-pointer"
-                                  title="Move Down"
-                                >
-                                  <ArrowDown className="w-3 h-3" />
-                                </button>
-                              </div>
-
-                              {/* Active/Paused Switch */}
-                              <button
-                                type="button"
-                                id={`btn-toggle-active-${ad.id}`}
-                                onClick={() => handleToggleAdActive(ad.id)}
-                                className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer ${
-                                  ad.active
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                                    : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
-                                }`}
-                              >
-                                {ad.active ? 'Active' : 'Paused'}
-                              </button>
-
-                              {/* Edit Button */}
-                              <button
-                                type="button"
-                                id={`btn-edit-ad-${ad.id}`}
-                                onClick={() => handleStartEditAd(ad)}
-                                className="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-                              >
-                                Edit
-                              </button>
-
-                              {/* Delete Button */}
-                              <button
-                                type="button"
-                                id={`btn-delete-ad-${ad.id}`}
-                                onClick={() => handleDeleteAd(ad.id)}
-                                className="w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
-                                title="Delete Campaign"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  /* ===========================================================
-                   * TAB 2: CREATE / EDIT AD FORM
-                   * =========================================================== */
-                  <div className="space-y-4">
-                    {/* Live Visual Card Preview */}
-                    <div className="space-y-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Live Visual Preview (Exact Dashboard Rail Rendering)
-                      </span>
-                      <div className="w-full max-w-[340px] mx-auto rounded-2xl p-3.5 text-white flex flex-col justify-between shadow-md relative overflow-hidden h-[210px] bg-slate-900 border border-slate-800">
-                        {/* Background Photograph Preview */}
-                        <img
-                          src={adForm.imageUrl || FALLBACK_AD_BANNER_SVG}
-                          alt="Preview"
-                          onError={(e) => {
-                            if (e.currentTarget.src !== FALLBACK_AD_BANNER_SVG) {
-                              e.currentTarget.src = FALLBACK_AD_BANNER_SVG;
-                            }
-                          }}
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/75 to-slate-900/40 pointer-events-none" />
-
-                        {/* Top bar preview */}
-                        <div className="relative z-10 flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                            <span className="text-[9px] font-black uppercase tracking-wider text-white">
-                              PARTNER OFFER • LIVE
-                            </span>
-                            <span className="px-1.5 py-0.2 rounded bg-white/20 text-[8.5px] font-bold text-white">
-                              {adForm.category}
-                            </span>
-                          </div>
-                          <span className="text-[9px] text-white/70 font-mono">LIVE PREVIEW</span>
-                        </div>
-
-                        {/* Content Preview */}
-                        <div className="relative z-10 mt-1">
-                          <span className="text-[10px] text-white/80 font-bold block">{adForm.sponsor || 'Partner Sponsor'}</span>
-                          <h4 className="text-xs font-black leading-tight text-white mt-0.5 line-clamp-1">{adForm.title || 'Campaign Headline'}</h4>
-                          <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/90 text-white text-[9px] font-black mt-1">
-                            <span>{adForm.metric || 'Highlight Value Metric'}</span>
-                          </div>
-                          <p className="text-[10px] text-white/80 leading-snug mt-1 line-clamp-2">{adForm.subtitle || 'Short informative summary...'}</p>
-                        </div>
-
-                        {/* CTA Bar Preview */}
-                        <div className="relative z-10 flex items-center justify-between pt-1 border-t border-white/20">
-                          <span className="text-[9px] text-white/60 font-mono">Slot: {adForm.slot}</span>
-                          <span className="h-6 px-2.5 rounded-lg font-bold text-[10px] bg-white text-slate-900 flex items-center shadow-xs">
-                            {adForm.ctaText || 'Claim Offer →'}
-                          </span>
-                        </div>
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
-
-                    {/* Image Upload & URL Controls */}
-                    <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                          <ImageIcon className="w-4 h-4 text-indigo-600" />
-                          <span>Campaign Photograph (Upload File or URL)</span>
-                        </span>
-                        {isCompressingImg && (
-                          <span className="text-[10px] font-bold text-indigo-600 animate-pulse">Compressing Canvas Image...</span>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        {/* File Upload Button */}
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Upload Device File (Compressed &lt;150KB)</label>
-                          <label className="h-9 px-3 border border-dashed border-indigo-300 rounded-lg bg-indigo-50/50 hover:bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
-                            <Upload className="w-4 h-4" />
-                            <span>Choose Photo...</span>
-                            <input
-                              type="file"
-                              id="ad-file-upload"
-                              accept="image/*"
-                              onChange={handleImageFileUpload}
-                              className="hidden"
-                            />
-                          </label>
-                        </div>
-
-                        {/* Direct URL Input */}
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Or Paste Image URL</label>
-                          <input
-                            type="text"
-                            id="ad-image-url-input"
-                            value={adForm.imageUrl}
-                            onChange={(e) => setAdForm({ ...adForm, imageUrl: e.target.value })}
-                            placeholder="https://images.unsplash.com/..."
-                            className="w-full h-9 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Quick Presets */}
-                      <div className="pt-1 border-t border-slate-200/80 flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-bold text-slate-400">Quick Presets:</span>
-                        {[
-                          { label: 'POS Terminal', url: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?auto=format&fit=crop&w=800&q=80' },
-                          { label: 'Luxury Hotel', url: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80' },
-                          { label: 'Linen & Bedding', url: 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=800&q=80' },
-                          { label: 'WhatsApp Concierge', url: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=800&q=80' }
-                        ].map(p => (
-                          <button
-                            key={p.label}
-                            type="button"
-                            onClick={() => setAdForm({ ...adForm, imageUrl: p.url })}
-                            className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 hover:text-slate-900 text-[10px] font-semibold cursor-pointer"
-                          >
-                            {p.label}
-                          </button>
-                        ))}
-                      </div>
+                  ))}
+                  {(!dishForm.modifiers || dishForm.modifiers.length === 0) && (
+                    <div className="text-[11px] text-slate-400 italic py-1 text-center">
+                      No modifiers attached yet. Add dish add-ons below:
                     </div>
-
-                    {/* Informative Form Inputs */}
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      {/* Campaign Title */}
-                      <div className="col-span-2">
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Campaign Headline Title *</label>
-                        <input
-                          type="text"
-                          id="ad-title-input"
-                          value={adForm.title}
-                          onChange={(e) => setAdForm({ ...adForm, title: e.target.value })}
-                          placeholder="e.g. Direct OTA Commission Shield 2026"
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-                      </div>
-
-                      {/* Informative Value Metric */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Informative Value Metric *</label>
-                        <input
-                          type="text"
-                          id="ad-metric-input"
-                          value={adForm.metric}
-                          onChange={(e) => setAdForm({ ...adForm, metric: e.target.value })}
-                          placeholder="e.g. Save ₹22,000/mo on OTA Commissions"
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-emerald-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                        />
-                      </div>
-
-                      {/* Sponsor Name */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Partner / Sponsor Name</label>
-                        <input
-                          type="text"
-                          id="ad-sponsor-input"
-                          value={adForm.sponsor}
-                          onChange={(e) => setAdForm({ ...adForm, sponsor: e.target.value })}
-                          placeholder="e.g. Moliaan Partner Network"
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
-                        />
-                      </div>
-
-                      {/* Category Tag */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Category Tag</label>
-                        <select
-                          id="ad-category-select"
-                          value={adForm.category}
-                          onChange={(e) => setAdForm({ ...adForm, category: e.target.value })}
-                          className="w-full h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:bg-white"
-                        >
-                          <option value="Fintech & POS">Fintech & POS</option>
-                          <option value="OTA & Bookings">OTA & Bookings</option>
-                          <option value="Supply Chain">Supply Chain</option>
-                          <option value="Software Upgrade">Software Upgrade</option>
-                          <option value="Maintenance">Maintenance & AMC</option>
-                        </select>
-                      </div>
-
-                      {/* Slot Placement */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Dashboard Rail Slot</label>
-                        <select
-                          id="ad-slot-select"
-                          value={adForm.slot}
-                          onChange={(e) => setAdForm({ ...adForm, slot: e.target.value })}
-                          className="w-full h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:bg-white"
-                        >
-                          <option value="hero">Hero Carousel (Top Banner - 7s Rotation)</option>
-                          <option value="secondary">Secondary Spotlight Card</option>
-                        </select>
-                      </div>
-
-                      {/* CTA Button Label */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">CTA Button Label</label>
-                        <input
-                          type="text"
-                          id="ad-cta-input"
-                          value={adForm.ctaText}
-                          onChange={(e) => setAdForm({ ...adForm, ctaText: e.target.value })}
-                          placeholder="e.g. Claim Shield →"
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none font-bold"
-                        />
-                      </div>
-
-                      {/* Voucher Coupon Code */}
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Voucher / Coupon Code</label>
-                        <input
-                          type="text"
-                          id="ad-code-input"
-                          value={adForm.code}
-                          onChange={(e) => setAdForm({ ...adForm, code: e.target.value })}
-                          placeholder="e.g. SHIELD-2026"
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold text-indigo-700 focus:bg-white"
-                        />
-                      </div>
-
-                      {/* Target Route / Link */}
-                      <div className="col-span-2">
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Target Route or Deep Link</label>
-                        <input
-                          type="text"
-                          id="ad-target-input"
-                          value={adForm.targetRoute}
-                          onChange={(e) => setAdForm({ ...adForm, targetRoute: e.target.value })}
-                          placeholder="/settings, /payments, /inventory or https://..."
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 focus:bg-white"
-                        />
-                      </div>
-
-                      {/* Subtitle / Short Description */}
-                      <div className="col-span-2">
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Short Subtext / Headline Summary</label>
-                        <input
-                          type="text"
-                          id="ad-subtitle-input"
-                          value={adForm.subtitle}
-                          onChange={(e) => setAdForm({ ...adForm, subtitle: e.target.value })}
-                          placeholder="Brief 1-line benefit for card display..."
-                          className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white"
-                        />
-                      </div>
-
-                      {/* Details & ROI Breakdown */}
-                      <div className="col-span-2">
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">Full Merchant Benefits &amp; ROI Details</label>
-                        <textarea
-                          id="ad-details-input"
-                          rows={2}
-                          value={adForm.details}
-                          onChange={(e) => setAdForm({ ...adForm, details: e.target.value })}
-                          placeholder="Detailed explanation displayed when merchant opens the offer preview modal..."
-                          className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white font-medium"
-                        />
-                      </div>
-
-                      {/* Active Status Toggle */}
-                      <div className="col-span-2 flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                        <div>
-                          <span className="font-bold text-slate-800 block">Campaign Active Status</span>
-                          <span className="text-[10px] text-slate-500">When enabled, this ad rotates live on the Dashboard</span>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={adForm.active}
-                            onChange={(e) => setAdForm({ ...adForm, active: e.target.checked })}
-                            className="sr-only peer"
-                          />
-                          <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Drawer Bottom Action Bar */}
-              <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-                <span className="text-[10px] font-mono text-slate-400">
-                  {adsManagerTab === 'create' ? 'Press F8 or Click Save to publish' : `${dashboardAds.length} campaigns saved in localStorage`}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (adsManagerTab === 'create') {
-                        setAdsManagerTab('list');
-                        resetAdForm();
-                      } else {
-                        setIsAdsDrawerOpen(false);
-                      }
-                    }}
-                    className="h-8 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
-                  >
-                    {adsManagerTab === 'create' ? 'Back to List' : 'Close (Esc)'}
-                  </button>
-
-                  {adsManagerTab === 'create' && (
-                    <button
-                      type="button"
-                      id="btn-save-ad"
-                      onClick={handleSaveAdForm}
-                      className="h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{editingAdId ? 'Update Campaign' : 'Save & Publish (F8)'}</span>
-                    </button>
                   )}
                 </div>
+
+                {/* Add Modifier Input Row */}
+                <div className="flex items-center gap-2 pt-1 border-t border-slate-200">
+                  <input
+                    type="text"
+                    id="input-modifier-name"
+                    value={newModifierName}
+                    onChange={(e) => setNewModifierName(e.target.value)}
+                    placeholder="Add-on Name (e.g. Extra Mint Dip)"
+                    className="flex-1 h-7 px-2 border border-slate-200 rounded-md bg-white text-xs"
+                  />
+                  <input
+                    type="number"
+                    id="input-modifier-price"
+                    value={newModifierPrice}
+                    onChange={(e) => setNewModifierPrice(e.target.value)}
+                    placeholder="Price ₹"
+                    className="w-16 h-7 px-2 border border-slate-200 rounded-md bg-white text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    id="btn-add-modifier"
+                    onClick={handleAddModifier}
+                    className="h-7 px-2.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add</span>
+                  </button>
+                </div>
               </div>
 
-            </div>
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="chk-dish-instock"
+                    checked={dishForm.inStock !== false}
+                    onChange={(e) => setDishForm({ ...dishForm, inStock: e.target.checked })}
+                    className="rounded text-emerald-600 cursor-pointer"
+                  />
+                  <span className="text-xs font-bold text-emerald-800">
+                    In-Stock (Available for order in Restaurant POS)
+                  </span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddDishModal(false)}
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  id="btn-save-dish"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Save Dish
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
-      {/* =========================================================================
-       * STEP 4: BOTTOM HOTKEY TELEMETRY BAR
-       * Single crisp line with zero vertical bloat and zero wrapping at 1366x768
-       * ========================================================================= */}
-      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none whitespace-nowrap overflow-hidden">
-        <div className="whitespace-nowrap text-[11px] flex items-center gap-3 overflow-hidden">
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">↑↓←→</kbd> Navigate
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Enter</kbd> Open
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F3</kbd> Omnibar
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">1-4</kbd> Sub-Tabs
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F4</kbd> Backup
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F8</kbd> Save All
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Esc</kbd> Close
-          </span>
-        </div>
+      {/* 5. ADD DINING SECTION MODAL */}
+      {showAddSectionModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-indigo-600" />
+                <h3 className="font-bold text-sm text-slate-900">Add Dining Area Section</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddSectionModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden xl:inline text-slate-400">Master Config Suite Active</span>
-          <span className="text-emerald-400 font-semibold">● 48 Sub-Settings Verified</span>
+            <form onSubmit={handleSaveSection} className="space-y-3 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Section Name *</label>
+                <input
+                  type="text"
+                  id="input-section-name"
+                  required
+                  value={sectionForm.name}
+                  onChange={(e) => setSectionForm({ ...sectionForm, name: e.target.value })}
+                  placeholder="e.g. Poolside Cabana / Garden Terrace"
+                  className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-bold text-slate-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Assigned Captain / Steward</label>
+                  <input
+                    type="text"
+                    id="input-section-steward"
+                    value={sectionForm.steward}
+                    onChange={(e) => setSectionForm({ ...sectionForm, steward: e.target.value })}
+                    placeholder="e.g. Suresh Kumar"
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor Mapping</label>
+                  <select
+                    id="select-section-floor"
+                    value={sectionForm.floor}
+                    onChange={(e) => setSectionForm({ ...sectionForm, floor: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    <option>Ground Floor</option>
+                    <option>1st Floor</option>
+                    <option>2nd Floor</option>
+                    <option>Rooftop</option>
+                    <option>Garden Area</option>
+                    <option>Poolside</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Base Service Charge (%)</label>
+                <input
+                  type="number"
+                  id="input-section-sc"
+                  value={sectionForm.serviceChargePercent}
+                  onChange={(e) => setSectionForm({ ...sectionForm, serviceChargePercent: Number(e.target.value) })}
+                  className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddSectionModal(false)}
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  id="btn-save-section"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Save Section
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </footer>
+      )}
+
+      {/* 3. ADD SINGLE ROOM MODAL */}
+      {showAddRoomModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <BedDouble className="w-4 h-4 text-indigo-600" />
+                <h3 className="font-bold text-sm text-slate-900">Add Room to Inventory</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddRoomModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSingleRoom} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Room Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={roomForm.roomNumber}
+                    onChange={(e) => setRoomForm({ ...roomForm, roomNumber: e.target.value })}
+                    placeholder="e.g. 111"
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor</label>
+                  <select
+                    value={roomForm.floor}
+                    onChange={(e) => setRoomForm({ ...roomForm, floor: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    <option>Ground Floor</option>
+                    <option>1st Floor</option>
+                    <option>2nd Floor</option>
+                    <option>3rd Floor</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+                  <select
+                    value={roomForm.type}
+                    onChange={(e) => setRoomForm({ ...roomForm, type: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                  >
+                    <option>Deluxe King</option>
+                    <option>Standard Twin</option>
+                    <option>Executive Suite</option>
+                    <option>Presidential Suite</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Base Tariff (₹)</label>
+                  <input
+                    type="number"
+                    value={roomForm.rate}
+                    onChange={(e) => setRoomForm({ ...roomForm, rate: Number(e.target.value) })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddRoomModal(false)}
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Add Room
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 4. BULK ROOM GENERATOR MODAL */}
+      {showBulkRoomModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 text-indigo-600" />
+                <h3 className="font-bold text-sm text-slate-900">Bulk Room Generator</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkRoomModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGenerateBulkRooms} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Start Room No *</label>
+                  <input
+                    type="number"
+                    required
+                    value={bulkRoomForm.startNumber}
+                    onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, startNumber: e.target.value })}
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">End Room No *</label>
+                  <input
+                    type="number"
+                    required
+                    value={bulkRoomForm.endNumber}
+                    onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, endNumber: e.target.value })}
+                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor</label>
+                  <select
+                    value={bulkRoomForm.floor}
+                    onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, floor: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                  >
+                    <option>Ground Floor</option>
+                    <option>1st Floor</option>
+                    <option>2nd Floor</option>
+                    <option>3rd Floor</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+                  <select
+                    value={bulkRoomForm.type}
+                    onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, type: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                  >
+                    <option>Deluxe King</option>
+                    <option>Standard Twin</option>
+                    <option>Executive Suite</option>
+                    <option>Presidential Suite</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Base Tariff (₹)</label>
+                <input
+                  type="number"
+                  value={bulkRoomForm.rate}
+                  onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, rate: Number(e.target.value) })}
+                  className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkRoomModal(false)}
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Generate Rooms
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

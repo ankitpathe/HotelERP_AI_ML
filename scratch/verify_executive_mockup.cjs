@@ -67,7 +67,7 @@ const artifactDir = 'C:\\Users\\Anil Jangir\\.gemini\\antigravity\\brain\\0e5429
     const sidebarInfo = await page.evaluate(() => {
       const aside = document.querySelector('aside');
       const activeBtn = aside ? aside.querySelector('button.bg-blue-600') : null;
-      const brand = aside ? aside.innerText.includes('MOLIAAN') && aside.innerText.includes('Hotel ERP') : false;
+      const brand = aside ? aside.innerText.toUpperCase().includes('MOLIAAN') && aside.innerText.toUpperCase().includes('HOTEL ERP') : false;
       const userCard = aside ? aside.innerText.includes('Rahul Sharma') && aside.innerText.includes('General Manager') : false;
       return {
         found: !!aside,

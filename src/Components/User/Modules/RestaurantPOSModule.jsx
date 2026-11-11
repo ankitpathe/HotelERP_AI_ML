@@ -1485,7 +1485,7 @@ export const RestaurantPOSModule = () => {
     }
   }, [cartItems, tableNotes, selectedTableId]);
 
-  // FIX 1: Storage event listener for multi-tab synchronization of moliaan_pos_tables
+  // FIX 1: Storage event listener for multi-tab synchronization of moliaan_pos_tables & moliaan_pos_menu_master
   useEffect(() => {
     const handleStorage = (e) => {
       if (e.key === 'moliaan_pos_tables' && e.newValue) {
@@ -1504,6 +1504,16 @@ export const RestaurantPOSModule = () => {
           }
         } catch (err) {
           console.warn('Storage sync error:', err);
+        }
+      }
+      if ((e.key === 'moliaan_pos_menu_master' || e.key === 'moliaan_pos_menu_items') && e.newValue) {
+        try {
+          const freshMenu = JSON.parse(e.newValue);
+          if (Array.isArray(freshMenu)) {
+            setCustomMenuItems(freshMenu);
+          }
+        } catch (err) {
+          console.warn('Menu storage sync error:', err);
         }
       }
     };
@@ -1708,6 +1718,11 @@ export const RestaurantPOSModule = () => {
   // Smart Menu OCR Custom Items & Merged Catalog
   const [customMenuItems, setCustomMenuItems] = useState(() => {
     try {
+      const master = localStorage.getItem('moliaan_pos_menu_master');
+      if (master) {
+        const parsed = JSON.parse(master);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
       const saved = localStorage.getItem('moliaan_pos_menu_items');
       if (saved) return JSON.parse(saved);
     } catch (e) {
@@ -1717,18 +1732,67 @@ export const RestaurantPOSModule = () => {
   });
 
   const mergedCatalog = useMemo(() => {
-    if (!customMenuItems || customMenuItems.length === 0) return FOOD_CATALOG;
-    const customFormatted = customMenuItems.map(item => ({
-      code: item.code || String(Math.floor(Math.random() * 900) + 100),
-      name: item.name,
-      category: item.category,
-      isVeg: item.isVeg !== undefined ? item.isVeg : true,
-      hasPortions: false,
-      rate: Number(item.price) || 150,
-      image: item.image || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80',
-      tags: [item.category]
-    }));
-    return [...FOOD_CATALOG, ...customFormatted];
+    const customList = Array.isArray(customMenuItems) ? customMenuItems : [];
+
+    // Map existing default catalog items with possible overrides from customMenuItems
+    const customByCode = new Map();
+    const customByName = new Map();
+    customList.forEach(item => {
+      if (item.code) customByCode.set(String(item.code).toLowerCase(), item);
+      if (item.name) customByName.set(String(item.name).trim().toLowerCase(), item);
+    });
+
+    const processedDefault = FOOD_CATALOG.map(dish => {
+      const codeKey = String(dish.code).toLowerCase();
+      const nameKey = String(dish.name).trim().toLowerCase();
+      const override = customByCode.get(codeKey) || customByName.get(nameKey);
+      if (!override) return dish;
+
+      const hasPort = override.halfRate ? Number(override.halfRate) > 0 : dish.hasPortions;
+      return {
+        ...dish,
+        name: override.name || dish.name,
+        category: override.category || dish.category,
+        isVeg: override.isVeg !== undefined ? override.isVeg : dish.isVeg,
+        rate: Number(override.price || override.rate) || dish.rate,
+        halfRate: override.halfRate ? Number(override.halfRate) : dish.halfRate,
+        hasPortions: hasPort,
+        station: override.station || dish.station,
+        inStock: override.inStock !== false && override.isAvailable !== false,
+        isAvailable: override.inStock !== false && override.isAvailable !== false,
+        modifiers: override.modifiers || dish.modifiers || []
+      };
+    });
+
+    // Add dishes from customList that do not exist in FOOD_CATALOG
+    const existingCodes = new Set(FOOD_CATALOG.map(d => String(d.code).toLowerCase()));
+    const existingNames = new Set(FOOD_CATALOG.map(d => String(d.name).trim().toLowerCase()));
+
+    const newCustomItems = customList
+      .filter(item => {
+        const c = String(item.code || '').toLowerCase();
+        const n = String(item.name || '').trim().toLowerCase();
+        return !existingCodes.has(c) && !existingNames.has(n);
+      })
+      .map(item => ({
+        code: item.code || String(Math.floor(Math.random() * 900) + 100),
+        name: item.name,
+        category: item.category || 'Main Course',
+        isVeg: item.isVeg !== undefined ? item.isVeg : true,
+        hasPortions: Boolean(item.halfRate && Number(item.halfRate) > 0),
+        rate: Number(item.price || item.rate) || 150,
+        halfRate: item.halfRate ? Number(item.halfRate) : Math.round(Number(item.price || item.rate || 150) * 0.65),
+        station: item.station || 'Hot Kitchen',
+        inStock: item.inStock !== false && item.isAvailable !== false,
+        isAvailable: item.inStock !== false && item.isAvailable !== false,
+        modifiers: item.modifiers || [],
+        image: item.image || (item.isVeg
+          ? 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80'
+          : 'https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?auto=format&fit=crop&w=300&q=80'),
+        tags: [item.category]
+      }));
+
+    return [...processedDefault, ...newCustomItems];
   }, [customMenuItems]);
 
   const handleCommitOcrItems = (importedItems) => {
@@ -2314,6 +2378,10 @@ export const RestaurantPOSModule = () => {
   }, [targetMoveTableId, selectedTableId, tables, cartItems, tableNotes, notify]);
 
   const handleAddToCart = useCallback((dish, explicitPortion = null) => {
+    if (dish.inStock === false || dish.isAvailable === false) {
+      notify?.(`"${dish.name}" is currently 86 (Out of Stock)!`, 'error');
+      return;
+    }
     const isHalf = explicitPortion === 'H' || selectedPortions[dish.code] === 'H';
     const portion = dish.hasPortions ? (isHalf ? 'Half' : 'Full') : 'Standard';
     const rate = dish.hasPortions ? (isHalf ? dish.halfRate : dish.rate) : dish.rate;
@@ -5077,7 +5145,7 @@ export const RestaurantPOSModule = () => {
                       <span className={`font-black text-xs leading-tight ${
                         isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-indigo-950'
                       }`}>
-                        {table.id}
+                        {table.code || table.name || table.id}
                       </span>
                       <span
                         className={`text-[9px] font-bold px-1.5 py-0.2 rounded mt-1 leading-none ${
@@ -5320,15 +5388,27 @@ export const RestaurantPOSModule = () => {
                           e.target.onerror = null;
                           e.target.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80';
                         }}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        className={`h-full w-full object-cover transition-transform duration-200 ${
+                          (dish.inStock === false || dish.isAvailable === false) ? 'grayscale opacity-60' : 'group-hover:scale-105'
+                        }`}
                       />
 
                       {/* Veg / Non-Veg Indicator Dot */}
                       <div className={`absolute top-1.5 left-1.5 w-3.5 h-3.5 bg-white/95 backdrop-blur-xs border ${
                         dish.isVeg ? 'border-emerald-600' : 'border-rose-700'
-                      } flex items-center justify-center rounded-xs shadow-2xs`}>
+                      } flex items-center justify-center rounded-xs shadow-2xs z-10`}>
                         <div className={`w-1.5 h-1.5 rounded-full ${dish.isVeg ? 'bg-emerald-600' : 'bg-rose-700'}`} />
                       </div>
+
+                      {/* 86 Out of Stock Overlay Badge */}
+                      {(dish.inStock === false || dish.isAvailable === false) && (
+                        <div className="absolute inset-0 bg-slate-900/65 backdrop-blur-[1px] flex flex-col items-center justify-center p-1 text-center z-20">
+                          <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-mono font-bold text-[10px] tracking-wide shadow-xs uppercase">
+                            86 Out of Stock
+                          </span>
+                          <span className="text-[9px] text-slate-200 mt-0.5 font-medium">Kitchen Sold Out</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Body container: p-2 flex flex-col justify-between flex-1 */}
@@ -5381,7 +5461,15 @@ export const RestaurantPOSModule = () => {
                       </div>
 
                       {/* Row 3: Single unified action button */}
-                      {isFocused ? (
+                      {(dish.inStock === false || dish.isAvailable === false) ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="h-6 w-full bg-slate-100 text-slate-400 text-[10px] font-bold rounded-lg flex items-center justify-center cursor-not-allowed border border-slate-200"
+                        >
+                          <span>86 Unavailable</span>
+                        </button>
+                      ) : isFocused ? (
                         <div
                           onClick={(e) => {
                             e.stopPropagation();

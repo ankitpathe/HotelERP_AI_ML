@@ -79,38 +79,63 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
     <aside
       className={`${
         isCollapsed ? 'w-16' : 'w-60'
-      } bg-[#070D1E] text-slate-300 flex flex-col h-full z-40 border-r border-slate-800/80 select-none shadow-2xl flex-shrink-0 transition-all duration-300 ${className}`}
+      } bg-[#070D1E] text-slate-200 flex flex-col h-full z-40 border-r border-slate-800/80 select-none shadow-2xl flex-shrink-0 transition-all duration-300 relative overflow-hidden ${className}`}
     >
+      {/* Decorative Wave at Bottom */}
+      <div className="absolute -bottom-6 left-0 right-0 h-44 pointer-events-none opacity-35 overflow-hidden z-0">
+        <svg viewBox="0 0 240 160" preserveAspectRatio="none" className="w-full h-full fill-blue-600/25">
+          <path d="M0,90 C70,150 140,50 240,110 L240,160 L0,160 Z" />
+        </svg>
+      </div>
       {/* Brand Header */}
       {!hideHeader && (
         <div
           className={`h-16 border-b border-slate-800/70 flex items-center ${
             isCollapsed ? 'justify-center px-2' : 'justify-between px-4'
-          } bg-[#070D1E] flex-shrink-0`}
+          } bg-[#070D1E] flex-shrink-0 relative z-10`}
         >
           {isCollapsed ? (
-            <div className="relative w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-400 p-[1.5px] shadow-lg shadow-blue-500/20 flex items-center justify-center">
-              <div className="w-full h-full rounded-full bg-[#070D1E] flex items-center justify-center">
-                <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 text-sky-400 fill-none stroke-current stroke-[2.2]" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 18V7l8 6 8-6v11" />
-                </svg>
-              </div>
+            <div className="relative w-8 h-8 flex items-center justify-center shrink-0" title="MOLIAAN Hotel ERP">
+              <svg viewBox="0 0 36 36" className="w-8 h-8" fill="none">
+                <path
+                  d="M18 2 L33 10.5 V25.5 L18 34 L3 25.5 V10.5 Z"
+                  fill="#0B132B"
+                  stroke="#2563EB"
+                  strokeWidth="2.5"
+                />
+                <path
+                  d="M10 24 V12 L18 20 L26 12 V24"
+                  stroke="#38BDF8"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </div>
           ) : (
             <div className="flex items-center gap-3">
-              <div className="relative w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-400 p-[1.5px] shadow-lg shadow-blue-500/25 flex items-center justify-center shrink-0">
-                <div className="w-full h-full rounded-full bg-[#070D1E] flex items-center justify-center">
-                  <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 text-sky-400 fill-none stroke-current stroke-[2.2]" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 18V7l8 6 8-6v11" />
-                    <path d="M12 13V21" className="stroke-blue-500/60 stroke-[1.5]" />
-                  </svg>
-                </div>
+              <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 36 36" className="w-8 h-8" fill="none">
+                  <path
+                    d="M18 2 L33 10.5 V25.5 L18 34 L3 25.5 V10.5 Z"
+                    fill="#0B132B"
+                    stroke="#2563EB"
+                    strokeWidth="2.5"
+                  />
+                  <path
+                    d="M10 24 V12 L18 20 L26 12 V24"
+                    stroke="#38BDF8"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </div>
               <div className="min-w-0">
-                <span className="text-[14px] font-black tracking-widest text-white leading-none block font-sans">
+                <span className="text-[15px] font-black tracking-widest text-white leading-none block font-sans">
                   MOLIAAN
                 </span>
-                <span className="text-[10px] text-blue-400/90 font-semibold tracking-wider uppercase block mt-1">
+                <span className="text-[10px] text-slate-400 font-semibold tracking-wider uppercase block mt-1">
                   Hotel ERP
                 </span>
               </div>
@@ -131,7 +156,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
       )}
 
       {/* Navigation List: Strictly filtered via RBAC */}
-      <div className={`flex-1 min-h-0 overflow-y-auto dark-sidebar-scroll ${isCollapsed ? 'px-2' : 'px-3'} py-3 space-y-1`}>
+      <div className={`flex-1 min-h-0 overflow-y-auto dark-sidebar-scroll ${isCollapsed ? 'px-2' : 'px-3'} py-3 space-y-1 relative z-10`}>
         {!isCollapsed && (
           <div className="px-2 pt-1 pb-2 flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -169,11 +194,11 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               onClick={() => handleNavClick(item)}
               title={`${item.label} (${item.shortcut})`}
               className={`w-full flex items-center ${
-                isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'
+                isCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2'
               } rounded-xl text-xs font-medium transition-all group cursor-pointer active:scale-98 ${
                 isActive
                   ? 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-600/30'
-                  : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                  : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
               }`}
             >
               <Icon
@@ -182,20 +207,33 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                 }`}
               />
               {!isCollapsed && (
-                <>
+                <div className="flex items-center justify-between flex-1 min-w-0">
                   <span className="truncate">{item.label}</span>
-                  {item.badge && (
-                    <span
-                      className={`ml-auto text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
-                        isActive
-                          ? 'bg-blue-500/80 text-white'
-                          : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </>
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto pl-1">
+                    {item.badge && (
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
+                          isActive
+                            ? 'bg-blue-500/80 text-white'
+                            : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                    {item.shortcut && (
+                      <span
+                        className={`text-[10px] font-mono font-medium px-1.5 py-0.5 rounded transition-colors ${
+                          isActive
+                            ? 'bg-blue-500/40 text-blue-100 border border-blue-400/30'
+                            : 'text-slate-400 group-hover:text-slate-200 border border-white/10 bg-white/[0.04]'
+                        }`}
+                      >
+                        {item.shortcut}
+                      </span>
+                    )}
+                  </div>
+                </div>
               )}
             </button>
           );
@@ -203,7 +241,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
       </div>
 
       {/* Admin & Settings Section + User Profile Card */}
-      <div className={`${isCollapsed ? 'p-2' : 'p-3'} border-t border-slate-800/80 bg-[#050915] shrink-0 mt-auto select-none`}>
+      <div className={`${isCollapsed ? 'p-2' : 'p-3'} border-t border-slate-800/80 bg-[#050915]/90 backdrop-blur-xs shrink-0 mt-auto select-none relative z-10`}>
         {!isCollapsed ? (
           <>
             <div className="px-1 mb-2 flex items-center justify-between">
@@ -263,7 +301,9 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.08] relative transition-all cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#050915]" />
+                <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-white font-bold text-[9px] flex items-center justify-center leading-none ring-1.5 ring-[#050915]">
+                  2
+                </span>
               </button>
               <button
                 type="button"

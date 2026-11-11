@@ -33,6 +33,8 @@ export const Dashboard = () => {
     housekeepingStats,
     checkInGuest,
     checkOutGuest,
+    rooms,
+    updateRoomStatus,
     addNewBooking,
     notify,
     notification,
@@ -48,17 +50,17 @@ export const Dashboard = () => {
   const [selectedBookingIdx, setSelectedBookingIdx] = useState(0);
   const [selectedAlertIdx, setSelectedAlertIdx] = useState(0);
 
-  // Filter tabs for the 4 panels
+  // Filter tabs for panels
   const [arrivalFilter, setArrivalFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'VIP'
   const [departureFilter, setDepartureFilter] = useState('ALL'); // 'ALL' | 'DUE' | 'CLEARED'
   const [bookingFilter, setBookingFilter] = useState('ALL'); // 'ALL' | 'OTA' | 'DIRECT'
   const [alertFilter, setAlertFilter] = useState('ALL'); // 'ALL' | 'STOCK' | 'DEFECTS'
 
-  // Modals & Drawers state (Preserving 100% of existing workflows)
+  // Modals & Drawers state
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showNewBookingModal, setShowNewBookingModal] = useState(false);
   const [showExpressCheckInModal, setShowExpressCheckInModal] = useState(false);
-  const [showShiftCloseModal, setShowShiftCloseModal] = useState(false);
+  const [checkInModalTab, setCheckInModalTab] = useState('pending'); // 'pending' | 'walkin'
   const [settleModalDeparture, setSettleModalDeparture] = useState(null);
   const [ticketModalItem, setTicketModalItem] = useState(null);
   const [poModalItem, setPoModalItem] = useState(null);
@@ -67,11 +69,31 @@ export const Dashboard = () => {
 
   // Search states
   const [arrivalSearch, setArrivalSearch] = useState('');
-  const [showArrivalSearch, setShowArrivalSearch] = useState(false);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
   const [settlementMode, setSettlementMode] = useState('UPI');
 
-  // New Booking Form State
+  // Dynamic Today's Formatted Date String
+  const todayFormatted = useMemo(() => {
+    return new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }, []);
+
+  // Walk-In Fast Check-In Form State
+  const [walkInForm, setWalkInForm] = useState({
+    guestName: '',
+    phone: '+91 98000 00000',
+    roomNumber: '102',
+    roomType: 'Deluxe King',
+    nights: 1,
+    amount: 3200,
+    advancePaid: 3200,
+    idProof: 'Aadhaar Card'
+  });
+
+  // New Booking Form State (F2)
   const [newBooking, setNewBooking] = useState({
     guestName: '',
     phone: '',
@@ -86,92 +108,77 @@ export const Dashboard = () => {
 
   // Maintenance tickets state
   const [maintenanceTickets, setMaintenanceTickets] = useState([
-    { id: 'TKT-101', roomNumber: '101', issue: 'AC Compressor cooling failure', priority: 'High', status: 'In Progress', reportedTime: '09:15 AM', technician: 'Sunil Verma (HVAC)' },
-    { id: 'TKT-204', roomNumber: '204', issue: 'Geyser thermostat replacement', priority: 'Medium', status: 'Pending Tech', reportedTime: '11:40 AM', technician: 'Pending Assignment' },
+    {
+      id: 'TKT-101',
+      roomNumber: '101',
+      issue: 'AC Compressor cooling failure',
+      priority: 'High',
+      status: 'In Progress',
+      reportedTime: '10:45 AM',
+      technician: 'Sujit Verma (HVAC)'
+    },
+    {
+      id: 'TKT-204',
+      roomNumber: '204',
+      issue: 'Geyser thermostat replacement',
+      priority: 'Medium',
+      status: 'Pending Tech',
+      reportedTime: '11:40 AM',
+      technician: 'Pending Assignment'
+    }
   ]);
 
-  // Local Stock alerts state so PO creation updates it
-  const [localStockAlerts, setLocalStockAlerts] = useState(() => {
-    return (lowStockAlerts || []).slice(0, 3);
-  });
+  // Local Stock alerts state so PO creation removes from critical alerts
+  const [localStockAlerts, setLocalStockAlerts] = useState([
+    {
+      id: 'STK-01',
+      item: 'Luxury Toiletries Kit (5-in-1)',
+      currentStock: 14,
+      reorderLevel: 50,
+      unit: 'Boxes',
+      supplier: 'Hindustan Unilever Hospitality',
+      severity: 'Critical'
+    },
+    {
+      id: 'STK-02',
+      item: 'King Size Cotton Bedsheets (White)',
+      currentStock: 38,
+      reorderLevel: 40,
+      unit: 'Pieces',
+      supplier: 'Bombay Dyeing Mills',
+      severity: 'Critical'
+    },
+    {
+      id: 'STK-03',
+      item: 'Arabica Coffee Pods (Box of 100)',
+      currentStock: 3,
+      reorderLevel: 10,
+      unit: 'Boxes',
+      supplier: 'Blue Tokai Roasters',
+      severity: 'Warning'
+    }
+  ]);
 
-  // Dynamic Today's Formatted Date String
-  const todayFormatted = useMemo(() => {
-    return new Date().toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-  }, []);
+  // Live Partner Ad State
+  const defaultPartnerAd = useMemo(() => ({
+    title: '300TC Egyptian Hotel Linen Supply',
+    subtitle: 'Premium Quality • Long Lasting • Hotel Grade',
+    details: 'Upgrade guest sleep comfort with 300TC single-ply combed cotton percale sheets designed for 250+ commercial wash cycles.',
+    sponsor: 'Bombay Dyeing Hospitality Div.',
+    metric: 'Guaranteed 35% Laundry Replacement Savings',
+    roi: 'Hotels switching save avg ₹42,000/quarter in linen replacement and earn higher guest TripAdvisor reviews.',
+    code: 'MOLIAAN-LINEN-30',
+    imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+    category: 'Linens & Bedding'
+  }), []);
 
-  // ---------------------------------------------------------------------------
-  // LIVE AD CAMPAIGNS & ROTATION ENGINE (Synced with Hotel Settings & LocalStorage)
-  // ---------------------------------------------------------------------------
   const [dashboardAds, setDashboardAds] = useState(() => getStoredDashboardAds());
-  const [activeHeroAdIdx, setActiveHeroAdIdx] = useState(0);
-  const [isAdPaused, setIsAdPaused] = useState(false);
-
-  // Sync ads with localStorage and custom event from Settings
-  useEffect(() => {
-    const handleStorage = (e) => {
-      if (!e.key || e.key === ADS_STORAGE_KEY) {
-        setDashboardAds(getStoredDashboardAds());
-      }
-    };
-    const handleCustomUpdate = (e) => {
-      if (e.detail && Array.isArray(e.detail)) {
-        setDashboardAds(e.detail);
-      } else {
-        setDashboardAds(getStoredDashboardAds());
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener(ADS_UPDATED_EVENT, handleCustomUpdate);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener(ADS_UPDATED_EVENT, handleCustomUpdate);
-    };
-  }, []);
-
-  // Filter active hero campaigns vs secondary spotlight
-  const activeHeroAds = useMemo(() => {
-    const heroes = dashboardAds.filter(a => a.active !== false && a.slot !== 'secondary');
-    if (heroes.length > 0) return heroes;
-    const allActive = dashboardAds.filter(a => a.active !== false);
-    return allActive.length > 0 ? allActive : dashboardAds;
-  }, [dashboardAds]);
-
-  const secondaryAd = useMemo(() => {
-    const sec = dashboardAds.find(a => a.active !== false && a.slot === 'secondary');
-    if (sec) return sec;
-    const remaining = dashboardAds.filter(a => a.active !== false && a.slot !== 'hero');
-    return remaining[0] || dashboardAds[dashboardAds.length - 1] || null;
-  }, [dashboardAds]);
-
-  // Keep rotation index safe within bounds
-  const safeHeroIdx = activeHeroAds.length > 0 ? activeHeroAdIdx % activeHeroAds.length : 0;
-  const activeHeroAd = activeHeroAds[safeHeroIdx] || activeHeroAds[0];
-
-  // Auto-rotate Hero Ad every 7 seconds (pauses on mouse hover)
-  useEffect(() => {
-    if (isAdPaused || activeHeroAds.length <= 1) return;
-    const interval = setInterval(() => {
-      setActiveHeroAdIdx(prev => (prev + 1) % activeHeroAds.length);
-    }, 7000);
-    return () => clearInterval(interval);
-  }, [isAdPaused, activeHeroAds.length]);
-
-  // Live Activity Feed Items
-  const LIVE_FEED_ITEMS = [
-    { id: 'F1', time: '12:30 PM', text: 'Room 104 guest checked in via MakeMyTrip', status: 'success' },
-    { id: 'F2', time: '12:15 PM', text: 'Table T2 served KOT #42 Paneer Butter Masala', status: 'info' },
-    { id: 'F3', time: '11:45 AM', text: 'Shift cash drawer verified at ₹24,000 by GM', status: 'warning' },
-    { id: 'F4', time: '11:10 AM', text: 'Housekeeping cleared Room 204 ready for guest', status: 'success' }
-  ];
+  const activeHeroAd = useMemo(() => {
+    return dashboardAds.find(a => a.active !== false && a.slot !== 'secondary') || defaultPartnerAd;
+  }, [dashboardAds, defaultPartnerAd]);
 
   // ---------------------------------------------------------------------------
-  // FILTERED LISTS
+  // FILTERED LISTS FOR THE 4 PANELS
   // ---------------------------------------------------------------------------
   const filteredArrivals = useMemo(() => {
     let list = arrivals || [];
@@ -194,9 +201,9 @@ export const Dashboard = () => {
   const filteredDepartures = useMemo(() => {
     let list = departures || [];
     if (departureFilter === 'DUE') {
-      list = list.filter(d => d.balance > 0);
+      list = list.filter(d => (Number(d.balance) || 0) > 0);
     } else if (departureFilter === 'CLEARED') {
-      list = list.filter(d => d.balance === 0);
+      list = list.filter(d => (Number(d.balance) || 0) === 0);
     }
     const q = quickSearchQuery.toLowerCase().trim();
     if (q) {
@@ -235,7 +242,6 @@ export const Dashboard = () => {
           title: item.item,
           subtitle: `Current: ${item.currentStock} ${item.unit} • Reorder: ${item.reorderLevel}`,
           severity: item.severity,
-          supplier: item.supplier,
           raw: item
         });
       });
@@ -255,6 +261,19 @@ export const Dashboard = () => {
     return list;
   }, [localStockAlerts, maintenanceTickets, alertFilter]);
 
+  // Available Rooms for Walk-In
+  const availableRoomsList = useMemo(() => {
+    const fromContext = (rooms || []).filter(r => r.status === 'Available' || r.status === 'Clean');
+    if (fromContext.length > 0) return fromContext;
+    return [
+      { id: '101', type: 'Deluxe King', price: 3200 },
+      { id: '102', type: 'Executive Suite', price: 4800 },
+      { id: '103', type: 'Standard Twin', price: 2400 },
+      { id: '201', type: 'Deluxe King', price: 3200 },
+      { id: '202', type: 'Executive Club', price: 4500 }
+    ];
+  }, [rooms]);
+
   // ---------------------------------------------------------------------------
   // 100% MOUSE-FREE KEYBOARD NAVIGATION ENGINE
   // ---------------------------------------------------------------------------
@@ -263,13 +282,11 @@ export const Dashboard = () => {
       const activeTag = document.activeElement?.tagName;
       const isInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
 
-      // Allow Escape to dismiss search focus or modals
+      // Escape to dismiss search focus or modals
       if (e.key === 'Escape') {
-        setShowArrivalSearch(false);
         setShowHelpModal(false);
         setShowNewBookingModal(false);
         setShowExpressCheckInModal(false);
-        setShowShiftCloseModal(false);
         setSettleModalDeparture(null);
         setTicketModalItem(null);
         setPoModalItem(null);
@@ -281,7 +298,6 @@ export const Dashboard = () => {
         return;
       }
 
-      // If user is actively typing in an input, do not hijack normal typing keys
       if (isInput) return;
 
       // 1. Panel Switching via '1' - '4'
@@ -303,7 +319,7 @@ export const Dashboard = () => {
         return;
       }
 
-      // 2. Panel Cycling via 'Tab' / 'Shift+Tab'
+      // 2. Panel Cycling via Tab / Shift+Tab
       if (e.key === 'Tab') {
         e.preventDefault();
         const panels = ['arrivals', 'departures', 'bookings', 'alerts'];
@@ -313,7 +329,7 @@ export const Dashboard = () => {
         return;
       }
 
-      // 3. Row Cursor Movement via Up/Down Arrows (Auto-scrolls row into view)
+      // 3. Row Cursor Movement via Up/Down Arrows
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (focusedPane === 'arrivals') {
@@ -400,14 +416,27 @@ export const Dashboard = () => {
       if (e.key === 'Enter') {
         if (focusedPane === 'arrivals' && filteredArrivals[selectedArrivalIdx]) {
           const item = filteredArrivals[selectedArrivalIdx];
+          e.preventDefault();
           if (item.status !== 'Checked-In') {
-            e.preventDefault();
             handleCheckIn(item.id, item.roomNumber, item.guestName);
+          } else {
+            setSelectedBookingDetails({
+              id: item.id,
+              guestName: item.guestName,
+              roomType: item.roomType,
+              roomNumber: item.roomNumber,
+              source: item.channel || 'Front Desk',
+              status: 'Checked-In',
+              checkIn: item.checkInDate || todayFormatted,
+              checkOut: item.checkOutDate || 'Next Day',
+              amount: item.amountDue || 4800,
+              paymentStatus: item.paymentStatus || 'Cleared'
+            });
           }
         } else if (focusedPane === 'departures' && filteredDepartures[selectedDepartureIdx]) {
           const dep = filteredDepartures[selectedDepartureIdx];
           e.preventDefault();
-          if (dep.balance > 0) {
+          if (Number(dep.balance) > 0) {
             setSettleModalDeparture(dep);
           } else {
             handleCheckOut(dep.id, dep.roomNumber);
@@ -430,7 +459,7 @@ export const Dashboard = () => {
       // 6. Direct Settle Folio Shortcut via 'S' or 's'
       if (e.key === 's' || e.key === 'S') {
         const dep = filteredDepartures[selectedDepartureIdx];
-        if (dep && dep.balance > 0) {
+        if (dep && Number(dep.balance) > 0) {
           e.preventDefault();
           setSettleModalDeparture(dep);
           return;
@@ -446,7 +475,7 @@ export const Dashboard = () => {
         }
       }
 
-      // 8. Global Workstation Hotkeys: F1 (Help), F2 (New Booking), F4 (Check-In), F5 or / (Search)
+      // 8. Global Hotkeys: F1 (Help), F2 (New Booking), F4 (Check-In), '/' (Search)
       if (e.key === 'F1') {
         e.preventDefault();
         setShowHelpModal(prev => !prev);
@@ -459,17 +488,9 @@ export const Dashboard = () => {
         e.preventDefault();
         setShowExpressCheckInModal(true);
         return;
-      } else if (e.key === 'F5' || e.key === '/') {
+      } else if (e.key === '/') {
         e.preventDefault();
-        e.stopPropagation();
-        setShowArrivalSearch(true);
-        setTimeout(() => {
-          const searchInput = document.getElementById('dashboard-quick-search');
-          if (searchInput) {
-            searchInput.focus();
-            searchInput.select();
-          }
-        }, 50);
+        window.dispatchEvent(new CustomEvent('moliaan_open_omni_search'));
         return;
       }
     };
@@ -489,32 +510,107 @@ export const Dashboard = () => {
     arrivalFilter,
     departureFilter,
     bookingFilter,
-    alertFilter
+    alertFilter,
+    todayFormatted
   ]);
 
   // ---------------------------------------------------------------------------
-  // HANDLERS (Preserving 100% of existing workflows)
+  // WORKFLOW ACTION HANDLERS
   // ---------------------------------------------------------------------------
   const handleCheckIn = async (arrivalId, roomNumber, guestName) => {
     let effectiveRoom = roomNumber;
     if (!effectiveRoom || effectiveRoom === 'Unassigned') {
-      effectiveRoom = '102'; // assign best available ready room
+      const firstAvailable = availableRoomsList[0]?.id || '102';
+      effectiveRoom = firstAvailable;
     }
     await checkInGuest(arrivalId, effectiveRoom, { guestName });
-    notify(`Guest ${guestName} successfully checked into Room ${effectiveRoom}!`, 'success');
+    // Update local arrivals reactive state
+    setArrivals(prev =>
+      prev.map(a => (a.id === arrivalId ? { ...a, status: 'Checked-In', roomNumber: effectiveRoom } : a))
+    );
+    notify(`Guest ${guestName} checked into Room ${effectiveRoom}! Keycard Issued.`, 'success');
+  };
+
+  const handleWalkInCheckInSubmit = (e) => {
+    e.preventDefault();
+    if (!walkInForm.guestName.trim()) {
+      notify('Guest name is required', 'error');
+      return;
+    }
+    const targetRoom = walkInForm.roomNumber;
+    if (updateRoomStatus) {
+      updateRoomStatus(targetRoom, 'Occupied', {
+        guest: walkInForm.guestName,
+        phone: walkInForm.phone,
+        checkIn: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        notes: `Walk-In Fast Check-In (${walkInForm.idProof})`
+      });
+    }
+
+    // Add new confirmed arrival entry
+    const newArrival = {
+      id: `ARR-${Math.floor(100 + Math.random() * 900)}`,
+      guestName: walkInForm.guestName,
+      phone: walkInForm.phone,
+      roomType: walkInForm.roomType,
+      roomNumber: targetRoom,
+      checkInDate: todayFormatted,
+      checkInTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      checkOutDate: 'Tomorrow',
+      checkOutTime: '11:00 AM',
+      duration: `${walkInForm.nights} Night`,
+      channel: 'Front Desk Walk-in',
+      amountDue: 0,
+      paymentStatus: 'Paid at Desk',
+      status: 'Checked-In',
+      vip: false
+    };
+
+    if (typeof setArrivals === 'function') {
+      setArrivals(prev => [newArrival, ...prev]);
+    }
+    if (typeof setRoomMetrics === 'function') {
+      setRoomMetrics(prev => ({
+        ...prev,
+        occupied: {
+          count: (prev.occupied?.count || 8) + 1,
+          percentage: Math.round((((prev.occupied?.count || 8) + 1) / (prev.total || 60)) * 100)
+        },
+        available: {
+          count: Math.max(0, (prev.available?.count || 42) - 1),
+          percentage: Math.round(((Math.max(0, (prev.available?.count || 42) - 1)) / (prev.total || 60)) * 100)
+        }
+      }));
+    }
+
+    notify(`Walk-in guest ${walkInForm.guestName} checked into Room ${targetRoom}!`, 'success');
+    setShowExpressCheckInModal(false);
+    setWalkInForm({
+      guestName: '',
+      phone: '',
+      roomNumber: '102',
+      roomType: 'Deluxe King',
+      nights: 1,
+      amount: 3200,
+      advancePaid: 3200,
+      idProof: 'Aadhaar Card'
+    });
   };
 
   const handleCheckOut = async (depId, roomNumber) => {
     await checkOutGuest(depId, roomNumber);
+    setDepartures(prev => prev.filter(d => d.id !== depId));
     notify(`Room ${roomNumber} check-out completed and sent to housekeeping turnover!`, 'success');
   };
 
   const handleSettleBillSubmit = () => {
     if (!settleModalDeparture) return;
     const depId = settleModalDeparture.id;
-    setDepartures(prev =>
-      prev.map(item => (item.id === depId ? { ...item, balance: 0, folioStatus: 'Cleared', settlementMode } : item))
-    );
+    if (typeof setDepartures === 'function') {
+      setDepartures(prev =>
+        prev.map(item => (item.id === depId ? { ...item, balance: 0, folioStatus: 'Cleared', settlementMode } : item))
+      );
+    }
     notify(`Folio balance settled via ${settlementMode} for ${settleModalDeparture.guestName}!`, 'success');
     setSettleModalDeparture(null);
   };
@@ -537,14 +633,18 @@ export const Dashboard = () => {
       status: 'Confirmed',
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
     };
-    setRecentBookings(prev => [newEntry, ...prev]);
-    setRoomMetrics(prev => ({
-      ...prev,
-      reserved: {
-        count: (prev.reserved?.count || 8) + 1,
-        percentage: Math.round((((prev.reserved?.count || 8) + 1) / (prev.total || 60)) * 100)
-      }
-    }));
+    if (typeof setRecentBookings === 'function') {
+      setRecentBookings(prev => [newEntry, ...prev]);
+    }
+    if (typeof setRoomMetrics === 'function') {
+      setRoomMetrics(prev => ({
+        ...prev,
+        reserved: {
+          count: (prev.reserved?.count || 8) + 1,
+          percentage: Math.round((((prev.reserved?.count || 8) + 1) / (prev.total || 60)) * 100)
+        }
+      }));
+    }
     notify(`Reservation ${newEntry.id} confirmed for ${newEntry.guestName}!`, 'success');
     setShowNewBookingModal(false);
     setNewBooking({
@@ -772,24 +872,49 @@ export const Dashboard = () => {
        * ======================================================================= */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 shrink-0">
         
-        {/* Column 1 (lg:col-span-5): Room Activity & Arrivals */}
-        <div id="panel-arrivals" className="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+        {/* Column 1 (lg:col-span-5): Room Activity & Arrivals (Panel 1) */}
+        <div
+          id="panel-arrivals"
+          onClick={() => setFocusedPane('arrivals')}
+          className={`lg:col-span-5 bg-white border rounded-2xl p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer ${
+            focusedPane === 'arrivals' ? 'border-blue-500 ring-2 ring-blue-500/80 shadow-md' : 'border-slate-200/90'
+          }`}
+        >
           <div>
             {/* Header */}
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <BedDouble className="w-5 h-5 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">Room Activity & Arrivals</h3>
+                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded font-mono">[1]</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer">
-                  <span>All</span>
-                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
+                  {['All', 'Pending', 'VIP'].map(f => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setArrivalFilter(f.toUpperCase());
+                      }}
+                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
+                        arrivalFilter === f.toUpperCase() || (f === 'All' && arrivalFilter === 'ALL')
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"
                   id="btn-arrivals-checkin"
-                  onClick={() => setShowExpressCheckInModal(true)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowExpressCheckInModal(true);
+                  }}
                   className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -806,7 +931,9 @@ export const Dashboard = () => {
                   <UserCheck className="w-3.5 h-3.5" />
                 </div>
                 <div className="text-left">
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">3</span>
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">
+                    {arrivals.filter(a => a.status !== 'Checked-In').length}
+                  </span>
                   <span className="text-[9.5px] text-slate-500 font-medium block">Expected Arrivals</span>
                 </div>
               </div>
@@ -815,7 +942,9 @@ export const Dashboard = () => {
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 </div>
                 <div className="text-left">
-                  <span className="text-xs font-bold text-emerald-700 block leading-tight">All</span>
+                  <span className="text-xs font-bold text-emerald-700 block leading-tight">
+                    {arrivals.filter(a => a.status === 'Checked-In').length}
+                  </span>
                   <span className="text-[9.5px] text-slate-500 font-medium block">Checked-In</span>
                 </div>
               </div>
@@ -824,8 +953,10 @@ export const Dashboard = () => {
                   <Clock className="w-3.5 h-3.5" />
                 </div>
                 <div className="text-left">
-                  <span className="text-xs font-bold text-slate-900 block leading-tight">5</span>
-                  <span className="text-[9.5px] text-slate-500 font-medium block">Checked-Out</span>
+                  <span className="text-xs font-bold text-slate-900 block leading-tight">
+                    {departures.length}
+                  </span>
+                  <span className="text-[9.5px] text-slate-500 font-medium block">Departures</span>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 justify-center">
@@ -833,13 +964,15 @@ export const Dashboard = () => {
                   <Building2 className="w-3.5 h-3.5" />
                 </div>
                 <div className="text-left">
-                  <span className="text-xs font-bold text-emerald-700 block leading-tight">12</span>
+                  <span className="text-xs font-bold text-emerald-700 block leading-tight">
+                    {roomMetrics?.occupied?.count || 8}
+                  </span>
                   <span className="text-[9.5px] text-slate-500 font-medium block">In House</span>
                 </div>
               </div>
             </div>
 
-            {/* Arrivals Table */}
+            {/* Arrivals Table: Reactive Data Binding with Active Selection Cursor */}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -852,43 +985,98 @@ export const Dashboard = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {[
-                    { num: '01', initials: 'VR', color: 'bg-purple-100 text-purple-700', name: 'Vikramaditya Roy', tag: 'Executive Suite • Family Trip', room: '104' },
-                    { num: '02', initials: 'DS', color: 'bg-orange-100 text-orange-700', name: 'Dr. Sunita Deshmukh', tag: 'Deluxe King • Medical', room: '208' },
-                    { num: '03', initials: 'AS', color: 'bg-amber-100 text-amber-700', name: 'Amitabh Sen & Family', tag: 'Family Suite • Booking.com', room: '305' },
-                    { num: '04', initials: 'KC', color: 'bg-indigo-100 text-indigo-700', name: 'Kavita Chawla', tag: 'Standard Twin • Agoda', room: '112' }
-                  ].map((row) => (
-                    <tr key={row.num} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-2.5 text-slate-400 font-mono text-[11px]">{row.num}</td>
-                      <td className="py-2.5">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-7 h-7 rounded-full ${row.color} font-bold text-[10px] flex items-center justify-center shrink-0`}>
-                            {row.initials}
+                  {filteredArrivals.slice(0, 5).map((row, idx) => {
+                    const isSelected = focusedPane === 'arrivals' && selectedArrivalIdx === idx;
+                    const initials = row.guestName
+                      ? row.guestName.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()
+                      : 'G';
+                    const isCheckedIn = row.status === 'Checked-In';
+
+                    return (
+                      <tr
+                        key={row.id}
+                        id={`row-arrivals-${idx}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedArrivalIdx(idx);
+                          setFocusedPane('arrivals');
+                        }}
+                        className={`transition-colors cursor-pointer ${
+                          isSelected ? 'bg-blue-50/80 ring-1 ring-blue-500/80' : 'hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <td className="py-2.5 text-slate-400 font-mono text-[11px] pl-1">
+                          0{idx + 1}
+                        </td>
+                        <td className="py-2.5">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                              {initials}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 leading-tight truncate">{row.guestName}</div>
+                              <div className="text-[10px] text-slate-400 font-medium truncate">
+                                {row.roomType} • {row.channel || 'Direct'}
+                              </div>
+                            </div>
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-900 leading-tight">{row.name}</div>
-                            <div className="text-[10px] text-slate-400 font-medium">{row.tag}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-2.5 font-bold text-slate-800">{row.room}</td>
-                      <td className="py-2.5">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-bold">
-                          <Check className="w-3 h-3" />
-                          Checked-In
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => navigate('/front-desk')}
-                          className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
-                        >
-                          View →
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="py-2.5 font-bold text-slate-800">{row.roomNumber}</td>
+                        <td className="py-2.5">
+                          {isCheckedIn ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10.5px] font-bold">
+                              <Check className="w-3 h-3" />
+                              Checked-In
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10.5px] font-bold">
+                              <Clock className="w-3 h-3" />
+                              {row.status || 'Expected'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 text-right pr-1">
+                          {!isCheckedIn ? (
+                            <button
+                              type="button"
+                              id={`btn-checkin-${row.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCheckIn(row.id, row.roomNumber, row.guestName);
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer"
+                            >
+                              <Key className="w-3 h-3" />
+                              <span>Check-In</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              id={`btn-view-arrival-${row.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedBookingDetails({
+                                  id: row.id,
+                                  guestName: row.guestName,
+                                  roomType: row.roomType,
+                                  roomNumber: row.roomNumber,
+                                  source: row.channel || 'Front Desk',
+                                  status: 'Checked-In',
+                                  checkIn: row.checkInDate || todayFormatted,
+                                  checkOut: row.checkOutDate || 'Next Day',
+                                  amount: row.amountDue || 4800,
+                                  paymentStatus: row.paymentStatus || 'Cleared'
+                                });
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              View →
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -906,14 +1094,21 @@ export const Dashboard = () => {
           </div>
         </div>
 
-        {/* Column 2 (lg:col-span-3): Upcoming Reservations */}
-        <div id="panel-departures" className="lg:col-span-3 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+        {/* Column 2 (lg:col-span-3): Upcoming Departures / Reservations & Settle Actions (Panel 2) */}
+        <div
+          id="panel-departures"
+          onClick={() => setFocusedPane('departures')}
+          className={`lg:col-span-3 bg-white border rounded-2xl p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer ${
+            focusedPane === 'departures' ? 'border-blue-500 ring-2 ring-blue-500/80 shadow-md' : 'border-slate-200/90'
+          }`}
+        >
           <div>
             {/* Header */}
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-1.5">
                 <Calendar className="w-4 h-4 text-blue-600" />
                 <h3 className="text-sm font-bold text-slate-900">Upcoming Reservations →</h3>
+                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded font-mono">[2]</span>
               </div>
               <button
                 type="button"
@@ -924,47 +1119,89 @@ export const Dashboard = () => {
               </button>
             </div>
 
-            {/* List */}
-            <div className="space-y-3">
-              {[
-                { date: '24', month: 'Nov', color: 'text-purple-600 bg-purple-50', name: 'Rajesh Agarwal', room: 'Executive Suite • 2 Nights', status: 'Due ₹1,450', statusType: 'due', time: 'Today, 11:00 AM' },
-                { date: '08', month: 'Nov', color: 'text-blue-600 bg-blue-50', name: 'Col. Sanjeev Bakshi', room: 'Executive Suite • 3 Nights', status: 'Cleared ✓', statusType: 'cleared' },
-                { date: '10', month: 'Nov', color: 'text-indigo-600 bg-indigo-50', name: 'Meera & Deepak Singhania', room: 'Presidential Suite • 1 Nights', status: 'Due ₹2,100', statusType: 'due', time: 'Today, 06:00 PM' },
-                { date: '15', month: 'Nov', color: 'text-purple-600 bg-purple-50', name: 'Anand Verma', room: 'Standard Single • 4 Nights', status: 'Due ₹2,100', statusType: 'due' }
-              ].map((res, i) => (
-                <div key={i} className="flex items-center gap-2.5 pb-2.5 border-b border-slate-100 last:border-0 last:pb-0">
-                  <div className={`w-10 h-10 rounded-xl ${res.color} flex flex-col items-center justify-center font-bold shrink-0 text-center`}>
-                    <span className="text-xs leading-none font-black">{res.date}</span>
-                    <span className="text-[9px] uppercase leading-none mt-0.5 font-medium">{res.month}</span>
+            {/* Departures List with Active Selection Cursor & Action Buttons */}
+            <div className="space-y-2.5">
+              {filteredDepartures.slice(0, 4).map((res, i) => {
+                const isSelected = focusedPane === 'departures' && selectedDepartureIdx === i;
+                const hasDue = Number(res.balance) > 0;
+
+                return (
+                  <div
+                    key={res.id || i}
+                    id={`row-departures-${i}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedDepartureIdx(i);
+                      setFocusedPane('departures');
+                    }}
+                    className={`flex items-center gap-2.5 p-1.5 rounded-xl transition-all cursor-pointer ${
+                      isSelected ? 'bg-blue-50/80 ring-1 ring-blue-500/80' : 'hover:bg-slate-50/60'
+                    }`}
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex flex-col items-center justify-center font-bold shrink-0 text-center">
+                      <span className="text-xs leading-none font-black">{res.roomNumber}</span>
+                      <span className="text-[9px] uppercase leading-none mt-0.5 font-medium">Room</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-xs text-slate-900 truncate">{res.guestName}</div>
+                      <div className="text-[10px] text-slate-400 font-medium truncate">
+                        {res.roomType} • {res.nightsStayed || 2} Nights
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0 flex items-center gap-1.5">
+                      {hasDue ? (
+                        <>
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">
+                            Due ₹{res.balance}
+                          </span>
+                          <button
+                            type="button"
+                            id={`btn-settle-${res.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSettleModalDeparture(res);
+                            }}
+                            className="px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-bold shadow-2xs active:scale-95 cursor-pointer"
+                            title="Settle Folio Bill (S)"
+                          >
+                            Settle
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                            Cleared ✓
+                          </span>
+                          <button
+                            type="button"
+                            id={`btn-checkout-${res.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCheckOut(res.id, res.roomNumber);
+                            }}
+                            className="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-[10.5px] font-bold shadow-2xs active:scale-95 cursor-pointer"
+                            title="Complete Check-Out (Enter)"
+                          >
+                            Check-Out
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-xs text-slate-900 truncate">{res.name}</div>
-                    <div className="text-[10px] text-slate-400 font-medium truncate">{res.room}</div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    {res.statusType === 'cleared' ? (
-                      <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                        Cleared ✓
-                      </span>
-                    ) : (
-                      <>
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">
-                          {res.status}
-                        </span>
-                        {res.time && <div className="text-[9px] text-slate-400 mt-0.5">{res.time}</div>}
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Column 3 (lg:col-span-4): Live Ad + Hotel Live Pulse */}
+        {/* Column 3 (lg:col-span-4): Live Ad + Hotel Live Pulse (Right Rail) */}
         <div className="lg:col-span-4 flex flex-col gap-3.5">
           {/* Ad Slot: 300TC Egyptian Hotel Linen Supply */}
-          <div className="relative h-[175px] rounded-2xl overflow-hidden p-4 flex flex-col justify-between text-white shadow-xs group">
+          <div
+            id="ad-banner-hero"
+            onClick={() => setActivePromoModal(activeHeroAd)}
+            className="relative h-[175px] rounded-2xl overflow-hidden p-4 flex flex-col justify-between text-white shadow-xs group cursor-pointer"
+          >
             <img
               src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80"
               alt="Hotel Linen Supply"
@@ -976,12 +1213,16 @@ export const Dashboard = () => {
               <span className="text-[10px] font-bold uppercase tracking-wider text-white">Partner Offer • Live</span>
             </div>
             <div className="relative z-10">
-              <h4 className="text-sm font-black leading-tight text-white">300TC Egyptian Hotel Linen Supply</h4>
-              <p className="text-[10px] text-slate-300 font-medium mt-0.5">Premium Quality • Long Lasting • Hotel Grade</p>
+              <h4 className="text-sm font-black leading-tight text-white">{activeHeroAd.title}</h4>
+              <p className="text-[10px] text-slate-300 font-medium mt-0.5">{activeHeroAd.subtitle}</p>
               <button
                 type="button"
-                onClick={() => setActivePromoModal({ title: '300TC Egyptian Linen', ctaText: 'Claim 15% Partner Discount' })}
-                className="mt-2 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                id="btn-ad-know-more"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActivePromoModal(activeHeroAd);
+                }}
+                className="mt-2 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shadow-xs active:scale-95"
               >
                 <span>Know More</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -1035,8 +1276,14 @@ export const Dashboard = () => {
        * ======================================================================= */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 shrink-0">
         
-        {/* Left: Recent Reservations (lg:col-span-8) */}
-        <div id="panel-bookings" className="lg:col-span-8 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+        {/* Left: Recent Reservations (lg:col-span-8) (Panel 3) */}
+        <div
+          id="panel-bookings"
+          onClick={() => setFocusedPane('bookings')}
+          className={`lg:col-span-8 bg-white border rounded-2xl p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer ${
+            focusedPane === 'bookings' ? 'border-blue-500 ring-2 ring-blue-500/80 shadow-md' : 'border-slate-200/90'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
@@ -1044,7 +1291,10 @@ export const Dashboard = () => {
                   <Sparkles className="w-3.5 h-3.5" />
                 </div>
                 <h3 className="text-sm font-bold text-slate-900">Recent Reservations</h3>
-                <span className="px-2 py-0.2 rounded-full bg-blue-50 text-blue-600 text-[11px] font-bold">5</span>
+                <span className="px-2 py-0.2 rounded-full bg-blue-50 text-blue-600 text-[11px] font-bold">
+                  {filteredBookings.length}
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded font-mono">[3]</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
@@ -1052,7 +1302,10 @@ export const Dashboard = () => {
                     <button
                       key={f}
                       type="button"
-                      onClick={() => setBookingFilter(f.toUpperCase())}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBookingFilter(f.toUpperCase());
+                      }}
                       className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
                         bookingFilter === f.toUpperCase() || (f === 'All' && bookingFilter === 'ALL')
                           ? 'bg-white text-slate-900 shadow-2xs'
@@ -1065,8 +1318,12 @@ export const Dashboard = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowNewBookingModal(true)}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer active:scale-95"
+                  id="btn-new-reservation"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowNewBookingModal(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer active:scale-95 shadow-2xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>+ New</span>
@@ -1075,6 +1332,7 @@ export const Dashboard = () => {
               </div>
             </div>
 
+            {/* Reservations Table: Reactive with Active Keyboard Cursor */}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
@@ -1089,48 +1347,70 @@ export const Dashboard = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {[
-                    { name: 'Harish Choudhury', bkg: 'BK-9024', in: '10 Nov 2026', out: '- 20 Oct 2028', amt: '₹11,400', status: 'Confirmed', statusColor: 'bg-emerald-50 text-emerald-700' },
-                    { name: 'Shalini Saxena', bkg: 'BK-9023', in: '10 Nov 2026', out: '- 19 Oct 2028', amt: '₹4,800', status: 'Guaranteed', statusColor: 'bg-blue-50 text-blue-700' },
-                    { name: 'Tarun Joshi', bkg: 'BK-9022', in: '10 Nov 2026', out: '- 22 Oct 2026', amt: '₹32,500', status: 'Checked-In', statusColor: 'bg-blue-50 text-blue-700' },
-                    { name: 'Pooja Bhatt', bkg: 'BK-9021', in: '10 Nov 2026', out: '- 21 Oct 2026', amt: '₹6,200', status: 'Reserved', statusColor: 'bg-amber-50 text-amber-700' },
-                    { name: 'Capt. Varun Pillai', bkg: 'BK-9020', in: '10 Nov 2026', out: '- 21 Oct 2026', amt: '₹9,600', status: 'Confirmed', statusColor: 'bg-emerald-50 text-emerald-700' }
-                  ].map((row) => (
-                    <tr key={row.bkg} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-2.5 font-bold text-slate-900">{row.name}</td>
-                      <td className="py-2.5 font-mono text-[11px] text-slate-500">{row.bkg}</td>
-                      <td className="py-2.5 text-slate-600">{row.in}</td>
-                      <td className="py-2.5 text-slate-600">{row.out}</td>
-                      <td className="py-2.5 font-black text-slate-900 tabular-nums">{row.amt}</td>
-                      <td className="py-2.5">
-                        <span className={`inline-block px-2 py-0.5 rounded-full ${row.statusColor} text-[10.5px] font-bold`}>
-                          {row.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => navigate('/reservations')}
-                          className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
-                        >
-                          View →
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredBookings.slice(0, 5).map((row, idx) => {
+                    const isSelected = focusedPane === 'bookings' && selectedBookingIdx === idx;
+
+                    return (
+                      <tr
+                        key={row.id}
+                        id={`row-bookings-${idx}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedBookingIdx(idx);
+                          setFocusedPane('bookings');
+                        }}
+                        className={`transition-colors cursor-pointer ${
+                          isSelected ? 'bg-blue-50/80 ring-1 ring-blue-500/80' : 'hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <td className="py-2.5 font-bold text-slate-900 pl-1">{row.guestName}</td>
+                        <td className="py-2.5 font-mono text-[11px] text-slate-500">{row.id}</td>
+                        <td className="py-2.5 text-slate-600">{row.checkIn}</td>
+                        <td className="py-2.5 text-slate-600">{row.checkOut}</td>
+                        <td className="py-2.5 font-black text-slate-900 tabular-nums">
+                          ₹{row.amount?.toLocaleString('en-IN') || row.amount}
+                        </td>
+                        <td className="py-2.5">
+                          <span className={`inline-block px-2 py-0.5 rounded-full ${row.badgeColor || 'bg-emerald-50 text-emerald-700'} text-[10.5px] font-bold`}>
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 text-right pr-1">
+                          <button
+                            type="button"
+                            id={`btn-view-booking-${row.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedBookingDetails(row);
+                            }}
+                            className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                          >
+                            View →
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         </div>
 
-        {/* Right: Alerts & Notifications (lg:col-span-4) */}
-        <div id="panel-alerts" className="lg:col-span-4 bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+        {/* Right: Alerts & Notifications (lg:col-span-4) (Panel 4) */}
+        <div
+          id="panel-alerts"
+          onClick={() => setFocusedPane('alerts')}
+          className={`lg:col-span-4 bg-white border rounded-2xl p-4 shadow-xs flex flex-col justify-between transition-all cursor-pointer ${
+            focusedPane === 'alerts' ? 'border-blue-500 ring-2 ring-blue-500/80 shadow-md' : 'border-slate-200/90'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-1.5">
                 <Bell className="w-4 h-4 text-amber-500" />
                 <h3 className="text-sm font-bold text-slate-900">Alerts & Notifications →</h3>
+                <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded font-mono">[4]</span>
               </div>
               <button
                 type="button"
@@ -1141,86 +1421,60 @@ export const Dashboard = () => {
               </button>
             </div>
 
-            <div className="space-y-3">
-              {/* Alert 1 */}
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                <div className="flex items-start gap-2 min-w-0">
-                  <div className="w-5 h-5 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-xs text-slate-900 truncate">Luxury Toiletries Kit (5-in-1)</p>
-                    <p className="text-[10px] text-slate-400 font-medium">Current: 14 Boxes • Reorder: 50</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPoModalItem({ name: 'Luxury Toiletries Kit', currentStock: 14, reorderLevel: 50, unit: 'Boxes' })}
-                  className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
-                >
-                  Create PO
-                </button>
-              </div>
+            <div className="space-y-2.5">
+              {combinedAlerts.map((item, idx) => {
+                const isSelected = focusedPane === 'alerts' && selectedAlertIdx === idx;
 
-              {/* Alert 2 */}
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                <div className="flex items-start gap-2 min-w-0">
-                  <div className="w-5 h-5 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5" />
+                return (
+                  <div
+                    key={item.id}
+                    id={`row-alerts-${idx}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedAlertIdx(idx);
+                      setFocusedPane('alerts');
+                    }}
+                    className={`flex items-center justify-between gap-2 p-1.5 rounded-xl transition-all cursor-pointer ${
+                      isSelected ? 'bg-blue-50/80 ring-1 ring-blue-500/80' : 'hover:bg-slate-50/60'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      <div className={`w-5 h-5 rounded-full ${item.severity === 'Critical' ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'} flex items-center justify-center shrink-0 mt-0.5`}>
+                        <AlertCircle className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-xs text-slate-900 truncate">{item.title}</p>
+                        <p className="text-[10px] text-slate-400 font-medium truncate">{item.subtitle}</p>
+                      </div>
+                    </div>
+                    {item.type === 'STOCK' ? (
+                      <button
+                        type="button"
+                        id={`btn-create-po-${item.id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPoModalItem(item.raw);
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                      >
+                        Create PO
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        id={`btn-view-ticket-${item.id}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTicketModalItem(item.raw);
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold shrink-0 cursor-pointer"
+                      >
+                        View Ticket
+                      </button>
+                    )}
                   </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-xs text-slate-900 truncate">King Size Cotton Bedsheets (White)</p>
-                    <p className="text-[10px] text-slate-400 font-medium">Current: 38 Pieces • Reorder: 40</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPoModalItem({ name: 'King Size Cotton Bedsheets', currentStock: 38, reorderLevel: 40, unit: 'Pieces' })}
-                  className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
-                >
-                  Create PO
-                </button>
-              </div>
-
-              {/* Alert 3 */}
-              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                <div className="flex items-start gap-2 min-w-0">
-                  <div className="w-5 h-5 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-xs text-slate-900 truncate">Arabica Coffee Pods (Box of 100)</p>
-                    <p className="text-[10px] text-slate-400 font-medium">Current: 3 Boxes • Reorder: 10</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPoModalItem({ name: 'Arabica Coffee Pods', currentStock: 3, reorderLevel: 10, unit: 'Boxes' })}
-                  className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold shrink-0 cursor-pointer"
-                >
-                  Create PO
-                </button>
-              </div>
-
-              {/* Alert 4 */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-start gap-2 min-w-0">
-                  <div className="w-5 h-5 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-xs text-slate-900 truncate">Room 101: AC Compressor cooling failure</p>
-                    <p className="text-[10px] text-slate-400 font-medium">Reported 10:45 AM • In Progress (Sujit Verma, HVAC)</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setTicketModalItem({ id: 'TKT-101', room: '101', issue: 'AC Compressor cooling failure', status: 'In Progress' })}
-                  className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold shrink-0 cursor-pointer"
-                >
-                  View Ticket
-                </button>
-              </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1274,14 +1528,6 @@ export const Dashboard = () => {
 
               <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
                 <div className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
-                  <kbd className="px-1.5 py-0.5 bg-slate-200 text-slate-800 rounded font-bold text-[10px] tabular-nums">← / →</kbd>
-                  <span>Cycle Filters</span>
-                </div>
-                <p className="text-[11px] text-slate-500">Cycle filter tabs in active panel (ALL / PENDING / VIP etc.).</p>
-              </div>
-
-              <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
                   <kbd className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold text-[10px] tabular-nums">Enter</kbd>
                   <span>Primary Action</span>
                 </div>
@@ -1294,6 +1540,14 @@ export const Dashboard = () => {
                   <span>Settle Folio</span>
                 </div>
                 <p className="text-[11px] text-slate-500">Open fast bill settlement on departure with due balance.</p>
+              </div>
+
+              <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="font-bold text-slate-800 mb-1 flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold text-[10px] tabular-nums">P</kbd>
+                  <span>Create PO</span>
+                </div>
+                <p className="text-[11px] text-slate-500">Create fast Purchase Order on selected stock alert.</p>
               </div>
 
               <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
@@ -1317,7 +1571,7 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setShowHelpModal(false)}
-                className="h-8 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs"
+                className="h-8 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs cursor-pointer"
               >
                 Close (Esc)
               </button>
@@ -1343,7 +1597,7 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setShowNewBookingModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1356,6 +1610,7 @@ export const Dashboard = () => {
                   <input
                     type="text"
                     required
+                    id="new-booking-name"
                     value={newBooking.guestName}
                     onChange={(e) => setNewBooking({ ...newBooking, guestName: e.target.value })}
                     placeholder="e.g. Ramesh Gupta"
@@ -1453,12 +1708,13 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setShowNewBookingModal(false)}
-                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
+                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
+                id="btn-confirm-reservation"
                 className="h-8 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
@@ -1470,7 +1726,7 @@ export const Dashboard = () => {
       )}
 
       {/* =======================================================================
-       * MODAL 3: EXPRESS CHECK-IN DRAWER (F4)
+       * MODAL 3: QUICK CHECK-IN & WALK-IN MODAL (F4)
        * ======================================================================= */}
       {showExpressCheckInModal && (
         <div id="modal-express-checkin" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1478,60 +1734,189 @@ export const Dashboard = () => {
             <div className="h-12 px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <LogIn className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Express Check-In Drawer (F4)</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Quick Check-In / Walk-In Station (F4)</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowExpressCheckInModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
-              {arrivals.filter(a => a.status !== 'Checked-In').length === 0 ? (
-                <div className="py-8 text-center text-slate-500">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  <p className="font-bold text-slate-800">All Today's Guests Are Checked In</p>
-                  <p className="text-xs text-slate-500">No pending arrivals awaiting key handover.</p>
-                </div>
-              ) : (
-                arrivals
-                  .filter(a => a.status !== 'Checked-In')
-                  .map((arr) => (
-                    <div key={arr.id} className="py-3 flex items-center justify-between text-xs">
-                      <div>
-                        <div className="font-bold text-slate-900">{arr.guestName}</div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                          <span className="tabular-nums font-bold text-slate-700">Room {arr.roomNumber === 'Unassigned' ? '102 (Auto Assign)' : arr.roomNumber}</span>
-                          <span>•</span>
-                          <span>{arr.roomType}</span>
-                          <span>•</span>
-                          <span className="px-1.5 py-0.2 bg-slate-100 rounded text-slate-600 font-semibold">{arr.channel}</span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleCheckIn(arr.id, arr.roomNumber, arr.guestName);
-                          setShowExpressCheckInModal(false);
-                        }}
-                        className="h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
-                      >
-                        <Key className="w-3.5 h-3.5" />
-                        <span>Issue Key & Check In</span>
-                      </button>
-                    </div>
-                  ))
-              )}
+            {/* Sub-Tabs: Pending Arrivals vs Direct Walk-In */}
+            <div className="flex border-b border-slate-200 bg-slate-50/50 px-4 pt-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setCheckInModalTab('pending')}
+                className={`pb-2 px-3 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                  checkInModalTab === 'pending'
+                    ? 'border-emerald-600 text-emerald-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Expected Arrivals ({arrivals.filter(a => a.status !== 'Checked-In').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCheckInModalTab('walkin')}
+                className={`pb-2 px-3 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                  checkInModalTab === 'walkin'
+                    ? 'border-emerald-600 text-emerald-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                + Instant Walk-In Check-In
+              </button>
             </div>
+
+            {checkInModalTab === 'pending' ? (
+              <div className="p-4 max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
+                {arrivals.filter(a => a.status !== 'Checked-In').length === 0 ? (
+                  <div className="py-8 text-center text-slate-500">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                    <p className="font-bold text-slate-800">All Today's Expected Guests Are Checked In</p>
+                    <p className="text-xs text-slate-500 mt-1">Use the "Instant Walk-In Check-In" tab above to check in a walk-in guest.</p>
+                  </div>
+                ) : (
+                  arrivals
+                    .filter(a => a.status !== 'Checked-In')
+                    .map((arr) => (
+                      <div key={arr.id} className="py-3 flex items-center justify-between text-xs">
+                        <div>
+                          <div className="font-bold text-slate-900">{arr.guestName}</div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                            <span className="tabular-nums font-bold text-slate-700">Room {arr.roomNumber === 'Unassigned' ? '102 (Auto Assign)' : arr.roomNumber}</span>
+                            <span>•</span>
+                            <span>{arr.roomType}</span>
+                            <span>•</span>
+                            <span className="px-1.5 py-0.2 bg-slate-100 rounded text-slate-600 font-semibold">{arr.channel}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          id={`btn-modal-issue-key-${arr.id}`}
+                          onClick={() => {
+                            handleCheckIn(arr.id, arr.roomNumber, arr.guestName);
+                            setShowExpressCheckInModal(false);
+                          }}
+                          className="h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                        >
+                          <Key className="w-3.5 h-3.5" />
+                          <span>Issue Key & Check In</span>
+                        </button>
+                      </div>
+                    ))
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handleWalkInCheckInSubmit} className="p-4 space-y-3 text-xs max-h-[60vh] overflow-y-auto">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Guest Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      id="walkin-guest-name"
+                      value={walkInForm.guestName}
+                      onChange={(e) => setWalkInForm({ ...walkInForm, guestName: e.target.value })}
+                      placeholder="e.g. Manish Tiwari"
+                      className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Mobile Phone</label>
+                    <input
+                      type="text"
+                      id="walkin-phone"
+                      value={walkInForm.phone}
+                      onChange={(e) => setWalkInForm({ ...walkInForm, phone: e.target.value })}
+                      placeholder="+91 98000 00000"
+                      className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Available Room *</label>
+                    <select
+                      id="walkin-room-select"
+                      value={walkInForm.roomNumber}
+                      onChange={(e) => {
+                        const rNum = e.target.value;
+                        const matched = availableRoomsList.find(r => r.id === rNum);
+                        setWalkInForm({
+                          ...walkInForm,
+                          roomNumber: rNum,
+                          roomType: matched?.type || walkInForm.roomType,
+                          amount: (matched?.price || 3200) * walkInForm.nights
+                        });
+                      }}
+                      className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white font-bold"
+                    >
+                      {availableRoomsList.map(r => (
+                        <option key={r.id} value={r.id}>
+                          Room {r.id} ({r.type || 'Deluxe'} - ₹{r.price || 3200}/N)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">ID Proof Presented</label>
+                    <select
+                      value={walkInForm.idProof}
+                      onChange={(e) => setWalkInForm({ ...walkInForm, idProof: e.target.value })}
+                      className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white"
+                    >
+                      <option value="Aadhaar Card">Aadhaar Card</option>
+                      <option value="Passport">Passport</option>
+                      <option value="Driving License">Driving License</option>
+                      <option value="Voter ID">Voter ID</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Total Stay Amount (₹)</label>
+                    <input
+                      type="number"
+                      value={walkInForm.amount}
+                      onChange={(e) => setWalkInForm({ ...walkInForm, amount: e.target.value })}
+                      className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white tabular-nums font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Advance Received (₹)</label>
+                    <input
+                      type="number"
+                      value={walkInForm.advancePaid}
+                      onChange={(e) => setWalkInForm({ ...walkInForm, advancePaid: e.target.value })}
+                      className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white tabular-nums font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="submit"
+                    id="btn-confirm-walkin"
+                    className="h-8 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                  >
+                    <Key className="w-3.5 h-3.5" />
+                    <span>Confirm Walk-In Check-In</span>
+                  </button>
+                </div>
+              </form>
+            )}
 
             <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowExpressCheckInModal(false)}
-                className="h-8 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                className="h-8 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
               >
                 Close (Esc)
               </button>
@@ -1554,7 +1939,7 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setSettleModalDeparture(null)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1597,12 +1982,13 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setSettleModalDeparture(null)}
-                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
+                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                id="btn-confirm-settle-folio"
                 onClick={handleSettleBillSubmit}
                 className="h-8 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
@@ -1615,81 +2001,7 @@ export const Dashboard = () => {
       )}
 
       {/* =======================================================================
-       * MODAL 5: SHIFT CLOSE MODAL (F12)
-       * ======================================================================= */}
-      {showShiftCloseModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150">
-            <div className="h-12 px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-purple-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Shift Handover & Cash Balancing (F12)</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowShiftCloseModal(false)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-3 text-xs">
-              <div className="p-3 bg-purple-50 rounded-xl border border-purple-200 text-purple-900">
-                <div className="text-[11px] font-semibold text-purple-700">Active Shift Session</div>
-                <div className="text-sm font-extrabold text-purple-950 mt-0.5">
-                  Rahul Sharma (Lead GM) • Morning Shift
-                </div>
-                <div className="mt-2 text-xs flex justify-between">
-                  <span className="text-purple-700">Shift Opening Float:</span>
-                  <span className="font-bold text-purple-950 tabular-nums">₹5,000</span>
-                </div>
-                <div className="text-xs flex justify-between">
-                  <span className="text-purple-700">Total Cash Collections:</span>
-                  <span className="font-bold text-purple-950 tabular-nums">₹19,000</span>
-                </div>
-                <div className="text-xs font-bold text-purple-900 pt-1 border-t border-purple-200 flex justify-between items-center">
-                  <span>Current Physical Cash in Drawer:</span>
-                  <span className="text-emerald-700 font-black text-base tabular-nums">₹24,000</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Handover Notes for Next Shift Cashier</label>
-                <textarea
-                  rows={2}
-                  defaultValue="Room 204 keys held at reception. ₹24,000 physically counted and verified."
-                  className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white"
-                />
-              </div>
-            </div>
-
-            <div className="p-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowShiftCloseModal(false)}
-                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  notify('Shift closed successfully! Handover receipt logged in Cash Register.', 'success');
-                  setShowShiftCloseModal(false);
-                }}
-                className="h-8 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Verify & Close Shift</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =======================================================================
-       * MODAL 6: DEFECT TICKET MODAL
+       * MODAL 5: DEFECT TICKET MODAL
        * ======================================================================= */}
       {ticketModalItem && (
         <div id="modal-view-ticket" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1702,7 +2014,7 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setTicketModalItem(null)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1710,9 +2022,11 @@ export const Dashboard = () => {
 
             <div className="p-4 space-y-3 text-xs">
               <div className="p-3 bg-orange-50 rounded-xl border border-orange-200">
-                <div className="font-bold text-orange-900 text-sm">Room {ticketModalItem.roomNumber} - {ticketModalItem.issue}</div>
+                <div className="font-bold text-orange-900 text-sm">
+                  Room {ticketModalItem.roomNumber || '101'} - {ticketModalItem.issue}
+                </div>
                 <div className="text-[11px] text-orange-700 mt-1">
-                  Reported at {ticketModalItem.reportedTime} • Priority: {ticketModalItem.priority}
+                  Reported at {ticketModalItem.reportedTime || '10:45 AM'} • Priority: {ticketModalItem.priority || 'High'}
                 </div>
               </div>
 
@@ -1721,7 +2035,7 @@ export const Dashboard = () => {
                 <input
                   type="text"
                   id="tech-input"
-                  defaultValue={ticketModalItem.technician}
+                  defaultValue={ticketModalItem.technician || 'Sujit Verma (HVAC)'}
                   className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                 />
               </div>
@@ -1730,12 +2044,12 @@ export const Dashboard = () => {
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">Status Update</label>
                 <select
                   id="status-select"
-                  defaultValue={ticketModalItem.status}
+                  defaultValue={ticketModalItem.status || 'In Progress'}
                   className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
                 >
                   <option value="Pending Tech">Pending Technician</option>
                   <option value="In Progress">In Progress</option>
-                  <option value="Resolved">Resolved & Cleared</option>
+                  <option value="Resolved & Cleared">Resolved & Cleared</option>
                 </select>
               </div>
             </div>
@@ -1744,16 +2058,17 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setTicketModalItem(null)}
-                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
+                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                id="btn-update-ticket"
                 onClick={() => {
                   const sel = document.getElementById('status-select');
                   const tech = document.getElementById('tech-input');
-                  handleUpdateTicketStatus(ticketModalItem.id, sel?.value || 'Resolved', tech?.value);
+                  handleUpdateTicketStatus(ticketModalItem.id, sel?.value || 'Resolved & Cleared', tech?.value);
                 }}
                 className="h-8 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold active:scale-95 cursor-pointer"
               >
@@ -1765,7 +2080,7 @@ export const Dashboard = () => {
       )}
 
       {/* =======================================================================
-       * MODAL 7: CREATE PO MODAL
+       * MODAL 6: CREATE PO MODAL
        * ======================================================================= */}
       {poModalItem && (
         <div id="modal-create-po" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1778,7 +2093,7 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setPoModalItem(null)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1786,18 +2101,18 @@ export const Dashboard = () => {
 
             <div className="p-4 space-y-3 text-xs">
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="font-bold text-slate-900">{poModalItem.item}</div>
+                <div className="font-bold text-slate-900">{poModalItem.item || poModalItem.name}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  Supplier: {poModalItem.supplier} • Stock: {poModalItem.currentStock} {poModalItem.unit}
+                  Supplier: {poModalItem.supplier || 'Hospitality Supplies Co.'} • Current Stock: {poModalItem.currentStock} {poModalItem.unit}
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Reorder Quantity</label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Reorder Quantity ({poModalItem.unit || 'Units'})</label>
                 <input
                   type="number"
                   id="po-qty-input"
-                  defaultValue={poModalItem.reorderLevel * 2}
+                  defaultValue={(poModalItem.reorderLevel || 25) * 2}
                   className="w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs tabular-nums font-bold"
                 />
               </div>
@@ -1807,12 +2122,13 @@ export const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setPoModalItem(null)}
-                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
+                className="h-8 px-3 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                id="btn-dispatch-po"
                 onClick={() => {
                   const qty = document.getElementById('po-qty-input')?.value || 50;
                   handleDispatchPO(poModalItem.id, qty);
@@ -1827,20 +2143,20 @@ export const Dashboard = () => {
       )}
 
       {/* =======================================================================
-       * MODAL 8: RESERVATION DETAILS MODAL
+       * MODAL 7: RESERVATION DETAILS / GUEST FOLIO MODAL
        * ======================================================================= */}
       {selectedBookingDetails && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div id="modal-booking-details" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="h-12 px-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Booking Voucher #{selectedBookingDetails.id}</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Guest Stay Folio #{selectedBookingDetails.id}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedBookingDetails(null)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500"
+                className="w-7 h-7 rounded-lg hover:bg-slate-200 flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1850,7 +2166,7 @@ export const Dashboard = () => {
               <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-200">
                 <div className="text-sm font-extrabold text-slate-900">{selectedBookingDetails.guestName}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  Channel: {selectedBookingDetails.source} • Status: {selectedBookingDetails.status}
+                  Source: {selectedBookingDetails.source} • Status: {selectedBookingDetails.status}
                 </div>
               </div>
 
@@ -1867,13 +2183,6 @@ export const Dashboard = () => {
                 </div>
               </div>
 
-              {selectedBookingDetails.createdAt && (
-                <div className="px-3 py-1.5 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-500 font-medium">Booking Created</span>
-                  <span className="tabular-nums font-bold text-slate-800">{selectedBookingDetails.createdAt}</span>
-                </div>
-              )}
-
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] text-slate-500 uppercase font-bold block">Total Billing</span>
@@ -1882,7 +2191,7 @@ export const Dashboard = () => {
                   </span>
                 </div>
                 <span className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[10px]">
-                  Guaranteed
+                  Guaranteed Folio
                 </span>
               </div>
             </div>
@@ -1912,7 +2221,7 @@ export const Dashboard = () => {
       )}
 
       {/* =======================================================================
-       * MODAL 9: SPONSOR / PARTNER OFFER MODAL (From Live Ad Rail Clicks)
+       * MODAL 8: PARTNER OFFER PREVIEW MODAL (From Live Ad Rail Clicks)
        * ======================================================================= */}
       {activePromoModal && (
         <div id="modal-promo-offer" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1979,7 +2288,7 @@ export const Dashboard = () => {
                 </div>
               )}
 
-              {/* Estimated Business ROI & Impact */}
+              {/* Estimated Business ROI */}
               {activePromoModal.roi && (
                 <div className="p-2.5 bg-blue-50/70 rounded-xl border border-blue-200 text-blue-900 text-[11px] leading-relaxed">
                   <span className="font-bold block text-[10px] text-blue-700 uppercase tracking-wider mb-0.5">
@@ -2022,9 +2331,6 @@ export const Dashboard = () => {
                 onClick={() => {
                   notify(`Request submitted for ${activePromoModal.title}! A partner specialist will contact your front desk within 2 hours.`, 'success');
                   setActivePromoModal(null);
-                  if (activePromoModal.targetRoute) {
-                    navigate(activePromoModal.targetRoute);
-                  }
                 }}
                 className="h-8 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer whitespace-nowrap"
               >

@@ -492,6 +492,65 @@ export default function StaffRolesModule() {
   const showingStart = totalStaff === 0 ? 0 : startIndex + 1;
   const showingEnd = endIndex;
 
+  // Filtered staff for Dedicated Permissions Overview Matrix view
+  const filteredPermissionsStaff = useMemo(() => {
+    if (permissionsRoleFilter === 'All Staff') return staffMembers;
+    return staffMembers.filter(s => {
+      if (permissionsRoleFilter === 'Kitchen') {
+        return s.role.includes('Kitchen') || s.role.includes('Chef');
+      }
+      return s.role.toLowerCase().includes(permissionsRoleFilter.toLowerCase());
+    });
+  }, [staffMembers, permissionsRoleFilter]);
+
+  // Clearance breakdown calculator for staff permissions overview
+  const getStaffClearanceSummary = useCallback((staff) => {
+    const roleKey = staff.role;
+    const perms = allRolesPermissions[roleKey] || DEFAULT_RBAC_PERMISSIONS[roleKey] || DEFAULT_RBAC_PERMISSIONS.Admin;
+    let full = 0;
+    let readWrite = 0;
+    let viewOnly = 0;
+    let noAccess = 0;
+
+    HOTEL_MODULES.forEach(mod => {
+      const p = perms[mod.key];
+      if (!p || (!p.view && !p.add && !p.edit && !p.delete)) {
+        noAccess++;
+      } else if (p.view && p.add && p.edit && p.delete) {
+        full++;
+      } else if (p.view && (p.add || p.edit)) {
+        readWrite++;
+      } else {
+        viewOnly++;
+      }
+    });
+
+    return { full, readWrite, viewOnly, noAccess, activeCount: full + readWrite + viewOnly };
+  }, [allRolesPermissions]);
+
+  // 1-Click Inline Role Reassignment with audit sync
+  const handleInlineRoleChange = useCallback((staffId, newRole) => {
+    setStaffMembers(prev => {
+      const updated = prev.map(s => s.id === staffId ? { ...s, role: newRole } : s);
+      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(updated));
+      return updated;
+    });
+    const staff = staffMembers.find(s => s.id === staffId);
+    if (staff) {
+      const newLog = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        user: 'Administrator',
+        action: `Reassigned role for ${staff.name} to ${newRole}`,
+        role: newRole,
+        ip: '192.168.1.100',
+        severity: 'medium'
+      };
+      setAuditLogs(prev => [newLog, ...prev]);
+    }
+    if (notify) notify(`Role updated to ${newRole} for ${staff?.name || 'staff member'}`, 'success');
+  }, [staffMembers, notify]);
+
   // Open User Access Split Panel
   const openUserAccessDrawer = useCallback((staff) => {
     if (!staff) return;

@@ -203,7 +203,7 @@ const fs = require('fs');
     console.log(`\n📸 Streamlined closed view screenshot saved to: ${screenshotClosedPath}`);
 
     // Reopen panel and capture split-screen screenshot
-    await page.locator('tbody tr:first-child td:last-child button:has-text("User Access")').first().click();
+    await page.locator('table').first().locator('tbody tr:first-child td:last-child button:has-text("User Access")').click();
     await page.waitForSelector('h3:has-text("User Access:")', { timeout: 5000 });
     await page.waitForTimeout(400);
     const screenshotSplitPath = path.join(__dirname, 'staff_executive_split.png');

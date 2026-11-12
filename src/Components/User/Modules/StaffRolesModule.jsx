@@ -1117,7 +1117,7 @@ export default function StaffRolesModule() {
       // N: When in Permissions view, open New Role modal (if not inside an input)
       if ((e.key === 'n' || e.key === 'N') && currentViewRef.current === 'PERMISSIONS' && !isInput) {
         e.preventDefault();
-        setIsNewRoleModalOpen(true);
+        handleOpenNewRoleModal();
         return;
       }
 
@@ -1205,7 +1205,7 @@ export default function StaffRolesModule() {
     if (!p || (!p.view && !p.add && !p.edit && !p.delete)) {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-          No Access
+          Restricted
         </span>
       );
     }

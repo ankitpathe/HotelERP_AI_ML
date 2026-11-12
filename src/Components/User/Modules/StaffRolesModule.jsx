@@ -425,6 +425,14 @@ export default function StaffRolesModule() {
   const [resetPinStaff, setResetPinStaff] = useState(null);
   const [pinForm, setPinForm] = useState({ pin: '4821', tempPassword: '' });
 
+  // Refs for instantaneous keydown resolution without closure lag
+  const isNewRoleModalOpenRef = useRef(isNewRoleModalOpen);
+  isNewRoleModalOpenRef.current = isNewRoleModalOpen;
+  const isNewStaffModalOpenRef = useRef(isNewStaffModalOpen);
+  isNewStaffModalOpenRef.current = isNewStaffModalOpen;
+  const userAccessDrawerStaffRef = useRef(userAccessDrawerStaff);
+  userAccessDrawerStaffRef.current = userAccessDrawerStaff;
+
   // Merchant-friendly New Role Form Draft
   const [newRoleForm, setNewRoleForm] = useState({
     name: '',
@@ -835,11 +843,11 @@ export default function StaffRolesModule() {
 
       // Escape: Close open modals or split-panel
       if (e.key === 'Escape') {
-        if (isNewRoleModalOpen) { setIsNewRoleModalOpen(false); return; }
+        if (isNewRoleModalOpenRef.current) { setIsNewRoleModalOpen(false); return; }
         if (isAssignStaffModalOpen) { setIsAssignStaffModalOpen(false); return; }
-        if (isNewStaffModalOpen) { setIsNewStaffModalOpen(false); return; }
+        if (isNewStaffModalOpenRef.current) { setIsNewStaffModalOpen(false); return; }
         if (resetPinStaff) { setResetPinStaff(null); return; }
-        if (userAccessDrawerStaff) { setUserAccessDrawerStaff(null); return; }
+        if (userAccessDrawerStaffRef.current) { setUserAccessDrawerStaff(null); return; }
       }
 
       // F1: Open New Role Modal
@@ -1491,7 +1499,10 @@ export default function StaffRolesModule() {
        * MODAL 1: CREATE NEW ROLE [F1] (MERCHANT-FRIENDLY & 1-CLICK PRESETS)
        * ========================================================================= */}
       {isNewRoleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          onKeyDown={(e) => { if (e.key === 'Escape') setIsNewRoleModalOpen(false); }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
             <header className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1511,7 +1522,17 @@ export default function StaffRolesModule() {
               </button>
             </header>
 
-            <form onSubmit={handleCreateNewRole} className="p-5 space-y-4 text-xs">
+            <form
+              onSubmit={handleCreateNewRole}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsNewRoleModalOpen(false);
+                }
+              }}
+              className="p-5 space-y-4 text-xs"
+            >
               <div className="space-y-1">
                 <label className="font-bold text-slate-700">Role Title / Designation *</label>
                 <input
@@ -1590,7 +1611,10 @@ export default function StaffRolesModule() {
        * MODAL 2: REGISTER NEW STAFF PROFILE [F2] (MERCHANT-FRIENDLY & FAST)
        * ========================================================================= */}
       {isNewStaffModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div
+          onKeyDown={(e) => { if (e.key === 'Escape') setIsNewStaffModalOpen(false); }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
             <header className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1610,7 +1634,17 @@ export default function StaffRolesModule() {
               </button>
             </header>
 
-            <form onSubmit={handleCreateNewStaff} className="p-5 space-y-3.5 text-xs">
+            <form
+              onSubmit={handleCreateNewStaff}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsNewStaffModalOpen(false);
+                }
+              }}
+              className="p-5 space-y-3.5 text-xs"
+            >
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700">Full Name *</label>

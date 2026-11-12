@@ -53,24 +53,45 @@ import {
 } from 'lucide-react';
 
 /* =========================================================================
- * 1. 14 DEDUPLICATED STANDARD HOTEL ERP WORKSPACES
+ * 1. 14 STANDARD HOTEL ERP PAGES
  * ========================================================================= */
 const HOTEL_MODULES = [
-  { key: 'dashboard', name: 'Dashboard', fullName: 'Dashboard & KPI Telemetry', icon: LayoutDashboard, color: 'bg-blue-50 text-blue-600 border-blue-200', desc: 'Property overview, live revenue & occupancy telemetry' },
-  { key: 'frontDesk', name: 'Front Desk', fullName: 'Front Desk Operations', icon: DoorOpen, color: 'bg-emerald-50 text-emerald-600 border-emerald-200', desc: 'Live desk check-in, keycard issuance & room rack ledger' },
-  { key: 'reservations', name: 'Reservations', fullName: 'Reservations & Bookings', icon: CalendarCheck, color: 'bg-indigo-50 text-indigo-600 border-indigo-200', desc: 'Room booking calendar, advance deposits & channel sync' },
-  { key: 'restaurantPOS', name: 'Restaurant POS', fullName: 'Restaurant POS & Dining', icon: UtensilsCrossed, color: 'bg-amber-50 text-amber-600 border-amber-200', desc: 'Table management, dining orders & KOT dispatch' },
-  { key: 'kitchenKDS', name: 'Kitchen Orders (KDS)', fullName: 'Kitchen Display & KOT Tickets', icon: ChefHat, color: 'bg-orange-50 text-orange-600 border-orange-200', desc: 'Kitchen prep queue, live chef display & expediting' },
-  { key: 'stockInventory', name: 'Stock & Inventory', fullName: 'Stock Items & Material Inventory', icon: Package, color: 'bg-teal-50 text-teal-600 border-teal-200', desc: 'Item catalog, stock-in/out & par reorder thresholds' },
-  { key: 'suppliersLedger', name: 'Suppliers & Ledger', fullName: 'Suppliers & Purchase Ledger', icon: Truck, color: 'bg-cyan-50 text-cyan-600 border-cyan-200', desc: 'Vendor records, purchase invoices & settlements' },
-  { key: 'roomCleaning', name: 'Room Cleaning', fullName: 'Room Cleaning & Housekeeping KDS', icon: Sparkles, color: 'bg-violet-50 text-violet-600 border-violet-200', desc: 'Housekeeping turnaround, checklists & room make-up' },
-  { key: 'maintenance', name: 'Maintenance', fullName: 'Asset Repairs & Engineering', icon: Wrench, color: 'bg-rose-50 text-rose-600 border-rose-200', desc: 'Work requests, engineering defects & equipment AMCs' },
-  { key: 'cashRegister', name: 'Cash Register', fullName: 'Cash Register & Shift Handover', icon: Wallet, color: 'bg-green-50 text-green-600 border-green-200', desc: 'Drawer balancing, cash denominations & shift handover' },
-  { key: 'dailyExpenses', name: 'Daily Expenses', fullName: 'Daily Expenses & Outflows', icon: Receipt, color: 'bg-red-50 text-red-600 border-red-200', desc: 'Petty cash disbursements, payment vouchers & ledger' },
-  { key: 'reportsAnalytics', name: 'Reports & Analytics', fullName: 'Reports & Night Audit', icon: BarChart3, color: 'bg-purple-50 text-purple-600 border-purple-200', desc: 'Financial telemetry, night audits & tax summaries' },
-  { key: 'staffRoles', name: 'Staff & Roles', fullName: 'Staff Directory & RBAC Security', icon: Users, color: 'bg-slate-100 text-slate-700 border-slate-300', desc: 'Staff directory, security clearance & permissions' },
-  { key: 'hotelSettings', name: 'Hotel Settings', fullName: 'Hotel Settings & System Config', icon: Settings, color: 'bg-zinc-100 text-zinc-700 border-zinc-300', desc: 'Property details, room categories & global policies' }
+  { key: 'dashboard', name: 'Dashboard', icon: LayoutDashboard, color: 'bg-blue-50 text-blue-600 border-blue-200' },
+  { key: 'frontDesk', name: 'Front Desk', icon: DoorOpen, color: 'bg-emerald-50 text-emerald-600 border-emerald-200' },
+  { key: 'reservations', name: 'Bookings', icon: CalendarCheck, color: 'bg-indigo-50 text-indigo-600 border-indigo-200' },
+  { key: 'restaurantPOS', name: 'Restaurant Billing', icon: UtensilsCrossed, color: 'bg-amber-50 text-amber-600 border-amber-200' },
+  { key: 'kitchenKDS', name: 'Kitchen Orders', icon: ChefHat, color: 'bg-orange-50 text-orange-600 border-orange-200' },
+  { key: 'stockInventory', name: 'Stock & Items', icon: Package, color: 'bg-teal-50 text-teal-600 border-teal-200' },
+  { key: 'suppliersLedger', name: 'Suppliers', icon: Truck, color: 'bg-cyan-50 text-cyan-600 border-cyan-200' },
+  { key: 'roomCleaning', name: 'Room Cleaning', icon: Sparkles, color: 'bg-violet-50 text-violet-600 border-violet-200' },
+  { key: 'maintenance', name: 'Repairs & Fixes', icon: Wrench, color: 'bg-rose-50 text-rose-600 border-rose-200' },
+  { key: 'cashRegister', name: 'Cash Register', icon: Wallet, color: 'bg-green-50 text-green-600 border-green-200' },
+  { key: 'dailyExpenses', name: 'Daily Expenses', icon: Receipt, color: 'bg-red-50 text-red-600 border-red-200' },
+  { key: 'reportsAnalytics', name: 'Business Reports', icon: BarChart3, color: 'bg-purple-50 text-purple-600 border-purple-200' },
+  { key: 'staffRoles', name: 'Staff & Logins', icon: Users, color: 'bg-slate-100 text-slate-700 border-slate-300' },
+  { key: 'hotelSettings', name: 'Hotel Settings', icon: Settings, color: 'bg-zinc-100 text-zinc-700 border-zinc-300' }
 ];
+
+/* =========================================================================
+ * HELPER: Real Terminal Display Label
+ * ========================================================================= */
+const formatTerminalName = (term, role) => {
+  if (!term) {
+    if (role === 'Admin') return 'Admin Office';
+    if (role === 'Front Office') return 'Reception Desk';
+    if (role === 'Restaurant POS') return 'POS Counter 1';
+    if (role === 'Kitchen / Chef') return 'Kitchen Display';
+    if (role === 'Housekeeping Supervisor') return 'Housekeeping Desk';
+    return 'Reception Desk';
+  }
+  const t = String(term).toUpperCase();
+  if (t.includes('ADMIN')) return 'Admin Office';
+  if (t.includes('FD') || t.includes('DESK') || t.includes('RECEPT')) return 'Reception Desk';
+  if (t.includes('POS') || t.includes('BAR') || t.includes('TABLE')) return 'POS Counter 1';
+  if (t.includes('KDS') || t.includes('CHEF') || t.includes('KITCHEN') || t.includes('BAKERY') || t.includes('PANTRY')) return 'Kitchen Display';
+  if (t.includes('HK') || t.includes('HOUSE') || t.includes('LINEN')) return 'Housekeeping Desk';
+  return term;
+};
 
 /* =========================================================================
  * 2. 5 STANDARD OPERATIONAL ROLES
@@ -447,54 +468,24 @@ export default function StaffRolesModule() {
     name: '',
     color: 'indigo',
     description: '',
-    baseTemplate: 'Front Office',
+    baseTemplate: 'Front Desk & POS',
     clearance: 'Operational Level 2'
   });
 
-  // Default Permissions generator helper for New Role Modal
-  const getInitialNewRolePermissions = useCallback((templateKey = 'Front Office') => {
-    if (templateKey === 'Admin') {
-      return JSON.parse(JSON.stringify(DEFAULT_RBAC_PERMISSIONS.Admin));
-    }
-    if (templateKey === 'Front Office') {
-      return JSON.parse(JSON.stringify(DEFAULT_RBAC_PERMISSIONS['Front Office']));
-    }
-    if (templateKey === 'Kitchen / Chef') {
-      return JSON.parse(JSON.stringify(DEFAULT_RBAC_PERMISSIONS['Kitchen / Chef']));
-    }
-    if (templateKey === 'Housekeeping Supervisor') {
-      return JSON.parse(JSON.stringify(DEFAULT_RBAC_PERMISSIONS['Housekeeping Supervisor']));
-    }
-    const blank = {};
-    HOTEL_MODULES.forEach(m => {
-      blank[m.key] = { view: false, add: false, edit: false, delete: false };
-    });
-    return blank;
-  }, []);
-
-  // Dedicated interactive 14-workspace permissions state for New Role Modal
+  // Dedicated interactive 14-page permissions state for New Role Modal
   const [newRolePermissions, setNewRolePermissions] = useState(() => {
     return JSON.parse(JSON.stringify(DEFAULT_RBAC_PERMISSIONS['Front Office']));
   });
 
-  // Toggle single permission for new role modal (with auto view grant & revoke cascades)
-  const toggleNewRolePermission = useCallback((moduleKey, permType) => {
+  // 3-Option Access Level Setter for New Role Modal (No Access / View Only / Full Control)
+  const setNewRolePageAccess = useCallback((moduleKey, accessLevel) => {
     setNewRolePermissions(prev => {
-      const modObj = prev[moduleKey] || { view: false, add: false, edit: false, delete: false };
-      const nextVal = !modObj[permType];
-      const updatedMod = { ...modObj, [permType]: nextVal };
-
-      // If granting add/edit/delete, automatically grant view
-      if (nextVal && permType !== 'view') {
-        updatedMod.view = true;
+      let updatedMod = { view: false, add: false, edit: false, delete: false };
+      if (accessLevel === 'view_only') {
+        updatedMod = { view: true, add: false, edit: false, delete: false };
+      } else if (accessLevel === 'full_control') {
+        updatedMod = { view: true, add: true, edit: true, delete: true };
       }
-      // If revoking view, automatically revoke add/edit/delete
-      if (!nextVal && permType === 'view') {
-        updatedMod.add = false;
-        updatedMod.edit = false;
-        updatedMod.delete = false;
-      }
-
       return {
         ...prev,
         [moduleKey]: updatedMod
@@ -502,58 +493,61 @@ export default function StaffRolesModule() {
     });
   }, []);
 
-  // 1-Click Preset applier for new role modal
-  const handleApplyPresetToNewRole = useCallback((presetId) => {
-    setNewRoleForm(p => ({ ...p, baseTemplate: presetId }));
-    setNewRolePermissions(getInitialNewRolePermissions(presetId));
-  }, [getInitialNewRolePermissions]);
+  // 3-Option Access Level Reader for New Role Modal
+  const getNewRolePageAccess = useCallback((moduleKey) => {
+    const p = newRolePermissions[moduleKey];
+    if (!p || (!p.view && !p.add && !p.edit && !p.delete)) return 'no_access';
+    if (p.view && p.add && p.edit && p.delete) return 'full_control';
+    if (p.view && !p.add && !p.edit && !p.delete) return 'view_only';
+    return 'full_control';
+  }, [newRolePermissions]);
 
-  // Bulk actions inside new role modal
-  const handleNewRoleGrantAll = useCallback(() => {
-    const updated = {};
-    HOTEL_MODULES.forEach(m => {
-      updated[m.key] = { view: true, add: true, edit: true, delete: true };
-    });
-    setNewRolePermissions(updated);
+  // Quick Preset Buttons for New Role Modal
+  const handleApplyQuickPreset = useCallback((presetType) => {
+    setNewRoleForm(p => ({ ...p, baseTemplate: presetType }));
+    if (presetType === 'Full Access') {
+      const full = {};
+      HOTEL_MODULES.forEach(m => {
+        full[m.key] = { view: true, add: true, edit: true, delete: true };
+      });
+      setNewRolePermissions(full);
+    } else if (presetType === 'Front Desk & POS') {
+      const fd = {};
+      const fullPages = ['frontDesk', 'reservations', 'restaurantPOS', 'roomCleaning', 'cashRegister'];
+      const viewPages = ['dashboard', 'stockInventory', 'maintenance', 'dailyExpenses', 'reportsAnalytics'];
+      HOTEL_MODULES.forEach(m => {
+        if (fullPages.includes(m.key)) {
+          fd[m.key] = { view: true, add: true, edit: true, delete: true };
+        } else if (viewPages.includes(m.key)) {
+          fd[m.key] = { view: true, add: false, edit: false, delete: false };
+        } else {
+          fd[m.key] = { view: false, add: false, edit: false, delete: false };
+        }
+      });
+      setNewRolePermissions(fd);
+    } else if (presetType === 'View Only') {
+      const view = {};
+      HOTEL_MODULES.forEach(m => {
+        view[m.key] = { view: true, add: false, edit: false, delete: false };
+      });
+      setNewRolePermissions(view);
+    } else if (presetType === 'Blank') {
+      const blank = {};
+      HOTEL_MODULES.forEach(m => {
+        blank[m.key] = { view: false, add: false, edit: false, delete: false };
+      });
+      setNewRolePermissions(blank);
+    }
   }, []);
 
-  const handleNewRoleViewOnly = useCallback(() => {
-    const updated = {};
+  // Allowed pages count in New Role modal
+  const newRoleAllowedCount = useMemo(() => {
+    let allowed = 0;
     HOTEL_MODULES.forEach(m => {
-      updated[m.key] = { view: true, add: false, edit: false, delete: false };
+      const p = newRolePermissions[m.key];
+      if (p && (p.view || p.add || p.edit || p.delete)) allowed++;
     });
-    setNewRolePermissions(updated);
-  }, []);
-
-  const handleNewRoleClearAll = useCallback(() => {
-    const updated = {};
-    HOTEL_MODULES.forEach(m => {
-      updated[m.key] = { view: false, add: false, edit: false, delete: false };
-    });
-    setNewRolePermissions(updated);
-  }, []);
-
-  // Live clearance summary for new role modal
-  const newRoleClearanceSummary = useMemo(() => {
-    let full = 0;
-    let readWrite = 0;
-    let viewOnly = 0;
-    let restricted = 0;
-
-    HOTEL_MODULES.forEach(m => {
-      const p = newRolePermissions[m.key] || { view: false, add: false, edit: false, delete: false };
-      if (!p.view && !p.add && !p.edit && !p.delete) {
-        restricted++;
-      } else if (p.view && p.add && p.edit && p.delete) {
-        full++;
-      } else if (p.view && (p.add || p.edit)) {
-        readWrite++;
-      } else {
-        viewOnly++;
-      }
-    });
-
-    return { full, readWrite, viewOnly, restricted };
+    return allowed;
   }, [newRolePermissions]);
 
   // Open New Role Modal with fresh form draft and template permissions
@@ -562,12 +556,126 @@ export default function StaffRolesModule() {
       name: '',
       color: 'indigo',
       description: '',
-      baseTemplate: 'Front Office',
+      baseTemplate: 'Front Desk & POS',
       clearance: 'Operational Level 2'
     });
-    setNewRolePermissions(getInitialNewRolePermissions('Front Office'));
+    handleApplyQuickPreset('Front Desk & POS');
     setIsNewRoleModalOpen(true);
-  }, [getInitialNewRolePermissions]);
+  }, [handleApplyQuickPreset]);
+
+  // Dedicated Roles & Page Permissions Manager State (F1 View)
+  const [selectedRoleName, setSelectedRoleName] = useState(() => rolesData[0]?.name || 'Admin');
+  const [rolePermissionsBuffer, setRolePermissionsBuffer] = useState(() => {
+    const roleKey = rolesData[0]?.name || 'Admin';
+    return JSON.parse(JSON.stringify(allRolesPermissions[roleKey] || DEFAULT_RBAC_PERMISSIONS[roleKey] || DEFAULT_RBAC_PERMISSIONS.Admin));
+  });
+  const [roleBufferHasChanges, setRoleBufferHasChanges] = useState(false);
+
+  // When selected role changes in F1 view, load its permissions
+  const handleSelectRoleForPermissions = useCallback((roleName) => {
+    setSelectedRoleName(roleName);
+    const perms = allRolesPermissions[roleName] || DEFAULT_RBAC_PERMISSIONS[roleName] || DEFAULT_RBAC_PERMISSIONS.Admin;
+    setRolePermissionsBuffer(JSON.parse(JSON.stringify(perms)));
+    setRoleBufferHasChanges(false);
+  }, [allRolesPermissions]);
+
+  // Permission toggle for role buffer in F1 view
+  const toggleRoleBufferPermission = useCallback((moduleKey, permType) => {
+    setRolePermissionsBuffer(prev => {
+      const modObj = prev[moduleKey] || { view: false, add: false, edit: false, delete: false };
+      const nextVal = !modObj[permType];
+      const updatedMod = { ...modObj, [permType]: nextVal };
+
+      if (nextVal && permType !== 'view') updatedMod.view = true;
+      if (!nextVal && permType === 'view') {
+        updatedMod.add = false;
+        updatedMod.edit = false;
+        updatedMod.delete = false;
+      }
+      return { ...prev, [moduleKey]: updatedMod };
+    });
+    setRoleBufferHasChanges(true);
+  }, []);
+
+  // Quick action presets for F1 role permissions
+  const handleRoleGrantAll = useCallback(() => {
+    const updated = {};
+    HOTEL_MODULES.forEach(m => {
+      updated[m.key] = { view: true, add: true, edit: true, delete: true };
+    });
+    setRolePermissionsBuffer(updated);
+    setRoleBufferHasChanges(true);
+  }, []);
+
+  const handleRoleViewOnly = useCallback(() => {
+    const updated = {};
+    HOTEL_MODULES.forEach(m => {
+      updated[m.key] = { view: true, add: false, edit: false, delete: false };
+    });
+    setRolePermissionsBuffer(updated);
+    setRoleBufferHasChanges(true);
+  }, []);
+
+  const handleRoleRevokeAll = useCallback(() => {
+    const updated = {};
+    HOTEL_MODULES.forEach(m => {
+      updated[m.key] = { view: false, add: false, edit: false, delete: false };
+    });
+    setRolePermissionsBuffer(updated);
+    setRoleBufferHasChanges(true);
+  }, []);
+
+  // Save Role Permissions in F1 View (F8)
+  const handleSaveRolePermissions = useCallback(() => {
+    const nextAll = {
+      ...allRolesPermissions,
+      [selectedRoleName]: rolePermissionsBuffer
+    };
+    setAllRolesPermissions(nextAll);
+    try {
+      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(nextAll));
+      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(nextAll));
+    } catch (e) {
+      console.warn('Could not save moliaan_rbac_roles', e);
+    }
+    setRoleBufferHasChanges(false);
+    playSuccessChime();
+    setToastMsg(`Permissions saved for role '${selectedRoleName}'`);
+    if (notify) notify(`Permissions saved for role '${selectedRoleName}'`, 'success');
+  }, [allRolesPermissions, selectedRoleName, rolePermissionsBuffer, notify]);
+
+  // Clean Page Permission Status Badge
+  const getPagePermissionBadge = useCallback((perm) => {
+    if (!perm || (!perm.view && !perm.add && !perm.edit && !perm.delete)) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
+          No Access
+        </span>
+      );
+    }
+    if (perm.view && perm.add && perm.edit && perm.delete) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 whitespace-nowrap">
+          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+          <span>Full Access</span>
+        </span>
+      );
+    }
+    if (perm.view && (perm.add || perm.edit)) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 whitespace-nowrap">
+          <span>Can Edit</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+        <Eye className="w-3 h-3 text-amber-600" />
+        <span>View Only</span>
+      </span>
+    );
+  }, []);
+  const getAccessLevelBadge = getPagePermissionBadge;
 
   // Bottom-right confirmation toast message
   const [toastMsg, setToastMsg] = useState(null);
@@ -602,7 +710,7 @@ export default function StaffRolesModule() {
     {
       id: 'Admin',
       label: 'Full Admin Access',
-      desc: 'All 14 workspaces full clearance',
+      desc: 'All 14 pages full clearance',
       summary: { full: 14, readWrite: 0, viewOnly: 0, restricted: 0 }
     },
     {
@@ -744,10 +852,12 @@ export default function StaffRolesModule() {
     setUserAccessDrawerStaff(staff);
   }, [allRolesPermissions]);
 
-  // 1-Click Smooth Row Click with Auto-Scroll
+  // Highlight row on click without popping open the split panel
   const handleRowClick = useCallback((staff, index, e) => {
     setActiveStaffIndex(index);
-    openUserAccessDrawer(staff);
+    if (userAccessDrawerStaffRef.current) {
+      openUserAccessDrawer(staff);
+    }
     if (e?.currentTarget) {
       e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -897,7 +1007,7 @@ export default function StaffRolesModule() {
       users: 0,
       status: 'Active',
       secId: 'SEC-0' + (rolesData.length + 1),
-      clearance: newRoleClearanceSummary.full > 0 ? `${newRoleClearanceSummary.full} Full Workspaces` : 'Operational Level 2',
+      clearance: `${newRoleAllowedCount} Allowed Pages`,
       deleteClearance: 'Restricted (Requires Manager OTP)'
     };
 
@@ -922,16 +1032,14 @@ export default function StaffRolesModule() {
       name: '',
       color: 'indigo',
       description: '',
-      baseTemplate: 'Front Office',
+      baseTemplate: 'Front Desk & POS',
       clearance: 'Operational Level 2'
     });
-    setNewRolePermissions(getInitialNewRolePermissions('Front Office'));
 
-    const grantedCount = 14 - newRoleClearanceSummary.restricted;
     const newLog = {
       id: Date.now(),
       user: 'Rahul Sharma (Lead Admin)',
-      action: `Created new operational security role: ${trimmed} [${grantedCount}/14 workspaces granted]`,
+      action: `Created new operational security role: ${trimmed} [${newRoleAllowedCount}/14 pages allowed]`,
       role: trimmed,
       time: 'Just now',
       date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
@@ -941,8 +1049,8 @@ export default function StaffRolesModule() {
     setAuditLogs(prev => [newLog, ...prev]);
 
     playSuccessChime();
-    setToastMsg(`Security Role '${trimmed}' created with ${grantedCount}/14 workspaces active`);
-    if (notify) notify(`Security Role '${trimmed}' created and active`, 'success');
+    setToastMsg(`Role '${trimmed}' created with ${newRoleAllowedCount}/14 pages allowed`);
+    if (notify) notify(`Role '${trimmed}' created and active`, 'success');
   };
 
   // Submit New Staff Member Modal (F2)
@@ -1114,8 +1222,8 @@ export default function StaffRolesModule() {
         return;
       }
 
-      // N: When in Permissions view, open New Role modal (if not inside an input)
-      if ((e.key === 'n' || e.key === 'N') && currentViewRef.current === 'PERMISSIONS' && !isInput) {
+      // N: Open New Role modal (if not inside an input)
+      if ((e.key === 'n' || e.key === 'N') && !isInput) {
         e.preventDefault();
         handleOpenNewRoleModal();
         return;
@@ -1124,11 +1232,17 @@ export default function StaffRolesModule() {
       // Allow typing inside inputs/selects/textareas without intercepting arrows/enter
       if (isInput) return;
 
-      // F8 or Ctrl+S: Save changes if split panel is open
+      // F8 or Ctrl+S: Save changes if in Permissions view OR if split panel is open
       if (e.key === 'F8' || ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S'))) {
+        if (currentViewRef.current === 'PERMISSIONS') {
+          e.preventDefault();
+          handleSaveRolePermissions();
+          return;
+        }
         if (userAccessDrawerStaffRef.current) {
           e.preventDefault();
           handleSaveDrawerAccess();
+          return;
         }
         return;
       }
@@ -1200,38 +1314,6 @@ export default function StaffRolesModule() {
     openUserAccessDrawer
   ]);
 
-  // Access Level Badge helper
-  const getAccessLevelBadge = (p) => {
-    if (!p || (!p.view && !p.add && !p.edit && !p.delete)) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-          Restricted
-        </span>
-      );
-    }
-    if (p.view && p.add && p.edit && p.delete) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 whitespace-nowrap">
-          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-          <span>Full Access</span>
-        </span>
-      );
-    }
-    if (p.view && (p.add || p.edit)) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 whitespace-nowrap">
-          <span>Read &amp; Write</span>
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-        <Eye className="w-3 h-3 text-amber-600" />
-        <span>View Only</span>
-      </span>
-    );
-  };
-
   
   // =========================================================================
   // SHARED USER ACCESS PUSH PANEL (EXECUTIVE LIGHT-SLATE, INTERNAL SCROLL, STICKY FOOTER)
@@ -1270,7 +1352,7 @@ export default function StaffRolesModule() {
                 type="button"
                 onClick={handleDrawerGrantAll}
                 className="h-7 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
-                title="Grant Full Access across all 14 workspaces"
+                title="Grant Full Access to all 14 pages"
               >
                 <Check className="w-3 h-3 text-emerald-700 stroke-[3]" />
                 <span>Grant All</span>
@@ -1279,7 +1361,7 @@ export default function StaffRolesModule() {
                 type="button"
                 onClick={handleDrawerRevokeAll}
                 className="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
-                title="Revoke access across all 14 workspaces"
+                title="Revoke access to all 14 pages"
               >
                 <X className="w-3 h-3 text-slate-600 stroke-[3]" />
                 <span>Revoke All</span>
@@ -1288,7 +1370,7 @@ export default function StaffRolesModule() {
                 type="button"
                 onClick={handleDrawerTemplateViewOnly}
                 className="h-7 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
-                title="Set View Only permissions across all 14 workspaces"
+                title="Set View Only permissions for all 14 pages"
               >
                 <Eye className="w-3 h-3 text-amber-700" />
                 <span>View Only</span>
@@ -1308,7 +1390,7 @@ export default function StaffRolesModule() {
 
         {/* Subheader Strip with Unsaved Changes Indicator */}
         <div className="px-5 py-2 bg-slate-50/50 border-b border-slate-200/60 flex items-center justify-between text-xs text-slate-500 font-medium shrink-0">
-          <span className="font-semibold text-slate-600">14 ERP Workspaces Access Matrix</span>
+          <span className="font-semibold text-slate-700">Hotel Page Permissions</span>
           {drawerHasChanges && (
             <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse shadow-2xs">
               ● Unsaved Changes
@@ -1316,17 +1398,17 @@ export default function StaffRolesModule() {
           )}
         </div>
 
-        {/* Internal Scrollable 14 ERP Workspaces Matrix List */}
+        {/* Internal Scrollable Hotel Pages Matrix List */}
         <div className="flex-1 overflow-y-auto scroll-smooth min-h-0">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
               <tr>
-                <th className="py-2.5 px-4 font-bold">WORKSPACE / MODULE</th>
-                <th className="py-2.5 px-1 font-bold text-center w-12">VIEW</th>
-                <th className="py-2.5 px-1 font-bold text-center w-12">ADD</th>
-                <th className="py-2.5 px-1 font-bold text-center w-12">EDIT</th>
-                <th className="py-2.5 px-1 font-bold text-center w-12">DEL</th>
-                <th className="py-2.5 px-4 font-bold text-right w-28">CLEARANCE</th>
+                <th className="py-2.5 px-4 font-bold">HOTEL PAGE</th>
+                <th className="py-2.5 px-1 font-bold text-center w-14">VIEW</th>
+                <th className="py-2.5 px-1 font-bold text-center w-14">CREATE</th>
+                <th className="py-2.5 px-1 font-bold text-center w-14">EDIT</th>
+                <th className="py-2.5 px-1 font-bold text-center w-14">DELETE</th>
+                <th className="py-2.5 px-4 font-bold text-right w-28">PERMISSION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1336,16 +1418,13 @@ export default function StaffRolesModule() {
 
                 return (
                   <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors">
-                    {/* WORKSPACE NAME & ICON (Compact py-2 px-4) */}
-                    <td className="py-2 px-4">
+                    {/* HOTEL PAGE & ICON */}
+                    <td className="py-2.5 px-4">
                       <div className="flex items-center gap-2.5">
                         <div className={`w-7 h-7 rounded-lg ${mod.color} border flex items-center justify-center shrink-0 shadow-2xs`}>
                           <IconComponent className="w-3.5 h-3.5" />
                         </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-slate-800 text-xs truncate">{mod.name}</div>
-                          <div className="text-[10px] text-slate-400 truncate">{mod.desc}</div>
-                        </div>
+                        <span className="font-bold text-slate-800 text-xs">{mod.name}</span>
                       </div>
                     </td>
 
@@ -1365,7 +1444,7 @@ export default function StaffRolesModule() {
                       </button>
                     </td>
 
-                    {/* ADD */}
+                    {/* CREATE */}
                     <td className="py-2 px-1 text-center">
                       <button
                         type="button"
@@ -1375,7 +1454,7 @@ export default function StaffRolesModule() {
                             ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
                             : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
                         )}
-                        title="Toggle Add Permission"
+                        title="Toggle Create Permission"
                       >
                         <Check className="w-3.5 h-3.5 stroke-[3]" />
                       </button>
@@ -1413,9 +1492,9 @@ export default function StaffRolesModule() {
                       </button>
                     </td>
 
-                    {/* STATUS BADGE */}
+                    {/* PERMISSION BADGE */}
                     <td className="py-2 px-4 text-right whitespace-nowrap">
-                      {getAccessLevelBadge(perm)}
+                      {getPagePermissionBadge(perm)}
                     </td>
                   </tr>
                 );
@@ -1426,21 +1505,27 @@ export default function StaffRolesModule() {
 
         {/* Pinned Sticky Footer inside right card */}
         <footer className="h-14 px-5 bg-slate-50/90 border-t border-slate-200 flex items-center justify-between shrink-0 shadow-xs">
-          <button
-            type="button"
-            onClick={() => setUserAccessDrawerStaff(null)}
-            className="h-9 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold transition-all cursor-pointer shadow-2xs"
-          >
-            Cancel (Esc)
-          </button>
-          <button
-            type="button"
-            onClick={handleSaveDrawerAccess}
-            className="h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-all cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save Access (F8)</span>
-          </button>
+          <div className="text-xs font-semibold text-slate-500">
+            Allowed: <strong className="text-slate-800">{Object.values(drawerPermissions).filter(p => p && (p.view || p.add || p.edit || p.delete)).length}</strong> of 14 Pages
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setUserAccessDrawerStaff(null)}
+              className="h-9 px-3.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+            >
+              Cancel (Esc)
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDrawerAccess}
+              className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Save Permissions</span>
+              <kbd className="bg-white/20 text-white text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">F8</kbd>
+            </button>
+          </div>
         </footer>
       </div>
     );
@@ -1537,7 +1622,7 @@ export default function StaffRolesModule() {
                   <tr>
                     <th className="py-2.5 px-3.5 font-bold whitespace-nowrap">STAFF MEMBER</th>
                     <th className="py-2.5 px-3 font-bold whitespace-nowrap">ROLE</th>
-                    <th className="py-2.5 px-3 pr-4 font-bold text-right whitespace-nowrap">ACCESS</th>
+                    <th className="py-2.5 px-3 pr-4 font-bold text-right whitespace-nowrap">USER ACCESS</th>
                   </tr>
                 ) : (
                   // Full mode: 8 spacious columns, generous pr-6 on actions to prevent clipping
@@ -1613,19 +1698,23 @@ export default function StaffRolesModule() {
                             </span>
                           </td>
 
-                          {/* ACCESS -> ACTION BUTTON */}
+                          {/* USER ACCESS -> ACTION BUTTON */}
                           <td className="py-2.5 px-3 pr-4 text-right whitespace-nowrap">
                             <button
                               type="button"
-                              onClick={(e) => handleRowClick(staff, idx, e)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveStaffIndex(idx);
+                                openUserAccessDrawer(staff);
+                              }}
                               className={`h-7 px-2.5 rounded-lg border text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer shadow-2xs ${
                                 isSelected
                                   ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                                   : 'border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 hover:border-indigo-300'
                               }`}
-                              title="Configure Workspace Permissions"
+                              title="Manage Page Permissions"
                             >
-                              <span>Access</span>
+                              <span>User Access</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </button>
                           </td>
@@ -1695,22 +1784,22 @@ export default function StaffRolesModule() {
                           </span>
                         </td>
 
-                        {/* 6. PRIMARY TERMINAL */}
+                        {/* 6. PRIMARY TERMINAL (Formatted clean hotel label) */}
                         <td className="py-2 px-3 whitespace-nowrap">
-                          <span className="font-mono text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                            {staff.primaryTerminal}
+                          <span className="font-mono text-[11px] font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
+                            {formatTerminalName(staff.terminal || staff.primaryTerminal, staff.role)}
                           </span>
                         </td>
 
-                        {/* 7. STATUS */}
+                        {/* 7. STATUS (Clear active/inactive pill) */}
                         <td className="py-2 px-3 text-center whitespace-nowrap">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                            staff.status === 'Active'
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            (staff.status === 'Active' || staff.isActive !== false)
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : 'bg-slate-100 text-slate-500 border-slate-200'
                           }`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${staff.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                            <span>{staff.status}</span>
+                            <span className={`w-1.5 h-1.5 rounded-full ${(staff.status === 'Active' || staff.isActive !== false) ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                            <span>{(staff.status === 'Active' || staff.isActive !== false) ? 'Active' : 'Inactive'}</span>
                           </span>
                         </td>
 
@@ -1719,7 +1808,8 @@ export default function StaffRolesModule() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={(e) => {
+                                e.stopPropagation();
                                 setResetPinStaff(staff);
                                 setPinForm({ pin: staff.posPin || '4821', tempPassword: '' });
                               }}
@@ -1732,13 +1822,17 @@ export default function StaffRolesModule() {
 
                             <button
                               type="button"
-                              onClick={(e) => handleRowClick(staff, idx, e)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveStaffIndex(idx);
+                                openUserAccessDrawer(staff);
+                              }}
                               className={`h-7 px-3 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
                                 isSelected
                                   ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
                                   : 'border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 hover:border-indigo-300'
                               }`}
-                              title="Manage User Access & Workspace Permissions"
+                              title="Manage User Access & Page Permissions"
                             >
                               <Shield className="w-3.5 h-3.5" />
                               <span>User Access</span>
@@ -1832,7 +1926,7 @@ export default function StaffRolesModule() {
       ) : (
         <>
           {/* =========================================================================
-       * PERMISSIONS OVERVIEW VIEW: HERO BAR WITH ESCAPE, QUICK TABS & MATRIX
+       * 2-COLUMN ROLES & PAGE PERMISSIONS MANAGER (F1 VIEW)
        * ========================================================================= */}
       <header className="h-12 px-4 bg-white border-b border-slate-200/90 flex items-center justify-between gap-4 shrink-0 z-10 shadow-2xs">
         {/* Left: Back to Staff Directory [Esc] + Title */}
@@ -1847,7 +1941,7 @@ export default function StaffRolesModule() {
             title="Back to Staff Directory (Esc)"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back</span>
+            <span>Staff Directory</span>
             <kbd className="bg-slate-200/70 text-slate-600 text-[10px] px-1 py-0.2 rounded font-mono">Esc</kbd>
           </button>
           <div className="h-5 w-px bg-slate-200" />
@@ -1857,49 +1951,15 @@ export default function StaffRolesModule() {
             </div>
             <div>
               <h2 className="font-bold text-sm tracking-tight text-slate-900 leading-none">
-                Staff Permissions Overview
+                Roles &amp; Page Permissions
               </h2>
-              <p className="text-[10px] text-slate-400 mt-0.5 leading-none">Role clearances &amp; workspace access matrix</p>
+              <p className="text-[10px] text-slate-400 mt-0.5 leading-none">Configure allowed pages and operational permissions by role</p>
             </div>
           </div>
         </div>
 
-        {/* Center: Quick Role Filter Tabs */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80 overflow-x-auto max-w-[620px]">
-          {permissionsRoleTabs.map(roleTab => {
-            const isSelected = permissionsRoleFilter === roleTab;
-            const count = roleTab === 'All Staff' 
-              ? staffMembers.length 
-              : staffMembers.filter(s => s.role.toLowerCase() === roleTab.toLowerCase() || s.role.toLowerCase().includes(roleTab.toLowerCase())).length;
-            const roleColors = roleTab === 'All Staff' ? null : getRoleColorStyles(roleTab);
-            return (
-              <button
-                key={roleTab}
-                type="button"
-                onClick={() => {
-                  setPermissionsRoleFilter(roleTab);
-                  setActiveStaffIndex(0);
-                }}
-                className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  isSelected
-                    ? 'bg-white text-indigo-700 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                }`}
-              >
-                {roleColors && <span className={`w-1.5 h-1.5 rounded-full ${roleColors.dot}`} />}
-                <span>{roleTab}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  isSelected ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200 text-slate-600'
-                }`}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right Section: New Role [N] & Add Staff [F2] */}
-        <div className="ml-auto flex items-center gap-2.5 shrink-0">
+        {/* Right Section: New Role [N] */}
+        <div className="ml-auto flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleOpenNewRoleModal}
@@ -1910,267 +1970,287 @@ export default function StaffRolesModule() {
             <span>New Role</span>
             <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold border border-slate-200/60 shadow-2xs">N</kbd>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setIsNewStaffModalOpen(true)}
-            className="h-9 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm hover:shadow-md hover:brightness-105 active:scale-95 cursor-pointer whitespace-nowrap"
-            title="Register new staff member [F2]"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Add Staff</span>
-            <kbd className="bg-white/20 text-white text-[10px] px-1.5 py-0.5 rounded font-mono font-bold border border-white/20 shadow-2xs">F2</kbd>
-          </button>
         </div>
       </header>
 
-      {/* =========================================================================
-       * PERMISSIONS VIEW WORKSPACE: ADMIN MATRIX TABLE + USER ACCESS SPLIT PANEL
-       * ========================================================================= */}
+      {/* 2-Column Main Layout */}
       <div className="flex-1 flex overflow-hidden p-3 gap-3 min-h-0">
-        {/* Left Side: Permissions Matrix Table */}
-        <div className={`flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all duration-300 ease-out h-full min-h-0 ${userAccessDrawerStaff ? 'w-[46%] min-w-[380px]' : 'w-full flex-1'}`}>
-          <div className="flex-1 overflow-auto scroll-smooth min-h-0">
-            <table className={`text-left border-collapse text-xs w-full ${!userAccessDrawerStaff ? 'min-w-[980px]' : ''}`}>
+        {/* Left Column: Roles List */}
+        <div className="w-[300px] shrink-0 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col overflow-hidden h-full min-h-0">
+          <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <Shield className="w-4 h-4 text-indigo-600" />
+              <span className="font-bold text-xs text-slate-800">Hotel Roles</span>
+              <span className="bg-slate-200 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                {rolesData.length}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenNewRoleModal}
+              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 hover:underline cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              <span>New Role</span>
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 p-2 space-y-1 min-h-0">
+            {rolesData.map(role => {
+              const isSelected = selectedRoleName === role.name;
+              const roleColors = getRoleColorStyles(role.name);
+              const staffCount = staffMembers.filter(s => s.role === role.name).length;
+              const perms = allRolesPermissions[role.name] || DEFAULT_RBAC_PERMISSIONS[role.name] || DEFAULT_RBAC_PERMISSIONS.Admin;
+              const allowedPagesCount = HOTEL_MODULES.filter(m => {
+                const p = perms[m.key];
+                return p && (p.view || p.add || p.edit || p.delete);
+              }).length;
+
+              return (
+                <div
+                  key={role.name}
+                  onClick={() => handleSelectRoleForPermissions(role.name)}
+                  className={`p-3 rounded-xl transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-indigo-50/80 border-indigo-300 ring-1 ring-indigo-400/50 shadow-2xs'
+                      : 'bg-white border-transparent hover:bg-slate-50 hover:border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-2 h-2 rounded-full ${roleColors.dot} shrink-0`} />
+                      <span className="font-bold text-xs text-slate-900 truncate">{role.name}</span>
+                    </div>
+                    <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
+                      {staffCount} staff
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                    <span className="truncate">{allowedPagesCount} of 14 Pages Allowed</span>
+                    {isSelected && (
+                      <span className="text-[10px] font-bold text-indigo-600 flex items-center gap-0.5">
+                        <span>Selected</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 font-medium shrink-0 flex items-center justify-between">
+            <span>Total Staff: <strong className="text-slate-800">{staffMembers.length}</strong></span>
+            <span>Active Roles: <strong className="text-slate-800">{rolesData.length}</strong></span>
+          </div>
+        </div>
+
+        {/* Right Column: Page Permissions for Selected Role */}
+        <div className="flex-1 bg-white rounded-2xl border border-slate-200/90 shadow-xs flex flex-col overflow-hidden h-full min-h-0">
+          <header className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 shadow-2xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className={`w-2.5 h-2.5 rounded-full ${getRoleColorStyles(selectedRoleName).dot}`} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-sm text-slate-900 truncate">
+                    Page Permissions: {selectedRoleName}
+                  </h3>
+                  <span className="text-[10.5px] font-semibold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-md">
+                    {staffMembers.filter(s => s.role === selectedRoleName).length} staff assigned
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Set allowed pages and actions for everyone with the {selectedRoleName} role
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={handleRoleGrantAll}
+                  className="h-7 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                  title="Grant Full Access to all 14 pages"
+                >
+                  <Check className="w-3 h-3 text-emerald-700 stroke-[3]" />
+                  <span>Grant All</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRoleViewOnly}
+                  className="h-7 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                  title="Set View Only for all 14 pages"
+                >
+                  <Eye className="w-3 h-3 text-amber-700" />
+                  <span>View Only</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRoleRevokeAll}
+                  className="h-7 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                  title="Revoke access to all 14 pages"
+                >
+                  <X className="w-3 h-3 text-slate-600 stroke-[3]" />
+                  <span>Revoke All</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <div className="px-5 py-2 bg-slate-50/50 border-b border-slate-200/60 flex items-center justify-between text-xs text-slate-500 font-medium shrink-0">
+            <span className="font-semibold text-slate-700">14 Hotel ERP Pages</span>
+            {roleBufferHasChanges && (
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse shadow-2xs">
+                ● Unsaved Changes
+              </span>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto scroll-smooth min-h-0">
+            <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
-                {userAccessDrawerStaff ? (
-                  <tr>
-                    <th className="py-2.5 px-3.5 font-bold whitespace-nowrap">STAFF MEMBER</th>
-                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">ROLE</th>
-                    <th className="py-2.5 px-3 pr-4 font-bold text-right whitespace-nowrap">ACCESS</th>
-                  </tr>
-                ) : (
-                  <tr>
-                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">STAFF MEMBER</th>
-                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">EMP CODE</th>
-                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">ASSIGNED ROLE</th>
-                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">PRIMARY TERMINAL</th>
-                    <th className="py-2.5 px-3 font-bold whitespace-nowrap">WORKSPACE ACCESS CLEARANCE</th>
-                    <th className="py-2.5 px-3 pr-6 font-bold text-right whitespace-nowrap">ACTIONS</th>
-                  </tr>
-                )}
+                <tr>
+                  <th className="py-2.5 px-4 font-bold">HOTEL PAGE</th>
+                  <th className="py-2.5 px-1 font-bold text-center w-14">VIEW</th>
+                  <th className="py-2.5 px-1 font-bold text-center w-14">CREATE</th>
+                  <th className="py-2.5 px-1 font-bold text-center w-14">EDIT</th>
+                  <th className="py-2.5 px-1 font-bold text-center w-14">DELETE</th>
+                  <th className="py-2.5 px-4 font-bold text-right w-28">PERMISSION</th>
+                </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredPermissionsStaff.length === 0 ? (
-                  <tr>
-                    <td colSpan={userAccessDrawerStaff ? 3 : 6} className="py-16 text-center text-slate-400">
-                      <Users className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
-                      <div className="text-sm font-bold text-slate-600">No staff found for this filter</div>
-                      <div className="text-xs text-slate-400 mt-0.5">Select "All Staff" to view all employees</div>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredPermissionsStaff.map((staff, idx) => {
-                    const isSelected = userAccessDrawerStaff?.id === staff.id;
-                    const isHighlighted = activeStaffIndex === idx;
-                    const clearance = getStaffClearanceSummary(staff);
-                    const roleColors = getRoleColorStyles(staff.role);
+                {HOTEL_MODULES.map((mod) => {
+                  const perm = rolePermissionsBuffer[mod.key] || { view: false, add: false, edit: false, delete: false };
+                  const IconComponent = mod.icon;
 
-                    // Split mode row in Permissions view: 3 clean columns
-                    if (userAccessDrawerStaff) {
-                      return (
-                        <tr
-                          key={staff.id}
-                          ref={(el) => (rowRefs.current[idx] = el)}
-                          onClick={(e) => handleRowClick(staff, idx, e)}
-                          className={`transition-colors duration-150 cursor-pointer ${
-                            isSelected
-                              ? 'bg-indigo-50/80 ring-1 ring-inset ring-indigo-400/60'
-                              : isHighlighted
-                              ? 'bg-indigo-50/40 ring-1 ring-inset ring-indigo-300/40'
-                              : idx % 2 === 0
-                              ? 'bg-white hover:bg-slate-50/80'
-                              : 'bg-slate-50/40 hover:bg-slate-50'
-                          }`}
+                  return (
+                    <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-2 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className={`w-7 h-7 rounded-lg ${mod.color} border flex items-center justify-center shrink-0 shadow-2xs`}>
+                            <IconComponent className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="font-bold text-slate-800 text-xs">{mod.name}</span>
+                        </div>
+                      </td>
+
+                      <td className="py-2 px-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleRoleBufferPermission(mod.key, 'view')}
+                          className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                            perm.view
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                              : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                          )}
+                          title="Toggle View Permission"
                         >
-                          <td className="py-2.5 px-3.5 whitespace-nowrap">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                                {staff.name.charAt(0)}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-800 text-xs truncate">{staff.name}</div>
-                                <div className="text-[10.5px] text-slate-400 font-mono font-medium truncate mt-0.5">{staff.code} • {staff.email}</div>
-                              </div>
-                            </div>
-                          </td>
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </button>
+                      </td>
 
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-xs font-semibold ${roleColors.bg} ${roleColors.text} border ${roleColors.border} shadow-2xs`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${roleColors.dot}`} />
-                              <span className="truncate max-w-[110px]">{staff.role}</span>
-                            </span>
-                          </td>
+                      <td className="py-2 px-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleRoleBufferPermission(mod.key, 'add')}
+                          className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                            perm.add
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                              : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                          )}
+                          title="Toggle Create Permission"
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </button>
+                      </td>
 
-                          <td className="py-2.5 px-3 pr-4 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={(e) => handleRowClick(staff, idx, e)}
-                              className={`h-7 px-2.5 rounded-lg border text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer shadow-2xs ${
-                                isSelected
-                                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                                  : 'border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 hover:border-indigo-300'
-                              }`}
-                              title="Open User Access Matrix"
-                            >
-                              <span>Access</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    }
+                      <td className="py-2 px-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleRoleBufferPermission(mod.key, 'edit')}
+                          className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                            perm.edit
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                              : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                          )}
+                          title="Toggle Edit Permission"
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </button>
+                      </td>
 
-                    // Full mode row in Permissions view
-                    return (
-                      <tr
-                        key={staff.id}
-                        ref={(el) => (rowRefs.current[idx] = el)}
-                        onClick={(e) => handleRowClick(staff, idx, e)}
-                        className={`transition-colors duration-150 cursor-pointer ${
-                          isSelected
-                            ? 'bg-indigo-50/70'
-                            : isHighlighted
-                            ? 'bg-indigo-50/40 ring-1 ring-inset ring-indigo-400/50'
-                            : idx % 2 === 0
-                            ? 'bg-white hover:bg-slate-50/80'
-                            : 'bg-slate-50/40 hover:bg-slate-50'
-                        }`}
-                      >
-                        {/* STAFF MEMBER */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                              {staff.name.charAt(0)}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-800 text-xs truncate">{staff.name}</div>
-                              <div className="text-[11px] text-slate-400 font-mono truncate">{staff.email}</div>
-                            </div>
-                          </div>
-                        </td>
+                      <td className="py-2 px-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleRoleBufferPermission(mod.key, 'delete')}
+                          className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                            perm.delete
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                              : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                          )}
+                          title="Toggle Delete Permission"
+                        >
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </button>
+                      </td>
 
-                        {/* EMP CODE */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80">
-                            {staff.code}
-                          </span>
-                        </td>
-
-                        {/* ASSIGNED ROLE (1-Click Inline Role Reassignment) */}
-                        <td className="py-2.5 px-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <select
-                            value={staff.role}
-                            onChange={(e) => handleInlineRoleChange(staff.id, e.target.value)}
-                            className="h-7 px-2 bg-indigo-50/60 border border-indigo-200/80 rounded-lg text-xs font-bold text-indigo-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer shadow-2xs"
-                          >
-                            {rolesData.map(r => (
-                              <option key={r.name} value={r.name}>{r.name}</option>
-                            ))}
-                          </select>
-                        </td>
-
-                        {/* PRIMARY TERMINAL */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="font-mono text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                            {staff.primaryTerminal || 'RECEPTION'}
-                          </span>
-                        </td>
-
-                        {/* WORKSPACE ACCESS CLEARANCE BADGES */}
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
-                              <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>{clearance.full} Full</span>
-                            </span>
-                            {clearance.readWrite > 0 && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 shadow-2xs">
-                                <span>{clearance.readWrite} R&amp;W</span>
-                              </span>
-                            )}
-                            {clearance.viewOnly > 0 && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
-                                <Eye className="w-2.5 h-2.5 text-amber-600" />
-                                <span>{clearance.viewOnly} View</span>
-                              </span>
-                            )}
-                            {clearance.noAccess > 0 && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shadow-2xs">
-                                <span>{clearance.noAccess} Restricted</span>
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* ACTIONS (Generous pr-6 right padding) */}
-                        <td className="py-2.5 px-3 pr-6 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={(e) => handleRowClick(staff, idx, e)}
-                            className={`h-7 px-3 rounded-lg border text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                              isSelected
-                                ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                                : 'border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 hover:border-indigo-300'
-                            }`}
-                            title="Open User Access Matrix"
-                          >
-                            <Shield className="w-3.5 h-3.5" />
-                            <span>Edit Access</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
+                      <td className="py-2 px-4 text-right whitespace-nowrap">
+                        {getPagePermissionBadge(perm)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
-          {/* Footer for Permissions View */}
-          <footer className="h-12 px-4 bg-slate-50/70 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-600 shrink-0 select-none">
-            <div className="font-medium text-slate-600">
-              Showing <span className="font-bold text-slate-800">{filteredPermissionsStaff.length}</span> staff members in <span className="font-bold text-indigo-700">{permissionsRoleFilter}</span> view
+          <footer className="h-14 px-5 bg-slate-50/90 border-t border-slate-200 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="text-xs font-semibold text-slate-500">
+              Allowed: <strong className="text-slate-800">{Object.values(rolePermissionsBuffer).filter(p => p && (p.view || p.add || p.edit || p.delete)).length}</strong> of 14 Pages
             </div>
-
-            <div className="hidden xl:flex items-center gap-1.5 text-[10.5px] text-slate-400 font-mono tracking-tight">
-              <span><kbd className="bg-slate-200/70 px-1 py-0.5 rounded text-slate-600">↑↓</kbd> Select</span>
-              <span>•</span>
-              <span><kbd className="bg-slate-200/70 px-1 py-0.5 rounded text-slate-600">Enter</kbd> Edit Access</span>
-              <span>•</span>
-              <span><kbd className="bg-slate-200/70 px-1 py-0.5 rounded text-slate-600">N</kbd> New Role</span>
-              <span>•</span>
-              <span><kbd className="bg-slate-200/70 px-1 py-0.5 rounded text-slate-600">F2</kbd> Add Staff</span>
-              <span>•</span>
-              <span><kbd className="bg-slate-200/70 px-1 py-0.5 rounded text-slate-600">F8</kbd> Save</span>
-              <span>•</span>
-              <span><kbd className="bg-slate-200/70 px-1 py-0.5 rounded text-slate-600">Esc</kbd> Back</span>
+            <div className="flex items-center gap-2">
+              {roleBufferHasChanges && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectRoleForPermissions(selectedRoleName)}
+                  className="h-9 px-3.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                >
+                  Discard Changes
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSaveRolePermissions}
+                className="h-9 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs active:scale-95"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Role Permissions</span>
+                <kbd className="bg-white/20 text-white text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">F8</kbd>
+              </button>
             </div>
           </footer>
         </div>
-
-        {/* Right Side: Shared User Access Panel */}
-        {renderUserAccessPanel()}
       </div>
         </>
       )}
 
       {/* =========================================================================
-       * MODAL 1: CREATE SECURITY ROLE (EXECUTIVE ROLE BUILDER WITH 14-WORKSPACE MATRIX)
+       * MODAL 1: CREATE SECURITY ROLE (SIMPLIFIED MERCHANT-FRIENDLY MODAL)
        * ========================================================================= */}
       {isNewRoleModalOpen && (
         <div
           onKeyDown={(e) => { if (e.key === 'Escape') setIsNewRoleModalOpen(false); }}
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden rounded-2xl shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden rounded-2xl shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <header className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 text-white px-6 py-3.5 flex items-center justify-between shrink-0 shadow-sm">
+            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0 shadow-sm">
               <div className="flex items-center gap-2.5">
                 <ShieldPlus className="w-5 h-5 text-indigo-400" />
                 <div>
                   <h3 className="font-bold text-sm">Create Security Role</h3>
-                  <p className="text-[11px] text-slate-300 font-normal">Define an operational role and customize its exact workspace permissions</p>
+                  <p className="text-[11px] text-slate-300 font-normal">Define an operational role and choose allowed pages</p>
                 </div>
               </div>
               <button
@@ -2194,274 +2274,158 @@ export default function StaffRolesModule() {
               }}
               className="flex flex-col flex-1 min-h-0 overflow-hidden"
             >
-              {/* Section 1: Compact Top Setup Section */}
-              <div className="shrink-0 px-6 pt-4 pb-3 border-b border-slate-200 bg-slate-50/50 space-y-3">
-                {/* 2-Column Row */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Left Column: Role Title & Badge Color */}
-                  <div className="space-y-2">
-                    <div className="space-y-1">
-                      <label className="font-bold text-slate-700 text-xs">Role Title / Designation *</label>
-                      <input
-                        type="text"
-                        value={newRoleForm.name}
-                        onChange={(e) => setNewRoleForm(prev => ({ ...prev, name: e.target.value }))}
-                        placeholder="e.g. Night Auditor, Banquet Manager, Valet Supervisor"
-                        className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                        autoFocus
-                        required
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="font-bold text-slate-700 text-xs">Badge Accent Color</label>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {[
-                          { id: 'indigo', label: 'Indigo', dot: 'bg-indigo-500', active: 'border-indigo-500 bg-indigo-50 text-indigo-900 font-bold' },
-                          { id: 'emerald', label: 'Emerald', dot: 'bg-emerald-500', active: 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold' },
-                          { id: 'amber', label: 'Amber', dot: 'bg-amber-500', active: 'border-amber-500 bg-amber-50 text-amber-900 font-bold' },
-                          { id: 'rose', label: 'Rose', dot: 'bg-rose-500', active: 'border-rose-500 bg-rose-50 text-rose-900 font-bold' },
-                          { id: 'cyan', label: 'Cyan', dot: 'bg-cyan-500', active: 'border-cyan-500 bg-cyan-50 text-cyan-900 font-bold' }
-                        ].map(c => {
-                          const isSelected = (newRoleForm.color || 'indigo') === c.id;
-                          return (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => setNewRoleForm(p => ({ ...p, color: c.id }))}
-                              className={`h-7 px-2.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
-                                isSelected
-                                  ? `${c.active} shadow-2xs ring-1 ring-slate-400/30`
-                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                              }`}
-                            >
-                              <span className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
-                              <span>{c.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+              {/* Top Setup Section */}
+              <div className="shrink-0 px-5 pt-3.5 pb-3 border-b border-slate-200 bg-slate-50/60 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Role Name */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 text-xs">Role Name *</label>
+                    <input
+                      type="text"
+                      value={newRoleForm.name}
+                      onChange={(e) => setNewRoleForm(prev => ({ ...prev, name: e.target.value }))}
+                      placeholder="e.g. Night Auditor, Banquet Manager"
+                      className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                      autoFocus
+                      required
+                    />
                   </div>
 
-                  {/* Right Column: Role Purpose & Scope + Live Badge */}
-                  <div className="space-y-1 flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <label className="font-bold text-slate-700 text-xs">Role Purpose &amp; Scope</label>
-                      {/* Live Role Preview Pill */}
-                      {(() => {
-                        const previewStyles = getRoleColorStyles(newRoleForm.color || 'indigo');
+                  {/* Badge Accent Color */}
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 text-xs">Badge Color</label>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {[
+                        { id: 'indigo', label: 'Indigo', dot: 'bg-indigo-500', active: 'border-indigo-500 bg-indigo-50 text-indigo-900 font-bold' },
+                        { id: 'emerald', label: 'Emerald', dot: 'bg-emerald-500', active: 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold' },
+                        { id: 'amber', label: 'Amber', dot: 'bg-amber-500', active: 'border-amber-500 bg-amber-50 text-amber-900 font-bold' },
+                        { id: 'rose', label: 'Rose', dot: 'bg-rose-500', active: 'border-rose-500 bg-rose-50 text-rose-900 font-bold' },
+                        { id: 'cyan', label: 'Cyan', dot: 'bg-cyan-500', active: 'border-cyan-500 bg-cyan-50 text-cyan-900 font-bold' }
+                      ].map(c => {
+                        const isSelected = (newRoleForm.color || 'indigo') === c.id;
                         return (
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border shadow-2xs ${previewStyles.bg} ${previewStyles.text} ${previewStyles.border}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${previewStyles.dot}`} />
-                            <span>{newRoleForm.name.trim() || 'Role Preview'}</span>
-                          </span>
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setNewRoleForm(p => ({ ...p, color: c.id }))}
+                            className={`h-7 px-2 rounded-lg border text-[11px] flex items-center gap-1.5 transition-all cursor-pointer ${
+                              isSelected
+                                ? `${c.active} shadow-2xs ring-1 ring-slate-400/30`
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
+                            <span>{c.label}</span>
+                          </button>
                         );
-                      })()}
+                      })}
                     </div>
-                    <textarea
-                      value={newRoleForm.description}
-                      onChange={(e) => setNewRoleForm(prev => ({ ...prev, description: e.target.value }))}
-                      placeholder="Brief summary of duties, responsibilities, and authorization scope..."
-                      rows={2}
-                      className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none h-[68px]"
-                    />
                   </div>
                 </div>
 
-                {/* 1-Click Base Template Presets Bar */}
-                <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                {/* Quick Presets Bar */}
+                <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[11px] font-bold text-slate-500 mr-1">Base Template:</span>
+                    <span className="text-[11px] font-bold text-slate-500 mr-1">Quick Presets:</span>
                     {[
-                      { id: 'Admin', label: 'Full Admin Access' },
-                      { id: 'Front Office', label: 'Front Office & Billing' },
-                      { id: 'Kitchen / Chef', label: 'Kitchen / Ops View-Only' },
-                      { id: 'Blank', label: 'Custom Blank' }
+                      { id: 'Full Access', label: 'Full Access' },
+                      { id: 'Front Desk & POS', label: 'Front Desk & POS' },
+                      { id: 'View Only', label: 'View Only' },
+                      { id: 'Blank', label: 'Blank' }
                     ].map(t => {
                       const isSelected = newRoleForm.baseTemplate === t.id;
                       return (
                         <button
                           key={t.id}
                           type="button"
-                          onClick={() => handleApplyPresetToNewRole(t.id)}
-                          className={`h-7 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                          onClick={() => handleApplyQuickPreset(t.id)}
+                          className={`h-6 px-2 rounded-md border text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs font-bold'
                               : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                           }`}
                         >
-                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                          {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
                           <span>{t.label}</span>
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Quick Bulk Action Buttons */}
-                  <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200/80 shadow-2xs">
-                    <button
-                      type="button"
-                      onClick={handleNewRoleGrantAll}
-                      className="h-6 px-2 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
-                      title="Grant full access to all 14 workspaces"
-                    >
-                      <Check className="w-2.5 h-2.5 stroke-[3] text-emerald-700" />
-                      <span>Grant All</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleNewRoleViewOnly}
-                      className="h-6 px-2 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
-                      title="Set view only across all 14 workspaces"
-                    >
-                      <Eye className="w-2.5 h-2.5 text-amber-700" />
-                      <span>View Only</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleNewRoleClearAll}
-                      className="h-6 px-2 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
-                      title="Clear all permissions"
-                    >
-                      <X className="w-2.5 h-2.5 stroke-[3] text-slate-600" />
-                      <span>Clear All</span>
-                    </button>
-                  </div>
+                  <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
+                    {newRoleAllowedCount} of 14 Pages Allowed
+                  </span>
                 </div>
               </div>
 
-              {/* Section 2: Interactive 14-Workspace Default Permission Matrix Inside the Modal */}
-              <div className="flex-1 overflow-y-auto px-6 py-2 min-h-0">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-white/95 backdrop-blur-xs text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
-                    <tr>
-                      <th className="py-2.5 px-3 font-bold">WORKSPACE / MODULE</th>
-                      <th className="py-2.5 px-1 font-bold text-center w-12">VIEW</th>
-                      <th className="py-2.5 px-1 font-bold text-center w-12">ADD</th>
-                      <th className="py-2.5 px-1 font-bold text-center w-12">EDIT</th>
-                      <th className="py-2.5 px-1 font-bold text-center w-12">DEL</th>
-                      <th className="py-2.5 px-3 font-bold text-right w-28">CLEARANCE</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {HOTEL_MODULES.map((mod) => {
-                      const perm = newRolePermissions[mod.key] || { view: false, add: false, edit: false, delete: false };
-                      const IconComponent = mod.icon;
+              {/* Clean 2-Column Grid Checklist of 14 Hotel Pages */}
+              <div className="flex-1 overflow-y-auto px-5 py-3 min-h-0 bg-slate-50/30">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {HOTEL_MODULES.map((mod) => {
+                    const currentAccess = getNewRolePageAccess(mod.key);
+                    const IconComponent = mod.icon;
 
-                      return (
-                        <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors">
-                          {/* WORKSPACE NAME & ICON */}
-                          <td className="py-2 px-3">
-                            <div className="flex items-center gap-2.5">
-                              <div className={`w-7 h-7 rounded-lg ${mod.color} border flex items-center justify-center shrink-0 shadow-2xs`}>
-                                <IconComponent className="w-3.5 h-3.5" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-800 text-xs truncate">{mod.name}</div>
-                                <div className="text-[10px] text-slate-400 truncate">{mod.desc}</div>
-                              </div>
-                            </div>
-                          </td>
+                    return (
+                      <div
+                        key={mod.key}
+                        className="p-2.5 rounded-xl border border-slate-200/80 bg-white hover:border-slate-300 transition-all shadow-2xs flex flex-col justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className={`w-6 h-6 rounded-lg ${mod.color} border flex items-center justify-center shrink-0`}>
+                            <IconComponent className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="font-bold text-xs text-slate-800 truncate">{mod.name}</span>
+                        </div>
 
-                          {/* VIEW */}
-                          <td className="py-2 px-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => toggleNewRolePermission(mod.key, 'view')}
-                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
-                                perm.view
-                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
-                              )}
-                              title="Toggle View Permission"
-                            >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            </button>
-                          </td>
-
-                          {/* ADD */}
-                          <td className="py-2 px-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => toggleNewRolePermission(mod.key, 'add')}
-                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
-                                perm.add
-                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
-                              )}
-                              title="Toggle Add Permission"
-                            >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            </button>
-                          </td>
-
-                          {/* EDIT */}
-                          <td className="py-2 px-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => toggleNewRolePermission(mod.key, 'edit')}
-                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
-                                perm.edit
-                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
-                              )}
-                              title="Toggle Edit Permission"
-                            >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            </button>
-                          </td>
-
-                          {/* DELETE */}
-                          <td className="py-2 px-1 text-center">
-                            <button
-                              type="button"
-                              onClick={() => toggleNewRolePermission(mod.key, 'delete')}
-                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
-                                perm.delete
-                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
-                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
-                              )}
-                              title="Toggle Delete Permission"
-                            >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            </button>
-                          </td>
-
-                          {/* CLEARANCE BADGE */}
-                          <td className="py-2 px-3 text-right whitespace-nowrap">
-                            {getAccessLevelBadge(perm)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                        {/* 3-State Toggle Segment */}
+                        <div className="grid grid-cols-3 gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200/70 text-[11px] font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => setNewRolePageAccess(mod.key, 'no_access')}
+                            className={`py-1 rounded-md text-center transition-all cursor-pointer ${
+                              currentAccess === 'no_access'
+                                ? 'bg-white text-slate-700 font-bold shadow-2xs border border-slate-200'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            No Access
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNewRolePageAccess(mod.key, 'view_only')}
+                            className={`py-1 rounded-md text-center transition-all cursor-pointer ${
+                              currentAccess === 'view_only'
+                                ? 'bg-amber-500 text-white font-bold shadow-2xs'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            View Only
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNewRolePageAccess(mod.key, 'full_control')}
+                            className={`py-1 rounded-md text-center transition-all cursor-pointer ${
+                              currentAccess === 'full_control'
+                                ? 'bg-emerald-600 text-white font-bold shadow-2xs'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            Full Control
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Section 3: Sticky Modal Footer */}
-              <footer className="shrink-0 px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-semibold text-slate-500">Granted:</span>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
-                      {newRoleClearanceSummary.full} Full
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-blue-50 text-blue-800 border border-blue-200 shadow-2xs">
-                      {newRoleClearanceSummary.readWrite} Read &amp; Write
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
-                      {newRoleClearanceSummary.viewOnly} View Only
-                    </span>
-                    {newRoleClearanceSummary.restricted > 0 && (
-                      <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shadow-2xs">
-                        {newRoleClearanceSummary.restricted} Restricted
-                      </span>
-                    )}
-                  </div>
+              {/* Sticky Footer */}
+              <footer className="shrink-0 px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div className="text-xs font-semibold text-slate-500">
+                  Allowed: <strong className="text-slate-800">{newRoleAllowedCount}</strong> of 14 Pages
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsNewRoleModalOpen(false)}
@@ -2471,10 +2435,10 @@ export default function StaffRolesModule() {
                   </button>
                   <button
                     type="submit"
-                    className="h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer transition-all"
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Create Role &amp; Save Permissions</span>
+                    <span>Create Role</span>
                   </button>
                 </div>
               </footer>

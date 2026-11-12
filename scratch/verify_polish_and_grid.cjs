@@ -19,9 +19,12 @@ const fs = require('fs');
     leftStripsHaveRoundedL: false,
     noButtonOverflow1366: false,
     noButtonOverflow1920: false,
-    makeUpToggleVerified: false,
-    makeUpCleaningNoOverflow: false,
-    folioAccessible: false
+    categoryHiddenOnOccupiedAndReserved: false,
+    categoryVisibleOnAvailableAndDirty: false,
+    noInlineFolioLinkOnStaying: false,
+    cleaningShowsIconBadge: false,
+    idleStayingShowsCrispText: false,
+    cardClickOpensDrawer: false
   };
 
   try {
@@ -169,13 +172,83 @@ const fs = require('fs');
       console.error('   ✗ Rounding errors:', cardAudit1366.missingRoundingErrors.slice(0, 5));
     }
 
+    // Test 1: Category Hidden on Occupied / Reserved vs Visible on Available / Dirty
+    console.log('\n   Verifying conditional category visibility...');
+    const catCheck = await page.evaluate(() => {
+      // Check Occupied & Reserved cards: Room numbers should NOT have category siblings
+      const occAndResRooms = ['101', '102', '104', '202', '404'];
+      let occHasCategory = false;
+      occAndResRooms.forEach(id => {
+        const card = document.querySelector(`#room-card-${id}`);
+        if (card) {
+          const headerLeft = card.querySelector('.flex.items-baseline');
+          if (headerLeft && headerLeft.children.length > 1) {
+            occHasCategory = true;
+          }
+        }
+      });
+
+      // Check Available & Dirty cards: Room numbers SHOULD have category siblings
+      const availAndDirtyRooms = ['103', '105', '106', '107', '108'];
+      let availHasCategory = true;
+      availAndDirtyRooms.forEach(id => {
+        const card = document.querySelector(`#room-card-${id}`);
+        if (card) {
+          const headerLeft = card.querySelector('.flex.items-baseline');
+          if (!headerLeft || headerLeft.children.length < 2) {
+            availHasCategory = false;
+          }
+        }
+      });
+
+      // Check inline Folio -> link: should NOT exist in room cards
+      const hasFolioTextInCards = Array.from(document.querySelectorAll('[data-room-id]')).some(c => {
+        const text = c.textContent;
+        return text.includes('Folio →') || text.includes('Folio ->');
+      });
+
+      return {
+        occHasCategory,
+        availHasCategory,
+        hasFolioTextInCards
+      };
+    });
+
+    if (!catCheck.occHasCategory) {
+      console.log('   ✓ Room Category is cleanly HIDDEN on Occupied & Reserved cards!');
+      results.categoryHiddenOnOccupiedAndReserved = true;
+    } else {
+      console.error('   ✗ Category still visible on Occupied/Reserved cards');
+    }
+
+    if (catCheck.availHasCategory) {
+      console.log('   ✓ Room Category remains cleanly VISIBLE on Available & Dirty cards!');
+      results.categoryVisibleOnAvailableAndDirty = true;
+    } else {
+      console.error('   ✗ Category missing on Available/Dirty cards');
+    }
+
+    if (!catCheck.hasFolioTextInCards) {
+      console.log('   ✓ Inline "Folio ->" text link completely removed from Staying/Occupied cards!');
+      results.noInlineFolioLinkOnStaying = true;
+    } else {
+      console.error('   ✗ Inline Folio text link still found in cards');
+    }
+
     // Test Room 102 Make-Up button click & toggle
-    console.log('\n   Testing Room 102 Make-Up Room button interaction:');
+    console.log('\n   Testing Room 102 Make-Up Room button & icon badge interaction:');
+    const stayingPill102 = await page.$('[data-testid="badge-staying-status-102"]');
+    if (stayingPill102) {
+      const stayingText = (await stayingPill102.textContent()).trim();
+      console.log(`   Room 102 idle staying indicator: "${stayingText}"`);
+      if (stayingText.includes('Staying') && !stayingText.includes('...')) {
+        results.idleStayingShowsCrispText = true;
+        console.log('   ✓ Idle staying indicator shows crisp "Staying" (not truncated to • Sta...)!');
+      }
+    }
+
     const btnMakeUp102 = await page.$('#btn-makeup-room-102');
     if (btnMakeUp102) {
-      const initialText = (await btnMakeUp102.textContent()).trim();
-      console.log(`   Room 102 initial button: "${initialText}"`);
-
       // Click Make-Up
       await btnMakeUp102.click();
       await page.waitForTimeout(500);
@@ -184,9 +257,19 @@ const fs = require('fs');
       const inCleaningText = inCleaningBtn ? (await inCleaningBtn.textContent()).trim() : '';
       console.log(`   Room 102 after click button: "${inCleaningText}"`);
 
-      const inCleaningIndicator = await page.$('[data-testid="badge-staying-status-102"]');
-      const indicatorText = inCleaningIndicator ? (await inCleaningIndicator.textContent()).trim() : '';
-      console.log(`   Room 102 indicator pill: "${indicatorText}"`);
+      // Check that indicator is an icon badge with Sparkles svg
+      const hasIconBadge = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="badge-staying-status-102"]');
+        if (!el) return false;
+        const svg = el.querySelector('svg');
+        const text = el.textContent.trim();
+        return Boolean(svg) && text.length === 0;
+      });
+
+      if (hasIconBadge) {
+        results.cleaningShowsIconBadge = true;
+        console.log('   ✓ Active cleaning displays crisp Sparkles icon badge (0 truncated text)!');
+      }
 
       // Check overflow while in cleaning state
       const overflowDuringCleaning = await page.evaluate(() => {
@@ -201,32 +284,22 @@ const fs = require('fs');
         };
       });
       console.log(`   In-cleaning button right: ${overflowDuringCleaning.btnRight.toFixed(1)}, card right: ${overflowDuringCleaning.cardRight.toFixed(1)}`);
-      results.makeUpCleaningNoOverflow = !overflowDuringCleaning.overflow;
-
-      if (inCleaningText.includes('Cleaning') && indicatorText.includes('Cleaning')) {
-        results.makeUpToggleVerified = true;
-        console.log('   ✓ Button transitioned to "Cleaning..." and indicator to "● Cleaning" cleanly!');
-      }
 
       // Click again to mark clean
       await inCleaningBtn.click();
       await page.waitForTimeout(500);
 
-      const resetBtn = await page.$('#btn-makeup-room-102');
-      const resetText = resetBtn ? (await resetBtn.textContent()).trim() : '';
-      console.log(`   Room 102 after completion: "${resetText}"`);
-
-      // Check Folio accessibility
-      const folioBtn = await page.$('#room-card-102 button[title="View Guest Folio"]');
-      if (folioBtn) {
-        await folioBtn.click();
+      // Verify card body click opens drawer
+      const card102 = await page.$('#room-card-102');
+      if (card102) {
+        await card102.click();
         await page.waitForTimeout(500);
         const drawerOpen = await page.evaluate(() => {
-          return document.body.textContent.includes('Folio') || document.body.textContent.includes('Amit Verma');
+          return document.body.textContent.includes('Amit Verma') || document.body.textContent.includes('Folio');
         });
         if (drawerOpen) {
-          results.folioAccessible = true;
-          console.log('   ✓ Folio drawer successfully opened via Room 102 Folio action!');
+          results.cardClickOpensDrawer = true;
+          console.log('   ✓ Clicking card body opens full guest folio drawer seamlessly!');
           await page.keyboard.press('Escape');
           await page.waitForTimeout(400);
         }

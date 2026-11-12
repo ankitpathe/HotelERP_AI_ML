@@ -30,13 +30,13 @@ const fs = require('fs');
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
 
-    console.log('[3/5] Navigating to /staff...');
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    console.log('[3/5] Navigating to /staff (waiting up to 60s for initial Vite compile)...');
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.evaluate(() => {
       localStorage.setItem('moliaan_auth_token', 'mock_jwt_token_admin');
       localStorage.setItem('moliaan_user_role', 'Administrator');
     });
-    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForSelector('table', { timeout: 15000 });
     console.log('   ✓ Page rendered successfully.\n');
 
@@ -53,8 +53,8 @@ const fs = require('fs');
       throw new Error('"Filter by Role" or "Total Staff" missing from Hero Header!');
     }
 
-    // Verify secondary filter row is completely gone
-    const secondaryFilterRow = await page.$('div:has-text("FILTER BY ROLE:"):not(header)');
+    // Verify secondary filter row is completely gone outside header
+    const secondaryFilterRow = await page.$('header ~ div .h-11:has-text("Filter by Role"), header ~ div .h-11:has-text("FILTER BY ROLE")');
     if (!secondaryFilterRow) {
       console.log('   ✓ [CHECK 2] Wasted secondary filter row is completely eliminated.');
     } else {

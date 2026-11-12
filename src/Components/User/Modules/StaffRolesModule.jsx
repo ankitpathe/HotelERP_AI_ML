@@ -1050,7 +1050,7 @@ export default function StaffRolesModule() {
         <div className={`flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all duration-300 ease-out min-h-0 ${userAccessDrawerStaff ? 'w-[44%] min-w-[440px]' : 'w-full flex-1'}`}>
           {/* Table Container with Smooth Scrolling */}
           <div className="flex-1 overflow-auto scroll-smooth">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className={`text-left border-collapse text-xs ${userAccessDrawerStaff ? 'w-full' : 'w-full min-w-[1020px]'}`}>
               <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
                 <tr>
                   <th className="py-2.5 px-3 font-bold whitespace-nowrap">STAFF MEMBER</th>
@@ -1065,7 +1065,7 @@ export default function StaffRolesModule() {
                       <th className="py-2.5 px-3 font-bold text-center whitespace-nowrap">STATUS</th>
                     </>
                   )}
-                  <th className="py-2.5 px-3 font-bold text-right whitespace-nowrap">ACTIONS</th>
+                  <th className="py-2.5 px-3 pr-4 font-bold text-right whitespace-nowrap">ACTIONS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1174,7 +1174,7 @@ export default function StaffRolesModule() {
                         )}
 
                         {/* ACTIONS */}
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-2.5 px-3 pr-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1.5">
                             {!userAccessDrawerStaff && (
                               <button

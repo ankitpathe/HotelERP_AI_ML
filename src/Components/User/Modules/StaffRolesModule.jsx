@@ -1902,7 +1902,7 @@ export default function StaffRolesModule() {
         <div className="ml-auto flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => setIsNewRoleModalOpen(true)}
+            onClick={handleOpenNewRoleModal}
             className="h-9 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 flex items-center gap-2 bg-white border border-slate-200/90 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 shadow-xs cursor-pointer whitespace-nowrap"
             title="Create new security role [N]"
           >
@@ -2156,20 +2156,21 @@ export default function StaffRolesModule() {
       )}
 
       {/* =========================================================================
-       * MODAL 1: CREATE NEW ROLE [F1] (MERCHANT-FRIENDLY & 1-CLICK PRESETS)
+       * MODAL 1: CREATE SECURITY ROLE (EXECUTIVE ROLE BUILDER WITH 14-WORKSPACE MATRIX)
        * ========================================================================= */}
       {isNewRoleModalOpen && (
         <div
           onKeyDown={(e) => { if (e.key === 'Escape') setIsNewRoleModalOpen(false); }}
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
-            <header className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
+          <div className="bg-white max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden rounded-2xl shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <header className="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 text-white px-6 py-3.5 flex items-center justify-between shrink-0 shadow-sm">
               <div className="flex items-center gap-2.5">
                 <ShieldPlus className="w-5 h-5 text-indigo-400" />
                 <div>
                   <h3 className="font-bold text-sm">Create Security Role</h3>
-                  <p className="text-[11px] text-slate-300 font-normal">Define an operational role with 1-click permission presets</p>
+                  <p className="text-[11px] text-slate-300 font-normal">Define an operational role and customize its exact workspace permissions</p>
                 </div>
               </div>
               <button
@@ -2191,159 +2192,292 @@ export default function StaffRolesModule() {
                   setIsNewRoleModalOpen(false);
                 }
               }}
-              className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1"
+              className="flex flex-col flex-1 min-h-0 overflow-hidden"
             >
-              {/* Role Title */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Role Title / Designation *</label>
-                <input
-                  type="text"
-                  value={newRoleForm.name}
-                  onChange={(e) => setNewRoleForm(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g. Night Auditor, Banquet Manager, Valet Supervisor"
-                  className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  autoFocus
-                  required
-                />
-              </div>
+              {/* Section 1: Compact Top Setup Section */}
+              <div className="shrink-0 px-6 pt-4 pb-3 border-b border-slate-200 bg-slate-50/50 space-y-3">
+                {/* 2-Column Row */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Left Column: Role Title & Badge Color */}
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 text-xs">Role Title / Designation *</label>
+                      <input
+                        type="text"
+                        value={newRoleForm.name}
+                        onChange={(e) => setNewRoleForm(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="e.g. Night Auditor, Banquet Manager, Valet Supervisor"
+                        className="w-full h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                        autoFocus
+                        required
+                      />
+                    </div>
 
-              {/* Badge Accent Color Selector */}
-              <div className="space-y-1.5">
-                <label className="font-bold text-slate-700">Badge Accent Color</label>
-                <div className="grid grid-cols-5 gap-2">
-                  {[
-                    { id: 'indigo', label: 'Indigo', dot: 'bg-indigo-500', active: 'border-indigo-500 bg-indigo-50/70 text-indigo-900' },
-                    { id: 'emerald', label: 'Emerald', dot: 'bg-emerald-500', active: 'border-emerald-500 bg-emerald-50/70 text-emerald-900' },
-                    { id: 'amber', label: 'Amber', dot: 'bg-amber-500', active: 'border-amber-500 bg-amber-50/70 text-amber-900' },
-                    { id: 'rose', label: 'Rose', dot: 'bg-rose-500', active: 'border-rose-500 bg-rose-50/70 text-rose-900' },
-                    { id: 'cyan', label: 'Cyan', dot: 'bg-cyan-500', active: 'border-cyan-500 bg-cyan-50/70 text-cyan-900' }
-                  ].map(c => {
-                    const isSelected = (newRoleForm.color || 'indigo') === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setNewRoleForm(p => ({ ...p, color: c.id }))}
-                        className={`h-8 px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          isSelected
-                            ? `${c.active} shadow-2xs font-bold ring-1 ring-slate-400/30`
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-                        }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
-                        <span className="truncate">{c.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 1-Click Permission Template Presets */}
-              <div className="space-y-1.5">
-                <label className="font-bold text-slate-700 flex items-center justify-between">
-                  <span>1-Click Permission Template Preset</span>
-                  <span className="text-[10px] font-normal text-slate-400">Click to auto-assign base rights</span>
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {TEMPLATE_PRESETS.map(t => {
-                    const isSelected = newRoleForm.baseTemplate === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setNewRoleForm(p => ({ ...p, baseTemplate: t.id }))}
-                        className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-indigo-50/80 border-indigo-500 ring-1 ring-indigo-500/20 shadow-2xs'
-                            : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-0.5">
-                          <span className={`font-bold text-xs ${isSelected ? 'text-indigo-950' : 'text-slate-800'}`}>{t.label}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
-                        </div>
-                        <div className="text-[10px] text-slate-500 mb-1.5 line-clamp-1">{t.desc}</div>
-                        <div className="flex items-center gap-1 flex-wrap">
-                          {t.summary.full > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                              {t.summary.full} Full Access
-                            </span>
-                          )}
-                          {t.summary.readWrite > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                              {t.summary.readWrite} R&amp;W
-                            </span>
-                          )}
-                          {t.summary.viewOnly > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                              {t.summary.viewOnly} View
-                            </span>
-                          )}
-                          {t.summary.restricted > 0 && (
-                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                              {t.summary.restricted} None
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Live Role Preview Card */}
-              {(() => {
-                const previewStyles = getRoleColorStyles(newRoleForm.color || 'indigo');
-                const selectedPreset = TEMPLATE_PRESETS.find(p => p.id === newRoleForm.baseTemplate) || TEMPLATE_PRESETS[1];
-                return (
-                  <div className="p-2.5 bg-slate-50/80 border border-slate-200 rounded-xl flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 mb-1">Live Badge Preview</div>
-                      <div className="flex items-center gap-2">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-2xs ${previewStyles.bg} ${previewStyles.text} ${previewStyles.border}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${previewStyles.dot}`} />
-                          <span>{newRoleForm.name.trim() || 'Role Name'}</span>
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          Template: <strong className="text-slate-700">{selectedPreset.label}</strong>
-                        </span>
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 text-xs">Badge Accent Color</label>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {[
+                          { id: 'indigo', label: 'Indigo', dot: 'bg-indigo-500', active: 'border-indigo-500 bg-indigo-50 text-indigo-900 font-bold' },
+                          { id: 'emerald', label: 'Emerald', dot: 'bg-emerald-500', active: 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold' },
+                          { id: 'amber', label: 'Amber', dot: 'bg-amber-500', active: 'border-amber-500 bg-amber-50 text-amber-900 font-bold' },
+                          { id: 'rose', label: 'Rose', dot: 'bg-rose-500', active: 'border-rose-500 bg-rose-50 text-rose-900 font-bold' },
+                          { id: 'cyan', label: 'Cyan', dot: 'bg-cyan-500', active: 'border-cyan-500 bg-cyan-50 text-cyan-900 font-bold' }
+                        ].map(c => {
+                          const isSelected = (newRoleForm.color || 'indigo') === c.id;
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setNewRoleForm(p => ({ ...p, color: c.id }))}
+                              className={`h-7 px-2.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                                isSelected
+                                  ? `${c.active} shadow-2xs ring-1 ring-slate-400/30`
+                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${c.dot} shrink-0`} />
+                              <span>{c.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                    <span className="text-[10px] font-mono font-medium text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
-                      SEC-0{rolesData.length + 1}
-                    </span>
                   </div>
-                );
-              })()}
 
-              {/* Role Purpose & Scope */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Role Purpose &amp; Scope</label>
-                <textarea
-                  value={newRoleForm.description}
-                  onChange={(e) => setNewRoleForm(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="Brief summary of duties, responsibilities, and authorization scope..."
-                  rows={2}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                />
+                  {/* Right Column: Role Purpose & Scope + Live Badge */}
+                  <div className="space-y-1 flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-700 text-xs">Role Purpose &amp; Scope</label>
+                      {/* Live Role Preview Pill */}
+                      {(() => {
+                        const previewStyles = getRoleColorStyles(newRoleForm.color || 'indigo');
+                        return (
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border shadow-2xs ${previewStyles.bg} ${previewStyles.text} ${previewStyles.border}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${previewStyles.dot}`} />
+                            <span>{newRoleForm.name.trim() || 'Role Preview'}</span>
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    <textarea
+                      value={newRoleForm.description}
+                      onChange={(e) => setNewRoleForm(prev => ({ ...prev, description: e.target.value }))}
+                      placeholder="Brief summary of duties, responsibilities, and authorization scope..."
+                      rows={2}
+                      className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none h-[68px]"
+                    />
+                  </div>
+                </div>
+
+                {/* 1-Click Base Template Presets Bar */}
+                <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-bold text-slate-500 mr-1">Base Template:</span>
+                    {[
+                      { id: 'Admin', label: 'Full Admin Access' },
+                      { id: 'Front Office', label: 'Front Office & Billing' },
+                      { id: 'Kitchen / Chef', label: 'Kitchen / Ops View-Only' },
+                      { id: 'Blank', label: 'Custom Blank' }
+                    ].map(t => {
+                      const isSelected = newRoleForm.baseTemplate === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => handleApplyPresetToNewRole(t.id)}
+                          className={`h-7 px-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs font-bold'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                          <span>{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Quick Bulk Action Buttons */}
+                  <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200/80 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={handleNewRoleGrantAll}
+                      className="h-6 px-2 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Grant full access to all 14 workspaces"
+                    >
+                      <Check className="w-2.5 h-2.5 stroke-[3] text-emerald-700" />
+                      <span>Grant All</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNewRoleViewOnly}
+                      className="h-6 px-2 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Set view only across all 14 workspaces"
+                    >
+                      <Eye className="w-2.5 h-2.5 text-amber-700" />
+                      <span>View Only</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNewRoleClearAll}
+                      className="h-6 px-2 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[10.5px] font-bold flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Clear all permissions"
+                    >
+                      <X className="w-2.5 h-2.5 stroke-[3] text-slate-600" />
+                      <span>Clear All</span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              {/* Modal Actions */}
-              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsNewRoleModalOpen(false)}
-                  className="h-9 px-4 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-bold transition-all cursor-pointer"
-                >
-                  Cancel (Esc)
-                </button>
-                <button
-                  type="submit"
-                  className="h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-sm cursor-pointer"
-                >
-                  Create Role
-                </button>
+              {/* Section 2: Interactive 14-Workspace Default Permission Matrix Inside the Modal */}
+              <div className="flex-1 overflow-y-auto px-6 py-2 min-h-0">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="sticky top-0 bg-white/95 backdrop-blur-xs text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3 font-bold">WORKSPACE / MODULE</th>
+                      <th className="py-2.5 px-1 font-bold text-center w-12">VIEW</th>
+                      <th className="py-2.5 px-1 font-bold text-center w-12">ADD</th>
+                      <th className="py-2.5 px-1 font-bold text-center w-12">EDIT</th>
+                      <th className="py-2.5 px-1 font-bold text-center w-12">DEL</th>
+                      <th className="py-2.5 px-3 font-bold text-right w-28">CLEARANCE</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {HOTEL_MODULES.map((mod) => {
+                      const perm = newRolePermissions[mod.key] || { view: false, add: false, edit: false, delete: false };
+                      const IconComponent = mod.icon;
+
+                      return (
+                        <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors">
+                          {/* WORKSPACE NAME & ICON */}
+                          <td className="py-2 px-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className={`w-7 h-7 rounded-lg ${mod.color} border flex items-center justify-center shrink-0 shadow-2xs`}>
+                                <IconComponent className="w-3.5 h-3.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-800 text-xs truncate">{mod.name}</div>
+                                <div className="text-[10px] text-slate-400 truncate">{mod.desc}</div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* VIEW */}
+                          <td className="py-2 px-1 text-center">
+                            <button
+                              type="button"
+                              onClick={() => toggleNewRolePermission(mod.key, 'view')}
+                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                                perm.view
+                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                              )}
+                              title="Toggle View Permission"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </button>
+                          </td>
+
+                          {/* ADD */}
+                          <td className="py-2 px-1 text-center">
+                            <button
+                              type="button"
+                              onClick={() => toggleNewRolePermission(mod.key, 'add')}
+                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                                perm.add
+                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                              )}
+                              title="Toggle Add Permission"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </button>
+                          </td>
+
+                          {/* EDIT */}
+                          <td className="py-2 px-1 text-center">
+                            <button
+                              type="button"
+                              onClick={() => toggleNewRolePermission(mod.key, 'edit')}
+                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                                perm.edit
+                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                              )}
+                              title="Toggle Edit Permission"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </button>
+                          </td>
+
+                          {/* DELETE */}
+                          <td className="py-2 px-1 text-center">
+                            <button
+                              type="button"
+                              onClick={() => toggleNewRolePermission(mod.key, 'delete')}
+                              className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                                perm.delete
+                                  ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                                  : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                              )}
+                              title="Toggle Delete Permission"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                            </button>
+                          </td>
+
+                          {/* CLEARANCE BADGE */}
+                          <td className="py-2 px-3 text-right whitespace-nowrap">
+                            {getAccessLevelBadge(perm)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
+
+              {/* Section 3: Sticky Modal Footer */}
+              <footer className="shrink-0 px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-semibold text-slate-500">Granted:</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs">
+                      {newRoleClearanceSummary.full} Full
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-blue-50 text-blue-800 border border-blue-200 shadow-2xs">
+                      {newRoleClearanceSummary.readWrite} Read &amp; Write
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
+                      {newRoleClearanceSummary.viewOnly} View Only
+                    </span>
+                    {newRoleClearanceSummary.restricted > 0 && (
+                      <span className="px-2 py-0.5 rounded-md text-[10.5px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shadow-2xs">
+                        {newRoleClearanceSummary.restricted} Restricted
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsNewRoleModalOpen(false)}
+                    className="h-9 px-4 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                  >
+                    Cancel (Esc)
+                  </button>
+                  <button
+                    type="submit"
+                    className="h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Create Role &amp; Save Permissions</span>
+                  </button>
+                </div>
+              </footer>
             </form>
           </div>
         </div>

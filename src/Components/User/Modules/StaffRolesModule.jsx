@@ -908,19 +908,21 @@ export default function StaffRolesModule() {
     const handleKeyDown = (e) => {
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
 
-      // Escape: Close open modals or split-panel
+      // Escape: Hierarchical Escape handler (Modals -> Split Panel -> Return to Directory)
       if (e.key === 'Escape') {
         if (isNewRoleModalOpenRef.current) { setIsNewRoleModalOpen(false); return; }
         if (isAssignStaffModalOpen) { setIsAssignStaffModalOpen(false); return; }
         if (isNewStaffModalOpenRef.current) { setIsNewStaffModalOpen(false); return; }
         if (resetPinStaff) { setResetPinStaff(null); return; }
         if (userAccessDrawerStaffRef.current) { setUserAccessDrawerStaff(null); return; }
+        if (currentViewRef.current === 'PERMISSIONS') { setCurrentView('DIRECTORY'); return; }
       }
 
-      // F1: Open New Role Modal
-      if (e.key === 'F1' || (e.altKey && (e.key === 'n' || e.key === 'N'))) {
+      // F1: Toggle Permissions Overview Matrix / Staff Directory
+      if (e.key === 'F1') {
         e.preventDefault();
-        setIsNewRoleModalOpen(true);
+        setUserAccessDrawerStaff(null);
+        setCurrentView(prev => prev === 'PERMISSIONS' ? 'DIRECTORY' : 'PERMISSIONS');
         return;
       }
 
@@ -928,6 +930,13 @@ export default function StaffRolesModule() {
       if (e.key === 'F2') {
         e.preventDefault();
         setIsNewStaffModalOpen(true);
+        return;
+      }
+
+      // N: When in Permissions view, open New Role modal (if not inside an input)
+      if ((e.key === 'n' || e.key === 'N') && currentViewRef.current === 'PERMISSIONS' && !isInput) {
+        e.preventDefault();
+        setIsNewRoleModalOpen(true);
         return;
       }
 

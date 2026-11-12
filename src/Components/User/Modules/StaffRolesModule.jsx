@@ -29,6 +29,8 @@ import {
   SlidersHorizontal,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Calendar,
   CalendarCheck2,
   Utensils,
@@ -296,9 +298,6 @@ export default function StaffRolesModule() {
   const location = useLocation();
   const { notify = () => {} } = useHotelContext() || {};
 
-  // Navigation Tabs: 'DIRECTORY' (Alt+1) | 'RBAC' (Alt+2) | 'AUDIT' (Alt+3)
-  const [activeTab, setActiveTab] = useState('RBAC');
-
   // Property Metadata for Printable Audit Sheet
   const hotelMeta = useMemo(() => ({
     name: 'ABC Grand Hotel',
@@ -328,9 +327,6 @@ export default function StaffRolesModule() {
     }
   }, [rolesData]);
 
-  // Selected Role Name in RBAC Tab
-  const [selectedRole, setSelectedRole] = useState('Front Office');
-
   // All Roles Permissions Matrix
   const [allRolesPermissions, setAllRolesPermissions] = useState(() => {
     try {
@@ -350,24 +346,6 @@ export default function StaffRolesModule() {
       console.warn('Could not save permissions matrix', e);
     }
   }, [allRolesPermissions]);
-
-  // Working permissions copy for the currently selected role
-  const [workingPermissions, setWorkingPermissions] = useState(() => {
-    const roleKey = 'Front Office';
-    const existing = DEFAULT_RBAC_PERMISSIONS[roleKey] || DEFAULT_RBAC_PERMISSIONS.Admin;
-    return JSON.parse(JSON.stringify(existing));
-  });
-
-  // Track if current role's working copy has unsaved changes
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-
-  // When selected role changes, load its working permissions
-  useEffect(() => {
-    const roleKey = selectedRole;
-    const existing = allRolesPermissions[roleKey] || DEFAULT_RBAC_PERMISSIONS[roleKey] || DEFAULT_RBAC_PERMISSIONS.Admin;
-    setWorkingPermissions(JSON.parse(JSON.stringify(existing)));
-    setHasUnsavedChanges(false);
-  }, [selectedRole, allRolesPermissions]);
 
   // Staff Members State
   const [staffMembers, setStaffMembers] = useState(() => {
@@ -408,11 +386,40 @@ export default function StaffRolesModule() {
     }
   }, [auditLogs]);
 
-  // Search and Filter States for Directory and Audit
-  const [staffSearchQuery, setStaffSearchQuery] = useState('');
-  const [staffDeptFilter, setStaffDeptFilter] = useState('All Departments');
+  // Filter States: Role Filter & URL Omni-Search
   const [staffRoleFilter, setStaffRoleFilter] = useState('All Roles');
-  const [auditSearchQuery, setAuditSearchQuery] = useState('');
+  const queryParamSearch = useMemo(() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      return params.get('search') || params.get('q') || '';
+    } catch (e) {
+      return '';
+    }
+  }, [location.search]);
+
+  // Inline Email Expand Toggle State
+  const [expandedEmailStaffIds, setExpandedEmailStaffIds] = useState(new Set());
+  const toggleEmailExpanded = useCallback((staffId, e) => {
+    if (e) e.stopPropagation();
+    setExpandedEmailStaffIds(prev => {
+      const next = new Set(prev);
+      if (next.has(staffId)) {
+        next.delete(staffId);
+      } else {
+        next.add(staffId);
+      }
+      return next;
+    });
+  }, []);
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
+  // User Access Slide-Over Drawer State
+  const [userAccessDrawerStaff, setUserAccessDrawerStaff] = useState(null);
+  const [drawerPermissions, setDrawerPermissions] = useState({});
+  const [drawerHasChanges, setDrawerHasChanges] = useState(false);
 
   // Modals State
   const [isNewRoleModalOpen, setIsNewRoleModalOpen] = useState(false);
@@ -439,33 +446,18 @@ export default function StaffRolesModule() {
     terminal: 'FD-STATION-01'
   });
 
-  // Keyboard Focused Cell in Permissions Matrix: { row: 0..14, col: 0..3 }
-  const [focusedCell, setFocusedCell] = useState({ row: 0, col: 0 });
-  const matrixTableRef = useRef(null);
+  // Open User Access Slide-Over Drawer
+  const openUserAccessDrawer = useCallback((staff) => {
+    const roleKey = staff.role;
+    const base = allRolesPermissions[roleKey] || DEFAULT_RBAC_PERMISSIONS[roleKey] || DEFAULT_RBAC_PERMISSIONS.Admin;
+    setDrawerPermissions(JSON.parse(JSON.stringify(base)));
+    setDrawerHasChanges(false);
+    setUserAccessDrawerStaff(staff);
+  }, [allRolesPermissions]);
 
-  // Active Role Object
-  const currentRoleObj = useMemo(() => {
-    return rolesData.find(r => r.name === selectedRole) || rolesData[0] || INITIAL_ROLES[0];
-  }, [rolesData, selectedRole]);
-
-  // Personnel assigned to current role
-  const assignedPersonnel = useMemo(() => {
-    return staffMembers.filter(s => s.role === selectedRole);
-  }, [staffMembers, selectedRole]);
-
-  // Dynamic Workspace Count for current role
-  const activeWorkspacesCount = useMemo(() => {
-    return HOTEL_MODULES.filter(m => {
-      const p = workingPermissions[m.key];
-      return p && (p.view || p.add || p.edit || p.delete);
-    }).length;
-  }, [workingPermissions]);
-
-  // =========================================================================
-  // RBAC PERMISSION TOGGLE & TEMPLATE HANDLERS
-  // =========================================================================
-  const togglePermission = useCallback((moduleKey, permType) => {
-    setWorkingPermissions(prev => {
+  // Drawer Permission Toggle Handler
+  const toggleDrawerPermission = useCallback((moduleKey, permType) => {
+    setDrawerPermissions(prev => {
       const modObj = prev[moduleKey] || { view: false, add: false, edit: false, delete: false };
       const nextVal = !modObj[permType];
       const updatedMod = { ...modObj, [permType]: nextVal };
@@ -486,61 +478,48 @@ export default function StaffRolesModule() {
         [moduleKey]: updatedMod
       };
     });
-    setHasUnsavedChanges(true);
+    setDrawerHasChanges(true);
   }, []);
 
-  // Quick Template: Grant All (Ctrl+A)
-  const handleGrantAll = useCallback(() => {
+  // Drawer Preset: Grant All
+  const handleDrawerGrantAll = useCallback(() => {
     const updated = {};
     HOTEL_MODULES.forEach(m => {
       updated[m.key] = { view: true, add: true, edit: true, delete: true };
     });
-    setWorkingPermissions(updated);
-    setHasUnsavedChanges(true);
-    if (notify) notify('All 15 module permissions granted for ' + selectedRole, 'info');
-  }, [selectedRole, notify]);
+    setDrawerPermissions(updated);
+    setDrawerHasChanges(true);
+  }, []);
 
-  // Quick Template: Revoke All (Ctrl+R)
-  const handleRevokeAll = useCallback(() => {
+  // Drawer Preset: Revoke All
+  const handleDrawerRevokeAll = useCallback(() => {
     const updated = {};
     HOTEL_MODULES.forEach(m => {
       updated[m.key] = { view: false, add: false, edit: false, delete: false };
     });
-    setWorkingPermissions(updated);
-    setHasUnsavedChanges(true);
-    if (notify) notify('All module permissions revoked for ' + selectedRole, 'info');
-  }, [selectedRole, notify]);
+    setDrawerPermissions(updated);
+    setDrawerHasChanges(true);
+  }, []);
 
-  // Quick Template: View Only
-  const handleTemplateViewOnly = useCallback(() => {
+  // Drawer Preset: View Only
+  const handleDrawerTemplateViewOnly = useCallback(() => {
     const updated = {};
     HOTEL_MODULES.forEach(m => {
       updated[m.key] = { view: true, add: false, edit: false, delete: false };
     });
-    setWorkingPermissions(updated);
-    setHasUnsavedChanges(true);
-    if (notify) notify('Applied "View Only" template for ' + selectedRole, 'info');
-  }, [selectedRole, notify]);
+    setDrawerPermissions(updated);
+    setDrawerHasChanges(true);
+  }, []);
 
-  // Quick Template: Manager
-  const handleTemplateManager = useCallback(() => {
-    const updated = {};
-    HOTEL_MODULES.forEach(m => {
-      updated[m.key] = { view: true, add: true, edit: true, delete: false };
-    });
-    setWorkingPermissions(updated);
-    setHasUnsavedChanges(true);
-    if (notify) notify('Applied "Manager (Read/Write)" template for ' + selectedRole, 'info');
-  }, [selectedRole, notify]);
+  // Save Drawer Access Matrix
+  const handleSaveDrawerAccess = useCallback(() => {
+    if (!userAccessDrawerStaff) return;
+    const roleKey = userAccessDrawerStaff.role;
 
-  // =========================================================================
-  // STEP 4: SAVE MATRIX & REST SCHEMA PERSISTENCE (F8)
-  // =========================================================================
-  const handleSaveMatrix = useCallback(() => {
     // 1. Update allRolesPermissions state & localStorage
     const nextAllRoles = {
       ...allRolesPermissions,
-      [selectedRole]: workingPermissions
+      [roleKey]: drawerPermissions
     };
     setAllRolesPermissions(nextAllRoles);
     try {
@@ -553,7 +532,7 @@ export default function StaffRolesModule() {
     // 2. Format Clean REST Data Schema for Backend API Integration
     const permMap = {};
     HOTEL_MODULES.forEach(m => {
-      const p = workingPermissions[m.key] || { view: false, add: false, edit: false, delete: false };
+      const p = drawerPermissions[m.key] || { view: false, add: false, edit: false, delete: false };
       permMap[m.key] = {
         read: Boolean(p.view),
         create: Boolean(p.add),
@@ -563,8 +542,8 @@ export default function StaffRolesModule() {
     });
 
     const restPayload = {
-      roleId: 'ROLE-' + selectedRole.toUpperCase().replace(/[^A-Z0-9]+/g, '-'),
-      roleName: selectedRole,
+      roleId: 'ROLE-' + roleKey.toUpperCase().replace(/[^A-Z0-9]+/g, '-'),
+      roleName: roleKey,
       permissions: permMap,
       updatedAt: new Date().toISOString()
     };
@@ -576,11 +555,16 @@ export default function StaffRolesModule() {
     }
 
     // 3. Log into Audit Trail
+    const activeCount = HOTEL_MODULES.filter(m => {
+      const p = drawerPermissions[m.key];
+      return p && (p.view || p.add || p.edit || p.delete);
+    }).length;
+
     const newLog = {
       id: Date.now(),
       user: 'Pooja Verma (Lead Admin)',
-      action: 'Updated authorization matrix (' + activeWorkspacesCount + '/15 modules active)',
-      role: selectedRole,
+      action: `Updated access permissions for ${userAccessDrawerStaff.name} (${roleKey}) [${activeCount}/15 modules active]`,
+      role: roleKey,
       time: 'Just now',
       date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
       status: 'Audited & Enforced',
@@ -588,13 +572,13 @@ export default function StaffRolesModule() {
     };
     setAuditLogs(prev => [newLog, ...prev]);
 
-    // 4. Feedback
-    setHasUnsavedChanges(false);
     playSuccessChime();
-    if (notify) notify('RBAC authorization matrix saved & verified for ' + selectedRole, 'success');
-  }, [allRolesPermissions, selectedRole, workingPermissions, activeWorkspacesCount, notify]);
+    if (notify) notify(`Access permissions saved for ${userAccessDrawerStaff.name} (${roleKey})`, 'success');
+    setDrawerHasChanges(false);
+    setUserAccessDrawerStaff(null);
+  }, [userAccessDrawerStaff, drawerPermissions, allRolesPermissions, notify]);
 
-  // Submit New Role
+  // Submit New Role Modal
   const handleCreateNewRole = (e) => {
     if (e) e.preventDefault();
     const trimmed = newRoleForm.name.trim();
@@ -638,8 +622,6 @@ export default function StaffRolesModule() {
       console.warn('Could not save new role', err);
     }
 
-    setSelectedRole(trimmed);
-    setWorkingPermissions(newPermCopy);
     setIsNewRoleModalOpen(false);
     setNewRoleForm({
       name: '',
@@ -648,7 +630,6 @@ export default function StaffRolesModule() {
       clearance: 'Operational Level 2'
     });
 
-    // Audit Log
     const newLog = {
       id: Date.now(),
       user: 'Pooja Verma (Lead Admin)',
@@ -665,7 +646,7 @@ export default function StaffRolesModule() {
     if (notify) notify('Successfully created role "' + trimmed + '"', 'success');
   };
 
-  // Submit New Staff Member
+  // Submit New Staff Member Modal
   const handleCreateNewStaff = (e) => {
     if (e) e.preventDefault();
     if (!newStaffForm.name.trim() || !newStaffForm.phone.trim()) {
@@ -689,7 +670,6 @@ export default function StaffRolesModule() {
 
     const nextStaffList = [newStaff, ...staffMembers];
     setStaffMembers(nextStaffList);
-    // Increment users count in role
     const nextRoles = rolesData.map(r => r.name === newStaff.role ? { ...r, users: r.users + 1 } : r);
     setRolesData(nextRoles);
     try {
@@ -712,7 +692,6 @@ export default function StaffRolesModule() {
       terminal: 'FD-STATION-01'
     });
 
-    // Audit Log
     const newLog = {
       id: Date.now(),
       user: 'Pooja Verma (Lead Admin)',
@@ -750,7 +729,6 @@ export default function StaffRolesModule() {
     }
 
     const statusLabel = newStatus ? 'Active' : 'Suspended';
-    // Audit Log
     const newLog = {
       id: Date.now(),
       user: 'Pooja Verma (Lead Admin)',
@@ -786,7 +764,6 @@ export default function StaffRolesModule() {
       console.warn('Could not save staff PIN', err);
     }
 
-    // Audit Log
     const newLog = {
       id: Date.now(),
       user: 'Pooja Verma (Lead Admin)',
@@ -804,173 +781,49 @@ export default function StaffRolesModule() {
     setResetPinStaff(null);
   };
 
-  // Assign existing staff to current role
-  const handleAssignStaffToCurrentRole = (staffId) => {
-    let assignedStaffName = '';
-    const nextStaffList = staffMembers.map(s => {
-      if (s.id === staffId) {
-        assignedStaffName = s.name;
-        return { ...s, role: selectedRole };
-      }
-      return s;
-    });
-    setStaffMembers(nextStaffList);
-    // Update counts
-    const nextRoles = rolesData.map(r => {
-      const count = nextStaffList.filter(s => (s.id === staffId ? selectedRole : s.role) === r.name).length;
-      return { ...r, users: count };
-    });
-    setRolesData(nextRoles);
-    try {
-      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
-      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
-      localStorage.setItem('moliaan_roles_data', JSON.stringify(nextRoles));
-      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(nextRoles));
-    } catch (err) {
-      console.warn('Could not save staff assignment', err);
-    }
-
-    // Audit log
-    const newLog = {
-      id: Date.now(),
-      user: 'Pooja Verma (Lead Admin)',
-      action: `Assigned staff member ${assignedStaffName} to security role: ${selectedRole}`,
-      role: selectedRole,
-      time: 'Just now',
-      date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-      status: 'Audited & Enforced',
-      terminal: 'ADMIN-POS-01'
-    };
-    setAuditLogs(prev => [newLog, ...prev]);
-
-    if (notify) notify('Assigned staff member ' + assignedStaffName + ' to ' + selectedRole, 'success');
-    setIsAssignStaffModalOpen(false);
-  };
-
-  // =========================================================================
-  // STEP 3: MOUSE-FREE ERGONOMICS & KEYBOARD NAVIGATION (useEffect)
-  // =========================================================================
+  // Keyboard navigation & global shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
 
-      // Escape: Close open modals
+      // Escape: Close open drawer or modals
       if (e.key === 'Escape') {
+        if (userAccessDrawerStaff) { setUserAccessDrawerStaff(null); return; }
         if (isNewRoleModalOpen) { setIsNewRoleModalOpen(false); return; }
         if (isAssignStaffModalOpen) { setIsAssignStaffModalOpen(false); return; }
         if (isNewStaffModalOpen) { setIsNewStaffModalOpen(false); return; }
         if (resetPinStaff) { setResetPinStaff(null); return; }
       }
 
-      // F8: Save Matrix Changes
-      if (e.key === 'F8') {
-        e.preventDefault();
-        handleSaveMatrix();
-        return;
-      }
-
-      // F1 / Alt+N: New Role Modal
+      // F1: New Role Modal
       if (e.key === 'F1' || (e.altKey && (e.key === 'n' || e.key === 'N'))) {
         e.preventDefault();
         setIsNewRoleModalOpen(true);
         return;
       }
 
-      // Alt+1: Staff Directory
-      if (e.altKey && e.key === '1') {
-        e.preventDefault();
-        setActiveTab('DIRECTORY');
-        return;
-      }
-
-      // Alt+2: Security Roles & RBAC
-      if (e.altKey && e.key === '2') {
-        e.preventDefault();
-        setActiveTab('RBAC');
-        return;
-      }
-
-      // Alt+3: Audit Trail
-      if (e.altKey && e.key === '3') {
-        e.preventDefault();
-        setActiveTab('AUDIT');
-        return;
-      }
-
-      // Ctrl+P: Print Audit Log (when in AUDIT tab)
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P') && !isInput && activeTab === 'AUDIT') {
-        e.preventDefault();
-        window.print();
-        return;
-      }
-
-      // Ctrl+A: Grant All (in RBAC tab)
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && !isInput && activeTab === 'RBAC') {
-        e.preventDefault();
-        handleGrantAll();
-        return;
-      }
-
-      // Ctrl+R: Revoke All (in RBAC tab)
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R') && !isInput && activeTab === 'RBAC') {
-        e.preventDefault();
-        handleRevokeAll();
-        return;
-      }
-
-      if (isInput) return;
-
-      // Matrix Grid Keyboard Navigation (Arrow Keys & Space)
-      if (activeTab === 'RBAC' && !isNewRoleModalOpen && !isAssignStaffModalOpen && !isNewStaffModalOpen && !resetPinStaff) {
-        if (e.key === 'ArrowUp') {
+      // F8: Save access if drawer open
+      if (e.key === 'F8') {
+        if (userAccessDrawerStaff) {
           e.preventDefault();
-          setFocusedCell(prev => ({ ...prev, row: Math.max(0, prev.row - 1) }));
-          return;
+          handleSaveDrawerAccess();
         }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setFocusedCell(prev => ({ ...prev, row: Math.min(HOTEL_MODULES.length - 1, prev.row + 1) }));
-          return;
-        }
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          setFocusedCell(prev => ({ ...prev, col: Math.max(0, prev.col - 1) }));
-          return;
-        }
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          setFocusedCell(prev => ({ ...prev, col: Math.min(3, prev.col + 1) }));
-          return;
-        }
-        if (e.key === ' ') {
-          e.preventDefault();
-          const targetModule = HOTEL_MODULES[focusedCell.row];
-          const permTypes = ['view', 'add', 'edit', 'delete'];
-          const targetType = permTypes[focusedCell.col];
-          if (targetModule && targetType) {
-            togglePermission(targetModule.key, targetType);
-          }
-          return;
-        }
+        return;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    activeTab,
+    userAccessDrawerStaff,
     isNewRoleModalOpen,
     isAssignStaffModalOpen,
     isNewStaffModalOpen,
     resetPinStaff,
-    focusedCell,
-    handleSaveMatrix,
-    handleGrantAll,
-    handleRevokeAll,
-    togglePermission
+    handleSaveDrawerAccess
   ]);
 
-  // Dynamic Access Level calculation helper
+  // Access Level Badge helper
   const getAccessLevelBadge = (p) => {
     if (!p || (!p.view && !p.add && !p.edit && !p.delete)) {
       return (
@@ -1002,17 +855,14 @@ export default function StaffRolesModule() {
     );
   };
 
-  // Filtered Staff Directory
+  // Filtered Staff Directory (Role filter & global search query)
   const filteredStaff = useMemo(() => {
     return staffMembers.filter(s => {
-      if (staffDeptFilter !== 'All Departments' && s.department !== staffDeptFilter) {
-        return false;
-      }
       if (staffRoleFilter !== 'All Roles' && s.role !== staffRoleFilter) {
         return false;
       }
-      if (staffSearchQuery.trim()) {
-        const q = staffSearchQuery.toLowerCase().trim();
+      const q = queryParamSearch.toLowerCase().trim();
+      if (q) {
         const mName = (s.name || '').toLowerCase().includes(q);
         const mCode = (s.code || '').toLowerCase().includes(q);
         const mPhone = (s.phone || '').toLowerCase().includes(q);
@@ -1022,30 +872,28 @@ export default function StaffRolesModule() {
       }
       return true;
     });
-  }, [staffMembers, staffDeptFilter, staffRoleFilter, staffSearchQuery]);
+  }, [staffMembers, staffRoleFilter, queryParamSearch]);
 
-  // Filtered Audit Logs
-  const filteredAudit = useMemo(() => {
-    return auditLogs.filter(log => {
-      if (auditSearchQuery.trim()) {
-        const q = auditSearchQuery.toLowerCase().trim();
-        const mUser = log.user.toLowerCase().includes(q);
-        const mAction = log.action.toLowerCase().includes(q);
-        const mRole = log.role.toLowerCase().includes(q);
-        if (!mUser && !mAction && !mRole) return false;
-      }
-      return true;
-    });
-  }, [auditLogs, auditSearchQuery]);
+  // Pagination Calculations
+  const totalStaff = filteredStaff.length;
+  const totalPages = Math.max(1, Math.ceil(totalStaff / rowsPerPage));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * rowsPerPage;
+  const endIndex = Math.min(startIndex + rowsPerPage, totalStaff);
+  const paginatedStaff = useMemo(() => {
+    return filteredStaff.slice(startIndex, endIndex);
+  }, [filteredStaff, startIndex, endIndex]);
+  const showingStart = totalStaff === 0 ? 0 : startIndex + 1;
+  const showingEnd = endIndex;
 
   return (
     <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
       {/* =========================================================================
-       * STEP 1: HERO ACTION BAR & UNIFIED NAVIGATION TABS (h-12)
+       * 1. CLEAN TOP ACTION BAR (HERO HEADER)
        * ========================================================================= */}
-      <header className="h-12 px-3 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 z-10">
+      <header className="h-12 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-10">
         {/* Left Section: ShieldCheck Icon + Title + Live Status Pill */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
@@ -1054,555 +902,102 @@ export default function StaffRolesModule() {
           </span>
           <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1.5 whitespace-nowrap shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>● {rolesData.length} Roles Active</span>
+            <span>● {staffMembers.length} Staff Active</span>
           </div>
         </div>
 
-        {/* Center Navigation Tabs: Clean & Aligned */}
-        <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('DIRECTORY')}
-            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ' + (
-              activeTab === 'DIRECTORY'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-            )}
-          >
-            <Users className="w-3.5 h-3.5 shrink-0" />
-            <span>Staff Directory</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (activeTab === 'DIRECTORY' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
-              Alt+1
-            </kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('RBAC')}
-            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ' + (
-              activeTab === 'RBAC'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-            )}
-          >
-            <Shield className="w-3.5 h-3.5 shrink-0" />
-            <span>Security Roles</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (activeTab === 'RBAC' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
-              Alt+2
-            </kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('AUDIT')}
-            className={'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ' + (
-              activeTab === 'AUDIT'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-            )}
-          >
-            <History className="w-3.5 h-3.5 shrink-0" />
-            <span>Audit Trail</span>
-            <kbd className={'text-[9px] px-1 py-0.2 rounded font-mono ' + (activeTab === 'AUDIT' ? 'bg-slate-800 text-slate-300' : 'bg-slate-200 text-slate-600')}>
-              Alt+3
-            </kbd>
-          </button>
-        </div>
-
-        {/* Right Action Buttons */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* + New Role */}
+        {/* Top-Right Primary & Secondary Buttons (Single + Icon on New Role, Clean Add Staff) */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Secondary: + New Role (Fixed double + icon bug) */}
           <button
             type="button"
             onClick={() => setIsNewRoleModalOpen(true)}
-            className="h-9 px-2.5 rounded-lg whitespace-nowrap bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+            className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+            title="Create new operational role [F1]"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>+ New Role</span>
-            <kbd className="bg-slate-800 text-slate-300 text-[10px] px-1 py-0.5 rounded font-mono">F1</kbd>
+            <Plus className="w-3.5 h-3.5 text-slate-600" />
+            <span>New Role</span>
+            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F1</kbd>
           </button>
 
-          {/* Save Matrix */}
+          {/* Primary: + Add Staff (Clean short label) */}
           <button
             type="button"
-            onClick={handleSaveMatrix}
-            className={'h-9 px-3 rounded-lg whitespace-nowrap text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ' + (
-              hasUnsavedChanges
-                ? 'bg-indigo-600 hover:bg-indigo-700 animate-pulse'
-                : 'bg-indigo-600 hover:bg-indigo-700'
-            )}
+            onClick={() => setIsNewStaffModalOpen(true)}
+            className="h-9 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            title="Register new staff member"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>Save Matrix</span>
-            <kbd className="bg-indigo-700 text-indigo-200 text-[10px] px-1 py-0.5 rounded font-mono">F8</kbd>
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Add Staff</span>
           </button>
         </div>
       </header>
 
       {/* =========================================================================
-       * STEP 2: SEAMLESS 3-PANEL RBAC WORKSPACE (ZERO WINDOW SCROLL)
+       * 2. STREAMLINED SINGLE-SCREEN STAFF TABLE WORKSPACE
        * ========================================================================= */}
-      {activeTab === 'RBAC' && (
-        <div className="flex-1 flex overflow-hidden">
-          {/* =====================================================================
-           * 1. LEFT PANEL: ROLES SELECTOR (w-64)
-           * ===================================================================== */}
-          <aside className="w-64 shrink-0 bg-slate-50/70 p-3 flex flex-col justify-between border-r border-slate-200 overflow-y-auto">
-            <div className="space-y-3">
-              {/* Header with user count pill */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
-                  System Roles ({rolesData.length})
-                </span>
-                <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
-                  {staffMembers.length} Users
-                </span>
-              </div>
+      <div className="flex-1 flex flex-col overflow-hidden bg-white">
+        {/* Streamlined Filter Toolbar (No redundant search input or department dropdown) */}
+        <div className="h-11 px-4 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider text-[10px]">Filter by Role:</span>
+            <select
+              value={staffRoleFilter}
+              onChange={(e) => {
+                setStaffRoleFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer shadow-2xs"
+            >
+              <option value="All Roles">All Roles ({rolesData.length})</option>
+              {rolesData.map(r => (
+                <option key={r.name} value={r.name}>{r.name}</option>
+              ))}
+            </select>
 
-              {/* Scrollable Role Cards List */}
-              <div className="space-y-2">
-                {rolesData.map((role) => {
-                  const isSelected = selectedRole === role.name;
-                  const userCount = staffMembers.filter(s => s.role === role.name).length;
-
-                  return (
-                    <div
-                      key={role.id}
-                      onClick={() => setSelectedRole(role.name)}
-                      className={'p-3 rounded-xl transition-all cursor-pointer ' + (
-                        isSelected
-                          ? 'bg-white border-2 border-indigo-500 shadow-sm'
-                          : 'bg-white/70 hover:bg-white border border-slate-200 text-slate-700 hover:border-slate-300'
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-1.5 min-w-0">
-                        <span className={'text-xs font-black truncate ' + (isSelected ? 'text-indigo-950' : 'text-slate-800')}>
-                          {role.name}
-                        </span>
-                        <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0 ' + (
-                          isSelected ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-600'
-                        )}>
-                          {userCount} users
-                        </span>
-                      </div>
-
-                      <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                        {role.description}
-                      </p>
-
-                      <div className="flex items-center justify-between pt-2 mt-2 border-t border-slate-100 text-[10px]">
-                        <span className="flex items-center gap-1 font-bold text-emerald-700">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          <span>Active</span>
-                        </span>
-                        <span className="font-mono text-slate-400">{role.secId}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bottom Quick Action */}
-            <div className="pt-3 border-t border-slate-200 mt-2">
-              <button
-                type="button"
-                onClick={() => setIsNewRoleModalOpen(true)}
-                className="w-full h-8 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs flex items-center justify-center gap-1.5 transition-all"
-              >
-                <Plus className="w-3.5 h-3.5 text-slate-500" />
-                <span>Add Custom Role</span>
-              </button>
-            </div>
-          </aside>
-
-          {/* =====================================================================
-           * 2. CENTER PANEL: GRANULAR PERMISSION MATRIX (flex-1)
-           * ===================================================================== */}
-          <main className="flex-1 bg-white flex flex-col overflow-hidden">
-            {/* Matrix Sub-Header */}
-            <div className="p-3 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between gap-2 shrink-0">
-              {/* Left: Role Title Pill */}
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-slate-500">Editing Permissions for:</span>
-                <span className="text-xs font-black text-indigo-950 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
-                  {selectedRole}
-                </span>
-                {hasUnsavedChanges && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse">
-                    ● Unsaved Changes
-                  </span>
-                )}
-              </div>
-
-              {/* Right Quick Template Actions (Neatly Aligned in Single Row) */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                {/* Grant All */}
-                <button
-                  type="button"
-                  onClick={handleGrantAll}
-                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold hover:bg-emerald-100 flex items-center gap-1 transition-all shrink-0 cursor-pointer"
-                >
-                  <Check className="w-3 h-3 text-emerald-700" />
-                  <span>Grant All</span>
-                  <kbd className="text-[9px] font-mono text-emerald-700 bg-emerald-100 px-1 py-0.5 rounded">Ctrl+A</kbd>
-                </button>
-
-                {/* Revoke All */}
-                <button
-                  type="button"
-                  onClick={handleRevokeAll}
-                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold hover:bg-slate-200 flex items-center gap-1 transition-all shrink-0 cursor-pointer"
-                >
-                  <X className="w-3 h-3 text-slate-600" />
-                  <span>Revoke All</span>
-                  <kbd className="text-[9px] font-mono text-slate-600 bg-slate-200 px-1 py-0.5 rounded">Ctrl+R</kbd>
-                </button>
-
-                {/* Template: View Only */}
-                <button
-                  type="button"
-                  onClick={handleTemplateViewOnly}
-                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shrink-0 cursor-pointer"
-                >
-                  View Only
-                </button>
-
-                {/* Template: Manager */}
-                <button
-                  type="button"
-                  onClick={handleTemplateManager}
-                  className="h-8 px-2.5 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shrink-0 cursor-pointer"
-                >
-                  Manager
-                </button>
-              </div>
-            </div>
-
-            {/* Matrix Table: Full Height Scrollable */}
-            <div ref={matrixTableRef} className="flex-1 overflow-y-auto p-3">
-              <table className="w-full text-left border-collapse text-xs">
-                {/* Sticky Header */}
-                <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
-                  <tr>
-                    <th className="py-2.5 px-3 font-bold tracking-tight">MODULE / WORKSPACE</th>
-                    <th className="py-2.5 px-2.5 w-24 text-center font-bold tracking-tight">VIEW (READ)</th>
-                    <th className="py-2.5 px-2.5 w-24 text-center font-bold tracking-tight">ADD (CREATE)</th>
-                    <th className="py-2.5 px-2.5 w-24 text-center font-bold tracking-tight">EDIT (UPDATE)</th>
-                    <th className="py-2.5 px-2.5 w-24 text-center font-bold tracking-tight">DELETE (VOID)</th>
-                    <th className="py-2.5 px-3 w-32 text-right font-bold tracking-tight">ACCESS LEVEL</th>
-                  </tr>
-                </thead>
-
-                {/* Table Body: 15 Standard ERP Modules */}
-                <tbody className="divide-y divide-slate-100">
-                  {HOTEL_MODULES.map((mod, modIdx) => {
-                    const perm = workingPermissions[mod.key] || { view: false, add: false, edit: false, delete: false };
-                    const ModIcon = mod.icon || Shield;
-
-                    return (
-                      <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors">
-                        {/* Module Info */}
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                              <ModIcon className="w-3.5 h-3.5" />
-                            </div>
-                            <div>
-                              <div className="font-bold text-xs text-slate-900">{mod.name}</div>
-                              <div className="text-[10px] text-slate-400 truncate max-w-sm">{mod.desc}</div>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* View (Read) Cell */}
-                        <td className="py-2 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => togglePermission(mod.key, 'view')}
-                            className={'w-6 h-6 mx-auto rounded-md transition-all flex items-center justify-center cursor-pointer ' + (
-                              perm.view
-                                ? 'bg-indigo-600 text-white shadow-2xs'
-                                : 'border-2 border-slate-200 bg-white hover:border-slate-300 text-transparent'
-                            ) + (focusedCell.row === modIdx && focusedCell.col === 0 ? ' ring-2 ring-indigo-500 ring-offset-1' : '')}
-                            title="Toggle Read Permission"
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </button>
-                        </td>
-
-                        {/* Add (Create) Cell */}
-                        <td className="py-2 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => togglePermission(mod.key, 'add')}
-                            className={'w-6 h-6 mx-auto rounded-md transition-all flex items-center justify-center cursor-pointer ' + (
-                              perm.add
-                                ? 'bg-emerald-600 text-white shadow-2xs'
-                                : 'border-2 border-slate-200 bg-white hover:border-slate-300 text-transparent'
-                            ) + (focusedCell.row === modIdx && focusedCell.col === 1 ? ' ring-2 ring-indigo-500 ring-offset-1' : '')}
-                            title="Toggle Create Permission"
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </button>
-                        </td>
-
-                        {/* Edit (Update) Cell */}
-                        <td className="py-2 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => togglePermission(mod.key, 'edit')}
-                            className={'w-6 h-6 mx-auto rounded-md transition-all flex items-center justify-center cursor-pointer ' + (
-                              perm.edit
-                                ? 'bg-blue-600 text-white shadow-2xs'
-                                : 'border-2 border-slate-200 bg-white hover:border-slate-300 text-transparent'
-                            ) + (focusedCell.row === modIdx && focusedCell.col === 2 ? ' ring-2 ring-indigo-500 ring-offset-1' : '')}
-                            title="Toggle Update Permission"
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </button>
-                        </td>
-
-                        {/* Delete (Void) Cell */}
-                        <td className="py-2 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => togglePermission(mod.key, 'delete')}
-                            className={'w-6 h-6 mx-auto rounded-md transition-all flex items-center justify-center cursor-pointer ' + (
-                              perm.delete
-                                ? 'bg-rose-600 text-white shadow-2xs'
-                                : 'border-2 border-slate-200 bg-white hover:border-slate-300 text-transparent'
-                            ) + (focusedCell.row === modIdx && focusedCell.col === 3 ? ' ring-2 ring-indigo-500 ring-offset-1' : '')}
-                            title="Toggle Void/Delete Permission"
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </button>
-                        </td>
-
-                        {/* Access Level Badge */}
-                        <td className="py-2 px-3 text-right">
-                          {getAccessLevelBadge(perm)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </main>
-
-          {/* =====================================================================
-           * 3. RIGHT PANEL: ROLE SUMMARY & ASSIGNED PERSONNEL (w-72)
-           * ===================================================================== */}
-          <aside className="w-72 shrink-0 bg-slate-50/80 p-3 flex flex-col justify-between border-l border-slate-200 overflow-y-auto">
-            <div className="space-y-3.5">
-              {/* Live Security Profile Card */}
-              <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs space-y-2.5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-800">Security Profile</span>
-                  <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-bold">
-                    {currentRoleObj.secId}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 text-[11px]">Active Workspaces:</span>
-                    <strong className="text-slate-900 font-bold">{activeWorkspacesCount} / 15 Modules</strong>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 text-[11px]">Clearance Level:</span>
-                    <strong className="text-slate-900 font-bold">{currentRoleObj.clearance || 'Operational Level 2'}</strong>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 text-[11px]">Delete Clearance:</span>
-                    <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded ' + (
-                      selectedRole === 'Admin' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'
-                    )}>
-                      {currentRoleObj.deleteClearance || 'Requires Manager OTP'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 text-[11px]">Audit Logging:</span>
-                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded">
-                      Enforced (Immutable)
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Assigned Staff Members List */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800">
-                    Assigned Personnel ({assignedPersonnel.length})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsAssignStaffModalOpen(true)}
-                    className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800"
-                  >
-                    + Assign Staff
-                  </button>
-                </div>
-
-                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {assignedPersonnel.length === 0 ? (
-                    <div className="py-6 text-center text-slate-400 bg-white rounded-xl border border-slate-200">
-                      <Users className="w-6 h-6 mx-auto text-slate-300 mb-1" />
-                      <span className="text-xs font-semibold block">No staff assigned</span>
-                      <button
-                        type="button"
-                        onClick={() => setIsAssignStaffModalOpen(true)}
-                        className="text-[10px] font-bold text-indigo-600 mt-1 block mx-auto hover:underline"
-                      >
-                        Assign staff member
-                      </button>
-                    </div>
-                  ) : (
-                    assignedPersonnel.map(staff => (
-                      <div key={staff.id} className="p-2 bg-white rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <img
-                            src={staff.avatar}
-                            alt={staff.name}
-                            className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200"
-                          />
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold text-slate-900 block truncate">{staff.name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono block truncate">{staff.phone}</span>
-                          </div>
-                        </div>
-
-                        <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded shrink-0">
-                          <span className="w-1 h-1 rounded-full bg-emerald-500" />
-                          <span>Active</span>
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Save Trigger: Solid Button */}
-            <div className="pt-3 border-t border-slate-200 mt-2">
-              <button
-                type="button"
-                onClick={handleSaveMatrix}
-                className="w-full h-9 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <Save className="w-4 h-4" />
-                <span>Save Changes (F8)</span>
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
-
-      {/* =========================================================================
-       * TAB 1: STAFF DIRECTORY WORKSPACE (Alt+1)
-       * ========================================================================= */}
-      {activeTab === 'DIRECTORY' && (
-        <div className="flex-1 flex flex-col overflow-hidden bg-white">
-          {/* Toolbar */}
-          <div className="h-11 px-4 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2 flex-1">
-              {/* Search Bar */}
-              <div className="relative w-72">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  value={staffSearchQuery}
-                  onChange={(e) => setStaffSearchQuery(e.target.value)}
-                  placeholder="Search Staff Name, Code, Phone, Role..."
-                  className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 text-slate-800 placeholder-slate-400"
-                />
-                {staffSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setStaffSearchQuery('')}
-                    className="absolute right-1.5 top-1.5 w-5 h-5 z-20 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Department Filter */}
-              <select
-                value={staffDeptFilter}
-                onChange={(e) => setStaffDeptFilter(e.target.value)}
-                className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
-              >
-                <option value="All Departments">All Departments</option>
-                <option value="Management">Management</option>
-                <option value="Front Desk">Front Desk</option>
-                <option value="Restaurant">Restaurant</option>
-                <option value="Kitchen">Kitchen</option>
-                <option value="Housekeeping">Housekeeping</option>
-              </select>
-
-              {/* Role Filter */}
-              <select
-                value={staffRoleFilter}
-                onChange={(e) => setStaffRoleFilter(e.target.value)}
-                className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer"
-              >
-                <option value="All Roles">All Roles</option>
-                {rolesData.map(r => (
-                  <option key={r.name} value={r.name}>{r.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Right: + Add Staff Member */}
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-500 mr-2">
-                Showing {filteredStaff.length} of {staffMembers.length} staff
+            {queryParamSearch && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full ml-1">
+                Filtered: &ldquo;{queryParamSearch}&rdquo;
               </span>
-              <button
-                type="button"
-                onClick={() => setIsNewStaffModalOpen(true)}
-                className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>+ Add Staff / Employee</span>
-              </button>
-            </div>
+            )}
           </div>
 
-          {/* Directory Table */}
-          <div className="flex-1 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none">
+          <div className="text-[11px] font-semibold text-slate-500">
+            Total Staff: <span className="font-bold text-slate-800">{staffMembers.length}</span>
+          </div>
+        </div>
+
+        {/* Directory Table */}
+        <div className="flex-1 overflow-y-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
+              <tr>
+                <th className="py-2.5 px-3 font-bold">STAFF MEMBER</th>
+                <th className="py-2.5 px-3 font-bold">EMP CODE</th>
+                <th className="py-2.5 px-3 font-bold">ASSIGNED ROLE</th>
+                <th className="py-2.5 px-3 font-bold">PHONE NUMBER</th>
+                <th className="py-2.5 px-3 font-bold">SHIFT TIMING</th>
+                <th className="py-2.5 px-3 font-bold">PRIMARY TERMINAL</th>
+                <th className="py-2.5 px-3 font-bold text-center">STATUS</th>
+                <th className="py-2.5 px-3 font-bold text-right">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {paginatedStaff.length === 0 ? (
                 <tr>
-                  <th className="py-2.5 px-3 font-bold">STAFF MEMBER</th>
-                  <th className="py-2.5 px-3 font-bold">EMP CODE</th>
-                  <th className="py-2.5 px-3 font-bold">ASSIGNED ROLE</th>
-                  <th className="py-2.5 px-3 font-bold">DEPARTMENT</th>
-                  <th className="py-2.5 px-3 font-bold">PHONE NUMBER</th>
-                  <th className="py-2.5 px-3 font-bold">SHIFT TIMING</th>
-                  <th className="py-2.5 px-3 font-bold">PRIMARY TERMINAL</th>
-                  <th className="py-2.5 px-3 font-bold text-center">STATUS</th>
-                  <th className="py-2.5 px-3 font-bold text-right">ACTIONS</th>
+                  <td colSpan={8} className="py-16 text-center text-slate-400">
+                    <Users className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
+                    <div className="text-sm font-bold text-slate-600">No staff members found</div>
+                    <div className="text-xs text-slate-400 mt-0.5">Try clearing role filter or global search query</div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredStaff.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="py-16 text-center text-slate-400">
-                      <Users className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
-                      <div className="text-sm font-bold text-slate-600">No staff members found</div>
-                      <div className="text-xs text-slate-400 mt-0.5">Try clearing your search query or department filter</div>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredStaff.map(staff => (
+              ) : (
+                paginatedStaff.map(staff => {
+                  const isEmailExpanded = expandedEmailStaffIds.has(staff.id);
+
+                  return (
                     <tr key={staff.id} className="hover:bg-slate-50/80 transition-colors">
+                      {/* STAFF MEMBER (Collapsible Email Toggle) */}
                       <td className="py-2.5 px-3">
                         <div className="flex items-center gap-2.5">
                           <img
@@ -1610,40 +1005,57 @@ export default function StaffRolesModule() {
                             alt={staff.name}
                             className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
                           />
-                          <div>
-                            <span className="font-bold text-xs text-slate-900 block">{staff.name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono block">{staff.email}</span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-xs text-slate-900 truncate">{staff.name}</span>
+                              <button
+                                type="button"
+                                onClick={(e) => toggleEmailExpanded(staff.id, e)}
+                                className="text-slate-400 hover:text-slate-700 p-0.5 rounded hover:bg-slate-100 transition-colors cursor-pointer"
+                                title={isEmailExpanded ? 'Hide email' : 'Show email'}
+                                aria-label="Toggle staff email"
+                              >
+                                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${isEmailExpanded ? 'rotate-180' : ''}`} />
+                              </button>
+                            </div>
+                            {isEmailExpanded && (
+                              <span className="text-[10px] text-slate-500 font-mono block truncate animate-in fade-in duration-150">
+                                {staff.email}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-2.5 px-3 font-mono font-bold text-slate-600">
+                      {/* EMP CODE */}
+                      <td className="py-2.5 px-3 font-mono font-bold text-slate-600 whitespace-nowrap">
                         {staff.code}
                       </td>
 
-                      <td className="py-2.5 px-3">
+                      {/* ASSIGNED ROLE */}
+                      <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className="font-bold text-[10px] px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                           {staff.role}
                         </span>
                       </td>
 
-                      <td className="py-2.5 px-3 font-medium text-slate-700">
-                        {staff.department}
-                      </td>
-
-                      <td className="py-2.5 px-3 font-mono text-slate-600">
+                      {/* PHONE NUMBER (Guaranteed Single Line) */}
+                      <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
                         {staff.phone}
                       </td>
 
-                      <td className="py-2.5 px-3 text-slate-600">
+                      {/* SHIFT TIMING */}
+                      <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                         {staff.shift}
                       </td>
 
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
+                      {/* PRIMARY TERMINAL */}
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                         {staff.terminal}
                       </td>
 
-                      <td className="py-2.5 px-3 text-center">
+                      {/* STATUS TOGGLE */}
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleToggleStaffStatus(staff.id)}
@@ -1659,7 +1071,8 @@ export default function StaffRolesModule() {
                         </button>
                       </td>
 
-                      <td className="py-2.5 px-3 text-right">
+                      {/* ACTIONS (Reset PIN & User Access Drawer Trigger) */}
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -1676,152 +1089,280 @@ export default function StaffRolesModule() {
 
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedRole(staff.role);
-                              setActiveTab('RBAC');
-                            }}
-                            className="h-7 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
-                            title="View RBAC Permissions Matrix"
+                            onClick={() => openUserAccessDrawer(staff)}
+                            className="h-7 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
+                            title="Manage User Access & Workspace Permissions"
                           >
                             <Shield className="w-3 h-3 text-indigo-600" />
-                            <span>View RBAC</span>
+                            <span>User Access</span>
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      )}
+
+        {/* =========================================================================
+         * 3. BOTTOM PAGINATION & DISPLAY LIMIT BAR
+         * ========================================================================= */}
+        <footer className="h-12 px-4 bg-white border-t border-slate-200 flex items-center justify-between text-xs text-slate-600 shrink-0 select-none">
+          {/* Left: Rows Per Page Selector */}
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-medium">Rows per page:</span>
+            <select
+              value={rowsPerPage}
+              onChange={(e) => {
+                setRowsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer shadow-2xs"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+              <option value={150}>150</option>
+            </select>
+          </div>
+
+          {/* Center: Showing X–Y of Z staff */}
+          <div className="font-medium text-slate-600">
+            Showing <span className="font-bold text-slate-800">{showingStart}</span>–<span className="font-bold text-slate-800">{showingEnd}</span> of <span className="font-bold text-slate-800">{totalStaff}</span> staff
+          </div>
+
+          {/* Right: Previous / Next Navigation */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safeCurrentPage <= 1}
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 font-semibold text-slate-700 transition-all cursor-pointer shadow-2xs"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </button>
+
+            <span className="text-xs font-bold text-slate-700 px-1">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              disabled={safeCurrentPage >= totalPages}
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 font-semibold text-slate-700 transition-all cursor-pointer shadow-2xs"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </footer>
+      </div>
 
       {/* =========================================================================
-       * TAB 3: AUDIT TRAIL WORKSPACE (Alt+3)
+       * 4. RIGHT-SIDE SLIDE-OVER DRAWER: USER ACCESS (15 MODULE MATRIX ONLY)
        * ========================================================================= */}
-      {activeTab === 'AUDIT' && (
-        <div className="flex-1 flex flex-col overflow-hidden bg-white">
-          {/* Toolbar */}
-          <div className="h-11 px-4 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 shrink-0">
-            <div className="relative w-80">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                value={auditSearchQuery}
-                onChange={(e) => setAuditSearchQuery(e.target.value)}
-                placeholder="Search User, Action, Role..."
-                className="w-full h-8 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-900 text-slate-800 placeholder-slate-400"
-              />
-              {auditSearchQuery && (
-                <button type="button" onClick={() => setAuditSearchQuery('')} className="absolute right-2 top-2 z-10 text-slate-400 hover:text-slate-600">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-500 mr-2">
-                ● Immutable Audit Trail (Security Hash Verified)
-              </span>
+      {userAccessDrawerStaff && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
+          <div className="w-full max-w-2xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200">
+            {/* Drawer Header */}
+            <header className="h-14 px-5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Shield className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm truncate flex items-center gap-2">
+                    <span>User Access: {userAccessDrawerStaff.name}</span>
+                    <span className="text-slate-400 font-normal">—</span>
+                    <span className="text-indigo-300 font-semibold">{userAccessDrawerStaff.role}</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-400 font-mono truncate">
+                    {userAccessDrawerStaff.code} • {userAccessDrawerStaff.email}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer"
+                onClick={() => setUserAccessDrawerStaff(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Close Drawer (Esc)"
               >
-                <Printer className="w-3.5 h-3.5 text-slate-600" />
-                <span>Print Audit Log</span>
-                <kbd className="bg-slate-100 text-slate-500 text-[9px] px-1 py-0.5 rounded font-mono">Ctrl+P</kbd>
+                <X className="w-5 h-5" />
               </button>
+            </header>
+
+            {/* Subheader Toolbar & Presets */}
+            <div className="p-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <div className="text-xs font-semibold text-slate-600">
+                <span>Module Access Matrix ({HOTEL_MODULES.length} Workspaces)</span>
+                {drawerHasChanges && (
+                  <span className="ml-2 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse">
+                    ● Unsaved Changes
+                  </span>
+                )}
+              </div>
+
+              {/* Presets: Grant All, Revoke All, View Only */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDrawerGrantAll}
+                  className="h-7 px-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold hover:bg-emerald-100 flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+                >
+                  <Check className="w-3 h-3 text-emerald-700" />
+                  <span>Grant All</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDrawerRevokeAll}
+                  className="h-7 px-2 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold hover:bg-slate-200 flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+                >
+                  <X className="w-3 h-3 text-slate-600" />
+                  <span>Revoke All</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDrawerTemplateViewOnly}
+                  className="h-7 px-2.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer shadow-2xs"
+                >
+                  <span>View Only</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          {/* Audit Logs Table */}
-          <div className="flex-1 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none">
-                <tr>
-                  <th className="py-2.5 px-3 font-bold w-44">TIMESTAMP &amp; DATE</th>
-                  <th className="py-2.5 px-3 font-bold w-48">PERFORMED BY</th>
-                  <th className="py-2.5 px-3 font-bold w-44">SECURITY ROLE</th>
-                  <th className="py-2.5 px-3 font-bold">ACTION DETAILS</th>
-                  <th className="py-2.5 px-3 font-bold w-36">TERMINAL ID</th>
-                  <th className="py-2.5 px-3 font-bold w-36 text-right">AUDIT STATUS</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredAudit.map(log => (
-                  <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
-                      <div>{log.date}</div>
-                      <div className="text-[10px] text-slate-400">{log.time}</div>
-                    </td>
-
-                    <td className="py-2.5 px-3 font-bold text-slate-900">
-                      {log.user}
-                    </td>
-
-                    <td className="py-2.5 px-3">
-                      <span className="font-bold text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
-                        {log.role}
-                      </span>
-                    </td>
-
-                    <td className="py-2.5 px-3 font-medium text-slate-800">
-                      {log.action}
-                    </td>
-
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
-                      {log.terminal || 'SYSTEM'}
-                    </td>
-
-                    <td className="py-2.5 px-3 text-right">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>{log.status}</span>
-                      </span>
-                    </td>
+            {/* 15 Modules Matrix Table (Scrollable) */}
+            <div className="flex-1 overflow-y-auto p-4">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200 z-10 select-none shadow-2xs">
+                  <tr>
+                    <th className="py-2.5 px-3 font-bold tracking-tight">MODULE / WORKSPACE</th>
+                    <th className="py-2.5 px-2 w-20 text-center font-bold tracking-tight">VIEW</th>
+                    <th className="py-2.5 px-2 w-20 text-center font-bold tracking-tight">ADD</th>
+                    <th className="py-2.5 px-2 w-20 text-center font-bold tracking-tight">EDIT</th>
+                    <th className="py-2.5 px-2 w-20 text-center font-bold tracking-tight">DELETE</th>
+                    <th className="py-2.5 px-3 w-28 text-right font-bold tracking-tight">STATUS</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {HOTEL_MODULES.map((mod) => {
+                    const perm = drawerPermissions[mod.key] || { view: false, add: false, edit: false, delete: false };
+                    const IconComp = mod.icon || LayoutDashboard;
+
+                    return (
+                      <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-md bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                              <IconComp className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="font-bold text-xs text-slate-900 block truncate">{mod.name}</span>
+                              <span className="text-[10px] text-slate-400 block truncate">{mod.desc}</span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* VIEW */}
+                        <td className="py-2 px-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleDrawerPermission(mod.key, 'view')}
+                            className={'w-6 h-6 rounded-md border flex items-center justify-center mx-auto transition-all cursor-pointer ' + (
+                              perm.view
+                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs'
+                                : 'bg-white border-slate-300 text-transparent hover:border-slate-400'
+                            )}
+                            title="Toggle View Permission"
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </button>
+                        </td>
+
+                        {/* ADD */}
+                        <td className="py-2 px-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleDrawerPermission(mod.key, 'add')}
+                            className={'w-6 h-6 rounded-md border flex items-center justify-center mx-auto transition-all cursor-pointer ' + (
+                              perm.add
+                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs'
+                                : 'bg-white border-slate-300 text-transparent hover:border-slate-400'
+                            )}
+                            title="Toggle Add Permission"
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </button>
+                        </td>
+
+                        {/* EDIT */}
+                        <td className="py-2 px-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleDrawerPermission(mod.key, 'edit')}
+                            className={'w-6 h-6 rounded-md border flex items-center justify-center mx-auto transition-all cursor-pointer ' + (
+                              perm.edit
+                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs'
+                                : 'bg-white border-slate-300 text-transparent hover:border-slate-400'
+                            )}
+                            title="Toggle Edit Permission"
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </button>
+                        </td>
+
+                        {/* DELETE */}
+                        <td className="py-2 px-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => toggleDrawerPermission(mod.key, 'delete')}
+                            className={'w-6 h-6 rounded-md border flex items-center justify-center mx-auto transition-all cursor-pointer ' + (
+                              perm.delete
+                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs'
+                                : 'bg-white border-slate-300 text-transparent hover:border-slate-400'
+                            )}
+                            title="Toggle Delete Permission"
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </button>
+                        </td>
+
+                        {/* STATUS BADGE */}
+                        <td className="py-2 px-3 text-right">
+                          {getAccessLevelBadge(perm)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Drawer Footer Actions */}
+            <footer className="h-14 px-5 bg-white border-t border-slate-200 flex items-center justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => setUserAccessDrawerStaff(null)}
+                className="h-9 px-4 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-all cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveDrawerAccess}
+                className="h-9 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Access</span>
+              </button>
+            </footer>
           </div>
         </div>
       )}
-
-      {/* =========================================================================
-       * STEP 6: BOTTOM HOTKEY TELEMETRY BAR
-       * ========================================================================= */}
-      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+1</kbd> Directory
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+2</kbd> Security Matrix
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+3</kbd> Audit Trail
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F1</kbd> New Role
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F8</kbd> Save Matrix
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Ctrl+A / Ctrl+R</kbd> Grant / Revoke
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Space</kbd> Toggle Cell
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span>Role Policy Enforced</span>
-          <span className="text-emerald-400">● 15 Modules RBAC Active</span>
-        </div>
-      </footer>
 
       {/* =========================================================================
        * MODAL 1: CREATE NEW ROLE (F1)
@@ -1903,7 +1444,7 @@ export default function StaffRolesModule() {
                 </button>
                 <button
                   type="submit"
-                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
+                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer"
                 >
                   Register Role
                 </button>
@@ -1914,94 +1455,7 @@ export default function StaffRolesModule() {
       )}
 
       {/* =========================================================================
-       * MODAL 2: ASSIGN STAFF TO CURRENT ROLE
-       * ========================================================================= */}
-      {isAssignStaffModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-emerald-400" />
-                <span className="font-bold text-sm">Assign Personnel to {selectedRole}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsAssignStaffModalOpen(false)}
-                className="text-slate-400 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </header>
-
-            <div className="p-4 space-y-3 text-xs">
-              <p className="text-slate-500">
-                Select an existing staff member to grant them the <strong>{selectedRole}</strong> authorization policy:
-              </p>
-
-              <div className="space-y-1.5 max-h-60 overflow-y-auto border border-slate-200 rounded-xl p-2 bg-slate-50">
-                {staffMembers.map(staff => {
-                  const isCurrent = staff.role === selectedRole;
-                  return (
-                    <div
-                      key={staff.id}
-                      onClick={() => !isCurrent && handleAssignStaffToCurrentRole(staff.id)}
-                      className={'p-2 rounded-lg flex items-center justify-between transition-colors ' + (
-                        isCurrent
-                          ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 cursor-default'
-                          : 'bg-white hover:bg-indigo-50 hover:border-indigo-200 border border-slate-200 cursor-pointer'
-                      )}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <img src={staff.avatar} alt={staff.name} className="w-6 h-6 rounded-full object-cover shrink-0" />
-                        <div className="min-w-0">
-                          <span className="font-bold text-xs text-slate-900 block truncate">{staff.name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono block">Current: {staff.role}</span>
-                        </div>
-                      </div>
-
-                      {isCurrent ? (
-                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
-                          Assigned
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded hover:bg-indigo-100"
-                        >
-                          Select
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 flex justify-between items-center border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsAssignStaffModalOpen(false);
-                    setIsNewStaffModalOpen(true);
-                  }}
-                  className="text-xs font-bold text-indigo-600 hover:underline"
-                >
-                  + Register New Staff Member
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAssignStaffModalOpen(false)}
-                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-       * MODAL 3: REGISTER NEW STAFF MEMBER
+       * MODAL 2: REGISTER NEW STAFF PROFILE
        * ========================================================================= */}
       {isNewStaffModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2119,13 +1573,13 @@ export default function StaffRolesModule() {
                 <button
                   type="button"
                   onClick={() => setIsNewStaffModalOpen(false)}
-                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
+                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer"
                 >
                   Confirm Registration
                 </button>
@@ -2136,7 +1590,7 @@ export default function StaffRolesModule() {
       )}
 
       {/* =========================================================================
-       * MODAL 4: RESET STAFF SECURITY PIN & CREDENTIALS
+       * MODAL 3: RESET STAFF SECURITY PIN & CREDENTIALS
        * ========================================================================= */}
       {resetPinStaff && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2221,7 +1675,7 @@ export default function StaffRolesModule() {
                 </button>
                 <button
                   type="submit"
-                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>Confirm PIN Reset</span>
@@ -2246,7 +1700,7 @@ export default function StaffRolesModule() {
           <div className="flex justify-between text-[10px] text-gray-500 mt-1">
             <span>Generated: {new Date().toLocaleString()}</span>
             <span>Audited By: {hotelMeta.manager} (General Manager)</span>
-            <span>Total Records: {filteredAudit.length}</span>
+            <span>Total Records: {auditLogs.length}</span>
           </div>
         </div>
 
@@ -2262,7 +1716,7 @@ export default function StaffRolesModule() {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {filteredAudit.map((log) => (
+            {auditLogs.map((log) => (
               <tr key={log.id}>
                 <td className="py-1 px-1 font-mono">{log.date}</td>
                 <td className="py-1 px-1 font-bold">{log.user}</td>

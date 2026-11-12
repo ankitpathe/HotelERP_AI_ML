@@ -945,21 +945,23 @@ export default function StaffRolesModule() {
 
       // F8 or Ctrl+S: Save changes if split panel is open
       if (e.key === 'F8' || ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S'))) {
-        if (userAccessDrawerStaff) {
+        if (userAccessDrawerStaffRef.current) {
           e.preventDefault();
           handleSaveDrawerAccess();
         }
         return;
       }
 
-      // Arrow Down (↓): Move active highlight down
+      const activeList = currentViewRef.current === 'PERMISSIONS' ? filteredPermissionsStaff : paginatedStaff;
+
+      // Arrow Down: Move active highlight down
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (!isNewRoleModalOpen && !isNewStaffModalOpen && !resetPinStaff) {
+        if (!isNewRoleModalOpenRef.current && !isNewStaffModalOpenRef.current && !resetPinStaff) {
           setActiveStaffIndex(prev => {
-            const nextIdx = Math.min(paginatedStaff.length - 1, prev + 1);
-            if (userAccessDrawerStaff && paginatedStaff[nextIdx]) {
-              openUserAccessDrawer(paginatedStaff[nextIdx]);
+            const nextIdx = Math.min(activeList.length - 1, prev + 1);
+            if (userAccessDrawerStaffRef.current && activeList[nextIdx]) {
+              openUserAccessDrawer(activeList[nextIdx]);
             }
             if (rowRefs.current[nextIdx]) {
               rowRefs.current[nextIdx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -970,14 +972,14 @@ export default function StaffRolesModule() {
         return;
       }
 
-      // Arrow Up (↑): Move active highlight up
+      // Arrow Up: Move active highlight up
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (!isNewRoleModalOpen && !isNewStaffModalOpen && !resetPinStaff) {
+        if (!isNewRoleModalOpenRef.current && !isNewStaffModalOpenRef.current && !resetPinStaff) {
           setActiveStaffIndex(prev => {
             const nextIdx = Math.max(0, prev - 1);
-            if (userAccessDrawerStaff && paginatedStaff[nextIdx]) {
-              openUserAccessDrawer(paginatedStaff[nextIdx]);
+            if (userAccessDrawerStaffRef.current && activeList[nextIdx]) {
+              openUserAccessDrawer(activeList[nextIdx]);
             }
             if (rowRefs.current[nextIdx]) {
               rowRefs.current[nextIdx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -990,8 +992,8 @@ export default function StaffRolesModule() {
 
       // Enter: Open or switch User Access panel for highlighted staff member
       if (e.key === 'Enter') {
-        if (!isNewRoleModalOpen && !isNewStaffModalOpen && !resetPinStaff) {
-          const staffToOpen = paginatedStaff[activeStaffIndex];
+        if (!isNewRoleModalOpenRef.current && !isNewStaffModalOpenRef.current && !resetPinStaff) {
+          const staffToOpen = activeList[activeStaffIndex];
           if (staffToOpen) {
             e.preventDefault();
             openUserAccessDrawer(staffToOpen);
@@ -1002,7 +1004,219 @@ export default function StaffRolesModule() {
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
+    // =========================================================================
+  // SHARED USER ACCESS PUSH PANEL (LOCKED VIEWPORT HEIGHT, INTERNAL SCROLL, STICKY FOOTER)
+  // =========================================================================
+  const renderUserAccessPanel = () => {
+    if (!userAccessDrawerStaff) return null;
+
+    return (
+      <div className="w-[56%] max-w-[680px] shrink-0 bg-white border border-slate-200/90 rounded-2xl shadow-lg flex flex-col overflow-hidden transition-all duration-300 ease-out h-full min-h-0 animate-in slide-in-from-right-4">
+        {/* Panel Executive Header (Pinned shrink-0) */}
+        <header className="h-14 px-5 bg-gradient-to-r from-slate-900 via-slate-850 to-slate-800 text-white flex items-center justify-between shrink-0 shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0 shadow-xs">
+              <Shield className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm truncate flex items-center gap-2">
+                <span>User Access: {userAccessDrawerStaff.name}</span>
+                <span className="text-slate-400 font-normal">—</span>
+                <span className="text-indigo-300 font-semibold">{userAccessDrawerStaff.role}</span>
+              </h3>
+              <p className="text-[11px] text-slate-300/80 font-mono truncate">
+                {userAccessDrawerStaff.code} • {userAccessDrawerStaff.email}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUserAccessDrawerStaff(null)}
+            className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            title="Close Access Panel (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </header>
+
+        {/* Presets Subheader Bar (Pinned shrink-0) */}
+        <div className="px-4 py-2 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
+          <div className="text-xs font-semibold text-slate-600 flex items-center gap-2">
+            <span>14 ERP Workspaces</span>
+            {drawerHasChanges && (
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse shadow-2xs">
+                ● Unsaved Changes
+              </span>
+            )}
+          </div>
+
+          {/* Presets: Grant All, Revoke All, View Only */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleDrawerGrantAll}
+              className="h-7 px-2.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold hover:bg-emerald-100 flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+            >
+              <Check className="w-3 h-3 text-emerald-700 stroke-[3]" />
+              <span>Grant All</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDrawerRevokeAll}
+              className="h-7 px-2.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold hover:bg-slate-200 flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
+            >
+              <X className="w-3 h-3 text-slate-600 stroke-[3]" />
+              <span>Revoke All</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDrawerTemplateViewOnly}
+              className="h-7 px-2.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all cursor-pointer shadow-2xs active:scale-95"
+            >
+              <span>View Only</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 14 Deduplicated Modules Matrix Table (ONLY this list container scrolls internally!) */}
+        <div className="flex-1 overflow-y-auto scroll-smooth min-h-0 p-3">
+          <table className="w-full text-left border-collapse text-xs table-fixed">
+            <colgroup>
+              <col className="w-auto" />
+              <col className="w-[52px]" />
+              <col className="w-[52px]" />
+              <col className="w-[52px]" />
+              <col className="w-[52px]" />
+              <col className="w-[110px]" />
+            </colgroup>
+            <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200/90 z-10 select-none shadow-2xs">
+              <tr>
+                <th className="py-2.5 px-3 font-bold tracking-tight">MODULE / WORKSPACE</th>
+                <th className="py-2.5 px-1 text-center font-bold tracking-tight">VIEW</th>
+                <th className="py-2.5 px-1 text-center font-bold tracking-tight">ADD</th>
+                <th className="py-2.5 px-1 text-center font-bold tracking-tight">EDIT</th>
+                <th className="py-2.5 px-1 text-center font-bold tracking-tight">DELETE</th>
+                <th className="py-2.5 px-3 text-right font-bold tracking-tight pr-4">STATUS</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {HOTEL_MODULES.map((mod) => {
+                const perm = drawerPermissions[mod.key] || { view: false, add: false, edit: false, delete: false };
+                const IconComp = mod.icon || LayoutDashboard;
+
+                return (
+                  <tr key={mod.key} className="hover:bg-slate-50/80 transition-colors group">
+                    {/* Module Name + Semantic Color-Tinted Icon */}
+                    <td className="py-2 px-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-transform duration-200 group-hover:scale-110 border shrink-0 ${mod.color}`}>
+                          <IconComp className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-bold text-xs text-slate-900 block truncate">{mod.name}</span>
+                          <span className="text-[10px] text-slate-400 block truncate">{mod.desc}</span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* VIEW */}
+                    <td className="py-2 px-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDrawerPermission(mod.key, 'view')}
+                        className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                          perm.view
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                            : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                        )}
+                        title="Toggle View Permission"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </button>
+                    </td>
+
+                    {/* ADD */}
+                    <td className="py-2 px-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDrawerPermission(mod.key, 'add')}
+                        className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                          perm.add
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                            : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                        )}
+                        title="Toggle Add Permission"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </button>
+                    </td>
+
+                    {/* EDIT */}
+                    <td className="py-2 px-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDrawerPermission(mod.key, 'edit')}
+                        className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                          perm.edit
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                            : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                        )}
+                        title="Toggle Edit Permission"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </button>
+                    </td>
+
+                    {/* DELETE */}
+                    <td className="py-2 px-1 text-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleDrawerPermission(mod.key, 'delete')}
+                        className={'w-6 h-6 rounded-lg border flex items-center justify-center mx-auto transition-all duration-150 active:scale-90 cursor-pointer shadow-2xs ' + (
+                          perm.delete
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs'
+                            : 'bg-white border-slate-300 text-transparent hover:border-slate-400 hover:bg-slate-50'
+                        )}
+                        title="Toggle Delete Permission"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </button>
+                    </td>
+
+                    {/* STATUS BADGE */}
+                    <td className="py-2 px-3 text-right pr-4 whitespace-nowrap">
+                      {getAccessLevelBadge(perm)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pinned Sticky Footer inside right card */}
+        <footer className="h-14 px-5 bg-slate-50/90 border-t border-slate-200 flex items-center justify-between shrink-0 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setUserAccessDrawerStaff(null)}
+            className="h-9 px-4 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+          >
+            Cancel (Esc)
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveDrawerAccess}
+            className="h-9 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 active:scale-95 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Access (F8)</span>
+          </button>
+        </footer>
+      </div>
+    );
+  };
+
+  return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [
     isNewRoleModalOpen,
     isAssignStaffModalOpen,
@@ -1011,6 +1225,8 @@ export default function StaffRolesModule() {
     userAccessDrawerStaff,
     activeStaffIndex,
     paginatedStaff,
+    filteredPermissionsStaff,
+    currentView,
     handleSaveDrawerAccess,
     openUserAccessDrawer
   ]);

@@ -101,7 +101,7 @@ const fs = require('fs');
     }
 
     // Verify Active Staff Row has indigo accent border
-    const firstRowClasses = await page.locator('tbody tr:first-child').getAttribute('class');
+    const firstRowClasses = await page.locator('div[class*="min-w-[440px]"] tbody tr:first-child').getAttribute('class');
     console.log(`      First row classes: "${firstRowClasses}"`);
     if (firstRowClasses.includes('border-indigo-600') || firstRowClasses.includes('bg-indigo-50')) {
       console.log('   ✓ [CHECK 6] Active selected staff row is highlighted with indigo accent.');
@@ -111,7 +111,7 @@ const fs = require('fs');
 
     // 4. Test 1-Click Switch to Another Staff Member
     console.log('   -> Switching to second staff member (Rajesh Singhania) in one click...');
-    const secondUserAccessBtn = await page.locator('tbody tr:nth-child(2) td:last-child button:has-text("User Access")').first();
+    const secondUserAccessBtn = await page.locator('div[class*="min-w-[440px]"] tbody tr:nth-child(2) td:last-child button:has-text("User Access")').first();
     await secondUserAccessBtn.click();
     await page.waitForTimeout(300);
 

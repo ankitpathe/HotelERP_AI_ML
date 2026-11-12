@@ -1,4 +1,4 @@
-// 60 Rooms Mock Data across 4 Floors (15 Rooms per Floor)
+// 84 Rooms Mock Data across 4 Floors (21 Rooms per Floor = 3 Full Rows x 7 Columns)
 // Enriched with Moliaan Enterprise OTA Channel Allotment Schema
 export const INITIAL_ROOMS = [
   {
@@ -286,6 +286,104 @@ export const INITIAL_ROOMS = [
     "otaDynamicRate": 3000
   },
   {
+    "id": "116",
+    "roomNumber": "116",
+    "floor": "Ground Floor",
+    "type": "Deluxe King",
+    "status": "Available",
+    "rate": 3200,
+    "basePrice": 3200,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 3400
+  },
+  {
+    "id": "117",
+    "roomNumber": "117",
+    "floor": "Ground Floor",
+    "type": "Standard Twin",
+    "status": "Available",
+    "rate": 2800,
+    "basePrice": 2800,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 2800
+  },
+  {
+    "id": "118",
+    "roomNumber": "118",
+    "floor": "Ground Floor",
+    "type": "Executive Suite",
+    "status": "Available",
+    "rate": 5500,
+    "basePrice": 5500,
+    "maxGuests": 4,
+    "bed": "1 King + Living Area",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 5900
+  },
+  {
+    "id": "119",
+    "roomNumber": "119",
+    "floor": "Ground Floor",
+    "type": "Deluxe Twin",
+    "status": "Available",
+    "rate": 3200,
+    "basePrice": 3200,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 3200
+  },
+  {
+    "id": "120",
+    "roomNumber": "120",
+    "floor": "Ground Floor",
+    "type": "Standard King",
+    "status": "Available",
+    "rate": 2900,
+    "basePrice": 2900,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT"
+    ],
+    "otaDynamicRate": 3100
+  },
+  {
+    "id": "121",
+    "roomNumber": "121",
+    "floor": "Ground Floor",
+    "type": "Family Suite",
+    "status": "Available",
+    "rate": 6000,
+    "basePrice": 6000,
+    "maxGuests": 4,
+    "bed": "2 King Beds",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM",
+      "OYO"
+    ],
+    "otaDynamicRate": 6400
+  },
+  {
     "id": "201",
     "roomNumber": "201",
     "floor": "First Floor",
@@ -551,6 +649,104 @@ export const INITIAL_ROOMS = [
       "BOOKING_COM"
     ],
     "otaDynamicRate": 3250
+  },
+  {
+    "id": "216",
+    "roomNumber": "216",
+    "floor": "First Floor",
+    "type": "Deluxe King",
+    "status": "Available",
+    "rate": 3500,
+    "basePrice": 3500,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 3750
+  },
+  {
+    "id": "217",
+    "roomNumber": "217",
+    "floor": "First Floor",
+    "type": "Standard Twin",
+    "status": "Available",
+    "rate": 3000,
+    "basePrice": 3000,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 3000
+  },
+  {
+    "id": "218",
+    "roomNumber": "218",
+    "floor": "First Floor",
+    "type": "Executive Suite",
+    "status": "Available",
+    "rate": 5800,
+    "basePrice": 5800,
+    "maxGuests": 4,
+    "bed": "1 King + Living Area",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 6200
+  },
+  {
+    "id": "219",
+    "roomNumber": "219",
+    "floor": "First Floor",
+    "type": "Deluxe Twin",
+    "status": "Available",
+    "rate": 3500,
+    "basePrice": 3500,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 3500
+  },
+  {
+    "id": "220",
+    "roomNumber": "220",
+    "floor": "First Floor",
+    "type": "Standard King",
+    "status": "Available",
+    "rate": 3200,
+    "basePrice": 3200,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT"
+    ],
+    "otaDynamicRate": 3400
+  },
+  {
+    "id": "221",
+    "roomNumber": "221",
+    "floor": "First Floor",
+    "type": "Family Suite",
+    "status": "Available",
+    "rate": 6400,
+    "basePrice": 6400,
+    "maxGuests": 4,
+    "bed": "2 King Beds",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM",
+      "OYO"
+    ],
+    "otaDynamicRate": 6850
   },
   {
     "id": "301",
@@ -845,6 +1041,104 @@ export const INITIAL_ROOMS = [
     "otaDynamicRate": 6950
   },
   {
+    "id": "316",
+    "roomNumber": "316",
+    "floor": "Second Floor",
+    "type": "Deluxe King",
+    "status": "Available",
+    "rate": 3800,
+    "basePrice": 3800,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 4100
+  },
+  {
+    "id": "317",
+    "roomNumber": "317",
+    "floor": "Second Floor",
+    "type": "Standard Twin",
+    "status": "Available",
+    "rate": 3200,
+    "basePrice": 3200,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 3200
+  },
+  {
+    "id": "318",
+    "roomNumber": "318",
+    "floor": "Second Floor",
+    "type": "Executive Suite",
+    "status": "Available",
+    "rate": 6200,
+    "basePrice": 6200,
+    "maxGuests": 4,
+    "bed": "1 King + Living Area",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 6650
+  },
+  {
+    "id": "319",
+    "roomNumber": "319",
+    "floor": "Second Floor",
+    "type": "Deluxe Twin",
+    "status": "Available",
+    "rate": 3800,
+    "basePrice": 3800,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 3800
+  },
+  {
+    "id": "320",
+    "roomNumber": "320",
+    "floor": "Second Floor",
+    "type": "Standard King",
+    "status": "Available",
+    "rate": 3500,
+    "basePrice": 3500,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT"
+    ],
+    "otaDynamicRate": 3750
+  },
+  {
+    "id": "321",
+    "roomNumber": "321",
+    "floor": "Second Floor",
+    "type": "Family Suite",
+    "status": "Available",
+    "rate": 6800,
+    "basePrice": 6800,
+    "maxGuests": 4,
+    "bed": "2 King Beds",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM",
+      "OYO"
+    ],
+    "otaDynamicRate": 7250
+  },
+  {
     "id": "401",
     "roomNumber": "401",
     "floor": "Third Floor",
@@ -1119,5 +1413,103 @@ export const INITIAL_ROOMS = [
       "BOOKING_COM"
     ],
     "otaDynamicRate": 6650
+  },
+  {
+    "id": "416",
+    "roomNumber": "416",
+    "floor": "Third Floor",
+    "type": "Deluxe King",
+    "status": "Available",
+    "rate": 4200,
+    "basePrice": 4200,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 4500
+  },
+  {
+    "id": "417",
+    "roomNumber": "417",
+    "floor": "Third Floor",
+    "type": "Standard Twin",
+    "status": "Available",
+    "rate": 3500,
+    "basePrice": 3500,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 3500
+  },
+  {
+    "id": "418",
+    "roomNumber": "418",
+    "floor": "Third Floor",
+    "type": "Executive Suite",
+    "status": "Available",
+    "rate": 6800,
+    "basePrice": 6800,
+    "maxGuests": 4,
+    "bed": "1 King + Living Area",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM"
+    ],
+    "otaDynamicRate": 7300
+  },
+  {
+    "id": "419",
+    "roomNumber": "419",
+    "floor": "Third Floor",
+    "type": "Deluxe Twin",
+    "status": "Available",
+    "rate": 4200,
+    "basePrice": 4200,
+    "maxGuests": 2,
+    "bed": "2 Single Beds",
+    "isOtaEnabled": false,
+    "otaChannels": [],
+    "otaDynamicRate": 4200
+  },
+  {
+    "id": "420",
+    "roomNumber": "420",
+    "floor": "Third Floor",
+    "type": "Standard King",
+    "status": "Available",
+    "rate": 3800,
+    "basePrice": 3800,
+    "maxGuests": 2,
+    "bed": "1 King Bed",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "OYO",
+      "MMT"
+    ],
+    "otaDynamicRate": 4100
+  },
+  {
+    "id": "421",
+    "roomNumber": "421",
+    "floor": "Third Floor",
+    "type": "Family Suite",
+    "status": "Available",
+    "rate": 7500,
+    "basePrice": 7500,
+    "maxGuests": 4,
+    "bed": "2 King Beds",
+    "isOtaEnabled": true,
+    "otaChannels": [
+      "MMT",
+      "BOOKING_COM",
+      "OYO"
+    ],
+    "otaDynamicRate": 8000
   }
 ];

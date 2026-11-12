@@ -135,10 +135,10 @@ export const STATUS_SELECT_OPTIONS = [
 
 // 40% Direct Walk-In / Owner Quota Allocation (Rooms 102, 103, 106, 107, 202, 203, etc.)
 const DIRECT_ROOM_SET = new Set([
-  '102', '103', '106', '107', '110', '113',
-  '202', '203', '206', '207', '210', '213',
-  '302', '303', '306', '307', '310', '313',
-  '402', '403', '406', '407', '410', '413'
+  '102', '103', '106', '107', '110', '113', '116', '119',
+  '202', '203', '206', '207', '210', '213', '216', '219',
+  '302', '303', '306', '307', '310', '313', '316', '319',
+  '402', '403', '406', '407', '410', '413', '416', '419'
 ]);
 
 // Normalizer ensuring adherence to Task 1 Room Object Schema & Industry Standard Terminology
@@ -645,13 +645,26 @@ export const RoomRackModule = () => {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingIds = new Set(parsed.map((r) => String(r.roomNumber || r.roomNo || r.id)));
+          const missingRooms = INITIAL_ROOMS.filter((r) => !existingIds.has(String(r.roomNumber || r.roomNo || r.id)));
+          if (missingRooms.length > 0) {
+            const merged = [...parsed, ...missingRooms];
+            try {
+              localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(merged));
+            } catch (err) {}
+            return merged.map(normalizeRoom);
+          }
           return parsed.map(normalizeRoom);
         }
       }
     } catch (e) {
       console.warn('Failed to parse moliaan_hotel_rooms from localStorage', e);
     }
-    return INITIAL_ROOMS.map(normalizeRoom);
+    const initial = INITIAL_ROOMS.map(normalizeRoom);
+    try {
+      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(initial));
+    } catch (err) {}
+    return initial;
   });
 
   const rooms = (sharedRooms || localRooms).map(normalizeRoom);
@@ -666,7 +679,10 @@ export const RoomRackModule = () => {
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              setLocalRooms(parsed.map(normalizeRoom));
+              const existingIds = new Set(parsed.map((r) => String(r.roomNumber || r.roomNo || r.id)));
+              const missingRooms = INITIAL_ROOMS.filter((r) => !existingIds.has(String(r.roomNumber || r.roomNo || r.id)));
+              const fullList = missingRooms.length > 0 ? [...parsed, ...missingRooms] : parsed;
+              setLocalRooms(fullList.map(normalizeRoom));
             }
           }
         } catch (err) {
@@ -3089,29 +3105,29 @@ export const RoomRackModule = () => {
                                 }
                               }}
                               onClick={() => handleRoomCardClick(room, overallIndex)}
-                              className={`relative rounded-xl border transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[104px] overflow-visible outline-none ${
+                              className={`relative rounded-xl border transition-all duration-150 cursor-pointer select-none flex flex-col justify-between p-2.5 min-h-[104px] overflow-hidden min-w-0 outline-none ${
                                 isUnderCleaning
                                   ? 'bg-amber-50/70 hover:bg-amber-100/70 border-2 border-amber-300 hover:border-amber-400'
                                   : statusStyle.cardSurface
                               } ${
-                                isFocused ? 'ring-4 ring-blue-600 ring-offset-2 ring-offset-white shadow-xl scale-[1.02] transition-all z-20' : 'border-slate-200/80 shadow-2xs hover:shadow-md'
+                                isFocused ? 'ring-2 ring-blue-600 ring-offset-1 ring-offset-white shadow-xl scale-[1.01] transition-all z-20' : 'border-slate-200/80 shadow-2xs hover:shadow-md'
                               }`}
                             >
                               {/* Visible Active Focus / Action Badge (ENTER ↵) */}
                               {isFocused && (
-                                <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[9px] font-mono font-black px-2 py-0.5 rounded-full shadow-md flex items-center gap-1 z-30 pointer-events-none tracking-wider whitespace-nowrap">
+                                <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[8.5px] font-mono font-black px-2 py-0.5 rounded-b-md shadow-xs flex items-center gap-1 z-30 pointer-events-none tracking-wider whitespace-nowrap">
                                   <span>ENTER</span>
                                   <span>↵</span>
                                 </div>
                               )}
 
-                              {/* Left Accent Strip */}
-                              <div className={`absolute left-0 top-0 bottom-0 w-1 ${isUnderCleaning ? 'bg-amber-500' : statusStyle.accentStrip}`} />
+                              {/* Left Accent Strip - Rounded Left Edges to Match Card Radius Smoothly */}
+                              <div className={`absolute left-0 top-0 bottom-0 w-1 rounded-l-xl pointer-events-none ${isUnderCleaning ? 'bg-amber-500' : statusStyle.accentStrip}`} />
 
                               {/* Header Row */}
-                              <div className="flex items-center justify-between gap-1 pl-1">
-                                <div className="flex items-baseline gap-1.5 overflow-hidden">
-                                  <span className="text-sm font-bold text-slate-900 font-mono tracking-tight leading-none">
+                              <div className="flex items-center justify-between gap-1 pl-1 min-w-0">
+                                <div className="flex items-baseline gap-1.5 overflow-hidden min-w-0">
+                                  <span className="text-sm font-bold text-slate-900 font-mono tracking-tight leading-none shrink-0">
                                     {room.roomNo || room.roomNumber || room.id}
                                   </span>
                                   <span className="text-[11px] text-slate-500 truncate" title={room.type}>
@@ -3128,7 +3144,7 @@ export const RoomRackModule = () => {
                                       title={isMakeUpInProgress ? 'Make-Up In Progress' : 'In-House Cleaning Requested'}
                                     >
                                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                                      <span>{isMakeUpInProgress ? 'In Cleaning' : 'Make-Up Req'}</span>
+                                      <span>{isMakeUpInProgress ? 'Cleaning' : 'Make-Up Req'}</span>
                                     </span>
                                   ) : (
                                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
@@ -3149,48 +3165,63 @@ export const RoomRackModule = () => {
                               </div>
 
                               {/* Middle Row */}
-                              <div className="my-auto pl-1">
+                              <div className="my-auto pl-1 min-w-0">
                                 {(normStatus === 'AVAILABLE' || normStatus === 'READY') ? (
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 min-w-0">
                                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                                    <span className="text-xs font-semibold text-emerald-700">Available</span>
+                                    <span className="text-xs font-semibold text-emerald-700 truncate">Available</span>
                                   </div>
                                 ) : (normStatus === 'OCCUPIED' || normStatus === 'STAYING') ? (
-                                  <div className="flex flex-col gap-0.5 overflow-hidden">
-                                    <div className="flex items-center gap-1 overflow-hidden">
-                                      <User className="w-3 h-3 text-slate-400 shrink-0" />
-                                      <span className="font-bold text-slate-900 text-xs truncate" title={room.guestName || room.guest}>
-                                        {room.guestName || room.guest || (room.roomNo === '102' ? 'Amit Verma' : 'In-House Guest')}
-                                      </span>
+                                  <div className="flex flex-col gap-0.5 overflow-hidden min-w-0">
+                                    <div className="flex items-center justify-between gap-1 overflow-hidden min-w-0">
+                                      <div className="flex items-center gap-1 overflow-hidden min-w-0">
+                                        <User className="w-3 h-3 text-slate-400 shrink-0" />
+                                        <span className="font-bold text-slate-900 text-xs truncate" title={room.guestName || room.guest}>
+                                          {room.guestName || room.guest || (room.roomNo === '102' ? 'Amit Verma' : 'In-House Guest')}
+                                        </span>
+                                      </div>
+                                      {/* Folio shortcut in guest row */}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSelectedRoom(room);
+                                          setDrawerTab('FOLIO');
+                                        }}
+                                        title="View Guest Folio"
+                                        className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline shrink-0 opacity-80 hover:opacity-100 transition-opacity"
+                                      >
+                                        Folio →
+                                      </button>
                                     </div>
                                     {isUnderCleaning && (
-                                      <div className="flex items-center">
+                                      <div className="flex items-center min-w-0">
                                         <span
                                           data-testid={`badge-makeup-${room.roomNumber || room.id}`}
-                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100/90 text-amber-900 border border-amber-300 animate-pulse whitespace-nowrap"
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-amber-100/90 text-amber-900 border border-amber-300 animate-pulse truncate"
                                         >
                                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                                          <span>{isMakeUpInProgress ? '● Make-Up In Progress' : '● In-House Cleaning Requested'}</span>
+                                          <span className="truncate">{isMakeUpInProgress ? '● Make-Up Active' : '● Make-Up Requested'}</span>
                                         </span>
                                       </div>
                                     )}
                                   </div>
                                 ) : normStatus === 'RESERVED' ? (
-                                  <div className="flex items-center gap-1 overflow-hidden">
+                                  <div className="flex items-center gap-1 overflow-hidden min-w-0">
                                     <CalendarRange className="w-3 h-3 text-sky-500 shrink-0" />
                                     <span className="font-bold text-slate-900 text-xs truncate" title={room.guestName || room.guest}>
                                       {room.guestName || room.guest || 'Arrival'}
                                     </span>
                                   </div>
                                 ) : (normStatus === 'DIRTY' || normStatus === 'CLEANING') ? (
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                                       <Sparkles className="w-3 h-3 text-amber-600" />
                                       Dirty
                                     </span>
                                   </div>
                                 ) : (
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 min-w-0">
                                     <span className="text-[10px] text-purple-700 font-medium truncate">
                                       {room.maintenanceReason || 'Work Order'}
                                     </span>
@@ -3198,10 +3229,10 @@ export const RoomRackModule = () => {
                                 )}
                               </div>
 
-                              {/* Bottom Action Row */}
-                              <div className="pt-1.5 border-t border-slate-100 pl-0.5 overflow-visible">
+                              {/* Bottom Action Row - Compact & Guaranteed Zero-Overflow */}
+                              <div className="pt-1.5 border-t border-slate-100 pl-0.5 min-w-0 w-full overflow-hidden">
                                 {(normStatus === 'AVAILABLE' || normStatus === 'READY') ? (
-                                  <div className="flex items-center gap-1.5 overflow-visible">
+                                  <div className="flex items-center gap-1.5 w-full min-w-0">
                                     <button
                                       type="button"
                                       data-testid={`btn-book-room-${room.roomNumber || room.id}`}
@@ -3209,97 +3240,72 @@ export const RoomRackModule = () => {
                                         e.stopPropagation();
                                         setSelectedRoom(room);
                                       }}
-                                      className="h-6 px-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 shadow-2xs transition-all cursor-pointer flex-1 shrink-0 overflow-visible whitespace-nowrap"
+                                      className="h-6 px-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 shadow-2xs transition-all cursor-pointer flex-1 min-w-0 truncate"
                                     >
                                       <Plus className="w-3.5 h-3.5 shrink-0" />
-                                      <span className="whitespace-nowrap leading-none">Book</span>
+                                      <span className="truncate leading-none">Book</span>
                                     </button>
                                     <button
                                       type="button"
                                       data-testid={`mark-dirty-${room.roomNumber || room.id}`}
                                       onClick={(e) => handleMarkRoomDirty(room, e)}
                                       title="Mark Dirty [D]"
-                                      className="h-6 px-1.5 rounded-md bg-amber-50 hover:bg-amber-100 active:scale-90 border border-amber-200 text-amber-700 flex items-center gap-1 shrink-0 transition-colors cursor-pointer overflow-visible whitespace-nowrap"
+                                      className="h-6 px-1.5 rounded-md bg-amber-50 hover:bg-amber-100 active:scale-90 border border-amber-200 text-amber-700 flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
                                     >
                                       <Broom className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                                       <span className="text-[9px] font-mono font-bold text-amber-700 bg-amber-100 px-1 py-0.5 rounded leading-none whitespace-nowrap">[D]</span>
                                     </button>
                                   </div>
                                 ) : (normStatus === 'OCCUPIED' || normStatus === 'STAYING') ? (
-                                  <div className="flex items-center justify-between text-xs overflow-visible whitespace-nowrap gap-1">
+                                  <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
+                                    {/* Left indicator: Compact pill */}
+                                    <span
+                                      data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
+                                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded truncate inline-flex items-center gap-1 min-w-0 shrink ${
+                                        isUnderCleaning
+                                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                          : isCleanFresh
+                                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                          : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                      }`}
+                                      title={isUnderCleaning ? (isMakeUpInProgress ? 'Make-Up In Progress' : 'Cleaning Requested') : isCleanFresh ? 'Staying (Fresh / Ready)' : 'Staying'}
+                                    >
+                                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isUnderCleaning ? 'bg-amber-500 animate-pulse' : isCleanFresh ? 'bg-emerald-500' : 'bg-indigo-600'}`} />
+                                      <span className="truncate">{isUnderCleaning ? '● Cleaning' : isCleanFresh ? '● Fresh' : '● Staying'}</span>
+                                    </span>
+
+                                    {/* Right action button: Compact, crisp button */}
                                     {isUnderCleaning ? (
-                                      <span
-                                        data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap animate-pulse"
-                                        title={isMakeUpInProgress ? 'Make-Up In Progress' : 'In-House Cleaning Requested'}
-                                      >
-                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                                        <span>{isMakeUpInProgress ? 'Make-Up' : 'Cleaning Req'}</span>
-                                      </span>
-                                    ) : isCleanFresh ? (
-                                      <span
-                                        data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap"
-                                      >
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                        <span>Staying (Fresh / Ready)</span>
-                                      </span>
-                                    ) : (
-                                      <span
-                                        data-testid={`badge-staying-status-${room.roomNumber || room.id}`}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap"
-                                      >
-                                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-                                        <span>Staying</span>
-                                      </span>
-                                    )}
-
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      {/* Make-Up Room Action Button */}
-                                      {isUnderCleaning ? (
-                                        <button
-                                          type="button"
-                                          id={`btn-makeup-room-${room.roomNumber || room.id}`}
-                                          data-testid={`btn-makeup-room-${room.roomNumber || room.id}`}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleCompleteMakeUpRoom(room);
-                                          }}
-                                          title="In-House daily cleaning in progress. Click to mark complete from Front Desk."
-                                          className="h-5 px-1.5 text-[9.5px] font-bold bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 rounded flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
-                                        >
-                                          <Clock className="w-2.5 h-2.5 text-amber-700 animate-spin shrink-0" />
-                                          <span>In Cleaning...</span>
-                                        </button>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          id={`btn-makeup-room-${room.roomNumber || room.id}`}
-                                          data-testid={`btn-makeup-room-${room.roomNumber || room.id}`}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleRequestMakeUpRoom(room);
-                                          }}
-                                          title="Dispatch In-House Daily Make-Up Room to Housekeeping"
-                                          className="h-5 px-1.5 text-[9.5px] font-bold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded flex items-center gap-1 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
-                                        >
-                                          <Broom className="w-2.5 h-2.5 shrink-0" />
-                                          <span>Make-Up Room</span>
-                                        </button>
-                                      )}
-
-                                      {/* Folio Link */}
-                                      <span
+                                      <button
+                                        type="button"
+                                        id={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                        data-testid={`btn-makeup-room-${room.roomNumber || room.id}`}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          setSelectedRoom(room);
-                                          setDrawerTab('FOLIO');
+                                          handleCompleteMakeUpRoom(room);
                                         }}
-                                        className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer overflow-visible whitespace-nowrap ml-0.5"
+                                        title="Daily cleaning in progress. Click to mark complete."
+                                        className="h-6 px-2 py-1 text-[10px] font-semibold bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 rounded-md flex items-center gap-1 whitespace-nowrap shrink-0 transition-all cursor-pointer shadow-2xs"
                                       >
-                                        Folio →
-                                      </span>
-                                    </div>
+                                        <Clock className="w-2.5 h-2.5 text-amber-700 animate-spin shrink-0" />
+                                        <span>Cleaning...</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        id={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                        data-testid={`btn-makeup-room-${room.roomNumber || room.id}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRequestMakeUpRoom(room);
+                                        }}
+                                        title="Dispatch In-House Daily Make-Up Room to Housekeeping"
+                                        className="h-6 px-2 py-1 text-[10px] font-semibold bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-md flex items-center gap-1 whitespace-nowrap shrink-0 shadow-2xs transition-all cursor-pointer"
+                                      >
+                                        <Broom className="w-2.5 h-2.5 shrink-0" />
+                                        <span>Make-Up</span>
+                                      </button>
+                                    )}
                                   </div>
                                 ) : (normStatus === 'DIRTY' || normStatus === 'CLEANING') ? (
                                   <button
@@ -3309,10 +3315,10 @@ export const RoomRackModule = () => {
                                       e.stopPropagation();
                                       handleRoomAction('MARK_CLEAN', room);
                                     }}
-                                    className="w-full h-6 px-2 text-xs font-semibold bg-amber-600 hover:bg-emerald-600 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs overflow-visible whitespace-nowrap"
+                                    className="w-full h-6 px-2 text-xs font-semibold bg-amber-600 hover:bg-emerald-600 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs min-w-0 truncate"
                                   >
                                     <Broom className="w-3.5 h-3.5 shrink-0" />
-                                    <span className="whitespace-nowrap leading-none">Clean Room</span>
+                                    <span className="truncate leading-none">Clean Room</span>
                                   </button>
                                 ) : normStatus === 'RESERVED' ? (
                                   <button
@@ -3322,15 +3328,23 @@ export const RoomRackModule = () => {
                                       e.stopPropagation();
                                       setSelectedRoom(room);
                                     }}
-                                    className="w-full h-6 px-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs overflow-visible whitespace-nowrap"
+                                    className="w-full h-6 px-2 text-xs font-semibold bg-sky-600 hover:bg-sky-700 active:scale-95 text-white rounded-md flex items-center justify-center gap-1 transition-all cursor-pointer shadow-2xs min-w-0 truncate"
                                   >
                                     <LogIn className="w-3.5 h-3.5 shrink-0" />
-                                    <span className="whitespace-nowrap leading-none">Check-In →</span>
+                                    <span className="truncate leading-none">Check-In →</span>
                                   </button>
                                 ) : (
-                                  <div className="flex items-center justify-between text-[10px] text-purple-700 font-medium overflow-visible whitespace-nowrap">
-                                    <span>Work Order</span>
-                                    <span className="font-bold underline cursor-pointer">Inspect</span>
+                                  <div className="flex items-center justify-between text-[10px] text-purple-700 font-medium w-full min-w-0">
+                                    <span className="truncate">Work Order</span>
+                                    <span
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedRoom(room);
+                                      }}
+                                      className="font-bold underline cursor-pointer shrink-0"
+                                    >
+                                      Inspect
+                                    </span>
                                   </div>
                                 )}
                               </div>

@@ -9,10 +9,27 @@ export const HotelProvider = ({ children }) => {
   const [rooms, setRoomsState] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_hotel_rooms');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingIds = new Set(parsed.map((r) => String(r.roomNumber || r.roomNo || r.id)));
+          const missingRooms = INITIAL_ROOMS.filter((r) => !existingIds.has(String(r.roomNumber || r.roomNo || r.id)));
+          if (missingRooms.length > 0) {
+            const merged = [...parsed, ...missingRooms];
+            try {
+              localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(merged));
+            } catch (err) {}
+            return merged;
+          }
+          return parsed;
+        }
+      }
     } catch (e) {
       console.warn('Failed to parse moliaan_hotel_rooms in HotelContext', e);
     }
+    try {
+      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(INITIAL_ROOMS));
+    } catch (err) {}
     return INITIAL_ROOMS;
   });
 
@@ -41,12 +58,12 @@ export const HotelProvider = ({ children }) => {
 
   // Top Metric Pills (Reference Data)
   const [roomMetrics, setRoomMetrics] = useState({
-    total: 60,
-    available: { count: 42, percentage: 70 },
-    occupied: { count: 8, percentage: 13 },
-    reserved: { count: 8, percentage: 13 },
-    dirty: { count: 1, percentage: 2 },
-    maintenance: { count: 1, percentage: 2 },
+    total: 84,
+    available: { count: 62, percentage: 74 },
+    occupied: { count: 8, percentage: 10 },
+    reserved: { count: 9, percentage: 11 },
+    dirty: { count: 4, percentage: 5 },
+    maintenance: { count: 1, percentage: 1 },
   });
 
   // Financials & Secondary Metrics

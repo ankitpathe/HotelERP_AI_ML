@@ -844,7 +844,6 @@ export default function StaffRolesModule() {
 
       // F1: Open New Role Modal
       if (e.key === 'F1' || (e.altKey && (e.key === 'n' || e.key === 'N'))) {
-        console.log('[StaffRoles] F1 triggered, target:', e.target.tagName);
         e.preventDefault();
         setIsNewRoleModalOpen(true);
         return;
@@ -918,8 +917,8 @@ export default function StaffRolesModule() {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [
     isNewRoleModalOpen,
     isAssignStaffModalOpen,

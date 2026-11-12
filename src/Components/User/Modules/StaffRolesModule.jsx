@@ -425,6 +425,14 @@ export default function StaffRolesModule() {
   const [resetPinStaff, setResetPinStaff] = useState(null);
   const [pinForm, setPinForm] = useState({ pin: '4821', tempPassword: '' });
 
+  // Dedicated Views: 'DIRECTORY' | 'PERMISSIONS'
+  const [currentView, setCurrentView] = useState('DIRECTORY');
+  const currentViewRef = useRef(currentView);
+  currentViewRef.current = currentView;
+
+  // Permissions View Role Filter Tab
+  const [permissionsRoleFilter, setPermissionsRoleFilter] = useState('All Staff');
+
   // Refs for instantaneous keydown resolution without closure lag
   const isNewRoleModalOpenRef = useRef(isNewRoleModalOpen);
   isNewRoleModalOpenRef.current = isNewRoleModalOpen;

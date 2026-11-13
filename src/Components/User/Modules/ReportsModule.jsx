@@ -1674,10 +1674,10 @@ export default function ReportsModule() {
       </section>
 
       {/* =========================================================================
-       * HORIZONTAL CATEGORY NAVIGATION BAR (CLEAN GRID / SINGLE ROW)
+       * HORIZONTAL CATEGORY NAVIGATION BAR (WITH VISIBLE KEYCAP NUMBERS 1-8)
        * ========================================================================= */}
-      <nav className="shrink-0 bg-white border-b border-slate-200 px-5 py-2.5 select-none">
-        <div className="grid grid-cols-4 lg:grid-cols-8 gap-2 w-full">
+      <nav className="shrink-0 bg-white border-b border-slate-200 px-4 py-2 select-none">
+        <div className="grid grid-cols-4 lg:grid-cols-8 gap-1.5 w-full">
           {REPORT_TABS.map((tab) => {
             const isActive = activeCategory === tab.id;
             return (
@@ -1689,21 +1689,34 @@ export default function ReportsModule() {
                   setStatusFilter('ALL');
                   setSearchQuery('');
                 }}
-                className={`h-9 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap w-full ${
+                className={`h-9 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-between gap-1 transition-all cursor-pointer whitespace-nowrap w-full ${
                   isActive
                     ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/80'
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/80'
                 }`}
               >
-                <tab.icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : tab.color}`} />
-                <span className="truncate">{tab.label}</span>
-                <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full shrink-0 ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-                  }`}
-                >
-                  {tab.count}
-                </span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <tab.icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : tab.color}`} />
+                  <span className="whitespace-nowrap text-[11px] font-semibold">{tab.label}</span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <kbd
+                    className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded leading-none ${
+                      isActive
+                        ? 'bg-white/20 text-white border border-white/30'
+                        : 'bg-slate-200/90 text-slate-600 border border-slate-300/80'
+                    }`}
+                  >
+                    {tab.keyNum}
+                  </kbd>
+                  <span
+                    className={`text-[10px] font-mono px-1 py-0.2 rounded-full leading-none ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </div>
               </button>
             );
           })}
@@ -1832,7 +1845,7 @@ export default function ReportsModule() {
                           onClick={() => {
                             setHighlightedRowIndex(idx);
                             setSelectedRecord(row);
-                            setIsInvoiceModalOpen(true);
+                            setIsDetailDrawerOpen(true);
                           }}
                           className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
                         >
@@ -2103,7 +2116,7 @@ export default function ReportsModule() {
                           onClick={() => {
                             setHighlightedRowIndex(idx);
                             setSelectedRecord(row.rawInvoice || row);
-                            setIsInvoiceModalOpen(true);
+                            setIsDetailDrawerOpen(true);
                           }}
                           className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
                         >
@@ -2345,7 +2358,7 @@ export default function ReportsModule() {
                 records • <span className="text-slate-500 font-medium">Page {safePage} of {totalPages}</span>
               </div>
               <span className="hidden xl:inline text-[10px] text-slate-400 font-medium border-l border-slate-200 pl-3">
-                1-8 Tabs • ↑↓ Row • ←→ Page • Enter Inspect • G Open Module • E CSV • P Print • Esc Close
+                1-8 Tabs • ↑↓ Row • ←→ Tabs • [ ] Page • Enter/Space Inspect • G Open Module • P Print • E CSV • Esc Close
               </span>
             </div>
 
@@ -2355,14 +2368,16 @@ export default function ReportsModule() {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
-                className={`h-7 px-2.5 rounded-md border text-xs font-bold inline-flex items-center gap-1 transition-all ${
+                title="Previous Page ([ or PageUp)"
+                className={`h-7 px-2 rounded-md border text-xs font-bold inline-flex items-center gap-1 transition-all ${
                   safePage <= 1
                     ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 active:scale-95 cursor-pointer shadow-2xs'
                 }`}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
-                <span>Previous</span>
+                <span>Prev</span>
+                <kbd className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">[</kbd>
               </button>
 
               {/* Page Number Buttons */}
@@ -2406,13 +2421,15 @@ export default function ReportsModule() {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
-                className={`h-7 px-2.5 rounded-md border text-xs font-bold inline-flex items-center gap-1 transition-all ${
+                title="Next Page (] or PageDown)"
+                className={`h-7 px-2 rounded-md border text-xs font-bold inline-flex items-center gap-1 transition-all ${
                   safePage >= totalPages
                     ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 active:scale-95 cursor-pointer shadow-2xs'
                 }`}
               >
                 <span>Next</span>
+                <kbd className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">]</kbd>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -2788,23 +2805,77 @@ export default function ReportsModule() {
                   </div>
                 </div>
               )}
+
+              {/* Sales & Invoices Details */}
+              {selectedRecord.invoiceNo && !selectedRecord.taskId && !selectedRecord.code && !selectedRecord.voucherNo && !selectedRecord.itemCode && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Sales &amp; Invoice Telemetry</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Invoice Number:</span>
+                    <strong className="font-mono text-indigo-700">{selectedRecord.invoiceNo}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Guest / Customer:</span>
+                    <strong className="text-slate-900">{selectedRecord.guestName}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Billing Source:</span>
+                    <span className="text-slate-800">{selectedRecord.source}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Payment Mode:</span>
+                    <span className="font-bold text-slate-800">{selectedRecord.paymentMode}</span>
+                  </div>
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-500 font-sans">Timestamp:</span>
+                    <span>{selectedRecord.timestamp}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Base Amount:</span>
+                    <span>₹{Number(selectedRecord.baseAmount || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">GST:</span>
+                    <span>₹{Number(selectedRecord.gst || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Total Amount:</span>
+                    <strong className="text-emerald-700 text-sm font-black">₹{Number(selectedRecord.totalAmount || 0).toLocaleString('en-IN')}</strong>
+                  </div>
+                  {selectedRecord.notes && (
+                    <div className="text-[10px] text-slate-500 italic bg-slate-50 p-2 rounded-lg border border-slate-200">
+                      Note: {selectedRecord.notes}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <footer className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => handleOpenSourceModule(selectedRecord, activeCategory)}
-                className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-2xs"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Source Module [G] →</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenSourceModule(selectedRecord, activeCategory)}
+                  className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Source Module [G] →</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="h-8 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Print Slip [P]</span>
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsDetailDrawerOpen(false)}
-                className="h-8 px-4 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
+                className="h-8 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
               >
-                Close Drawer (Esc)
+                Close (Esc / Space)
               </button>
             </footer>
           </div>

@@ -50,7 +50,12 @@ import {
   RefreshCw,
   Smartphone,
   ExternalLink,
-  ChefHat
+  ChefHat,
+  Key,
+  Wind,
+  Bath,
+  Sun,
+  Maximize2
 } from 'lucide-react';
 
 /* =========================================================================
@@ -1098,59 +1103,266 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
   };
 
   /* =========================================================================
-   * ROOMS & INVENTORY CRUD HANDLERS
+   * ROOMS & INVENTORY CRUD HANDLERS (ENTERPRISE PMS & INVENTORY SPEC)
    * ========================================================================= */
   const [showAddRoomModal, setShowAddRoomModal] = useState(false);
   const [showBulkRoomModal, setShowBulkRoomModal] = useState(false);
+  const [editingRoomId, setEditingRoomId] = useState(null);
   const [roomFilterFloor, setRoomFilterFloor] = useState('All');
   const [roomFilterCategory, setRoomFilterCategory] = useState('All');
+  const [roomFilterStatus, setRoomFilterStatus] = useState('All');
+  const [roomFilterWing, setRoomFilterWing] = useState('All');
+  const [roomTableSearch, setRoomTableSearch] = useState('');
 
-  const [roomForm, setRoomForm] = useState({
-    roomNumber: '111',
+  const initialRoomForm = useMemo(() => ({
+    roomNumber: '',
     floor: '1st Floor',
+    wing: 'Main Wing',
     type: 'Deluxe King',
-    rate: 3200,
     bed: '1 King Bed',
-    status: 'Available'
-  });
+    rate: 3200,
+    basePrice: 3200,
+    weekendRate: 3680,
+    extraBedCharge: 800,
+    dayUseRate: 1800,
+    maxAdults: 2,
+    maxChildren: 1,
+    maxGuests: 3,
+    roomSizeSqFt: 350,
+    viewType: 'City View',
+    smokingPolicy: 'Non-Smoking',
+    isAccessible: false,
+    connectingRoom: 'None',
+    keycardLockId: '',
+    status: 'Available',
+    cleanliness: 'Clean',
+    amenities: ['WiFi', 'SmartTV', 'AC', 'Safe', 'Geyser', 'WorkDesk'],
+    maintenanceNotes: '',
+    isOtaEnabled: true,
+    otaChannels: ['MMT', 'OYO', 'BOOKING_COM'],
+    otaDynamicRate: 3400
+  }), []);
+
+  const [roomForm, setRoomForm] = useState(initialRoomForm);
 
   const [bulkRoomForm, setBulkRoomForm] = useState({
     startNumber: 101,
     endNumber: 110,
     floor: '1st Floor',
+    wing: 'Main Wing',
     type: 'Deluxe King',
     rate: 3200,
     bed: '1 King Bed'
   });
 
+  const handleOpenAddRoom = () => {
+    setEditingRoomId(null);
+    setRoomForm(initialRoomForm);
+    setShowAddRoomModal(true);
+  };
+
+  const toggleRoomAmenity = (amenityName) => {
+    setRoomForm(prev => {
+      const list = Array.isArray(prev.amenities) ? prev.amenities : [];
+      if (list.includes(amenityName)) {
+        return { ...prev, amenities: list.filter(a => a !== amenityName) };
+      } else {
+        return { ...prev, amenities: [...list, amenityName] };
+      }
+    });
+  };
+
+  const toggleRoomOtaChannel = (channelName) => {
+    setRoomForm(prev => {
+      const list = Array.isArray(prev.otaChannels) ? prev.otaChannels : [];
+      if (list.includes(channelName)) {
+        return { ...prev, otaChannels: list.filter(c => c !== channelName) };
+      } else {
+        return { ...prev, otaChannels: [...list, channelName] };
+      }
+    });
+  };
+
+  const handleOpenEditRoom = (room) => {
+    setEditingRoomId(room.id || room.roomNumber);
+    setRoomForm({
+      roomNumber: room.roomNumber || room.id || '',
+      floor: room.floor || '1st Floor',
+      wing: room.wing || 'Main Wing',
+      type: room.type || 'Deluxe King',
+      bed: room.bed || '1 King Bed',
+      rate: Number(room.rate || room.basePrice) || 3200,
+      basePrice: Number(room.basePrice || room.rate) || 3200,
+      weekendRate: Number(room.weekendRate) || Math.round(Number(room.rate || 3200) * 1.15),
+      extraBedCharge: Number(room.extraBedCharge) || 800,
+      dayUseRate: Number(room.dayUseRate) || Math.round(Number(room.rate || 3200) * 0.55),
+      maxAdults: Number(room.adults || room.maxAdults) || (room.type?.includes('Suite') ? 4 : 2),
+      maxChildren: Number(room.children || room.maxChildren) || 1,
+      maxGuests: Number(room.maxGuests) || (room.type?.includes('Suite') ? 5 : 3),
+      roomSizeSqFt: Number(room.roomSizeSqFt) || (room.type?.includes('Suite') ? 550 : 320),
+      viewType: room.viewType || 'City View',
+      smokingPolicy: room.smokingPolicy || 'Non-Smoking',
+      isAccessible: Boolean(room.isAccessible),
+      connectingRoom: room.connectingRoom || 'None',
+      keycardLockId: room.keycardLockId || `DL-${room.roomNumber}`,
+      status: room.status || 'Available',
+      cleanliness: room.cleanliness || (room.status === 'Dirty' ? 'Dirty' : 'Clean'),
+      amenities: Array.isArray(room.amenities) && room.amenities.length > 0
+        ? room.amenities
+        : ['WiFi', 'SmartTV', 'AC', 'Safe', 'Geyser', 'WorkDesk'],
+      maintenanceNotes: room.maintenanceNotes || '',
+      isOtaEnabled: room.isOtaEnabled !== undefined ? room.isOtaEnabled : true,
+      otaChannels: Array.isArray(room.otaChannels) ? room.otaChannels : ['MMT', 'OYO', 'BOOKING_COM'],
+      otaDynamicRate: Number(room.otaDynamicRate) || Number(room.rate) || 3200
+    });
+    setShowAddRoomModal(true);
+  };
+
+  const handleDuplicateRoom = (room) => {
+    const rawNum = parseInt(room.roomNumber, 10);
+    const nextNum = isNaN(rawNum) ? `${room.roomNumber}-Copy` : String(rawNum + 1);
+    setEditingRoomId(null);
+    setRoomForm({
+      ...initialRoomForm,
+      roomNumber: nextNum,
+      floor: room.floor || '1st Floor',
+      wing: room.wing || 'Main Wing',
+      type: room.type || 'Deluxe King',
+      bed: room.bed || '1 King Bed',
+      rate: Number(room.rate || room.basePrice) || 3200,
+      basePrice: Number(room.basePrice || room.rate) || 3200,
+      weekendRate: Number(room.weekendRate) || Math.round(Number(room.rate || 3200) * 1.15),
+      extraBedCharge: Number(room.extraBedCharge) || 800,
+      dayUseRate: Number(room.dayUseRate) || Math.round(Number(room.rate || 3200) * 0.55),
+      maxAdults: Number(room.adults || room.maxAdults) || (room.type?.includes('Suite') ? 4 : 2),
+      maxChildren: Number(room.children || room.maxChildren) || 1,
+      maxGuests: Number(room.maxGuests) || (room.type?.includes('Suite') ? 5 : 3),
+      roomSizeSqFt: Number(room.roomSizeSqFt) || (room.type?.includes('Suite') ? 550 : 320),
+      viewType: room.viewType || 'City View',
+      smokingPolicy: room.smokingPolicy || 'Non-Smoking',
+      isAccessible: Boolean(room.isAccessible),
+      connectingRoom: 'None',
+      keycardLockId: `DL-${nextNum}`,
+      status: 'Available',
+      cleanliness: 'Clean',
+      amenities: Array.isArray(room.amenities) && room.amenities.length > 0
+        ? room.amenities
+        : ['WiFi', 'SmartTV', 'AC', 'Safe', 'Geyser', 'WorkDesk'],
+      maintenanceNotes: '',
+      isOtaEnabled: room.isOtaEnabled !== undefined ? room.isOtaEnabled : true,
+      otaChannels: Array.isArray(room.otaChannels) ? room.otaChannels : ['MMT', 'OYO', 'BOOKING_COM'],
+      otaDynamicRate: Number(room.otaDynamicRate) || Number(room.rate) || 3200
+    });
+    setShowAddRoomModal(true);
+    notify(`Cloned config from Room ${room.roomNumber}. Review and save as Room ${nextNum}!`, 'info');
+  };
+
   const handleSaveSingleRoom = (e) => {
     if (e) e.preventDefault();
-    if (!roomForm.roomNumber.trim()) {
-      notify('Please enter a Room Number', 'error');
+    const cleanNum = (roomForm.roomNumber || '').trim();
+    if (!cleanNum) {
+      notify('Please enter a valid Room Number', 'error');
       return;
     }
 
-    const newRoom = {
-      id: roomForm.roomNumber.trim(),
-      roomNumber: roomForm.roomNumber.trim(),
+    const nowIso = new Date().toISOString();
+    const nowTimeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const nowDateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const formattedTimestamp = `${nowTimeStr} • ${nowDateStr}`;
+
+    const existingRoom = rooms.find(r => r.roomNumber === cleanNum || r.id === cleanNum);
+
+    const targetRoom = {
+      ...(existingRoom || {}),
+      id: cleanNum,
+      roomNumber: cleanNum,
       floor: roomForm.floor,
+      wing: roomForm.wing,
       type: roomForm.type,
+      bed: roomForm.bed,
       rate: Number(roomForm.rate) || 3200,
       basePrice: Number(roomForm.rate) || 3200,
-      bed: roomForm.bed,
+      weekendRate: Number(roomForm.weekendRate) || Math.round(Number(roomForm.rate) * 1.15),
+      extraBedCharge: Number(roomForm.extraBedCharge) || 800,
+      dayUseRate: Number(roomForm.dayUseRate) || Math.round(Number(roomForm.rate) * 0.55),
+      maxAdults: Number(roomForm.maxAdults) || 2,
+      maxChildren: Number(roomForm.maxChildren) || 1,
+      maxGuests: (Number(roomForm.maxAdults) || 2) + (Number(roomForm.maxChildren) || 1),
+      roomSizeSqFt: Number(roomForm.roomSizeSqFt) || 320,
+      viewType: roomForm.viewType,
+      smokingPolicy: roomForm.smokingPolicy,
+      isAccessible: Boolean(roomForm.isAccessible),
+      connectingRoom: roomForm.connectingRoom || 'None',
+      keycardLockId: (roomForm.keycardLockId || '').trim() || `DL-${cleanNum}`,
       status: roomForm.status,
-      maxGuests: roomForm.type.includes('Suite') ? 4 : 2,
-      isOtaEnabled: true,
-      otaChannels: ['MMT', 'OYO', 'BOOKING_COM'],
-      otaDynamicRate: Number(roomForm.rate) || 3200
+      cleanliness: roomForm.status === 'Dirty' ? 'Dirty' : (roomForm.cleanliness || 'Clean'),
+      amenities: roomForm.amenities,
+      maintenanceNotes: roomForm.maintenanceNotes || '',
+      isOtaEnabled: Boolean(roomForm.isOtaEnabled),
+      otaChannels: roomForm.otaChannels,
+      otaDynamicRate: Number(roomForm.otaDynamicRate) || Number(roomForm.rate),
+      statusUpdatedAt: nowIso,
+      lastUpdatedLabel: formattedTimestamp,
+      updatedBy: 'Admin / Master Settings'
     };
 
-    const updated = [newRoom, ...rooms.filter(r => r.roomNumber !== newRoom.roomNumber)];
+    let updated;
+    if (editingRoomId) {
+      updated = rooms.map(r => (r.id === editingRoomId || r.roomNumber === editingRoomId) ? targetRoom : r);
+      notify(`Room ${cleanNum} configuration updated successfully!`, 'success');
+    } else {
+      updated = [targetRoom, ...rooms.filter(r => r.roomNumber !== cleanNum && r.id !== cleanNum)];
+      notify(`Room ${cleanNum} (${targetRoom.type}) added to hotel inventory!`, 'success');
+    }
+
     setRooms(updated);
     safeSetItem('moliaan_hotel_rooms', updated);
     window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
-    notify(`Room ${newRoom.roomNumber} (${newRoom.type}) added to inventory!`, 'success');
+    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
     setShowAddRoomModal(false);
+    setEditingRoomId(null);
+  };
+
+  const handleQuickStatusChange = (roomNum, newStatus) => {
+    const nowIso = new Date().toISOString();
+    const nowTimeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const nowDateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const formattedTimestamp = `${nowTimeStr} • ${nowDateStr}`;
+
+    const updated = rooms.map(r => {
+      if (r.roomNumber === roomNum || r.id === roomNum) {
+        return {
+          ...r,
+          status: newStatus,
+          cleanliness: newStatus === 'Dirty' ? 'Dirty' : (newStatus === 'Available' ? 'Clean' : r.cleanliness),
+          statusUpdatedAt: nowIso,
+          lastUpdatedLabel: formattedTimestamp,
+          updatedBy: 'Admin / Settings'
+        };
+      }
+      return r;
+    });
+
+    setRooms(updated);
+    safeSetItem('moliaan_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+    notify(`Room ${roomNum} status changed to "${newStatus}"`, 'info');
+  };
+
+  const handleDeleteRoom = (roomNum) => {
+    const target = rooms.find(r => r.roomNumber === roomNum || r.id === roomNum);
+    if (target && (target.status === 'Occupied' || target.guest)) {
+      notify(`⚠️ Cannot delete Room "${roomNum}": Room is currently Occupied by ${target.guest || 'active guest'}! Settle and check out the guest first.`, 'error');
+      return;
+    }
+
+    const updated = rooms.filter(r => r.roomNumber !== roomNum && r.id !== roomNum);
+    setRooms(updated);
+    safeSetItem('moliaan_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+    notify(`Room ${roomNum} permanently removed from inventory.`, 'info');
   };
 
   const handleGenerateBulkRooms = (e) => {
@@ -1163,6 +1375,12 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
       return;
     }
 
+    const nowIso = new Date().toISOString();
+    const nowTimeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const nowDateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const formattedTimestamp = `${nowTimeStr} • ${nowDateStr}`;
+    const rateNum = Number(bulkRoomForm.rate) || 3200;
+
     const generated = [];
     for (let num = start; num <= end; num++) {
       const roomStr = String(num);
@@ -1170,15 +1388,33 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         id: roomStr,
         roomNumber: roomStr,
         floor: bulkRoomForm.floor,
+        wing: bulkRoomForm.wing || 'Main Wing',
         type: bulkRoomForm.type,
-        rate: Number(bulkRoomForm.rate) || 3200,
-        basePrice: Number(bulkRoomForm.rate) || 3200,
-        bed: bulkRoomForm.bed,
+        bed: bulkRoomForm.bed || '1 King Bed',
+        rate: rateNum,
+        basePrice: rateNum,
+        weekendRate: Math.round(rateNum * 1.15),
+        extraBedCharge: 800,
+        dayUseRate: Math.round(rateNum * 0.55),
+        maxAdults: bulkRoomForm.type.includes('Suite') ? 4 : 2,
+        maxChildren: 1,
+        maxGuests: bulkRoomForm.type.includes('Suite') ? 5 : 3,
+        roomSizeSqFt: bulkRoomForm.type.includes('Suite') ? 550 : 320,
+        viewType: 'City View',
+        smokingPolicy: 'Non-Smoking',
+        isAccessible: false,
+        connectingRoom: 'None',
+        keycardLockId: `DL-${roomStr}`,
         status: 'Available',
-        maxGuests: bulkRoomForm.type.includes('Suite') ? 4 : 2,
+        cleanliness: 'Clean',
+        amenities: ['WiFi', 'SmartTV', 'AC', 'Safe', 'Geyser', 'WorkDesk'],
+        maintenanceNotes: '',
         isOtaEnabled: true,
-        otaChannels: ['MMT', 'OYO'],
-        otaDynamicRate: Number(bulkRoomForm.rate) || 3200
+        otaChannels: ['MMT', 'OYO', 'BOOKING_COM'],
+        otaDynamicRate: rateNum,
+        statusUpdatedAt: nowIso,
+        lastUpdatedLabel: formattedTimestamp,
+        updatedBy: 'Bulk Room Generator'
       });
     }
 
@@ -1189,16 +1425,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     setRooms(updated);
     safeSetItem('moliaan_hotel_rooms', updated);
     window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
     notify(`Generated ${generated.length} rooms (${start} to ${end}) on ${bulkRoomForm.floor}!`, 'success');
     setShowBulkRoomModal(false);
-  };
-
-  const handleDeleteRoom = (roomNum) => {
-    const updated = rooms.filter(r => r.roomNumber !== roomNum && r.id !== roomNum);
-    setRooms(updated);
-    safeSetItem('moliaan_hotel_rooms', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
-    notify(`Room ${roomNum} removed from inventory.`, 'info');
   };
 
   /* =========================================================================
@@ -1263,7 +1492,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
   /* =========================================================================
    * KEYBOARD WORKSTATION SHORTCUTS ENGINE
-   * F3: Search | F4: Backup | F8: Save All | 1-5: Switch Master Tabs | Esc: Cancel
+   * F3: Search | F8: Save All | 1-5: Switch Master Tabs | Esc: Cancel
    * ========================================================================= */
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -1274,13 +1503,6 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
       if (e.key === 'F3' || (!isInput && e.key === '/')) {
         e.preventDefault();
         searchInputRef.current?.focus();
-        return;
-      }
-
-      // F4: Backup JSON
-      if (e.key === 'F4') {
-        e.preventDefault();
-        handleBackupSystem();
         return;
       }
 
@@ -1298,8 +1520,12 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         else if (showQrModal) setShowQrModal(false);
         else if (showAddDishModal) setShowAddDishModal(false);
         else if (showAddSectionModal) setShowAddSectionModal(false);
-        else if (showAddRoomModal) setShowAddRoomModal(false);
+        else if (showAddRoomModal) {
+          setShowAddRoomModal(false);
+          setEditingRoomId(null);
+        }
         else if (showBulkRoomModal) setShowBulkRoomModal(false);
+        else if (roomTableSearch) setRoomTableSearch('');
         else if (searchQuery) setSearchQuery('');
         return;
       }
@@ -1317,17 +1543,20 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
-    handleBackupSystem,
     handleSaveAllChanges,
     showAddTableModal,
+    showBulkTableModal,
+    showQrModal,
     showAddDishModal,
+    showAddSectionModal,
     showAddRoomModal,
     showBulkRoomModal,
+    roomTableSearch,
     searchQuery
   ]);
 
   /* =========================================================================
-   * FILTERED DATA COMPUTATIONS
+   * FILTERED DATA COMPUTATIONS & KPI METRICS
    * ========================================================================= */
   const filteredTables = useMemo(() => {
     return tables.filter(t => {
@@ -1358,16 +1587,35 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     });
   }, [menuDishes, menuFilterCategory, menuFilterDiet, searchQuery]);
 
+  const roomMetrics = useMemo(() => {
+    const total = rooms.length;
+    const available = rooms.filter(r => r.status === 'Available').length;
+    const occupied = rooms.filter(r => r.status === 'Occupied').length;
+    const dirty = rooms.filter(r => r.status === 'Dirty').length;
+    const maintenance = rooms.filter(r => r.status === 'Under Maintenance' || r.status === 'Maintenance').length;
+    const totalCapacity = rooms.reduce((sum, r) => sum + (Number(r.maxGuests) || 2), 0);
+    const occupancyRate = total > 0 ? Math.round((occupied / total) * 100) : 0;
+    return { total, available, occupied, dirty, maintenance, totalCapacity, occupancyRate };
+  }, [rooms]);
+
   const filteredRooms = useMemo(() => {
     return rooms.filter(r => {
       const matchFloor = roomFilterFloor === 'All' || r.floor === roomFilterFloor;
       const matchCat = roomFilterCategory === 'All' || r.type === roomFilterCategory;
-      const matchSearch = !searchQuery.trim() ||
-        String(r.roomNumber).includes(searchQuery.trim()) ||
-        r.type.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchFloor && matchCat && matchSearch;
+      const matchStatus = roomFilterStatus === 'All' || r.status === roomFilterStatus;
+      const matchWing = roomFilterWing === 'All' || (r.wing || 'Main Wing') === roomFilterWing;
+      const q = (roomTableSearch || searchQuery).trim().toLowerCase();
+      const matchSearch = !q ||
+        String(r.roomNumber || '').toLowerCase().includes(q) ||
+        (r.type || '').toLowerCase().includes(q) ||
+        (r.wing || '').toLowerCase().includes(q) ||
+        (r.keycardLockId || '').toLowerCase().includes(q) ||
+        (r.bed || '').toLowerCase().includes(q) ||
+        (r.viewType || '').toLowerCase().includes(q) ||
+        (r.guest || '').toLowerCase().includes(q);
+      return matchFloor && matchCat && matchStatus && matchWing && matchSearch;
     });
-  }, [rooms, roomFilterFloor, roomFilterCategory, searchQuery]);
+  }, [rooms, roomFilterFloor, roomFilterCategory, roomFilterStatus, roomFilterWing, roomTableSearch, searchQuery]);
 
   const diningCapacityTotal = useMemo(() => {
     return tables.reduce((sum, t) => sum + (t.active ? (t.seats || 4) : 0), 0);
@@ -1385,7 +1633,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
       {/* =========================================================================
        * STEP 1: CLEAN HEADER (ZERO ADS BUTTON)
-       * Search [F3] • Backup JSON [F4] • Save All Changes [F8]
+       * Search [F3] • Save All Changes [F8]
        * ========================================================================= */}
       <header className="h-13 px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 z-20 shadow-2xs">
         {/* Left: Icon + Title + Breadcrumbs */}
@@ -1436,20 +1684,8 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
           )}
         </div>
 
-        {/* Right: Clean Actions (NO AD BANNER BUTTON) */}
+        {/* Right: Clean Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Backup System (F4) */}
-          <button
-            type="button"
-            id="btn-backup-json"
-            onClick={handleBackupSystem}
-            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-slate-600" />
-            <span>Backup JSON</span>
-            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F4</kbd>
-          </button>
-
           {/* Save All Changes (F8) */}
           <button
             type="button"
@@ -1735,8 +1971,8 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                   <button
                     type="button"
                     id="btn-add-room"
-                    onClick={() => setShowAddRoomModal(true)}
-                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    onClick={handleOpenAddRoom}
+                    className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shadow-xs"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>+ Add Room</span>
@@ -1747,91 +1983,366 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
             {/* Sub-Tab 1: Physical Room Inventory */}
             {subTab === 'inventory' && (
-              <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-                {/* Filters Strip */}
-                <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-slate-700">Filter by Floor:</span>
-                    <select
-                      value={roomFilterFloor}
-                      onChange={(e) => setRoomFilterFloor(e.target.value)}
-                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
-                    >
-                      <option>All</option>
-                      <option>Ground Floor</option>
-                      <option>1st Floor</option>
-                      <option>2nd Floor</option>
-                      <option>3rd Floor</option>
-                    </select>
-
-                    <span className="font-bold text-slate-700 ml-2">Category:</span>
-                    <select
-                      value={roomFilterCategory}
-                      onChange={(e) => setRoomFilterCategory(e.target.value)}
-                      className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium"
-                    >
-                      <option>All</option>
-                      <option>Deluxe King</option>
-                      <option>Standard Twin</option>
-                      <option>Executive Suite</option>
-                      <option>Presidential Suite</option>
-                    </select>
+              <div className="space-y-3">
+                {/* 1. ROOM INVENTORY KPI SUMMARY CARDS */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Rooms</div>
+                      <div className="text-xl font-bold font-mono text-slate-900 mt-0.5">{roomMetrics.total}</div>
+                      <div className="text-[10px] text-slate-500 font-medium">All Wings & Floors</div>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                      <BedDouble className="w-4 h-4" />
+                    </div>
                   </div>
-                  <div className="text-slate-500 font-medium">
-                    Showing <b>{filteredRooms.length}</b> of {rooms.length} configured rooms
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Ready / Clean</div>
+                      <div className="text-xl font-bold font-mono text-emerald-600 mt-0.5">{roomMetrics.available}</div>
+                      <div className="text-[10px] text-emerald-700/80 font-medium">Available for Check-in</div>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Occupied</div>
+                      <div className="text-xl font-bold font-mono text-blue-600 mt-0.5">{roomMetrics.occupied}</div>
+                      <div className="text-[10px] text-blue-700/80 font-medium">{roomMetrics.occupancyRate}% Occupancy</div>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                      <Users className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Dirty / Turnover</div>
+                      <div className="text-xl font-bold font-mono text-amber-600 mt-0.5">{roomMetrics.dirty}</div>
+                      <div className="text-[10px] text-amber-700/80 font-medium">Needs Housekeeping</div>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Maintenance / OOD</div>
+                      <div className="text-xl font-bold font-mono text-rose-600 mt-0.5">{roomMetrics.maintenance}</div>
+                      <div className="text-[10px] text-rose-700/80 font-medium">Out of Order</div>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                      <Wrench className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-bold text-purple-700 uppercase tracking-wider">Guest Capacity</div>
+                      <div className="text-xl font-bold font-mono text-purple-600 mt-0.5">{roomMetrics.totalCapacity}</div>
+                      <div className="text-[10px] text-purple-700/80 font-medium">Max Hotel Pax</div>
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                      <Users className="w-4 h-4" />
+                    </div>
                   </div>
                 </div>
 
-                {/* Rooms Table */}
-                <div className="overflow-x-auto max-h-[500px]">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-100 text-slate-600 uppercase text-[10px] font-bold sticky top-0 z-10">
-                      <tr>
-                        <th className="py-2.5 px-3">Room #</th>
-                        <th className="py-2.5 px-3">Floor</th>
-                        <th className="py-2.5 px-3">Category</th>
-                        <th className="py-2.5 px-3">Bedding</th>
-                        <th className="py-2.5 px-3">Base Tariff</th>
-                        <th className="py-2.5 px-3">Live Status</th>
-                        <th className="py-2.5 px-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredRooms.map((r) => (
-                        <tr key={r.roomNumber || r.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-2 px-3 font-bold text-slate-900 font-mono">
-                            Room {r.roomNumber}
-                          </td>
-                          <td className="py-2 px-3 text-slate-600">{r.floor}</td>
-                          <td className="py-2 px-3 font-medium text-slate-800">{r.type}</td>
-                          <td className="py-2 px-3 text-slate-500">{r.bed || '1 King Bed'}</td>
-                          <td className="py-2 px-3 font-bold font-mono text-slate-900">
-                            ₹{(r.rate || r.basePrice || 3200).toLocaleString('en-IN')}
-                          </td>
-                          <td className="py-2 px-3">
-                            <span className={'px-2 py-0.5 rounded text-[10px] font-bold uppercase ' + (
-                              r.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                              r.status === 'Occupied' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                              r.status === 'Dirty' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                              'bg-slate-100 text-slate-600'
-                            )}>
-                              {r.status || 'Available'}
-                            </span>
-                          </td>
-                          <td className="py-2 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteRoom(r.roomNumber)}
-                              className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
-                              title="Delete Room"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
+                {/* 2. ADVANCED FILTERS & SEARCH STRIP */}
+                <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                  <div className="p-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {/* Search Bar */}
+                      <div className="relative w-56">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={roomTableSearch}
+                          onChange={(e) => setRoomTableSearch(e.target.value)}
+                          placeholder="Search room, wing, lock, type..."
+                          className="w-full h-7 pl-8 pr-7 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                        />
+                        {roomTableSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setRoomTableSearch('')}
+                            className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Floor Filter */}
+                      <select
+                        value={roomFilterFloor}
+                        onChange={(e) => setRoomFilterFloor(e.target.value)}
+                        className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium text-slate-700 cursor-pointer"
+                      >
+                        <option value="All">All Floors</option>
+                        <option value="Ground Floor">Ground Floor</option>
+                        <option value="1st Floor">1st Floor</option>
+                        <option value="2nd Floor">2nd Floor</option>
+                        <option value="3rd Floor">3rd Floor</option>
+                        <option value="4th Floor">4th Floor</option>
+                        <option value="5th Floor">5th Floor</option>
+                        <option value="Penthouse">Penthouse</option>
+                      </select>
+
+                      {/* Wing Filter */}
+                      <select
+                        value={roomFilterWing}
+                        onChange={(e) => setRoomFilterWing(e.target.value)}
+                        className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium text-slate-700 cursor-pointer"
+                      >
+                        <option value="All">All Wings / Blocks</option>
+                        <option value="Main Wing">Main Wing</option>
+                        <option value="East Tower">East Tower</option>
+                        <option value="Poolside Wing">Poolside Wing</option>
+                        <option value="Executive Tower">Executive Tower</option>
+                        <option value="Heritage Block">Heritage Block</option>
+                        <option value="Garden Villa">Garden Villa</option>
+                      </select>
+
+                      {/* Category Filter */}
+                      <select
+                        value={roomFilterCategory}
+                        onChange={(e) => setRoomFilterCategory(e.target.value)}
+                        className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium text-slate-700 cursor-pointer"
+                      >
+                        <option value="All">All Categories</option>
+                        <option value="Deluxe King">Deluxe King</option>
+                        <option value="Standard Twin">Standard Twin</option>
+                        <option value="Executive Suite">Executive Suite</option>
+                        <option value="Presidential Suite">Presidential Suite</option>
+                        <option value="Family Suite">Family Suite</option>
+                        <option value="Studio Room">Studio Room</option>
+                        <option value="Club Room">Club Room</option>
+                      </select>
+
+                      {/* Live Status Filter */}
+                      <select
+                        value={roomFilterStatus}
+                        onChange={(e) => setRoomFilterStatus(e.target.value)}
+                        className="h-7 px-2 border border-slate-200 rounded-md bg-white font-medium text-slate-700 cursor-pointer"
+                      >
+                        <option value="All">All Statuses</option>
+                        <option value="Available">Available (Clean)</option>
+                        <option value="Occupied">Occupied</option>
+                        <option value="Dirty">Dirty (Turnover)</option>
+                        <option value="Under Maintenance">Under Maintenance</option>
+                      </select>
+
+                      {/* Clear Filters Button */}
+                      {(roomFilterFloor !== 'All' || roomFilterCategory !== 'All' || roomFilterStatus !== 'All' || roomFilterWing !== 'All' || roomTableSearch) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoomFilterFloor('All');
+                            setRoomFilterCategory('All');
+                            setRoomFilterStatus('All');
+                            setRoomFilterWing('All');
+                            setRoomTableSearch('');
+                          }}
+                          className="h-7 px-2 text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-md flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Reset Filters</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="text-slate-500 font-medium">
+                      Showing <b>{filteredRooms.length}</b> of {rooms.length} configured rooms
+                    </div>
+                  </div>
+
+                  {/* 3. COMPREHENSIVE ROOMS TABLE */}
+                  <div className="overflow-x-auto max-h-[540px]">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-slate-100/90 text-slate-600 uppercase text-[10px] font-bold sticky top-0 z-10 backdrop-blur-xs">
+                        <tr>
+                          <th className="py-2.5 px-3">Room & Wing</th>
+                          <th className="py-2.5 px-3">Category & Bedding</th>
+                          <th className="py-2.5 px-3">Floor & View</th>
+                          <th className="py-2.5 px-3">Capacity & Size</th>
+                          <th className="py-2.5 px-3">Tariffs (₹)</th>
+                          <th className="py-2.5 px-3">Amenities</th>
+                          <th className="py-2.5 px-3">Live Status</th>
+                          <th className="py-2.5 px-3 text-right">Actions</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredRooms.map((r) => (
+                          <tr key={r.roomNumber || r.id} className="hover:bg-slate-50/80 transition-colors">
+                            {/* Room & Wing */}
+                            <td className="py-2.5 px-3">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-slate-900 font-mono text-sm">
+                                  Room {r.roomNumber}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                  {r.wing || 'Main Wing'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50/80 px-1.5 py-0.2 rounded border border-indigo-200 flex items-center gap-1">
+                                  <Key className="w-2.5 h-2.5" />
+                                  <span>Lock: {r.keycardLockId || `DL-${r.roomNumber}`}</span>
+                                </span>
+                                {r.connectingRoom && r.connectingRoom !== 'None' && (
+                                  <span className="text-[10px] font-medium text-purple-700 bg-purple-50 px-1 py-0.2 rounded border border-purple-200">
+                                    🔗 {r.connectingRoom}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Category & Bedding */}
+                            <td className="py-2.5 px-3">
+                              <div className="font-semibold text-slate-900">{r.type}</div>
+                              <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                <BedDouble className="w-3 h-3 text-slate-400" />
+                                <span>{r.bed || '1 King Bed'}</span>
+                              </div>
+                            </td>
+
+                            {/* Floor & View */}
+                            <td className="py-2.5 px-3">
+                              <div className="text-slate-700 font-medium">{r.floor}</div>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium">
+                                  {r.viewType || 'City View'}
+                                </span>
+                                <span className="text-[10px] text-slate-500">
+                                  {r.smokingPolicy === 'Smoking Allowed' ? '🚬 Smoking' : '🚭 Non-Smk'}
+                                </span>
+                                {r.isAccessible && (
+                                  <span className="text-[10px] text-blue-600 font-bold" title="Wheelchair Accessible">
+                                    ♿
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Capacity & Size */}
+                            <td className="py-2.5 px-3">
+                              <div className="font-medium text-slate-800">
+                                {r.maxAdults || (r.type?.includes('Suite') ? 4 : 2)}A + {r.maxChildren || 1}C
+                                <span className="text-slate-500 font-normal ml-1">({r.maxGuests || 3} Pax)</span>
+                              </div>
+                              <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                                {r.roomSizeSqFt || (r.type?.includes('Suite') ? 550 : 320)} sq.ft
+                              </div>
+                            </td>
+
+                            {/* Tariffs */}
+                            <td className="py-2.5 px-3 font-mono">
+                              <div className="font-bold text-slate-900">
+                                ₹{(r.rate || r.basePrice || 3200).toLocaleString('en-IN')}
+                                <span className="text-[10px] font-normal text-slate-500 ml-1">rack</span>
+                              </div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                Wknd: ₹{(r.weekendRate || Math.round((r.rate || 3200) * 1.15)).toLocaleString('en-IN')} • Ex: ₹{(r.extraBedCharge || 800).toLocaleString('en-IN')}
+                              </div>
+                            </td>
+
+                            {/* Amenities Badges */}
+                            <td className="py-2.5 px-3">
+                              <div className="flex flex-wrap items-center gap-1 max-w-[170px]">
+                                {(r.amenities && Array.isArray(r.amenities) && r.amenities.length > 0
+                                  ? r.amenities
+                                  : ['WiFi', 'SmartTV', 'AC', 'Safe']
+                                ).slice(0, 3).map((am, amIdx) => (
+                                  <span
+                                    key={amIdx}
+                                    className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200"
+                                  >
+                                    {am}
+                                  </span>
+                                ))}
+                                {(r.amenities?.length || 4) > 3 && (
+                                  <span className="px-1 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500">
+                                    +{(r.amenities?.length || 4) - 3}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Live Status with Quick Switcher */}
+                            <td className="py-2.5 px-3">
+                              <div className="relative inline-block">
+                                <select
+                                  value={r.status || 'Available'}
+                                  onChange={(e) => handleQuickStatusChange(r.roomNumber, e.target.value)}
+                                  className={'px-2 py-1 rounded-md text-[10px] font-bold uppercase cursor-pointer border ' + (
+                                    r.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' :
+                                    r.status === 'Occupied' ? 'bg-blue-50 text-blue-700 border-blue-300' :
+                                    r.status === 'Dirty' ? 'bg-amber-50 text-amber-700 border-amber-300' :
+                                    'bg-rose-50 text-rose-700 border-rose-300'
+                                  )}
+                                >
+                                  <option value="Available">Available (Clean)</option>
+                                  <option value="Occupied">Occupied</option>
+                                  <option value="Dirty">Dirty (Turnover)</option>
+                                  <option value="Under Maintenance">Under Maintenance</option>
+                                </select>
+                              </div>
+                              {r.lastUpdatedLabel && (
+                                <div className="text-[9px] text-slate-400 font-mono mt-0.5">
+                                  {r.lastUpdatedLabel}
+                                </div>
+                              )}
+                            </td>
+
+                            {/* Actions: Edit, Duplicate, Delete */}
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditRoom(r)}
+                                  className="p-1 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 rounded transition-colors cursor-pointer"
+                                  title="Edit Room Configuration"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDuplicateRoom(r)}
+                                  className="p-1 hover:bg-slate-100 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
+                                  title="Clone / Duplicate Room"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteRoom(r.roomNumber)}
+                                  className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors cursor-pointer"
+                                  title="Delete Room"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                        {filteredRooms.length === 0 && (
+                          <tr>
+                            <td colSpan="8" className="py-8 text-center text-slate-400">
+                              <BedDouble className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                              <p className="font-semibold text-slate-600">No rooms match the selected filters</p>
+                              <p className="text-[11px] text-slate-400">Try adjusting your search query, floor or category filter.</p>
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}
@@ -3537,90 +4048,429 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         </div>
       )}
 
-      {/* 3. ADD SINGLE ROOM MODAL */}
+      {/* 3. COMPREHENSIVE ADD / EDIT SINGLE ROOM MODAL */}
       {showAddRoomModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <BedDouble className="w-4 h-4 text-indigo-600" />
-                <h3 className="font-bold text-sm text-slate-900">Add Room to Inventory</h3>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                  <BedDouble className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                    <span>{editingRoomId ? `Edit Room ${roomForm.roomNumber}` : 'Add New Room to Hotel Inventory'}</span>
+                    {editingRoomId && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase">
+                        Editing Mode
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Configure physical specifications, RFID lock hardware, bedding, tariffs, amenities and housekeeping status
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowAddRoomModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                onClick={() => {
+                  setShowAddRoomModal(false);
+                  setEditingRoomId(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/60 transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveSingleRoom} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Room Number *</label>
-                  <input
-                    type="text"
-                    required
-                    value={roomForm.roomNumber}
-                    onChange={(e) => setRoomForm({ ...roomForm, roomNumber: e.target.value })}
-                    placeholder="e.g. 111"
-                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
-                  />
+            {/* Modal Form Scrollable Body */}
+            <form onSubmit={handleSaveSingleRoom} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+              {/* SECTION 1: IDENTIFICATION & HARDWARE LOCATION */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>1. Room Identification & Hardware Location</span>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor</label>
-                  <select
-                    value={roomForm.floor}
-                    onChange={(e) => setRoomForm({ ...roomForm, floor: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
-                  >
-                    <option>Ground Floor</option>
-                    <option>1st Floor</option>
-                    <option>2nd Floor</option>
-                    <option>3rd Floor</option>
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Number *</label>
+                    <input
+                      type="text"
+                      required
+                      value={roomForm.roomNumber}
+                      onChange={(e) => setRoomForm({ ...roomForm, roomNumber: e.target.value })}
+                      placeholder="e.g. 101, 204, G-12"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Floor Level *</label>
+                    <select
+                      value={roomForm.floor}
+                      onChange={(e) => setRoomForm({ ...roomForm, floor: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800 cursor-pointer"
+                    >
+                      <option>Ground Floor</option>
+                      <option>1st Floor</option>
+                      <option>2nd Floor</option>
+                      <option>3rd Floor</option>
+                      <option>4th Floor</option>
+                      <option>5th Floor</option>
+                      <option>Penthouse</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Building Wing / Block *</label>
+                    <select
+                      value={roomForm.wing}
+                      onChange={(e) => setRoomForm({ ...roomForm, wing: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800 cursor-pointer"
+                    >
+                      <option>Main Wing</option>
+                      <option>East Tower</option>
+                      <option>Poolside Wing</option>
+                      <option>Executive Tower</option>
+                      <option>Heritage Block</option>
+                      <option>Garden Villa</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      RFID / Smart Door Lock ID
+                    </label>
+                    <div className="relative">
+                      <Key className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                      <input
+                        type="text"
+                        value={roomForm.keycardLockId}
+                        onChange={(e) => setRoomForm({ ...roomForm, keycardLockId: e.target.value })}
+                        placeholder="e.g. DL-101, RFID-204"
+                        className="w-full h-8 pl-8 pr-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Inter-Connecting Room</label>
+                    <input
+                      type="text"
+                      value={roomForm.connectingRoom}
+                      onChange={(e) => setRoomForm({ ...roomForm, connectingRoom: e.target.value })}
+                      placeholder="e.g. 102 (or None)"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">View Type</label>
+                    <select
+                      value={roomForm.viewType}
+                      onChange={(e) => setRoomForm({ ...roomForm, viewType: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800 cursor-pointer"
+                    >
+                      <option>City View</option>
+                      <option>Pool View</option>
+                      <option>Garden View</option>
+                      <option>Mountain View</option>
+                      <option>Courtyard View</option>
+                      <option>Atrium View</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
-                  <select
-                    value={roomForm.type}
-                    onChange={(e) => setRoomForm({ ...roomForm, type: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
-                  >
-                    <option>Deluxe King</option>
-                    <option>Standard Twin</option>
-                    <option>Executive Suite</option>
-                    <option>Presidential Suite</option>
-                  </select>
+              {/* SECTION 2: CATEGORY, BEDDING & OCCUPANCY */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <BedDouble className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>2. Category, Bedding Configuration & Occupancy</span>
                 </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Category / Type *</label>
+                    <select
+                      value={roomForm.type}
+                      onChange={(e) => setRoomForm({ ...roomForm, type: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold text-slate-900 cursor-pointer"
+                    >
+                      <option>Deluxe King</option>
+                      <option>Standard Twin</option>
+                      <option>Executive Suite</option>
+                      <option>Presidential Suite</option>
+                      <option>Family Suite</option>
+                      <option>Studio Room</option>
+                      <option>Club Room</option>
+                      <option>Deluxe Ocean/Garden</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Bedding Configuration *</label>
+                    <select
+                      value={roomForm.bed}
+                      onChange={(e) => setRoomForm({ ...roomForm, bed: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800 cursor-pointer"
+                    >
+                      <option>1 King Bed</option>
+                      <option>2 Twin Beds</option>
+                      <option>1 Queen Bed</option>
+                      <option>King + Single Sofa Bed</option>
+                      <option>2 Double Beds</option>
+                      <option>Single Bed</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Max Adults</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={roomForm.maxAdults}
+                      onChange={(e) => setRoomForm({ ...roomForm, maxAdults: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Max Children</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="6"
+                      value={roomForm.maxChildren}
+                      onChange={(e) => setRoomForm({ ...roomForm, maxChildren: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Area (sq. ft)</label>
+                    <input
+                      type="number"
+                      value={roomForm.roomSizeSqFt}
+                      onChange={(e) => setRoomForm({ ...roomForm, roomSizeSqFt: Number(e.target.value) })}
+                      placeholder="e.g. 350"
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Smoking Policy</label>
+                    <select
+                      value={roomForm.smokingPolicy}
+                      onChange={(e) => setRoomForm({ ...roomForm, smokingPolicy: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800 cursor-pointer"
+                    >
+                      <option>Non-Smoking</option>
+                      <option>Smoking Allowed</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2 flex items-center gap-4 pt-4">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={roomForm.isAccessible}
+                        onChange={(e) => setRoomForm({ ...roomForm, isAccessible: e.target.checked })}
+                        className="rounded text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span className="font-semibold text-slate-800">♿ Wheelchair & Mobility Accessible</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 3: TARIFFS & DYNAMIC RATES */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <DollarSign className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>3. Tariffs & Dynamic Rates (₹ INR)</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Base Rack Tariff (₹) *</label>
+                    <input
+                      type="number"
+                      required
+                      value={roomForm.rate}
+                      onChange={(e) => setRoomForm({ ...roomForm, rate: Number(e.target.value), basePrice: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Weekend Surge Tariff (₹)</label>
+                    <input
+                      type="number"
+                      value={roomForm.weekendRate}
+                      onChange={(e) => setRoomForm({ ...roomForm, weekendRate: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Extra Bed Charge (₹)</label>
+                    <input
+                      type="number"
+                      value={roomForm.extraBedCharge}
+                      onChange={(e) => setRoomForm({ ...roomForm, extraBedCharge: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Day-Use / Hourly Rate (₹)</label>
+                    <input
+                      type="number"
+                      value={roomForm.dayUseRate}
+                      onChange={(e) => setRoomForm({ ...roomForm, dayUseRate: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 4: IN-ROOM AMENITIES CHECKLIST */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>4. Complimentary In-Room Amenities Checklist ({(roomForm.amenities || []).length} Selected)</span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-medium">Click chip to toggle on/off</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {[
+                    { id: 'WiFi', label: 'High-Speed Wi-Fi', icon: Wifi },
+                    { id: 'SmartTV', label: '4K Smart TV / OTT', icon: Tv },
+                    { id: 'AC', label: 'Climate Control AC', icon: Wind },
+                    { id: 'MiniBar', label: 'Mini Bar & Fridge', icon: Sparkles },
+                    { id: 'Safe', label: 'Electronic Digital Safe', icon: ShieldCheck },
+                    { id: 'Geyser', label: 'Hot Water Geyser', icon: Sparkles },
+                    { id: 'Balcony', label: 'Sit-out Balcony', icon: Sun },
+                    { id: 'Bathtub', label: 'Luxury Bathtub', icon: Bath },
+                    { id: 'WorkDesk', label: 'Ergonomic Work Desk', icon: LayoutGrid },
+                    { id: 'TeaMaker', label: 'Tea & Coffee Station', icon: Coffee },
+                    { id: 'HairDryer', label: 'Hair Dryer & Kit', icon: Sparkles },
+                    { id: 'Bathrobes', label: 'Bathrobes & Slippers', icon: Sparkles }
+                  ].map((amenity) => {
+                    const isChecked = (roomForm.amenities || []).includes(amenity.id);
+                    const AmenityIcon = amenity.icon;
+                    return (
+                      <button
+                        key={amenity.id}
+                        type="button"
+                        onClick={() => toggleRoomAmenity(amenity.id)}
+                        className={'px-2.5 py-2 rounded-lg border text-left flex items-center justify-between transition-all cursor-pointer ' + (
+                          isChecked
+                            ? 'bg-indigo-50 border-indigo-300 text-indigo-900 shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100/60'
+                        )}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <AmenityIcon className={'w-3.5 h-3.5 shrink-0 ' + (isChecked ? 'text-indigo-600' : 'text-slate-400')} />
+                          <span className="font-semibold text-[11px] truncate">{amenity.label}</span>
+                        </div>
+                        {isChecked ? (
+                          <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0 ml-1" />
+                        ) : (
+                          <div className="w-3.5 h-3.5 rounded border border-slate-300 shrink-0 ml-1" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* SECTION 5: HOUSEKEEPING, NOTES & OTA CHANNELS */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <Wrench className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>5. Housekeeping, Maintenance Notes & OTA Channels</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Initial Housekeeping Status *
+                    </label>
+                    <select
+                      value={roomForm.status}
+                      onChange={(e) => setRoomForm({ ...roomForm, status: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold text-slate-900 cursor-pointer"
+                    >
+                      <option value="Available">Available (Clean & Ready)</option>
+                      <option value="Occupied">Occupied (Guest In-Room)</option>
+                      <option value="Dirty">Dirty (Needs Housekeeping)</option>
+                      <option value="Under Maintenance">Under Maintenance (Out of Order)</option>
+                      <option value="Reserved">Reserved (Incoming Booking)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      OTA Channels Distribution
+                    </label>
+                    <div className="flex items-center gap-2 h-8">
+                      {['MMT', 'OYO', 'BOOKING_COM', 'AGODA'].map((ch) => {
+                        const isAllotted = (roomForm.otaChannels || []).includes(ch);
+                        return (
+                          <button
+                            key={ch}
+                            type="button"
+                            onClick={() => toggleRoomOtaChannel(ch)}
+                            className={'px-2 py-1 rounded text-[10px] font-bold border transition-colors cursor-pointer ' + (
+                              isAllotted
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                            )}
+                          >
+                            {ch}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Base Tariff (₹)</label>
-                  <input
-                    type="number"
-                    value={roomForm.rate}
-                    onChange={(e) => setRoomForm({ ...roomForm, rate: Number(e.target.value) })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold"
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Housekeeping & Maintenance Notes / History
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={roomForm.maintenanceNotes}
+                    onChange={(e) => setRoomForm({ ...roomForm, maintenanceNotes: e.target.value })}
+                    placeholder="e.g. Fresh paint, mattress replaced on Oct 2026, AC condenser serviced..."
+                    className="w-full p-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              {/* Modal Actions Footer */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowAddRoomModal(false)}
-                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold"
+                  onClick={() => {
+                    setShowAddRoomModal(false);
+                    setEditingRoomId(null);
+                  }}
+                  className="h-8 px-4 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                  className="h-8 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
                 >
-                  Add Room
+                  <Check className="w-4 h-4" />
+                  <span>{editingRoomId ? 'Update Room Configuration' : 'Add Room to Inventory'}</span>
                 </button>
               </div>
             </form>
@@ -3631,7 +4481,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
       {/* 4. BULK ROOM GENERATOR MODAL */}
       {showBulkRoomModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-indigo-600" />
@@ -3640,7 +4490,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
               <button
                 type="button"
                 onClick={() => setShowBulkRoomModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3672,35 +4522,71 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Floor *</label>
                   <select
                     value={bulkRoomForm.floor}
                     onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, floor: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium cursor-pointer"
                   >
                     <option>Ground Floor</option>
                     <option>1st Floor</option>
                     <option>2nd Floor</option>
                     <option>3rd Floor</option>
+                    <option>4th Floor</option>
+                    <option>5th Floor</option>
+                    <option>Penthouse</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Building Wing *</label>
+                  <select
+                    value={bulkRoomForm.wing || 'Main Wing'}
+                    onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, wing: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium cursor-pointer"
+                  >
+                    <option>Main Wing</option>
+                    <option>East Tower</option>
+                    <option>Poolside Wing</option>
+                    <option>Executive Tower</option>
+                    <option>Heritage Block</option>
+                    <option>Garden Villa</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category *</label>
                   <select
                     value={bulkRoomForm.type}
                     onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, type: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold cursor-pointer"
                   >
                     <option>Deluxe King</option>
                     <option>Standard Twin</option>
                     <option>Executive Suite</option>
                     <option>Presidential Suite</option>
+                    <option>Family Suite</option>
+                    <option>Studio Room</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Bedding *</label>
+                  <select
+                    value={bulkRoomForm.bed || '1 King Bed'}
+                    onChange={(e) => setBulkRoomForm({ ...bulkRoomForm, bed: e.target.value })}
+                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium cursor-pointer"
+                  >
+                    <option>1 King Bed</option>
+                    <option>2 Twin Beds</option>
+                    <option>1 Queen Bed</option>
+                    <option>King + Single Sofa Bed</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Base Tariff (₹)</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Base Tariff (₹) *</label>
                 <input
                   type="number"
                   value={bulkRoomForm.rate}
@@ -3713,7 +4599,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 <button
                   type="button"
                   onClick={() => setShowBulkRoomModal(false)}
-                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold"
+                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
                 >
                   Cancel
                 </button>

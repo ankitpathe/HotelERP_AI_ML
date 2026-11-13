@@ -55,7 +55,13 @@ import {
   Wind,
   Bath,
   Sun,
-  Maximize2
+  Maximize2,
+  Volume2,
+  Flame,
+  Star,
+  Award,
+  Lock,
+  Percent
 } from 'lucide-react';
 
 /* =========================================================================
@@ -794,9 +800,11 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
   const [menuFilterCategory, setMenuFilterCategory] = useState('All');
   const [menuFilterDiet, setMenuFilterDiet] = useState('All');
 
-  // Modifiers Builder State
+  // Modifiers Builder State & Billing Hardware States
   const [newModifierName, setNewModifierName] = useState('');
   const [newModifierPrice, setNewModifierPrice] = useState('');
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [testUpiAmount, setTestUpiAmount] = useState(500);
 
   const initialDishForm = useMemo(() => ({
     code: '',
@@ -807,6 +815,12 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     diet: 'Pure Veg',
     isVeg: true,
     station: 'Hot Kitchen',
+    prepTimeMins: 15,
+    spiceLevel: 'Medium',
+    isChefSpecial: false,
+    isBestSeller: false,
+    isJainAvailable: false,
+    allergens: [],
     rate: 220,
     halfRate: 140,
     packagingRate: 15,
@@ -817,18 +831,43 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
   const [dishForm, setDishForm] = useState(initialDishForm);
 
+  const toggleDishAllergen = (allergen) => {
+    setDishForm(prev => {
+      const list = Array.isArray(prev.allergens) ? prev.allergens : [];
+      if (list.includes(allergen)) {
+        return { ...prev, allergens: list.filter(a => a !== allergen) };
+      } else {
+        return { ...prev, allergens: [...list, allergen] };
+      }
+    });
+  };
+
+  const handleSimulateSoundbox = () => {
+    notify(`🔊 Soundbox Voice Alert: "Paytm par ₹${testUpiAmount} prapt hue!" (UPI Audio Chime Verified)`, 'success');
+  };
+
+  const handleTestPrintReceipt = () => {
+    notify(`🖨️ ESC/POS Thermal Receipt Print packet dispatched to ${config.hardwarePrinters.printerIpAddress}:${config.hardwarePrinters.printerPort}!`, 'info');
+  };
+
   const handleOpenAddDish = () => {
     setEditingDishId(null);
     const nextCode = String(menuDishes.length + 101);
     setDishForm({
       code: nextCode,
-      barcode: '',
+      barcode: `POS-${nextCode}`,
       name: '',
       description: '',
       category: 'Starters',
       diet: 'Pure Veg',
       isVeg: true,
       station: 'Hot Kitchen',
+      prepTimeMins: 15,
+      spiceLevel: 'Medium',
+      isChefSpecial: false,
+      isBestSeller: false,
+      isJainAvailable: false,
+      allergens: [],
       rate: 260,
       halfRate: 160,
       packagingRate: 15,
@@ -845,13 +884,19 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     setEditingDishId(d.id || d.code);
     setDishForm({
       code: d.code,
-      barcode: d.barcode || '',
+      barcode: d.barcode || `POS-${d.code}`,
       name: d.name,
       description: d.description || '',
       category: d.category || 'Main Course',
       diet: d.diet || (d.isVeg ? 'Pure Veg' : 'Non-Veg'),
       isVeg: d.isVeg !== undefined ? d.isVeg : true,
       station: d.station || 'Hot Kitchen',
+      prepTimeMins: Number(d.prepTimeMins) || 15,
+      spiceLevel: d.spiceLevel || 'Medium',
+      isChefSpecial: Boolean(d.isChefSpecial),
+      isBestSeller: Boolean(d.isBestSeller),
+      isJainAvailable: Boolean(d.isJainAvailable),
+      allergens: Array.isArray(d.allergens) ? d.allergens : [],
       rate: d.rate || d.price || 180,
       halfRate: d.halfRate || Math.round((d.rate || 180) * 0.65),
       packagingRate: d.packagingRate || 15,

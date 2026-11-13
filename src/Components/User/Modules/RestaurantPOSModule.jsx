@@ -5343,11 +5343,11 @@ export const RestaurantPOSModule = () => {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 text-[10px]">Guests:</span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center bg-white border border-slate-200 rounded-md p-0.5 shadow-2xs">
                         <button
                           type="button"
                           onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) - 1)}
-                          className="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-700 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors leading-none"
+                          className="w-4 h-4 rounded hover:bg-slate-100 active:bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors leading-none"
                           title="Decrease guest count"
                         >
                           -
@@ -5358,18 +5358,18 @@ export const RestaurantPOSModule = () => {
                           max="50"
                           value={getTableGuests(selectedTable)}
                           onChange={(e) => handleUpdateTableGuests(e.target.value)}
-                          className="w-7 h-4 text-center font-mono font-bold text-slate-900 bg-white border border-slate-300 rounded text-[10px] outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          className="w-5 text-center font-mono font-bold text-slate-900 text-[10px] outline-none bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none p-0"
                           title="Manual Guest Count"
                         />
+                        <span className="text-[9px] font-mono font-bold text-slate-400 mr-0.5 leading-none">P</span>
                         <button
                           type="button"
                           onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) + 1)}
-                          className="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-700 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors leading-none"
+                          className="w-4 h-4 rounded hover:bg-slate-100 active:bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors leading-none"
                           title="Increase guest count"
                         >
                           +
                         </button>
-                        <span className="text-[10px] text-slate-500 font-semibold ml-0.5">Pax</span>
                       </div>
                     </div>
                   </div>
@@ -5397,20 +5397,22 @@ export const RestaurantPOSModule = () => {
                   <button
                     type="button"
                     onClick={handleOpenMoveTableModal}
-                    className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs"
+                    className="h-8 px-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs overflow-hidden"
                     title="Transfer running food order to another table (Alt+T)"
                   >
-                    <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>Change Table</span>
-                    <kbd className="text-[9px] font-mono font-bold px-1 py-0.5 bg-white text-blue-700 rounded border border-blue-200 shadow-2xs leading-none">Alt+T</kbd>
+                    <ArrowRightLeft className="w-3 h-3 text-blue-600 shrink-0" />
+                    <span className="whitespace-nowrap">Change Table</span>
+                    <span className="text-[8px] font-mono text-blue-600 font-bold bg-white px-1 py-0.2 rounded border border-blue-200 shrink-0 leading-tight">
+                      Alt+T
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={handleClearTable}
-                    className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs"
+                    className="h-8 px-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 whitespace-nowrap bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs overflow-hidden"
                     title="Clear Table"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <Trash2 className="w-3 h-3 text-rose-600 shrink-0" />
                     <span>Clear Table</span>
                   </button>
                 </div>

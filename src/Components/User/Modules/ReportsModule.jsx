@@ -1514,77 +1514,92 @@ export default function ReportsModule() {
 
         {/* Center / Right: Date Range Pills & Actions */}
         <div className="flex items-center gap-2.5">
-          {/* Date Range Selector Bar */}
+          {/* Date Range Selector Bar with visible <kbd> keycaps */}
           <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setDateRangeFilter('today')}
-              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap inline-flex items-center gap-1.5 ${
                 dateRangeFilter === 'today' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Today
+              <span>Today</span>
+              <kbd className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded ${
+                dateRangeFilter === 'today' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'
+              }`}>T</kbd>
             </button>
             <button
               type="button"
               onClick={() => setDateRangeFilter('yesterday')}
-              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap inline-flex items-center gap-1.5 ${
                 dateRangeFilter === 'yesterday' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Yesterday
+              <span>Yesterday</span>
+              <kbd className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded ${
+                dateRangeFilter === 'yesterday' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'
+              }`}>Y</kbd>
             </button>
             <button
               type="button"
               onClick={() => setDateRangeFilter('week')}
-              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap inline-flex items-center gap-1.5 ${
                 dateRangeFilter === 'week' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              This Week
+              <span>This Week</span>
+              <kbd className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded ${
+                dateRangeFilter === 'week' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'
+              }`}>W</kbd>
             </button>
             <button
               type="button"
               onClick={() => setDateRangeFilter('all')}
-              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-md transition-all whitespace-nowrap inline-flex items-center gap-1.5 ${
                 dateRangeFilter === 'all' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              All Time
+              <span>All Time</span>
+              <kbd className={`text-[9px] font-mono font-bold px-1 py-0.2 rounded ${
+                dateRangeFilter === 'all' ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-600'
+              }`}>A</kbd>
             </button>
           </div>
 
-          {/* Action: Export CSV */}
+          {/* Action: Export CSV [E] */}
           <button
             type="button"
             onClick={handleExportCSV}
-            title="Export currently displayed table to CSV"
-            className="h-8 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap"
+            title="Export currently displayed table to CSV (E)"
+            className="h-8 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <span>Export CSV</span>
+            <kbd className="text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-slate-100 border border-slate-300 text-slate-600">E</kbd>
           </button>
 
-          {/* Action: Print Report */}
+          {/* Action: Print Report [P] */}
           <button
             type="button"
             onClick={handlePrintCurrentReport}
-            title="Print clean report view"
-            className="h-8 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap"
+            title="Print clean report view (P)"
+            className="h-8 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <span>Print Report</span>
+            <kbd className="text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-slate-100 border border-slate-300 text-slate-600">P</kbd>
           </button>
 
-          {/* Action: Night Audit */}
+          {/* Action: Night Audit [F12] */}
           <button
             type="button"
             onClick={() => setIsNightAuditOpen(true)}
-            title="Execute Night Audit and Reconcile Turnover"
-            className="h-8 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 whitespace-nowrap"
+            title="Execute Night Audit and Reconcile Turnover (F12)"
+            className="h-8 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 whitespace-nowrap"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>Night Audit</span>
+            <kbd className="text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-slate-800 border border-slate-700 text-emerald-300">F12</kbd>
           </button>
         </div>
       </header>

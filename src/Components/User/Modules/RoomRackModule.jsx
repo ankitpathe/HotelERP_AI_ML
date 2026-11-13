@@ -720,15 +720,31 @@ export const RoomRackModule = () => {
     });
   }, [setRooms]);
 
-  // Global Room Status Update Helper with immediate persistence
+  // Global Room Status Update Helper with immediate persistence and exact ISO timestamping
   const handleUpdateRoomStatus = useCallback((roomId, newStatus, extraData = {}) => {
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowTimeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowFormatted = '13 Nov 2026, ' + nowTimeStr;
+    const lastUpdatedLabel = `${nowTimeStr} • 13 Nov`;
+
+    const stampedData = {
+      updatedAt: nowIso,
+      statusUpdatedAt: nowIso,
+      lastUpdatedLabel: lastUpdatedLabel,
+      updatedAtFormatted: nowFormatted,
+      lastStatusChange: nowFormatted,
+      updatedBy: 'Rahul Sharma (Front Desk)',
+      ...extraData
+    };
+
     if (updateRoomStatus) {
-      updateRoomStatus(roomId, newStatus, extraData);
+      updateRoomStatus(roomId, newStatus, stampedData);
     }
     updateRoomsPersistently((prev) =>
       prev.map((r) => {
         if (String(r.id) === String(roomId) || String(r.roomNumber) === String(roomId)) {
-          return normalizeRoom({ ...r, status: newStatus, ...extraData });
+          return normalizeRoom({ ...r, status: newStatus, ...stampedData });
         }
         return r;
       })
@@ -2194,11 +2210,23 @@ export const RoomRackModule = () => {
 
     const roomId = roomToMark.id;
     const roomNum = roomToMark.roomNumber || roomToMark.roomNo || roomId;
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowTimeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowFormatted = '13 Nov 2026, ' + nowTimeStr;
+    const lastUpdatedLabel = `${nowTimeStr} • 13 Nov`;
 
     // 1. Room status immediately transitions to 'Dirty' in moliaan_hotel_rooms
     const updatedRoomData = {
       ...roomToMark,
       status: 'Dirty',
+      housekeepingStatus: 'Dirty',
+      updatedAt: nowIso,
+      statusUpdatedAt: nowIso,
+      lastUpdatedLabel: lastUpdatedLabel,
+      updatedAtFormatted: nowFormatted,
+      lastStatusChange: nowFormatted,
+      updatedBy: 'Rahul Sharma (Front Desk)',
       guest: '',
       guestName: '',
       phone: '',
@@ -2206,7 +2234,7 @@ export const RoomRackModule = () => {
       folio: 0,
       balance: 0,
       paid: 0,
-      notes: `Marked Dirty / Turnover requested on Front Desk at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      notes: `Marked Dirty / Turnover requested on Front Desk at ${nowTimeStr}`
     };
 
     handleUpdateRoomStatus(roomId, 'Dirty', updatedRoomData);
@@ -2215,14 +2243,15 @@ export const RoomRackModule = () => {
     try {
       const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
       let cleaningList = savedCleaning ? JSON.parse(savedCleaning) : [];
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
 
       const existingIndex = cleaningList.findIndex(
         (c) => String(c.roomNo || c.id) === String(roomNum)
       );
 
       const cleaningTask = {
+        taskId: `HK-${roomNum}`,
         roomNo: String(roomNum),
+        room: `Room ${roomNum}`,
         roomType: roomToMark.type || 'Standard Room',
         floor: roomToMark.floor || '1st Floor',
         guest: '-',
@@ -2230,12 +2259,19 @@ export const RoomRackModule = () => {
         checkout: '-',
         status: 'Dirty',
         assignedTo: 'Sunita Devi',
+        assignedBy: 'Rahul Sharma (Front Desk)',
         priority: 'Urgent / Guest Dissatisfaction',
         badge: 'Urgent Front Desk Request',
         isUrgentFrontDesk: true,
         source: 'Front Desk [D]',
-        requestedAt: nowStr,
-        lastCleaned: `Requested at ${nowStr}`,
+        updatedAt: nowIso,
+        statusUpdatedAt: nowIso,
+        lastUpdatedLabel: lastUpdatedLabel,
+        updatedAtFormatted: nowFormatted,
+        lastStatusChange: nowFormatted,
+        requestedAt: nowFormatted,
+        assignedAt: nowFormatted,
+        lastCleaned: `Requested at ${nowFormatted}`,
         startedAt: null,
         completedAt: null,
         notes: 'Front Desk urgent request: immediate turnaround cleaning needed.'

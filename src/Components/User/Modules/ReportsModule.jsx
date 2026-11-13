@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
@@ -24,6 +24,7 @@ import {
   Check,
   Search,
   ArrowUpDown,
+  ChevronLeft,
   ChevronRight,
   ExternalLink,
   Layers,
@@ -401,6 +402,22 @@ export default function ReportsModule() {
   const [sortField, setSortField] = useState('timestamp');
   const [sortOrder, setSortOrder] = useState('desc'); // 'asc' | 'desc'
 
+  // Pagination State (Rows Per Page: 10 / 20 / 30 / 50 / 100)
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [highlightedRowIndex, setHighlightedRowIndex] = useState(0);
+  const searchInputRef = useRef(null);
+
+  // Reset to Page 1 and first row on category, search, or filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+    setHighlightedRowIndex(0);
+  }, [activeCategory, searchQuery, statusFilter, dateRangeFilter]);
+
+  useEffect(() => {
+    setHighlightedRowIndex(0);
+  }, [currentPage]);
+
   // Modals & Drawers
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
@@ -567,23 +584,39 @@ export default function ReportsModule() {
 
           if (isDirty || isMakeUpReq) {
             const existingIdx = cleaning.findIndex(c => String(c.roomNo) === rmNum);
+            const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+            const assignedTimestamp = rm.updatedAtFormatted || rm.lastStatusChange || rm.cleaningRequestedAt || `${TODAY_STR}, ${nowTimeStr}`;
             const taskObj = {
               taskId: `HK-${rmNum}`,
               room: `Room ${rmNum}`,
               roomNo: rmNum,
               description: isMakeUpReq ? 'In-House Daily Stay-Over Guest Make-Up' : 'Checkout Turnover & Disinfection',
-              assignedBy: 'Front Desk',
-              assignedTo: rm.assignedStaff || 'Sunita Devi',
-              assignedAt: rm.cleaningRequestedAt || `${TODAY_STR}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}`,
+              assignedBy: rm.updatedBy || 'Rahul Sharma (Front Desk)',
+              assignedTo: rm.assignedStaff || rm.assignedTo || 'Sunita Devi',
+              assignedAt: assignedTimestamp,
               completedAt: null,
               duration: '—',
               status: 'Pending',
+              updatedAt: rm.updatedAt || new Date().toISOString(),
               rawRoom: rm
             };
 
             if (existingIdx >= 0) {
               if (cleaning[existingIdx].status === 'Completed') {
-                cleaning[existingIdx] = { ...cleaning[existingIdx], status: 'Pending', completedAt: null, duration: '—' };
+                cleaning[existingIdx] = {
+                  ...cleaning[existingIdx],
+                  status: 'Pending',
+                  completedAt: null,
+                  duration: '—',
+                  updatedAt: rm.updatedAt || new Date().toISOString(),
+                  assignedAt: assignedTimestamp
+                };
+              } else {
+                cleaning[existingIdx] = {
+                  ...cleaning[existingIdx],
+                  updatedAt: rm.updatedAt || cleaning[existingIdx].updatedAt || new Date().toISOString(),
+                  assignedAt: cleaning[existingIdx].assignedAt || assignedTimestamp
+                };
               }
             } else {
               cleaning.unshift(taskObj);
@@ -598,9 +631,12 @@ export default function ReportsModule() {
         }
       });
 
-      // Priority sort: Pending & In-Progress tasks appear at the TOP
+      // Priority sort: Latest modified/dispatched tasks appear at the VERY TOP (Row 1)
       const statusWeight = { 'Pending': 1, 'In-Progress': 2, 'Completed': 3 };
       cleaning.sort((a, b) => {
+        const timeA = new Date(a.updatedAt || a.rawRoom?.updatedAt || 0).getTime() || 0;
+        const timeB = new Date(b.updatedAt || b.rawRoom?.updatedAt || 0).getTime() || 0;
+        if (timeB !== timeA) return timeB - timeA;
         const weightA = statusWeight[a.status] || 2;
         const weightB = statusWeight[b.status] || 2;
         return weightA - weightB;
@@ -770,17 +806,17 @@ export default function ReportsModule() {
   }, [salesInvoices, expenses]);
 
   /* =========================================================================
-   * 4. 8 REPORT CATEGORIES DEFINITIONS
+   * 4. 8 REPORT CATEGORIES DEFINITIONS (WITH VISIBLE KEYCAP NUMBERS 1-8)
    * ========================================================================= */
   const REPORT_TABS = useMemo(() => [
-    { id: 'sales', label: 'Sales & Invoices', icon: Receipt, count: salesInvoices.length, color: 'text-blue-600' },
-    { id: 'staff', label: 'Staff & Tasks', icon: Users, count: hkTasks.length, color: 'text-indigo-600' },
-    { id: 'rooms', label: 'Room Reports', icon: BedDouble, count: roomsData.length, color: 'text-emerald-600' },
-    { id: 'maintenance', label: 'Maintenance', icon: Wrench, count: maintTickets.length, color: 'text-amber-600' },
-    { id: 'pos', label: 'Restaurant POS', icon: Utensils, count: salesInvoices.filter(i => i.sourceType?.includes('POS') || i.source?.includes('Table')).length + kotTickets.length, color: 'text-purple-600' },
-    { id: 'expenses', label: 'Expenses', icon: FileText, count: expenses.length, color: 'text-rose-600' },
-    { id: 'inventory', label: 'Inventory', icon: ShoppingCart, count: inventoryItems.length, color: 'text-cyan-600' },
-    { id: 'tax', label: 'Tax / GST', icon: BarChart3, count: 3, color: 'text-teal-600' }
+    { id: 'sales', label: 'Sales & Invoices', keyNum: '1', icon: Receipt, count: salesInvoices.length, color: 'text-blue-600' },
+    { id: 'staff', label: 'Staff & Tasks', keyNum: '2', icon: Users, count: hkTasks.length, color: 'text-indigo-600' },
+    { id: 'rooms', label: 'Room Reports', keyNum: '3', icon: BedDouble, count: roomsData.length, color: 'text-emerald-600' },
+    { id: 'maintenance', label: 'Maintenance', keyNum: '4', icon: Wrench, count: maintTickets.length, color: 'text-amber-600' },
+    { id: 'pos', label: 'Restaurant POS', keyNum: '5', icon: Utensils, count: salesInvoices.filter(i => i.sourceType?.includes('POS') || i.source?.includes('Table')).length + kotTickets.length, color: 'text-purple-600' },
+    { id: 'expenses', label: 'Expenses', keyNum: '6', icon: FileText, count: expenses.length, color: 'text-rose-600' },
+    { id: 'inventory', label: 'Inventory', keyNum: '7', icon: ShoppingCart, count: inventoryItems.length, color: 'text-cyan-600' },
+    { id: 'tax', label: 'Tax / GST', keyNum: '8', icon: BarChart3, count: 3, color: 'text-teal-600' }
   ], [salesInvoices, hkTasks, roomsData, maintTickets, expenses, inventoryItems, kotTickets]);
 
   /* =========================================================================
@@ -842,6 +878,17 @@ export default function ReportsModule() {
           const matchStatus = statusFilter === 'ALL' || task.status?.toUpperCase() === statusFilter.toUpperCase();
           return matchDate && matchQuery && matchStatus;
         });
+
+        // Priority sort: Latest modified/dispatched task appears at ROW 1
+        const statusWeight = { 'Pending': 1, 'In-Progress': 2, 'Completed': 3 };
+        dataset.sort((a, b) => {
+          const timeA = new Date(a.updatedAt || a.rawRoom?.updatedAt || 0).getTime() || 0;
+          const timeB = new Date(b.updatedAt || b.rawRoom?.updatedAt || 0).getTime() || 0;
+          if (timeB !== timeA) return timeB - timeA;
+          const weightA = statusWeight[a.status] || 2;
+          const weightB = statusWeight[b.status] || 2;
+          return weightA - weightB;
+        });
         break;
       }
       case 'maintenance': {
@@ -865,6 +912,15 @@ export default function ReportsModule() {
           const isOcc = (r.status === 'Occupied') || (!isDirty && r.status !== 'Available' && r.status !== 'Maintenance' && Boolean(r.guest && r.guest !== '-'));
           const occStatus = isDirty ? 'Dirty' : (isOcc ? 'Occupied' : (r.status === 'Maintenance' ? 'Maintenance' : 'Available'));
           const hkStatus = r.housekeepingStatus || (isDirty ? 'Dirty' : (r.status === 'Clean' ? 'Clean' : 'Clean'));
+
+          // Format exact status timestamp and updater name (no dashes for dirty/vacant rooms)
+          const rawStatusTime = r.updatedAtFormatted || r.lastStatusChange || r.cleaningRequestedAt || (r.updatedAt ? new Date(r.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }) : null);
+          const formattedStatusTime = rawStatusTime 
+            ? (rawStatusTime.includes('Nov') ? rawStatusTime : `${TODAY_STR}, ${rawStatusTime}`)
+            : (isOcc ? (r.checkIn || `${TODAY_STR}, 11:30 AM`) : `${TODAY_STR}, 10:15 AM`);
+
+          const updatedByStaff = r.updatedBy || (isDirty ? 'Rahul Sharma / Front Desk' : (isOcc ? 'Rahul Sharma / Front Desk' : 'System Turnover'));
+
           return {
             id: `ROOM-${roomNum}`,
             roomNo: String(roomNum),
@@ -873,8 +929,11 @@ export default function ReportsModule() {
             occupancyStatus: occStatus,
             housekeepingStatus: hkStatus,
             guestName: isOcc ? (r.guest || r.guestName || 'In-House Guest') : '—',
-            checkIn: r.checkIn || (isOcc ? `${TODAY_STR}, 11:30 AM` : '—'),
-            checkOut: r.checkOut || (isOcc ? '14 Nov 2026, 11:00 AM' : '—'),
+            checkIn: isOcc ? (r.checkIn || `${TODAY_STR}, 11:30 AM`) : formattedStatusTime,
+            checkOut: isOcc ? (r.checkOut || '14 Nov 2026, 11:00 AM') : updatedByStaff,
+            statusTime: formattedStatusTime,
+            updatedBy: updatedByStaff,
+            updatedAt: r.updatedAt || (isDirty ? new Date().toISOString() : null),
             folioBalance: `₹${(r.balance || r.folio?.balance || (isOcc ? 3500 : 0)).toLocaleString('en-IN')}`,
             rawRoom: r
           };
@@ -888,8 +947,11 @@ export default function ReportsModule() {
           return matchQuery && matchStatus;
         });
 
-        // Sort so Dirty rooms appear at the top, then numerically
+        // Primary Sort: Latest action / updatedAt DESCENDING so newly marked / modified rooms are ALWAYS ROW 1!
         dataset.sort((a, b) => {
+          const timeA = new Date(a.updatedAt || a.rawRoom?.updatedAt || 0).getTime() || 0;
+          const timeB = new Date(b.updatedAt || b.rawRoom?.updatedAt || 0).getTime() || 0;
+          if (timeB !== timeA) return timeB - timeA;
           if (a.occupancyStatus === 'Dirty' && b.occupancyStatus !== 'Dirty') return -1;
           if (b.occupancyStatus === 'Dirty' && a.occupancyStatus !== 'Dirty') return 1;
           return a.roomNo.localeCompare(b.roomNo, undefined, { numeric: true });
@@ -998,6 +1060,19 @@ export default function ReportsModule() {
   }, [activeCategory, salesInvoices, hkTasks, maintTickets, roomsData, expenses, inventoryItems, kotTickets, matchesDateFilter, searchQuery, statusFilter]);
 
   /* =========================================================================
+   * 6.1 DYNAMIC PAGINATION SLICE (10 / 30 / 50 / 100 ROWS PER PAGE)
+   * ========================================================================= */
+  const totalRecords = activeTableData.length;
+  const totalPages = Math.max(1, Math.ceil(totalRecords / rowsPerPage));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIndex = (safePage - 1) * rowsPerPage;
+  const endIndex = Math.min(startIndex + rowsPerPage, totalRecords);
+
+  const paginatedTableData = useMemo(() => {
+    return activeTableData.slice(startIndex, endIndex);
+  }, [activeTableData, startIndex, endIndex]);
+
+  /* =========================================================================
    * 7. STATUS BADGE RENDER HELPER
    * ========================================================================= */
   const renderStatusBadge = (status) => {
@@ -1096,6 +1171,319 @@ export default function ReportsModule() {
     setIsNightAuditOpen(false);
     notify?.(`Night Audit completed successfully for ${TODAY_STR}! Accounts & balances reconciled.`, 'success');
   };
+
+  /* =========================================================================
+   * 11. CROSS-MODULE DRILL-DOWN NAVIGATION HANDLER
+   * ========================================================================= */
+  const handleOpenSourceModule = useCallback((record, category = activeCategory) => {
+    if (!record) return;
+    const cat = category || activeCategory;
+    setIsInvoiceModalOpen(false);
+    setIsDetailDrawerOpen(false);
+
+    if (cat === 'sales') {
+      const isPos = record.sourceType?.includes('POS') || record.source?.includes('Table') || record.source?.includes('Delivery');
+      if (isPos) {
+        navigate('/restaurant-pos', { state: { highlightedInvoice: record.invoiceNo, guestName: record.guestName } });
+      } else {
+        navigate('/front-desk', { state: { highlightedInvoice: record.invoiceNo, guestName: record.guestName, roomNo: record.source } });
+      }
+    } else if (cat === 'staff') {
+      navigate('/housekeeping', { state: { preselectedRoom: record.roomNo, taskId: record.taskId } });
+    } else if (cat === 'maintenance') {
+      navigate('/maintenance', { state: { ticketCode: record.code, roomAsset: record.roomAsset } });
+    } else if (cat === 'rooms') {
+      const isDirty = record.occupancyStatus === 'Dirty' || record.housekeepingStatus === 'Dirty';
+      if (isDirty) {
+        navigate('/housekeeping', { state: { preselectedRoom: record.roomNo } });
+      } else {
+        navigate('/front-desk', { state: { preselectedRoom: record.roomNo } });
+      }
+    } else if (cat === 'pos') {
+      navigate('/restaurant-pos', { state: { highlightOrder: record.id || record.invoiceNo || record.orderId } });
+    } else if (cat === 'expenses') {
+      navigate('/expenses', { state: { voucherNo: record.voucherNo || record.id } });
+    } else if (cat === 'inventory') {
+      navigate('/inventory', { state: { filterItem: record.itemCode || record.itemName } });
+    } else if (cat === 'tax') {
+      navigate('/front-desk', { state: { viewTax: true } });
+    }
+  }, [activeCategory, navigate]);
+
+  /* =========================================================================
+   * 12. 100% MOUSE-FREE KEYBOARD WORKSTATION ENGINE
+   * ========================================================================= */
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const isInputActive = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+
+      if (isInputActive) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          document.activeElement.blur();
+        }
+        return;
+      }
+
+      // Prevent accidental space or enter triggering stale button clicks or page scroll
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+      }
+
+      // If an inspection modal or drawer is open
+      const isAnyModalOpen = isInvoiceModalOpen || isDetailDrawerOpen || isNightAuditOpen || isFlashReportOpen;
+
+      if (isAnyModalOpen) {
+        if (e.key === 'Escape' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsInvoiceModalOpen(false);
+          setIsDetailDrawerOpen(false);
+          setIsNightAuditOpen(false);
+          setIsFlashReportOpen(false);
+          if (document.activeElement) document.activeElement.blur();
+          return;
+        }
+        if (e.key === 'g' || e.key === 'G') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (selectedRecord) {
+            handleOpenSourceModule(selectedRecord, activeCategory);
+          }
+          return;
+        }
+        if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          e.stopPropagation();
+          window.print();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        return;
+      }
+
+      // Quick Date Filter Shortcuts: T (Today), Y (Yesterday), W (This Week), A (All Time)
+      if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDateRangeFilter('today');
+        return;
+      }
+      if (e.key === 'y' || e.key === 'Y') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDateRangeFilter('yesterday');
+        return;
+      }
+      if (e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDateRangeFilter('week');
+        return;
+      }
+      if (e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDateRangeFilter('all');
+        return;
+      }
+
+      // 1 to 8: Instant tab switcher
+      const tabKeys = ['1', '2', '3', '4', '5', '6', '7', '8'];
+      if (tabKeys.includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const tabMap = {
+          '1': 'sales',
+          '2': 'staff',
+          '3': 'rooms',
+          '4': 'maintenance',
+          '5': 'pos',
+          '6': 'expenses',
+          '7': 'inventory',
+          '8': 'tax'
+        };
+        const targetTab = tabMap[e.key];
+        if (targetTab) {
+          setActiveCategory(targetTab);
+          setStatusFilter('ALL');
+          setSearchQuery('');
+        }
+        return;
+      }
+
+      // ← / → (Left / Right Arrows): Switch smoothly between the 8 Category Tabs
+      const CATEGORY_ORDER = ['sales', 'staff', 'rooms', 'maintenance', 'pos', 'expenses', 'inventory', 'tax'];
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        const currentIdx = CATEGORY_ORDER.indexOf(activeCategory);
+        const prevIdx = currentIdx > 0 ? currentIdx - 1 : CATEGORY_ORDER.length - 1;
+        setActiveCategory(CATEGORY_ORDER[prevIdx]);
+        setStatusFilter('ALL');
+        setSearchQuery('');
+        return;
+      }
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        const currentIdx = CATEGORY_ORDER.indexOf(activeCategory);
+        const nextIdx = (currentIdx + 1) % CATEGORY_ORDER.length;
+        setActiveCategory(CATEGORY_ORDER[nextIdx]);
+        setStatusFilter('ALL');
+        setSearchQuery('');
+        return;
+      }
+
+      // [ or PageUp: Previous Pagination Page
+      if (e.key === '[' || e.key === 'PageUp') {
+        e.preventDefault();
+        e.stopPropagation();
+        setCurrentPage((p) => Math.max(1, p - 1));
+        return;
+      }
+
+      // ] or PageDown: Next Pagination Page
+      if (e.key === ']' || e.key === 'PageDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        setCurrentPage((p) => Math.min(totalPages, p + 1));
+        return;
+      }
+
+      // ↑ / ↓ (Up / Down Arrows): Move active row cursor and auto-scroll smoothly into view
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        setHighlightedRowIndex((prev) => {
+          const nextIdx = Math.min(paginatedTableData.length - 1, prev + 1);
+          const el = document.getElementById(`report-row-${nextIdx}`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return nextIdx;
+        });
+        return;
+      }
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        setHighlightedRowIndex((prev) => {
+          const prevIdx = Math.max(0, prev - 1);
+          const el = document.getElementById(`report-row-${prevIdx}`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return prevIdx;
+        });
+        return;
+      }
+
+      // Enter or Space: Open / Toggle ONLY Detail Drawer for highlighted row
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+          document.activeElement.blur();
+        }
+        const activeRow = paginatedTableData[highlightedRowIndex];
+        if (activeRow) {
+          setSelectedRecord(activeRow.rawInvoice || activeRow);
+          setIsDetailDrawerOpen(true);
+        }
+        return;
+      }
+
+      // G: Drill-down jump to source module
+      if (e.key === 'g' || e.key === 'G') {
+        e.preventDefault();
+        e.stopPropagation();
+        const activeRow = paginatedTableData[highlightedRowIndex];
+        if (activeRow) {
+          handleOpenSourceModule(activeRow, activeCategory);
+        }
+        return;
+      }
+
+      // F12: Open Night Audit Modal
+      if (e.key === 'F12') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsNightAuditOpen(true);
+        return;
+      }
+
+      // /: Focus search filter input
+      if (e.key === '/') {
+        e.preventDefault();
+        e.stopPropagation();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      // E: Export CSV
+      if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleExportCSV();
+        return;
+      }
+
+      // P: Print current report
+      if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        e.stopPropagation();
+        window.print();
+        return;
+      }
+
+      // Escape: clear search query or blur
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (searchQuery) {
+          setSearchQuery('');
+        }
+        if (document.activeElement) {
+          document.activeElement.blur();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    activeCategory,
+    paginatedTableData,
+    highlightedRowIndex,
+    totalPages,
+    isInvoiceModalOpen,
+    isDetailDrawerOpen,
+    isNightAuditOpen,
+    isFlashReportOpen,
+    selectedRecord,
+    searchQuery,
+    handleOpenSourceModule
+  ]);
 
   return (
     <div className="flex flex-col h-full bg-slate-50 text-slate-800 font-sans select-none overflow-hidden">
@@ -1316,6 +1704,7 @@ export default function ReportsModule() {
           <div className="relative w-full">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1395,9 +1784,10 @@ export default function ReportsModule() {
       {/* =========================================================================
        * MAIN CONTENT: FULL-WIDTH HIGH-DENSITY INTERACTIVE DATA TABLE
        * ========================================================================= */}
-      <main className="flex-1 overflow-auto p-4 flex flex-col min-h-0">
-        <div className="flex-1 bg-white border border-slate-200 rounded-xl shadow-2xs overflow-auto flex flex-col">
-          <table className="w-full text-left border-collapse text-xs">
+      <main className="flex-1 overflow-hidden p-4 flex flex-col min-h-0">
+        <div className="flex-1 bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden flex flex-col min-h-0">
+          <div className="flex-1 overflow-auto">
+            <table className="w-full text-left border-collapse text-xs">
               {/* =========================================================================
                * CATEGORY 1: SALES & INVOICES TABLE
                * ========================================================================= */}
@@ -1418,43 +1808,49 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => {
-                          setSelectedRecord(row);
-                          setIsInvoiceModalOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-bold text-indigo-700 font-mono">{row.invoiceNo}</td>
-                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">{row.guestName}</td>
-                        <td className="py-2.5 px-3 font-sans text-slate-700">{row.source}</td>
-                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.baseAmount).toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.gst).toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-3 text-right font-black text-slate-900">₹{Number(row.totalAmount).toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-2.5 text-center font-sans">
-                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
-                            {row.paymentMode}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-500 font-sans text-[10px] whitespace-nowrap">{row.timestamp}</td>
-                        <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
-                        <td className="py-2.5 px-3 text-center font-sans" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRecord(row);
-                              setIsInvoiceModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold transition-all shadow-2xs inline-flex items-center gap-1"
-                          >
-                            <Printer className="w-3 h-3" />
-                            <span>View / Print</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row);
+                            setIsInvoiceModalOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-bold text-indigo-700 font-mono">{row.invoiceNo}</td>
+                          <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">{row.guestName}</td>
+                          <td className="py-2.5 px-3 font-sans text-slate-700">{row.source}</td>
+                          <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.baseAmount).toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.gst).toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right font-black text-slate-900">₹{Number(row.totalAmount).toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-2.5 text-center font-sans">
+                            <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
+                              {row.paymentMode}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-500 font-sans text-[10px] whitespace-nowrap">{row.timestamp}</td>
+                          <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
+                          <td className="py-2.5 px-3 text-center font-sans" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHighlightedRowIndex(idx);
+                                setSelectedRecord(row);
+                                setIsInvoiceModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold transition-all shadow-2xs inline-flex items-center gap-1"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>View / Print</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1479,39 +1875,45 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px]">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.taskId}
-                        onClick={() => {
-                          setSelectedRecord(row);
-                          setIsDetailDrawerOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">{row.taskId}</td>
-                        <td className="py-2.5 px-2.5 font-bold text-slate-900">{row.room}</td>
-                        <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={row.description}>{row.description}</td>
-                        <td className="py-2.5 px-3 text-slate-600 font-medium">{row.assignedBy}</td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">{row.assignedTo}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.assignedAt}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.completedAt || '—'}</td>
-                        <td className="py-2.5 px-2.5 text-center font-mono font-bold text-slate-700">{row.duration}</td>
-                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
-                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRecord(row);
-                              setIsDetailDrawerOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all inline-flex items-center gap-1"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>Inspect</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.taskId}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row);
+                            setIsDetailDrawerOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">{row.taskId}</td>
+                          <td className="py-2.5 px-2.5 font-bold text-slate-900">{row.room}</td>
+                          <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={row.description}>{row.description}</td>
+                          <td className="py-2.5 px-3 text-slate-600 font-medium">{row.assignedBy}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">{row.assignedTo}</td>
+                          <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.assignedAt}</td>
+                          <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.completedAt || '—'}</td>
+                          <td className="py-2.5 px-2.5 text-center font-mono font-bold text-slate-700">{row.duration}</td>
+                          <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
+                          <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHighlightedRowIndex(idx);
+                                setSelectedRecord(row);
+                                setIsDetailDrawerOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all inline-flex items-center gap-1"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>Inspect</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1536,39 +1938,45 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px]">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => {
-                          setSelectedRecord(row);
-                          setIsDetailDrawerOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-mono font-bold text-amber-700">{row.code}</td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-900 max-w-xs truncate" title={row.issue}>{row.issue}</td>
-                        <td className="py-2.5 px-3 text-slate-700 font-medium">{row.roomAsset}</td>
-                        <td className="py-2.5 px-3 text-slate-600">{row.reportedBy}</td>
-                        <td className="py-2.5 px-3 text-slate-900 font-semibold">{row.assignedTechnician}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.reportedTime}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.resolvedTime}</td>
-                        <td className="py-2.5 px-2.5 text-right font-mono font-bold text-slate-900">{row.cost}</td>
-                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
-                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRecord(row);
-                              setIsDetailDrawerOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all inline-flex items-center gap-1"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>Details</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row);
+                            setIsDetailDrawerOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-mono font-bold text-amber-700">{row.code}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900 max-w-xs truncate" title={row.issue}>{row.issue}</td>
+                          <td className="py-2.5 px-3 text-slate-700 font-medium">{row.roomAsset}</td>
+                          <td className="py-2.5 px-3 text-slate-600">{row.reportedBy}</td>
+                          <td className="py-2.5 px-3 text-slate-900 font-semibold">{row.assignedTechnician}</td>
+                          <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.reportedTime}</td>
+                          <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.resolvedTime}</td>
+                          <td className="py-2.5 px-2.5 text-right font-mono font-bold text-slate-900">{row.cost}</td>
+                          <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
+                          <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHighlightedRowIndex(idx);
+                                setSelectedRecord(row);
+                                setIsDetailDrawerOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all inline-flex items-center gap-1"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>Details</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1586,45 +1994,68 @@ export default function ReportsModule() {
                       <th className="py-2.5 px-2.5 text-center">Occupancy Status</th>
                       <th className="py-2.5 px-2.5 text-center">Housekeeping</th>
                       <th className="py-2.5 px-3">Current In-House Guest</th>
-                      <th className="py-2.5 px-3">Check-In Time</th>
-                      <th className="py-2.5 px-3">Check-Out Expected</th>
+                      <th className="py-2.5 px-3">Check-In / Status Time</th>
+                      <th className="py-2.5 px-3">Check-Out / Updated By</th>
                       <th className="py-2.5 px-3 text-right">Folio Balance</th>
                       <th className="py-2.5 px-3 text-center">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px]">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => {
-                          setSelectedRecord(row);
-                          setIsDetailDrawerOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 text-xs">Room {row.roomNo}</td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">{row.roomType}</td>
-                        <td className="py-2.5 px-2.5 text-slate-600">{row.floor}</td>
-                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.occupancyStatus)}</td>
-                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.housekeepingStatus)}</td>
-                        <td className="py-2.5 px-3 font-medium text-slate-900">{row.guestName}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px]">{row.checkIn}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px]">{row.checkOut}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">{row.folioBalance}</td>
-                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRecord(row);
-                              setIsDetailDrawerOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all"
-                          >
-                            Folio Log
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row);
+                            setIsDetailDrawerOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900 text-xs">Room {row.roomNo}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-800">{row.roomType}</td>
+                          <td className="py-2.5 px-2.5 text-slate-600">{row.floor}</td>
+                          <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.occupancyStatus)}</td>
+                          <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.housekeepingStatus)}</td>
+                          <td className="py-2.5 px-3 font-medium text-slate-900">{row.guestName}</td>
+                          <td className="py-2.5 px-3 font-mono text-[10px] whitespace-nowrap">
+                            {row.occupancyStatus === 'Occupied' ? (
+                              <span className="text-slate-700 font-semibold">{row.checkIn}</span>
+                            ) : (
+                              <span className="text-indigo-700 font-bold bg-indigo-50 border border-indigo-200/80 px-1.5 py-0.5 rounded">
+                                {row.statusTime || row.checkIn}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 font-sans text-[10px] whitespace-nowrap">
+                            {row.occupancyStatus === 'Occupied' ? (
+                              <span className="text-slate-500 font-mono">{row.checkOut}</span>
+                            ) : (
+                              <span className="text-slate-800 font-semibold inline-flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                                {row.updatedBy || row.checkOut}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">{row.folioBalance}</td>
+                          <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHighlightedRowIndex(idx);
+                                setSelectedRecord(row);
+                                setIsDetailDrawerOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all"
+                            >
+                              Folio Log
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1648,42 +2079,48 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px]">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => {
-                          setSelectedRecord(row.rawInvoice || row);
-                          setIsInvoiceModalOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-mono font-bold text-purple-700">{row.orderId}</td>
-                        <td className="py-2.5 px-3 font-bold text-slate-900">{row.target}</td>
-                        <td className="py-2.5 px-2.5 font-medium text-slate-600">{row.orderType}</td>
-                        <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={row.itemsSummary}>{row.itemsSummary}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900">{row.totalAmount}</td>
-                        <td className="py-2.5 px-2.5 text-center">
-                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
-                            {row.paymentMode || 'Cash'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.timestamp}</td>
-                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
-                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedRecord(row.rawInvoice || row);
-                              setIsInvoiceModalOpen(true);
-                            }}
-                            className="px-2.5 py-1 rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 text-[10px] font-bold transition-all shadow-2xs inline-flex items-center gap-1"
-                          >
-                            <Printer className="w-3 h-3" />
-                            <span>Print Bill</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row.rawInvoice || row);
+                            setIsInvoiceModalOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-mono font-bold text-purple-700">{row.orderId}</td>
+                          <td className="py-2.5 px-3 font-bold text-slate-900">{row.target}</td>
+                          <td className="py-2.5 px-2.5 font-medium text-slate-600">{row.orderType}</td>
+                          <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={row.itemsSummary}>{row.itemsSummary}</td>
+                          <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900">{row.totalAmount}</td>
+                          <td className="py-2.5 px-2.5 text-center">
+                            <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
+                              {row.paymentMode || 'Cash'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.timestamp}</td>
+                          <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
+                          <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHighlightedRowIndex(idx);
+                                setSelectedRecord(row.rawInvoice || row);
+                                setIsInvoiceModalOpen(true);
+                              }}
+                              className="px-2.5 py-1 rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 text-[10px] font-bold transition-all shadow-2xs inline-flex items-center gap-1"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>Print Bill</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1708,31 +2145,36 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => {
-                          setSelectedRecord(row);
-                          setIsDetailDrawerOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-bold text-rose-700">{row.voucherNo}</td>
-                        <td className="py-2.5 px-3 text-slate-500 font-sans text-[10px] whitespace-nowrap">{row.date}</td>
-                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">{row.category}</td>
-                        <td className="py-2.5 px-3 font-sans text-slate-900 font-medium">{row.payee}</td>
-                        <td className="py-2.5 px-3 font-sans text-slate-600 max-w-xs truncate" title={row.description}>{row.description}</td>
-                        <td className="py-2.5 px-2.5 text-center font-sans">
-                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
-                            {row.paymentMode}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.baseAmount).toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.gst).toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-3 text-right font-black text-rose-900">₹{Number(row.totalAmount).toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row);
+                            setIsDetailDrawerOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-bold text-rose-700">{row.voucherNo}</td>
+                          <td className="py-2.5 px-3 text-slate-500 font-sans text-[10px] whitespace-nowrap">{row.date}</td>
+                          <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">{row.category}</td>
+                          <td className="py-2.5 px-3 font-sans text-slate-900 font-medium">{row.payee}</td>
+                          <td className="py-2.5 px-3 font-sans text-slate-600 max-w-xs truncate" title={row.description}>{row.description}</td>
+                          <td className="py-2.5 px-2.5 text-center font-sans">
+                            <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
+                              {row.paymentMode}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.baseAmount).toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.gst).toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right font-black text-rose-900">₹{Number(row.totalAmount).toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1756,26 +2198,31 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
-                    {activeTableData.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => {
-                          setSelectedRecord(row);
-                          setIsDetailDrawerOpen(true);
-                        }}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
-                      >
-                        <td className="py-2.5 px-3 font-bold text-cyan-700">{row.itemCode}</td>
-                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">{row.itemName}</td>
-                        <td className="py-2.5 px-3 font-sans text-slate-600">{row.category}</td>
-                        <td className="py-2.5 px-2.5 text-right font-black text-slate-900">{row.currentStock}</td>
-                        <td className="py-2.5 px-2.5 text-center font-sans text-slate-500">{row.unit}</td>
-                        <td className="py-2.5 px-2.5 text-right text-slate-600">{row.reorderLevel}</td>
-                        <td className="py-2.5 px-2.5 text-right text-slate-700">{row.unitPrice}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-emerald-800">{row.totalValuation}</td>
-                        <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => {
+                            setHighlightedRowIndex(idx);
+                            setSelectedRecord(row);
+                            setIsDetailDrawerOpen(true);
+                          }}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} cursor-pointer transition-colors`}
+                        >
+                          <td className="py-2.5 px-3 font-bold text-cyan-700">{row.itemCode}</td>
+                          <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">{row.itemName}</td>
+                          <td className="py-2.5 px-3 font-sans text-slate-600">{row.category}</td>
+                          <td className="py-2.5 px-2.5 text-right font-black text-slate-900">{row.currentStock}</td>
+                          <td className="py-2.5 px-2.5 text-center font-sans text-slate-500">{row.unit}</td>
+                          <td className="py-2.5 px-2.5 text-right text-slate-600">{row.reorderLevel}</td>
+                          <td className="py-2.5 px-2.5 text-right text-slate-700">{row.unitPrice}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-emerald-800">{row.totalValuation}</td>
+                          <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </>
               )}
@@ -1798,18 +2245,26 @@ export default function ReportsModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
-                    {activeTableData.map((row) => (
-                      <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-2.5 px-3 font-bold text-teal-700">{row.sacCode}</td>
-                        <td className="py-2.5 px-4 font-sans font-semibold text-slate-900">{row.description}</td>
-                        <td className="py-2.5 px-2.5 text-center font-bold text-indigo-700">{row.rate}</td>
-                        <td className="py-2.5 px-3 text-right text-slate-800 font-bold">₹{row.taxable.toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-3 text-right text-slate-600">₹{row.cgst.toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-3 text-right text-slate-600">₹{row.sgst.toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-amber-700">₹{row.totalTax.toLocaleString('en-IN')}</td>
-                        <td className="py-2.5 px-3 text-right font-black text-slate-900">₹{row.grossTotal.toLocaleString('en-IN')}</td>
-                      </tr>
-                    ))}
+                    {paginatedTableData.map((row, idx) => {
+                      const isHighlighted = idx === highlightedRowIndex;
+                      return (
+                        <tr
+                          key={row.id}
+                          id={`report-row-${idx}`}
+                          onClick={() => setHighlightedRowIndex(idx)}
+                          className={`${isHighlighted ? 'bg-indigo-50/90 ring-1 ring-inset ring-indigo-500' : 'hover:bg-slate-50/80'} transition-colors cursor-pointer`}
+                        >
+                          <td className="py-2.5 px-3 font-bold text-teal-700">{row.sacCode}</td>
+                          <td className="py-2.5 px-4 font-sans font-semibold text-slate-900">{row.description}</td>
+                          <td className="py-2.5 px-2.5 text-center font-bold text-indigo-700">{row.rate}</td>
+                          <td className="py-2.5 px-3 text-right text-slate-800 font-bold">₹{row.taxable.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right text-slate-600">₹{row.cgst.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right text-slate-600">₹{row.sgst.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-amber-700">₹{row.totalTax.toLocaleString('en-IN')}</td>
+                          <td className="py-2.5 px-3 text-right font-black text-slate-900">₹{row.grossTotal.toLocaleString('en-IN')}</td>
+                        </tr>
+                      );
+                    })}
                     <tr className="bg-slate-100 font-bold border-t-2 border-slate-300">
                       <td colSpan={3} className="py-2.5 px-3 font-sans text-slate-900">CONSOLIDATED GST LIABILITY</td>
                       <td className="py-2.5 px-3 text-right text-slate-900">
@@ -1832,6 +2287,121 @@ export default function ReportsModule() {
                 </>
               )}
             </table>
+          </div>
+
+          {/* =========================================================================
+           * TABLE PAGINATION FOOTER BAR (10 / 20 / 30 / 50 / 100 ROWS PER PAGE + PREV/NEXT)
+           * ========================================================================= */}
+          <footer className="shrink-0 bg-white border-t border-slate-200 px-4 py-2 flex items-center justify-between text-xs text-slate-600 select-none z-10">
+            {/* Left: Rows Per Page Selector */}
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-500 text-[11px]">Rows per page:</span>
+              <select
+                value={rowsPerPage}
+                onChange={(e) => {
+                  setRowsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="h-7 px-2 bg-slate-50 border border-slate-200 rounded-md text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-600 cursor-pointer"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={30}>30</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+
+            {/* Center: Record Range Counter & Keyboard Shortcuts Legend */}
+            <div className="flex items-center gap-3">
+              <div className="font-medium text-slate-600 text-xs">
+                Showing{' '}
+                <strong className="text-slate-900 font-mono">
+                  {totalRecords === 0 ? 0 : startIndex + 1}
+                </strong>{' '}
+                to{' '}
+                <strong className="text-slate-900 font-mono">
+                  {endIndex}
+                </strong>{' '}
+                of{' '}
+                <strong className="text-slate-900 font-mono">
+                  {totalRecords}
+                </strong>{' '}
+                records • <span className="text-slate-500 font-medium">Page {safePage} of {totalPages}</span>
+              </div>
+              <span className="hidden xl:inline text-[10px] text-slate-400 font-medium border-l border-slate-200 pl-3">
+                1-8 Tabs • ↑↓ Row • ←→ Page • Enter Inspect • G Open Module • E CSV • P Print • Esc Close
+              </span>
+            </div>
+
+            {/* Right: Page Navigation Controls */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safePage <= 1}
+                className={`h-7 px-2.5 rounded-md border text-xs font-bold inline-flex items-center gap-1 transition-all ${
+                  safePage <= 1
+                    ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 active:scale-95 cursor-pointer shadow-2xs'
+                }`}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Previous</span>
+              </button>
+
+              {/* Page Number Buttons */}
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter((p) => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                  .reduce((acc, p, idx, arr) => {
+                    if (idx > 0 && p - arr[idx - 1] > 1) {
+                      acc.push('ellipsis-' + p);
+                    }
+                    acc.push(p);
+                    return acc;
+                  }, [])
+                  .map((item) => {
+                    if (typeof item === 'string') {
+                      return (
+                        <span key={item} className="px-1 text-slate-400 font-mono text-xs">
+                          …
+                        </span>
+                      );
+                    }
+                    const isCurrent = item === safePage;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCurrentPage(item)}
+                        className={`w-7 h-7 rounded-md text-xs font-mono font-bold transition-all cursor-pointer ${
+                          isCurrent
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safePage >= totalPages}
+                className={`h-7 px-2.5 rounded-md border text-xs font-bold inline-flex items-center gap-1 transition-all ${
+                  safePage >= totalPages
+                    ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 active:scale-95 cursor-pointer shadow-2xs'
+                }`}
+              >
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </footer>
         </div>
       </main>
 
@@ -1947,19 +2517,29 @@ export default function ReportsModule() {
             <footer className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => setIsInvoiceModalOpen(false)}
-                className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-bold"
+                onClick={() => handleOpenSourceModule(selectedRecord, activeCategory)}
+                className="h-8 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5"
               >
-                Close (Esc)
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Source Module [G] →</span>
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Tax Invoice</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsInvoiceModalOpen(false)}
+                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-bold"
+                >
+                  Close (Esc)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Tax Invoice (P)</span>
+                </button>
+              </div>
             </footer>
           </div>
         </div>
@@ -2104,15 +2684,112 @@ export default function ReportsModule() {
                   </div>
                 </div>
               )}
+
+              {/* POS Order Details */}
+              {(selectedRecord.orderId || selectedRecord.target) && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Restaurant POS Order Audit</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Order / Bill ID:</span>
+                    <strong className="font-mono text-purple-700">{selectedRecord.orderId}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Target Table / Location:</span>
+                    <strong className="text-slate-900">{selectedRecord.target}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Order Channel:</span>
+                    <span className="text-slate-800">{selectedRecord.orderType}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Items Summary:</span>
+                    <span className="text-slate-800 font-medium text-right max-w-xs">{selectedRecord.itemsSummary}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Total Billed:</span>
+                    <strong className="text-slate-900">{selectedRecord.totalAmount}</strong>
+                  </div>
+                </div>
+              )}
+
+              {/* Expense Details */}
+              {selectedRecord.voucherNo && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Operating Expense Voucher</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Voucher No:</span>
+                    <strong className="font-mono text-rose-700">{selectedRecord.voucherNo}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Date &amp; Time:</span>
+                    <span className="text-slate-700 font-mono text-[10px]">{selectedRecord.date}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Expense Category:</span>
+                    <span className="text-slate-800 font-bold">{selectedRecord.category}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Payee / Vendor:</span>
+                    <strong className="text-slate-900">{selectedRecord.payee}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Description:</span>
+                    <span className="text-slate-700 text-right max-w-xs">{selectedRecord.description}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Total Paid:</span>
+                    <strong className="text-rose-700 text-sm">₹{Number(selectedRecord.totalAmount).toLocaleString('en-IN')}</strong>
+                  </div>
+                </div>
+              )}
+
+              {/* Inventory Details */}
+              {selectedRecord.itemCode && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Inventory Stock Item</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">SKU / Item Code:</span>
+                    <strong className="font-mono text-cyan-700">{selectedRecord.itemCode}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Item Name:</span>
+                    <strong className="text-slate-900">{selectedRecord.itemName}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Category:</span>
+                    <span className="text-slate-800">{selectedRecord.category}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Current In-Stock:</span>
+                    <strong className="text-slate-900">{selectedRecord.currentStock} {selectedRecord.unit}</strong>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Reorder Threshold:</span>
+                    <span className="text-slate-700">{selectedRecord.reorderLevel} {selectedRecord.unit}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Total Valuation:</span>
+                    <strong className="text-emerald-700 text-sm">{selectedRecord.totalValuation}</strong>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <footer className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+            <footer className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenSourceModule(selectedRecord, activeCategory)}
+                className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-2xs"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Source Module [G] →</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setIsDetailDrawerOpen(false)}
                 className="h-8 px-4 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
               >
-                Close Drawer
+                Close Drawer (Esc)
               </button>
             </footer>
           </div>

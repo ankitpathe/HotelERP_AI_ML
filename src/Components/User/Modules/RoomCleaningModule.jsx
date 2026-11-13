@@ -538,10 +538,25 @@ export const RoomCleaningModule = () => {
 
   // Persist Helper (syncing moliaan_erp_room_cleaning and moliaan_housekeeping_tasks)
   const persistRooms = useCallback((updated) => {
-    setRooms(updated);
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nowTimeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowFormatted = '13 Nov 2026, ' + nowTimeStr;
+    const lastUpdatedLabel = `${nowTimeStr} • 13 Nov`;
+
+    const stampedRooms = updated.map((r) => ({
+      ...r,
+      updatedAt: r.updatedAt || nowIso,
+      statusUpdatedAt: r.statusUpdatedAt || nowIso,
+      lastUpdatedLabel: r.lastUpdatedLabel || lastUpdatedLabel,
+      updatedAtFormatted: r.updatedAtFormatted || nowFormatted,
+      lastStatusChange: r.lastStatusChange || nowFormatted
+    }));
+
+    setRooms(stampedRooms);
     try {
-      localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(updated));
-      const tasks = updated.map((r) => ({
+      localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(stampedRooms));
+      const tasks = stampedRooms.map((r) => ({
         id: `HK-${r.roomNo}`,
         roomNo: r.roomNo,
         status: r.status,
@@ -550,7 +565,11 @@ export const RoomCleaningModule = () => {
         startedAt: r.startedAt,
         completedAt: r.completedAt,
         lastCleaned: r.lastCleaned,
-        floor: r.floor
+        floor: r.floor,
+        updatedAt: r.updatedAt || nowIso,
+        statusUpdatedAt: r.statusUpdatedAt || nowIso,
+        lastUpdatedLabel: r.lastUpdatedLabel || lastUpdatedLabel,
+        updatedAtFormatted: r.updatedAtFormatted || nowFormatted
       }));
       localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(tasks));
 
@@ -559,7 +578,7 @@ export const RoomCleaningModule = () => {
       if (rawHotelRooms) {
         const hotelRooms = JSON.parse(rawHotelRooms);
         const updatedHotelRooms = hotelRooms.map((hr) => {
-          const matchHk = updated.find((r) => String(r.roomNo || r.id) === String(hr.roomNumber || hr.id));
+          const matchHk = stampedRooms.find((r) => String(r.roomNo || r.id) === String(hr.roomNumber || hr.id));
           if (matchHk) {
             const hkStatus = String(matchHk.status || '').toUpperCase();
             const isStayingGuest =
@@ -584,7 +603,13 @@ export const RoomCleaningModule = () => {
                 status: 'Occupied',
                 cleaningState: newCleaningState,
                 housekeepingStatus: matchHk.status,
-                lastCleaned: matchHk.lastCleaned || hr.lastCleaned
+                lastCleaned: matchHk.lastCleaned || hr.lastCleaned,
+                updatedAt: matchHk.updatedAt || nowIso,
+                statusUpdatedAt: matchHk.statusUpdatedAt || nowIso,
+                lastUpdatedLabel: matchHk.lastUpdatedLabel || lastUpdatedLabel,
+                updatedAtFormatted: matchHk.updatedAtFormatted || nowFormatted,
+                lastStatusChange: nowFormatted,
+                updatedBy: matchHk.assignedTo ? `${matchHk.assignedTo} (Housekeeping)` : 'Housekeeping Attendant'
               };
             }
 
@@ -597,7 +622,13 @@ export const RoomCleaningModule = () => {
             return {
               ...hr,
               housekeepingStatus: matchHk.status,
-              status: newStatus
+              status: newStatus,
+              updatedAt: matchHk.updatedAt || nowIso,
+              statusUpdatedAt: matchHk.statusUpdatedAt || nowIso,
+              lastUpdatedLabel: matchHk.lastUpdatedLabel || lastUpdatedLabel,
+              updatedAtFormatted: matchHk.updatedAtFormatted || nowFormatted,
+              lastStatusChange: nowFormatted,
+              updatedBy: matchHk.assignedTo ? `${matchHk.assignedTo} (Housekeeping)` : 'Housekeeping Attendant'
             };
           }
           return hr;

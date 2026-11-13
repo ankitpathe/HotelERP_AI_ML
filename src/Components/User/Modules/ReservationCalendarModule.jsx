@@ -2629,6 +2629,32 @@ export default function ReservationCalendarModule() {
       const existingCustom = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
       localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newBooking, ...existingCustom]));
       localStorage.setItem('moliaan_reservations', JSON.stringify([newBooking, ...existingCustom]));
+
+      // Also record invoice to moliaan_sales_invoices
+      const invNo = `INV-RES-${newBookingId.replace('RES-', '')}`;
+      const now = new Date();
+      const nowStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      const invoiceEntry = {
+        id: invNo,
+        invoiceNo: invNo,
+        guestName: data.guestName,
+        customerName: data.guestName,
+        source: `Room ${roomNum} (${data.roomType})`,
+        sourceType: 'Room Booking',
+        baseAmount: Math.round((data.tariffTotal || data.totalAmount || 0) / 1.12),
+        gst: Math.round((data.tariffTotal || data.totalAmount || 0) - ((data.tariffTotal || data.totalAmount || 0) / 1.12)),
+        totalAmount: data.tariffTotal || data.totalAmount || 0,
+        advancePaid: data.advancePaid || 0,
+        balanceDue: data.balance || 0,
+        paymentMode: (data.advancePaid > 0) ? (data.paymentMode || 'UPI') : 'Due on Desk',
+        status: (data.balance === 0 || data.balanceDue === 0) ? 'Paid' : (data.advancePaid > 0 ? 'Partial' : 'Pending'),
+        timestamp: newBooking.bookingCreatedAt || nowStr,
+        items: [{ name: `${data.roomType} (${data.nights} Nights)`, qty: data.nights, price: data.tariffPerNight, amount: data.tariffTotal || data.totalAmount }],
+        notes: `Channel: ${data.channel || 'Direct Desk'}`
+      };
+      const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
+      localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+      window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn('Failed to update moliaan_custom_reservations_v4', e);
     }
@@ -3155,6 +3181,32 @@ export default function ReservationCalendarModule() {
       const existingRes = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
       localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newBooking, ...existingRes]));
       localStorage.setItem('moliaan_reservations', JSON.stringify([newBooking, ...existingRes]));
+
+      // Also record invoice to moliaan_sales_invoices
+      const invNo = `INV-RES-${newBooking.id.replace('RES-', '')}`;
+      const now = new Date();
+      const nowStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      const invoiceEntry = {
+        id: invNo,
+        invoiceNo: invNo,
+        guestName: newBooking.guestName,
+        customerName: newBooking.guestName,
+        source: `Room ${newBooking.roomNo} (${newBooking.roomType})`,
+        sourceType: 'Room Booking',
+        baseAmount: Math.round((newBooking.totalAmount || 0) / 1.12),
+        gst: Math.round((newBooking.totalAmount || 0) - ((newBooking.totalAmount || 0) / 1.12)),
+        totalAmount: newBooking.totalAmount || 0,
+        advancePaid: newBooking.advancePaid || 0,
+        balanceDue: newBooking.balance || 0,
+        paymentMode: (newBooking.advancePaid > 0) ? (newBooking.paymentMode || 'UPI') : 'Due on Desk',
+        status: (newBooking.balance === 0) ? 'Paid' : (newBooking.advancePaid > 0 ? 'Partial' : 'Pending'),
+        timestamp: newBooking.bookingCreatedAt || nowStr,
+        items: [{ name: `${newBooking.roomType} (${newBooking.nights} Nights)`, qty: newBooking.nights, price: newBooking.tariffPerNight, amount: newBooking.totalAmount }],
+        notes: `Channel: ${newBooking.channel || newBooking.source || 'Direct Walk-in'}`
+      };
+      const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
+      localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+      window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn(e);
     }

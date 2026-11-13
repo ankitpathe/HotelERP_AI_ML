@@ -604,6 +604,9 @@ export const RoomCleaningModule = () => {
         });
         localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedHotelRooms));
       }
+      try {
+        window.dispatchEvent(new Event('storage'));
+      } catch (err) {}
     } catch (e) {
       console.error('Failed saving to localStorage', e);
     }
@@ -682,6 +685,9 @@ export const RoomCleaningModule = () => {
     if (!selectedRoom) return;
 
     const isMakeUp = selectedRoom.taskType === 'IN_HOUSE_DAILY_CLEAN' || selectedRoom.isMakeUp;
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowDateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const fullTimestamp = `${nowDateStr}, ${nowTimeStr}`;
 
     const updated = rooms.map((r) => {
       if (r.roomNo === selectedRoom.roomNo) {
@@ -689,6 +695,8 @@ export const RoomCleaningModule = () => {
           ...r,
           status: 'In Progress',
           assignedTo: assignForm.staff,
+          assignedBy: 'Rahul Sharma (General Manager)',
+          assignedAt: fullTimestamp,
           priority: assignForm.priority,
           startedAt: Date.now(),
           completedAt: null
@@ -844,9 +852,17 @@ export const RoomCleaningModule = () => {
   }, [rooms, persistRooms, updateRoomCleaning, notify]);
 
   const handleInlineAssignStaff = useCallback((roomNo, staffName) => {
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowDateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const fullTimestamp = `${nowDateStr}, ${nowTimeStr}`;
     const updated = rooms.map((r) => {
       if (r.roomNo === roomNo) {
-        return { ...r, assignedTo: staffName };
+        return { 
+          ...r, 
+          assignedTo: staffName,
+          assignedBy: r.assignedBy || 'Rahul Sharma (General Manager)',
+          assignedAt: r.assignedAt || fullTimestamp
+        };
       }
       return r;
     });
@@ -861,21 +877,28 @@ export const RoomCleaningModule = () => {
     let updated = [...rooms];
     const existingIdx = updated.findIndex((r) => String(r.roomNo) === String(manualTaskForm.roomNo));
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowDateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const fullTimestamp = `${nowDateStr}, ${nowTimeStr}`;
 
     if (existingIdx >= 0) {
       updated[existingIdx] = {
         ...updated[existingIdx],
+        taskId: updated[existingIdx].taskId || `HK-${manualTaskForm.roomNo}`,
         status: 'Dirty',
         priority: manualTaskForm.priority,
         assignedTo: manualTaskForm.assignedTo,
+        assignedBy: 'Rahul Sharma (General Manager)',
+        assignedAt: fullTimestamp,
         roomType: manualTaskForm.roomType,
         floor: manualTaskForm.floor,
         badge: 'Manual Task',
-        requestedAt: nowTimeStr,
-        notes: manualTaskForm.notes
+        requestedAt: fullTimestamp,
+        notes: manualTaskForm.notes || 'Manual Room Turnover Task'
       };
     } else {
       updated.unshift({
+        id: `HK-${manualTaskForm.roomNo}`,
+        taskId: `HK-${manualTaskForm.roomNo}`,
         roomNo: String(manualTaskForm.roomNo),
         roomType: manualTaskForm.roomType,
         floor: manualTaskForm.floor,
@@ -884,14 +907,16 @@ export const RoomCleaningModule = () => {
         checkout: '-',
         status: 'Dirty',
         assignedTo: manualTaskForm.assignedTo,
+        assignedBy: 'Rahul Sharma (General Manager)',
+        assignedAt: fullTimestamp,
         priority: manualTaskForm.priority,
         badge: 'Manual Task',
         isUrgentFrontDesk: false,
-        requestedAt: nowTimeStr,
+        requestedAt: fullTimestamp,
         lastCleaned: 'Manual Dispatch',
         startedAt: null,
         completedAt: null,
-        notes: manualTaskForm.notes
+        notes: manualTaskForm.notes || 'Manual Room Turnover Task'
       });
     }
 

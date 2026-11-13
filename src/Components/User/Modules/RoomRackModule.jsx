@@ -2133,6 +2133,34 @@ export const RoomRackModule = () => {
       }
     }
 
+    const checkoutAmount = targetRoom.folio || checkoutLockModal.pendingBalance || targetRoom.balance || 0;
+    if (checkoutAmount > 0) {
+      try {
+        const invNo = `INV-CHK-${roomNum}-${Date.now().toString().slice(-4)}`;
+        const now = new Date();
+        const nowStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        const invoiceEntry = {
+          id: invNo,
+          invoiceNo: invNo,
+          guestName: guestName,
+          customerName: guestName,
+          source: `Room ${roomNum} (${targetRoom.type || 'Room Settlement'})`,
+          sourceType: 'Room Checkout',
+          baseAmount: Math.round(checkoutAmount / 1.12),
+          gst: Math.round(checkoutAmount - (checkoutAmount / 1.12)),
+          totalAmount: checkoutAmount,
+          paymentMode: checkoutLockModal.paymentMode || 'Cash',
+          status: 'Paid',
+          timestamp: nowStr,
+          items: [{ name: `Room ${roomNum} Stay Folio Final Settlement`, qty: 1, price: checkoutAmount, amount: checkoutAmount }],
+          notes: `Check-out settlement for ${guestName}`
+        };
+        const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
+        localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+        window.dispatchEvent(new Event('storage'));
+      } catch (e) {}
+    }
+
     const updatedRoomData = {
       ...targetRoom,
       status: 'Dirty',

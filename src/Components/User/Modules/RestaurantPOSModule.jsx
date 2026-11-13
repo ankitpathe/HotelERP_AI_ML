@@ -3292,6 +3292,34 @@ export const RestaurantPOSModule = () => {
   const handleSettleAndPrint = handlePayAndPrint;
 
   const handleCompleteSettlement = useCallback(() => {
+    const invId = `INV-POS-${Date.now().toString().slice(-5)}`;
+    const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const targetSource = orderMode === 'room-service' ? `Room ${selectedRoomId}` : (orderMode === 'delivery' ? `Delivery (${deliveryCustomerName || 'Deepak Rider'})` : `Table ${selectedTableId || 'T1'}`);
+    const customer = orderMode === 'room-service' ? `Room ${selectedRoomId} Guest` : (orderMode === 'delivery' ? (deliveryCustomerName || 'Delivery Guest') : `Table ${selectedTableId} Guest`);
+    const invoiceEntry = {
+      id: invId,
+      invoiceNo: invId,
+      guestName: customer,
+      customerName: customer,
+      source: targetSource,
+      sourceType: 'Restaurant POS',
+      baseAmount: Math.round(calculations.grandTotal / 1.05),
+      gst: Math.round(calculations.grandTotal - (calculations.grandTotal / 1.05)),
+      totalAmount: calculations.grandTotal,
+      paymentMode: paymentMode || 'Cash',
+      status: 'Paid',
+      timestamp: nowStr,
+      items: (cartItems || []).map(i => ({ name: i.name, qty: i.qty, price: i.price, amount: i.qty * i.price })),
+      notes: `Settled via ${paymentMode || 'Cash'}`
+    };
+    try {
+      const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
+      localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+      window.dispatchEvent(new Event('storage'));
+    } catch (e) {
+      console.warn('Failed saving POS invoice', e);
+    }
+
     if (orderMode === 'room-service') {
       setRoomsList(prev => prev.map(r => {
         if (r.id === selectedRoomId) {
@@ -3323,7 +3351,7 @@ export const RestaurantPOSModule = () => {
 
     setShowSettleModal(false);
     setCartItems([]);
-  }, [orderMode, selectedRoomId, selectedTableId, calculations.grandTotal, paymentMode, deliveryOrderId, notify]);
+  }, [orderMode, selectedRoomId, selectedTableId, calculations, cartItems, paymentMode, deliveryOrderId, deliveryCustomerName, notify]);
 
   // Top Action: New Order (F2)
   const handleNewOrder = useCallback(() => {

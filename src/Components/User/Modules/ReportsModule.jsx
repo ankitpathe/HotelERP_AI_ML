@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
@@ -8,1729 +8,2167 @@ import {
   ShoppingCart,
   Receipt,
   Users,
-  UserCheck,
   Wrench,
   FileText,
   CreditCard,
-  PieChart,
-  Layers,
   Download,
   Printer,
   Eye,
   Calendar,
-  ChevronRight,
-  TrendingUp,
-  TrendingDown,
   Sparkles,
   Clock,
   ShieldCheck,
   CheckCircle2,
-  RotateCcw,
-  FileSpreadsheet,
-  FileDown,
   X,
-  Plus,
-  Play,
-  Share2,
-  DollarSign,
-  ArrowUpRight,
   Filter,
   Check,
-  Building,
-  Coins,
-  ArrowLeft,
-  ChevronDown,
-  Percent,
   Search,
-  SlidersHorizontal,
-  FileBarChart,
-  BadgePercent,
-  FileCheck2,
-  Landmark,
-  Wallet,
-  Building2,
-  Briefcase,
+  ArrowUpDown,
+  ChevronRight,
+  ExternalLink,
+  Layers,
   AlertTriangle,
-  ArrowRight
+  RefreshCw,
+  Building2,
+  IndianRupee,
+  SlidersHorizontal,
+  ChevronDown
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
 
 /* =========================================================================
- * 1. 12 HIGH-DENSITY REPORT CATEGORIES SPECIFICATION
+ * 1. REALISTIC BASELINE FALLBACK DATASETS (ANCHORED TO TODAY: 13 NOV 2026)
  * ========================================================================= */
-const REPORT_CATEGORIES = [
+const TODAY_STR = '13 Nov 2026';
+const YESTERDAY_STR = '12 Nov 2026';
+
+// Initial Sales & Invoices Dataset (Rooms + POS Bills)
+const INITIAL_SALES_INVOICES = [
   {
-    id: 'sales',
-    title: 'Sales Reports',
-    subtitle: 'Revenue, bookings & invoices',
-    icon: BarChart3,
-    iconColor: 'text-blue-600',
-    iconBg: 'bg-blue-50 border border-blue-200',
-    kpi: '₹ 1,28,450',
-    tags: ['Daily Sales', 'Monthly Revenue', 'RevPAR Analysis'],
-    summary: {
-      pills: [
-        { label: 'Gross Sales', value: '₹1,28,450' },
-        { label: 'Room Revenue', value: '₹82,300' },
-        { label: 'F&B Revenue', value: '₹46,150' },
-        { label: 'Net Margin', value: '46.7%' }
-      ],
-      ledger: [
-        { id: 'TX-101', date: '18 Sep 2026', ref: 'INV-8821', desc: 'Room 102 - Check-in Advance', mode: 'CASH', taxable: 4285, gst: 215, total: 4500 },
-        { id: 'TX-102', date: '18 Sep 2026', ref: 'INV-8820', desc: 'Room 204 - Room Bill Checkout', mode: 'UPI', taxable: 11071, gst: 1329, total: 12400 },
-        { id: 'TX-103', date: '18 Sep 2026', ref: 'INV-8819', desc: 'Restaurant Dine-In (Table #4)', mode: 'CARD', taxable: 4952, gst: 248, total: 5200 },
-        { id: 'TX-104', date: '18 Sep 2026', ref: 'INV-8818', desc: 'Room 301 - Extended Stay Cash', mode: 'CASH', taxable: 7142, gst: 858, total: 8000 },
-        { id: 'TX-105', date: '18 Sep 2026', ref: 'INV-8817', desc: 'Banquet Hall Advance Deposit', mode: 'UPI', taxable: 15000, gst: 1800, total: 16800 },
-        { id: 'TX-106', date: '18 Sep 2026', ref: 'INV-8816', desc: 'Room 105 - Settlement', mode: 'CASH', taxable: 5848, gst: 702, total: 6550 }
-      ]
-    }
+    id: 'INV-8821',
+    invoiceNo: 'INV-8821',
+    guestName: 'Dr. Sunita Deshmukh',
+    customerName: 'Dr. Sunita Deshmukh',
+    source: 'Room 208 (Deluxe King)',
+    sourceType: 'Room Booking',
+    baseAmount: 3125,
+    gst: 375,
+    totalAmount: 3500,
+    paymentMode: 'UPI',
+    status: 'Paid',
+    timestamp: '13 Nov 2026, 08:30 AM',
+    items: [{ name: 'Deluxe King Room (1 Night)', qty: 1, price: 3125, amount: 3125 }],
+    notes: 'Direct Front Desk walk-in settlement'
   },
   {
-    id: 'room',
-    title: 'Room Reports',
-    subtitle: 'Occupancy, ADR & room rack',
-    icon: BedDouble,
-    iconColor: 'text-emerald-600',
-    iconBg: 'bg-emerald-50 border border-emerald-200',
-    kpi: '88% Occupancy',
-    tags: ['Occupancy Trend', 'Room Rack Log', 'ADR Performance'],
-    summary: {
-      pills: [
-        { label: 'Total Rooms', value: '40' },
-        { label: 'Occupied', value: '35 (88%)' },
-        { label: 'ADR', value: '₹2,350' },
-        { label: 'RevPAR', value: '₹2,057' }
-      ],
-      ledger: [
-        { id: 'RM-101', date: '18 Sep 2026', ref: 'Deluxe Room', desc: 'Guest: Dr. Sunita Rao (2 Nights)', mode: 'Occupied', taxable: 2200, gst: 264, total: 2464 },
-        { id: 'RM-102', date: '18 Sep 2026', ref: 'Deluxe Room', desc: 'Guest: Rahul Sharma (1 Night)', mode: 'Occupied', taxable: 2200, gst: 264, total: 2464 },
-        { id: 'RM-201', date: '18 Sep 2026', ref: 'Executive Suite', desc: 'Guest: Kunal Kapoor (3 Nights)', mode: 'Occupied', taxable: 3500, gst: 630, total: 4130 },
-        { id: 'RM-204', date: '18 Sep 2026', ref: 'Super Deluxe', desc: 'Guest: Pooja Gupta (Checkout Done)', mode: 'Turnaround', taxable: 2800, gst: 336, total: 3136 }
-      ]
-    }
+    id: 'INV-8820',
+    invoiceNo: 'INV-8820',
+    guestName: 'Vikramaditya Roy',
+    customerName: 'Vikramaditya Roy',
+    source: 'Room 104 (Executive Suite)',
+    sourceType: 'Room Booking',
+    baseAmount: 8928,
+    gst: 1072,
+    totalAmount: 10000,
+    paymentMode: 'Card',
+    status: 'Paid',
+    timestamp: '13 Nov 2026, 09:15 AM',
+    items: [{ name: 'Executive Suite (2 Nights)', qty: 2, price: 4464, amount: 8928 }],
+    notes: 'MakeMyTrip Prepaid Settled'
   },
   {
-    id: 'restaurant',
-    title: 'Restaurant Reports',
-    subtitle: 'F&B sales, KOT & menu mix',
-    icon: Utensils,
-    iconColor: 'text-purple-600',
-    iconBg: 'bg-purple-50 border border-purple-200',
-    kpi: '142 KOTs',
-    tags: ['F&B Revenue', 'Item-wise Sales', 'Table Turnover'],
-    summary: {
-      pills: [
-        { label: 'F&B Sales', value: '₹46,150' },
-        { label: 'Dine-In Orders', value: '₹28,400' },
-        { label: 'Room Service', value: '₹12,250' },
-        { label: 'Avg Ticket', value: '₹620' }
-      ],
-      ledger: [
-        { id: 'KOT-235', date: '18 Sep 2026', ref: 'Table T2', desc: 'Dal Tadka, Jeera Rice, Paneer Butter Masala', mode: 'PAID', taxable: 900, gst: 45, total: 945 },
-        { id: 'KOT-236', date: '18 Sep 2026', ref: 'Room 201', desc: 'Club Sandwich, Cold Coffee, French Fries', mode: 'ROOM BILL', taxable: 650, gst: 32, total: 682 },
-        { id: 'KOT-237', date: '18 Sep 2026', ref: 'Table T4', desc: 'Chicken Biryani, Butter Naan, Raita', mode: 'PAID', taxable: 1200, gst: 60, total: 1260 }
-      ]
-    }
+    id: 'INV-POS-104',
+    invoiceNo: 'INV-POS-104',
+    guestName: 'Table T2 Guest',
+    customerName: 'Table T2 Guest',
+    source: 'Restaurant Table T2',
+    sourceType: 'Restaurant POS',
+    baseAmount: 1476,
+    gst: 74,
+    totalAmount: 1550,
+    paymentMode: 'Cash',
+    status: 'Paid',
+    timestamp: '13 Nov 2026, 09:45 AM',
+    items: [
+      { name: 'Paneer Butter Masala', qty: 1, price: 340, amount: 340 },
+      { name: 'Butter Naan', qty: 4, price: 60, amount: 240 },
+      { name: 'Dal Makhani', qty: 1, price: 280, amount: 280 },
+      { name: 'Jeera Rice', qty: 2, price: 180, amount: 360 },
+      { name: 'Sweet Fresh Lime', qty: 2, price: 125, amount: 250 }
+    ],
+    notes: 'Breakfast & brunch cash settlement'
   },
   {
-    id: 'inventory',
-    title: 'Inventory Reports',
-    subtitle: 'Stock valuation & purchase audit',
-    icon: ShoppingCart,
-    iconColor: 'text-amber-600',
-    iconBg: 'bg-amber-50 border border-amber-200',
-    kpi: '₹ 3,45,000 Asset',
-    tags: ['Low Stock Audit', 'Purchase Register', 'Stock Valuation'],
-    summary: {
-      pills: [
-        { label: 'Total Valuation', value: '₹3,45,000' },
-        { label: 'SKUs Active', value: '142 Items' },
-        { label: 'Low Stock Items', value: '4 Alerts' },
-        { label: 'Monthly Inward', value: '₹1,12,000' }
-      ],
-      ledger: [
-        { id: 'PO-901', date: '18 Sep 2026', ref: 'INV-4412', desc: 'Amul Dairy Butter & Fresh Paneer 20Kg', mode: 'INWARD', taxable: 6800, gst: 340, total: 7140 },
-        { id: 'PO-902', date: '17 Sep 2026', ref: 'INV-8819', desc: 'Basmati Rice Premium 50Kg Bag', mode: 'INWARD', taxable: 4200, gst: 210, total: 4410 },
-        { id: 'PO-903', date: '16 Sep 2026', ref: 'INV-2291', desc: 'Guest Toiletries & Luxury Bath Amenities Kit', mode: 'INWARD', taxable: 8500, gst: 1530, total: 10030 }
-      ]
-    }
+    id: 'INV-8819',
+    invoiceNo: 'INV-8819',
+    guestName: 'Amitabh Sen & Family',
+    customerName: 'Amitabh Sen & Family',
+    source: 'Room 305 (Family Suite)',
+    sourceType: 'Room Booking',
+    baseAmount: 10714,
+    gst: 1286,
+    totalAmount: 12000,
+    paymentMode: 'UPI',
+    status: 'Partial',
+    timestamp: '13 Nov 2026, 10:00 AM',
+    items: [{ name: 'Family Suite Accommodation (3 Nights)', qty: 3, price: 3571, amount: 10714 }],
+    notes: 'Advance ₹4,000 paid via PhonePe'
   },
   {
-    id: 'expense',
-    title: 'Expense Reports',
-    subtitle: 'Petty cash & operational outflow',
-    icon: Receipt,
-    iconColor: 'text-rose-600',
-    iconBg: 'bg-rose-50 border border-rose-200',
-    kpi: '₹ 68,450',
-    tags: ['Petty Cash Ledger', 'Departmental Spend', 'Vendor Payables'],
-    summary: {
-      pills: [
-        { label: 'Total Outflows', value: '₹68,450' },
-        { label: 'Cash Till Paid', value: '₹4,200' },
-        { label: 'Bank & UPI Paid', value: '₹4,250' },
-        { label: 'Pending Dues', value: '₹18,200' }
-      ],
-      ledger: [
-        { id: 'VCH-101', date: '18 Sep 2026', ref: 'CSM-4412', desc: 'Chhindwara Sabzi Mandi - Fresh Vegetables', mode: 'CASH', taxable: 1850, gst: 0, total: 1850 },
-        { id: 'VCH-102', date: '18 Sep 2026', ref: 'IOC-8821', desc: 'Indian Oil Fuel - 35L Generator Diesel', mode: 'UPI', taxable: 3250, gst: 0, total: 3250 },
-        { id: 'VCH-103', date: '18 Sep 2026', ref: 'CHS-1904', desc: 'City Hardware - Plumbing Teflon & Washers', mode: 'CASH', taxable: 850, gst: 0, total: 850 }
-      ]
-    }
+    id: 'INV-POS-105',
+    invoiceNo: 'INV-POS-105',
+    guestName: 'Room 104 Guest',
+    customerName: 'Room 104 Guest',
+    source: 'Room 104 (In-Room Dining)',
+    sourceType: 'POS Room Transfer',
+    baseAmount: 810,
+    gst: 40,
+    totalAmount: 850,
+    paymentMode: 'Room Folio',
+    status: 'Billed to Room',
+    timestamp: '13 Nov 2026, 10:20 AM',
+    items: [
+      { name: 'Club Sandwich', qty: 1, price: 280, amount: 280 },
+      { name: 'Cold Coffee with Ice Cream', qty: 2, price: 180, amount: 360 },
+      { name: 'French Fries Salted', qty: 1, price: 170, amount: 170 }
+    ],
+    notes: 'Steward Room Service Bill Transfer'
   },
   {
-    id: 'guest',
-    title: 'Guest Reports',
-    subtitle: 'Stay history, folios & profiling',
-    icon: Users,
-    iconColor: 'text-sky-600',
-    iconBg: 'bg-sky-50 border border-sky-200',
-    kpi: '34 Check-ins',
-    tags: ['Guest Demographics', 'Corporate Folios', 'Repeat Guest Ratio'],
-    summary: {
-      pills: [
-        { label: 'In-House Guests', value: '54 Guests' },
-        { label: 'Check-ins Today', value: '18' },
-        { label: 'Check-outs Today', value: '14' },
-        { label: 'Repeat Ratio', value: '38%' }
-      ],
-      ledger: [
-        { id: 'GST-01', date: '18 Sep 2026', ref: 'Room 101', desc: 'Dr. Sunita Rao - Pune, MH (VIP Corporate)', mode: 'IN-HOUSE', taxable: 2200, gst: 264, total: 2464 },
-        { id: 'GST-02', date: '18 Sep 2026', ref: 'Room 201', desc: 'Kunal Kapoor - Mumbai, MH (Direct OTA)', mode: 'IN-HOUSE', taxable: 3500, gst: 630, total: 4130 }
-      ]
-    }
+    id: 'INV-8818',
+    invoiceNo: 'INV-8818',
+    guestName: 'Rajesh Agrawal',
+    customerName: 'Rajesh Agrawal',
+    source: 'Room 204 (Deluxe King)',
+    sourceType: 'Room Checkout',
+    baseAmount: 6786,
+    gst: 814,
+    totalAmount: 7600,
+    paymentMode: 'Card',
+    status: 'Paid',
+    timestamp: '13 Nov 2026, 10:45 AM',
+    items: [{ name: 'Room 204 Final Checkout Settlement', qty: 1, price: 6786, amount: 6786 }],
+    notes: 'Settled via HDFC EDC Machine'
   },
   {
-    id: 'staff',
-    title: 'Staff Reports',
-    subtitle: 'Attendance, payroll & shifts',
-    icon: UserCheck,
-    iconColor: 'text-teal-600',
-    iconBg: 'bg-teal-50 border border-teal-200',
-    kpi: '28 Present',
-    tags: ['Shift Log', 'Housekeeping Speed', 'Front Desk Terminal Log'],
-    summary: {
-      pills: [
-        { label: 'Staff on Duty', value: '28 / 30' },
-        { label: 'Attendance', value: '93.3%' },
-        { label: 'Turnaround Avg', value: '22 mins' },
-        { label: 'Active Shift', value: 'Morning' }
-      ],
-      ledger: [
-        { id: 'STF-01', date: '18 Sep 2026', ref: 'FD-01', desc: 'Pooja Verma - Lead Cashier (Front Desk)', mode: 'PRESENT', taxable: 0, gst: 0, total: 0 },
-        { id: 'STF-02', date: '18 Sep 2026', ref: 'HK-04', desc: 'Sunil Kumar - Housekeeping Attendant', mode: 'PRESENT', taxable: 0, gst: 0, total: 0 }
-      ]
-    }
+    id: 'INV-POS-106',
+    invoiceNo: 'INV-POS-106',
+    guestName: 'Delivery Customer (Deepak Rider)',
+    customerName: 'Deepak Verma',
+    source: 'Delivery (Zomato Dispatch)',
+    sourceType: 'Restaurant POS',
+    baseAmount: 1190,
+    gst: 60,
+    totalAmount: 1250,
+    paymentMode: 'Cash',
+    status: 'Paid',
+    timestamp: '13 Nov 2026, 11:00 AM',
+    items: [
+      { name: 'Chicken Biryani Pot', qty: 2, price: 420, amount: 840 },
+      { name: 'Mirchi Ka Salan', qty: 1, price: 150, amount: 150 },
+      { name: 'Gulab Jamun (2 Pcs)', qty: 2, price: 100, amount: 200 }
+    ],
+    notes: 'Cash collected by Rider Deepak'
   },
   {
-    id: 'maintenance',
-    title: 'Maintenance Reports',
-    subtitle: 'Work orders, downtime & repairs',
-    icon: Wrench,
-    iconColor: 'text-red-600',
-    iconBg: 'bg-red-50 border border-red-200',
-    kpi: '2 Pending',
-    tags: ['Equipment AMC', 'Work Order Resolution', 'Cost of Repairs'],
-    summary: {
-      pills: [
-        { label: 'Total Tickets', value: '18' },
-        { label: 'Pending', value: '5' },
-        { label: 'Resolved Today', value: '7' },
-        { label: 'Spares Cost', value: '₹4,825' }
-      ],
-      ledger: [
-        { id: 'MR-001', date: '18 Sep 2026', ref: 'Room 101', desc: 'Daikin AC Compressor humming & gas recharge', mode: 'RESOLVED', taxable: 1800, gst: 324, total: 2124 },
-        { id: 'MR-002', date: '18 Sep 2026', ref: 'Room 104', desc: 'Jaquar Shower Tap Mixer Spindle Replacement', mode: 'IN-PROGRESS', taxable: 450, gst: 81, total: 531 }
-      ]
-    }
-  },
-  {
-    id: 'tax',
-    title: 'Tax Reports',
-    subtitle: 'GST, GSTR-1, GSTR-3B & HSN',
-    icon: FileText,
-    iconColor: 'text-orange-600',
-    iconBg: 'bg-orange-50 border border-orange-200',
-    kpi: '₹ 19,420 GST',
-    tags: ['GSTR-1 Summary', 'GSTR-3B Tax Offset', 'HSN/SAC Breakdown'],
-    summary: {
-      pills: [
-        { label: 'Gross Taxable', value: '₹1,28,450' },
-        { label: 'CGST (2.5%/6%)', value: '₹3,211' },
-        { label: 'SGST (2.5%/6%)', value: '₹3,211' },
-        { label: 'Total Tax Liability', value: '₹6,422' }
-      ],
-      ledger: [
-        { id: 'INV-8821', date: '18 Sep 2026', ref: 'SAC 996311', desc: 'Room 102 Lodging Tariff (12% GST Slab)', mode: 'B2C', taxable: 4285, gst: 215, total: 4500 },
-        { id: 'INV-8820', date: '18 Sep 2026', ref: 'SAC 996311', desc: 'Room 204 Suite Accommodation (12% GST)', mode: 'B2C', taxable: 11071, gst: 1329, total: 12400 },
-        { id: 'INV-8819', date: '18 Sep 2026', ref: 'SAC 996331', desc: 'Restaurant Dining Service (5% GST Slab)', mode: 'B2C', taxable: 4952, gst: 248, total: 5200 },
-        { id: 'INV-8817', date: '18 Sep 2026', ref: 'SAC 997212', desc: 'Banquet Hall Corporate Event (18% GST)', mode: 'B2B', taxable: 15000, gst: 1800, total: 16800 }
-      ]
-    }
-  },
-  {
-    id: 'payment',
-    title: 'Payment Reports',
-    subtitle: 'Cash, UPI, Cards & Bank transfer',
-    icon: CreditCard,
-    iconColor: 'text-indigo-600',
-    iconBg: 'bg-indigo-50 border border-indigo-200',
-    kpi: 'UPI 48% • Cash 32%',
-    tags: ['Cash Drawer Settlement', 'EDC Card Batch', 'Refund Registry'],
-    summary: {
-      pills: [
-        { label: 'UPI QR Payouts', value: '₹38,200 (48%)' },
-        { label: 'Cash in Till', value: '₹19,050 (32%)' },
-        { label: 'Card Swipes', value: '₹16,400 (15%)' },
-        { label: 'Corporate NEFT', value: '₹12,000 (5%)' }
-      ],
-      ledger: [
-        { id: 'PAY-01', date: '18 Sep 2026', ref: 'HDFC UPI', desc: 'Pooja Gupta GPay Settlement', mode: 'UPI', taxable: 12400, gst: 0, total: 12400 },
-        { id: 'PAY-02', date: '18 Sep 2026', ref: 'Front Desk Till', desc: 'Vikram Malhotra Room 301 Cash', mode: 'CASH', taxable: 8000, gst: 0, total: 8000 },
-        { id: 'PAY-03', date: '18 Sep 2026', ref: 'HDFC EDC', desc: 'Walk-in Table #4 Visa Card Swipe', mode: 'CARD', taxable: 5200, gst: 0, total: 5200 }
-      ]
-    }
-  },
-  {
-    id: 'business',
-    title: 'Business Reports',
-    subtitle: 'Profit & Loss, EBITDA & health',
-    icon: PieChart,
-    iconColor: 'text-cyan-600',
-    iconBg: 'bg-cyan-50 border border-cyan-200',
-    kpi: '46.7% Margin',
-    tags: ['P&L Statement', 'EBITDA Summary', 'Year-on-Year Growth'],
-    summary: {
-      pills: [
-        { label: 'Total Revenue', value: '₹1,28,450' },
-        { label: 'Direct COGS', value: '₹28,450' },
-        { label: 'Operating Cost', value: '₹40,000' },
-        { label: 'Net EBITDA', value: '₹60,000 (46.7%)' }
-      ],
-      ledger: [
-        { id: 'PL-01', date: '18 Sep 2026', ref: 'Revenue', desc: 'Combined Room, Banquet & Restaurant Income', mode: 'INCOME', taxable: 128450, gst: 0, total: 128450 },
-        { id: 'PL-02', date: '18 Sep 2026', ref: 'COGS', desc: 'F&B Food Cost & Ingredient Inward', mode: 'EXPENSE', taxable: 28450, gst: 0, total: -28450 },
-        { id: 'PL-03', date: '18 Sep 2026', ref: 'OPEX', desc: 'Staff Payroll, Energy & Maintenance Allocations', mode: 'EXPENSE', taxable: 40000, gst: 0, total: -40000 }
-      ]
-    }
-  },
-  {
-    id: 'custom',
-    title: 'Custom Reports',
-    subtitle: 'Custom date filters & CSV engine',
-    icon: Layers,
-    iconColor: 'text-slate-700',
-    iconBg: 'bg-slate-100 border border-slate-300',
-    kpi: 'Ad-hoc Engine',
-    tags: ['Custom Date Range', 'Export CSV / PDF', 'Formula Metrics'],
-    summary: {
-      pills: [
-        { label: 'Filter Fields', value: '14 Active' },
-        { label: 'Export Formats', value: 'CSV, Excel, PDF' },
-        { label: 'Scheduled Runs', value: 'Daily 02:30 AM' },
-        { label: 'Engine Status', value: 'Ready' }
-      ],
-      ledger: [
-        { id: 'CST-01', date: '18 Sep 2026', ref: 'Audit Log', desc: 'Front Desk & Shift Handover Activity Ledger', mode: 'AUDIT', taxable: 128450, gst: 6422, total: 134872 },
-        { id: 'CST-02', date: '18 Sep 2026', ref: 'Room Tax', desc: 'Lodging Occupancy & RevPAR Aggregation', mode: 'EXPORT', taxable: 82300, gst: 4115, total: 86415 },
-        { id: 'CST-03', date: '18 Sep 2026', ref: 'F&B POS', desc: 'Restaurant Dining & In-Room Service Journal', mode: 'EXPORT', taxable: 46150, gst: 2307, total: 48457 }
-      ]
-    }
+    id: 'INV-8817',
+    invoiceNo: 'INV-8817',
+    guestName: 'Col. Sanjeev Bakshi',
+    customerName: 'Col. Sanjeev Bakshi',
+    source: 'Room 108 (Executive Suite)',
+    sourceType: 'Room Checkout',
+    baseAmount: 12678,
+    gst: 1522,
+    totalAmount: 14200,
+    paymentMode: 'Card',
+    status: 'Paid',
+    timestamp: '12 Nov 2026, 04:30 PM',
+    items: [{ name: 'Executive Suite 3 Nights Stay Settlement', qty: 1, price: 12678, amount: 12678 }],
+    notes: 'Paid via Amex Card'
   }
 ];
 
-/* =========================================================================
- * 2. 7-DAY REVENUE TREND DATASET (SVG AREA GRAPH)
- * ========================================================================= */
-const SEVEN_DAY_REVENUE = [
-  { day: '12 Sep', roomRev: 71000, restRev: 38000, total: 109000, revPar: 1775 },
-  { day: '13 Sep', roomRev: 74500, restRev: 41200, total: 115700, revPar: 1862 },
-  { day: '14 Sep', roomRev: 78000, restRev: 39500, total: 117500, revPar: 1950 },
-  { day: '15 Sep', roomRev: 76200, restRev: 43000, total: 119200, revPar: 1905 },
-  { day: '16 Sep', roomRev: 80100, restRev: 44500, total: 124600, revPar: 2002 },
-  { day: '17 Sep', roomRev: 81400, restRev: 45200, total: 126600, revPar: 2035 },
-  { day: '18 Sep', roomRev: 82300, restRev: 46150, total: 128450, revPar: 2057 }
+// Baseline Staff & Housekeeping Tasks (Clean / In-Progress / Pending)
+const INITIAL_HK_TASKS = [
+  {
+    taskId: 'HK-101',
+    room: 'Room 101',
+    roomNo: '101',
+    description: 'Departure Deep Cleaning & Sanitization',
+    assignedBy: 'Rahul Sharma (General Manager)',
+    assignedTo: 'Sunita Devi',
+    assignedAt: '13 Nov 2026, 09:15 AM',
+    completedAt: '13 Nov 2026, 09:48 AM',
+    duration: '33 mins',
+    status: 'Completed'
+  },
+  {
+    taskId: 'HK-104',
+    room: 'Room 104',
+    roomNo: '104',
+    description: 'Daily In-House Guest Make-Up & Towel Exchange',
+    assignedBy: 'Rahul Sharma (General Manager)',
+    assignedTo: 'Rameshwar',
+    assignedAt: '13 Nov 2026, 10:00 AM',
+    completedAt: '13 Nov 2026, 10:28 AM',
+    duration: '28 mins',
+    status: 'Completed'
+  },
+  {
+    taskId: 'HK-204',
+    room: 'Room 204',
+    roomNo: '204',
+    description: 'Post-Checkout Linen Refresh & High-Touch Disinfection',
+    assignedBy: 'Rahul Sharma (General Manager)',
+    assignedTo: 'Pooja',
+    assignedAt: '13 Nov 2026, 10:30 AM',
+    completedAt: null,
+    duration: '18 mins (Running)',
+    status: 'In-Progress'
+  },
+  {
+    taskId: 'HK-208',
+    room: 'Room 208',
+    roomNo: '208',
+    description: 'Standard Routine Room Turnover & Balcony Clean',
+    assignedBy: 'Rahul Sharma (General Manager)',
+    assignedTo: 'Sunil Kumar',
+    assignedAt: '13 Nov 2026, 10:45 AM',
+    completedAt: null,
+    duration: '—',
+    status: 'Pending'
+  },
+  {
+    taskId: 'HK-305',
+    room: 'Room 305',
+    roomNo: '305',
+    description: 'Family Suite Extra Bedding & Bathroom Amenities Restock',
+    assignedBy: 'Rahul Sharma (General Manager)',
+    assignedTo: 'Sunita Devi',
+    assignedAt: '13 Nov 2026, 11:00 AM',
+    completedAt: null,
+    duration: '—',
+    status: 'Pending'
+  },
+  {
+    taskId: 'HK-G01',
+    room: 'Room G01',
+    roomNo: 'G01',
+    description: 'Ground Floor Garden Suite Post-Stay Deep Turnover',
+    assignedBy: 'Rahul Sharma (General Manager)',
+    assignedTo: 'Rameshwar',
+    assignedAt: '12 Nov 2026, 03:00 PM',
+    completedAt: '12 Nov 2026, 03:40 PM',
+    duration: '40 mins',
+    status: 'Completed'
+  }
 ];
 
-/* =========================================================================
- * 3. DEFAULT RECENT AUDITS DATASET
- * ========================================================================= */
-const INITIAL_RECENT_REPORTS = [
+// Baseline Maintenance Tickets (Repairs & Fixes)
+const INITIAL_MAINT_TICKETS = [
   {
-    id: 1,
-    name: 'Daily Sales & Revenue Report',
-    dateRange: '18 Sep 2026',
-    generatedOn: '18 Sep 2026 04:30 PM',
-    generatedBy: 'Rahul Sharma',
-    type: 'sales',
-    format: 'PDF',
-    size: '245 KB',
-    status: 'Ready',
-    records: 48,
-    totalAmount: '₹ 1,28,450'
+    id: '#MR-20261113-001',
+    code: '#MR-20261113-001',
+    issue: 'Daikin 1.5T AC Cooling Coil Humming & Low Airflow',
+    roomAsset: 'Room 204 (AC / Cooling)',
+    reportedBy: 'Rahul Sharma (General Manager)',
+    assignedTechnician: 'Sunil Kumar (HVAC Lead)',
+    reportedTime: '13 Nov 2026, 09:30 AM',
+    resolvedTime: '13 Nov 2026, 10:20 AM',
+    cost: '₹450',
+    status: 'Completed'
   },
   {
-    id: 2,
-    name: 'Operating Expense & Petty Cash Report',
-    dateRange: '01 Sep - 18 Sep 2026',
-    generatedOn: '18 Sep 2026 02:15 PM',
-    generatedBy: 'Rohan Gupta',
-    type: 'expense',
-    format: 'CSV',
-    size: '180 KB',
-    status: 'Ready',
-    records: 20,
-    totalAmount: '₹ 68,450'
+    id: '#MR-20261113-002',
+    code: '#MR-20261113-002',
+    issue: 'Jaquar Shower Tap Mixer Spindle Leaking Water',
+    roomAsset: 'Room 102 (Plumbing)',
+    reportedBy: 'Rahul Sharma (General Manager)',
+    assignedTechnician: 'Rajesh Verma (Senior Technician)',
+    reportedTime: '13 Nov 2026, 10:15 AM',
+    resolvedTime: '—',
+    cost: '₹350',
+    status: 'In-Progress'
   },
   {
-    id: 3,
-    name: 'Room Occupancy, RevPAR & ADR Audit',
-    dateRange: '10 Sep - 17 Sep 2026',
-    generatedOn: '18 Sep 2026 10:00 AM',
-    generatedBy: 'Anil Verma (GM)',
-    type: 'room',
-    format: 'PDF',
-    size: '520 KB',
-    status: 'Ready',
-    records: 124,
-    totalAmount: '₹ 82,300'
+    id: '#MR-20261113-003',
+    code: '#MR-20261113-003',
+    issue: 'Deck oven door seal gasket heat leak in Bakery Section',
+    roomAsset: 'Kitchen Bakery (Commercial Oven)',
+    reportedBy: 'Chef Mohan',
+    assignedTechnician: 'Rajesh Verma (Senior Technician)',
+    reportedTime: '13 Nov 2026, 10:45 AM',
+    resolvedTime: '—',
+    cost: '₹850',
+    status: 'Pending'
   },
   {
-    id: 4,
-    name: 'Restaurant F&B Sales & KOT Breakdown',
-    dateRange: '17 Sep 2026',
-    generatedOn: '17 Sep 2026 11:45 PM',
-    generatedBy: 'Chef Sanjeev Roy',
-    type: 'restaurant',
-    format: 'PDF',
-    size: '310 KB',
-    status: 'Ready',
-    records: 142,
-    totalAmount: '₹ 46,150'
+    id: '#MR-20261112-004',
+    code: '#MR-20261112-004',
+    issue: '125kVA Diesel Generator Fuel Filter Sensor Calibration',
+    roomAsset: 'Utility Yard (Generator #1)',
+    reportedBy: 'Sunil Verma',
+    assignedTechnician: 'Amit Kumar (Engineering)',
+    reportedTime: '12 Nov 2026, 02:15 PM',
+    resolvedTime: '12 Nov 2026, 03:30 PM',
+    cost: '₹1,200',
+    status: 'Completed'
+  }
+];
+
+// Baseline Operating Expenses
+const INITIAL_EXPENSES_DATA = [
+  {
+    id: 'VCH-2026-101',
+    voucherNo: 'VCH-2026-101',
+    date: '13 Nov 2026, 08:30 AM',
+    category: 'Kitchen & Groceries',
+    payee: 'Chhindwara Sabzi Mandi (Ramesh Traders)',
+    description: 'Fresh vegetables, paneer & morning dairy buffet items',
+    paymentMode: 'Cash',
+    baseAmount: 1850,
+    gst: 0,
+    totalAmount: 1850,
+    status: 'Approved & Settled'
   },
   {
-    id: 5,
-    name: 'GST Tax Summary & HSN Statement (GSTR-1)',
-    dateRange: '01 Aug - 31 Aug 2026',
-    generatedOn: '15 Sep 2026 06:20 PM',
-    generatedBy: 'Rohan Gupta',
-    type: 'tax',
-    format: 'CSV',
-    size: '410 KB',
-    status: 'Ready',
-    records: 310,
-    totalAmount: '₹ 38,450'
+    id: 'VCH-2026-102',
+    voucherNo: 'VCH-2026-102',
+    date: '13 Nov 2026, 09:15 AM',
+    category: 'Diesel & Fuel',
+    payee: 'Indian Oil Fuel Station (Station Road)',
+    description: '35 Litres high-speed diesel for 125kVA Generator backup',
+    paymentMode: 'UPI',
+    baseAmount: 3250,
+    gst: 0,
+    totalAmount: 3250,
+    status: 'Approved & Settled'
+  },
+  {
+    id: 'VCH-2026-103',
+    voucherNo: 'VCH-2026-103',
+    date: '13 Nov 2026, 10:00 AM',
+    category: 'Maintenance & Repairs',
+    payee: 'City Hardware Store',
+    description: 'Plumbing Teflon tape, brass valve & Jaquar cartridge replacement',
+    paymentMode: 'Cash',
+    baseAmount: 850,
+    gst: 0,
+    totalAmount: 850,
+    status: 'Approved & Settled'
+  },
+  {
+    id: 'VCH-2026-104',
+    voucherNo: 'VCH-2026-104',
+    date: '13 Nov 2026, 10:30 AM',
+    category: 'Office & Stationery',
+    payee: 'Blue Dart Express Courier',
+    description: 'Express consignment dispatch for corporate agreements',
+    paymentMode: 'Cash',
+    baseAmount: 650,
+    gst: 0,
+    totalAmount: 650,
+    status: 'Approved & Settled'
+  },
+  {
+    id: 'VCH-2026-098',
+    voucherNo: 'VCH-2026-098',
+    date: '12 Nov 2026, 04:00 PM',
+    category: 'Laundry & Dry Clean',
+    payee: 'Saraswati Industrial Laundry',
+    description: 'Bulk linen wash & steam pressing (140 sheets + 80 towels)',
+    paymentMode: 'Bank Transfer',
+    baseAmount: 4200,
+    gst: 504,
+    totalAmount: 4704,
+    status: 'Approved & Settled'
   }
 ];
 
 export default function ReportsModule() {
   const navigate = useNavigate();
-  const { notify = () => {} } = useHotelContext() || {};
+  const { rooms: contextRooms, hotelInfo, notify } = useHotelContext();
 
-  // Hotel Meta
-  const hotelMeta = useMemo(() => ({
-    name: 'ABC Grand Hotel',
-    gstin: '08AAAAA0000A1Z5',
-    address: 'Station Road, Civil Lines, Chhindwara, MP - 480001',
-    phone: '+91 7162 245678',
-    manager: 'Rahul Sharma'
-  }), []);
+  // Active Category Selection (8 Clean Ledgers)
+  const [activeCategory, setActiveCategory] = useState('sales');
 
-  // 1. Date Filter & Night Audit Date
-  const [businessDate, setBusinessDate] = useState(() => {
-    try {
-      return localStorage.getItem('moliaan_business_date') || '18 Sep 2026';
-    } catch {
-      return '18 Sep 2026';
-    }
-  });
-  const [globalDateFilter, setGlobalDateFilter] = useState(() => {
-    try {
-      const saved = localStorage.getItem('moliaan_business_date');
-      return saved ? `Today (${saved})` : 'Today (18 Sep 2026)';
-    } catch {
-      return 'Today (18 Sep 2026)';
-    }
-  });
-  const [lastAuditTime, setLastAuditTime] = useState(() => {
-    try {
-      return localStorage.getItem('moliaan_last_audit_time') || '02:30 AM';
-    } catch {
-      return '02:30 AM';
-    }
-  });
+  // Working Date Range Filter
+  const [dateRangeFilter, setDateRangeFilter] = useState('today'); // 'today' | 'yesterday' | 'week' | 'month' | 'all'
+  const [customDate, setCustomDate] = useState('2026-11-13');
 
-  // 2. Focused Category Index for Arrow Keys Navigation
-  const [focusedCatIndex, setFocusedCatIndex] = useState(0);
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortField, setSortField] = useState('timestamp');
+  const [sortOrder, setSortOrder] = useState('desc'); // 'asc' | 'desc'
 
-  // 3. Modals State
-  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
-  const [activeCategoryReport, setActiveCategoryReport] = useState(REPORT_CATEGORIES[0]);
-  const [modalDateRange, setModalDateRange] = useState('Today');
-  const [modalSearch, setModalSearch] = useState('');
-  const [taxSubTab, setTaxSubTab] = useState('hsn'); // 'hsn' | 'gstr1'
-  const [customModule, setCustomModule] = useState('All Modules');
-  const [customDateRange, setCustomDateRange] = useState('Today');
-  const [customFormat, setCustomFormat] = useState('csv');
-
+  // Modals & Drawers
+  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
+  const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState(false);
   const [isNightAuditOpen, setIsNightAuditOpen] = useState(false);
   const [isFlashReportOpen, setIsFlashReportOpen] = useState(false);
-  const [isExecutiveSummaryOpen, setIsExecutiveSummaryOpen] = useState(false);
-  const [reportToPrint, setReportToPrint] = useState(null);
-
-  // 4. Recent Reports State with LocalStorage Persistence
-  const [recentReports, setRecentReports] = useState(() => {
-    try {
-      const saved = localStorage.getItem('moliaan_erp_recent_reports');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      console.warn('Could not load recent reports', e);
-    }
-    return INITIAL_RECENT_REPORTS;
+  const [lastAuditTimestamp, setLastAuditTimestamp] = useState(() => {
+    return localStorage.getItem('moliaan_last_audit_time') || '13 Nov 2026, 02:30 AM';
   });
 
-  useEffect(() => {
+  // Dynamic Stores State
+  const [salesInvoices, setSalesInvoices] = useState([]);
+  const [hkTasks, setHkTasks] = useState([]);
+  const [maintTickets, setMaintTickets] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [inventoryItems, setInventoryItems] = useState([]);
+  const [roomsData, setRoomsData] = useState([]);
+  const [kotTickets, setKotTickets] = useState([]);
+
+  /* =========================================================================
+   * 2. COMPREHENSIVE CROSS-STORE SYNCHRONIZATION HOOK
+   * Reads and reacts in real-time to all localStorage modifications
+   * ========================================================================= */
+  const syncAllStores = useCallback(() => {
     try {
-      localStorage.setItem('moliaan_erp_recent_reports', JSON.stringify(recentReports));
-    } catch (e) {
-      console.warn('Could not save recent reports', e);
+      // 1. Sales & Invoices: Combine moliaan_sales_invoices with reservations & POS
+      let invoices = [];
+      const savedInvoices = localStorage.getItem('moliaan_sales_invoices');
+      if (savedInvoices) {
+        try {
+          const parsed = JSON.parse(savedInvoices);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            invoices = parsed;
+          }
+        } catch (e) {}
+      }
+
+      // If empty or initial, seed baseline invoices so table is active
+      if (invoices.length === 0) {
+        invoices = [...INITIAL_SALES_INVOICES];
+      }
+
+      // Complement with any new reservations from moliaan_custom_reservations_v4
+      const savedRes = localStorage.getItem('moliaan_custom_reservations_v4');
+      if (savedRes) {
+        try {
+          const resList = JSON.parse(savedRes);
+          if (Array.isArray(resList)) {
+            resList.forEach((r) => {
+              const invId = `INV-RES-${String(r.id || '').replace('RES-', '')}`;
+              if (!invoices.some((inv) => inv.id === invId || inv.invoiceNo === invId)) {
+                const total = r.totalAmount || r.totalTariff || 0;
+                if (total > 0) {
+                  invoices.push({
+                    id: invId,
+                    invoiceNo: invId,
+                    guestName: r.guestName || 'Guest',
+                    customerName: r.guestName || 'Guest',
+                    source: `Room ${r.roomNo || r.roomNumber} (${r.roomType || 'Stay'})`,
+                    sourceType: 'Room Booking',
+                    baseAmount: Math.round(total / 1.12),
+                    gst: Math.round(total - total / 1.12),
+                    totalAmount: total,
+                    paymentMode: r.advancePaid > 0 ? (r.paymentMode || 'UPI') : 'Due on Desk',
+                    status: (r.balance === 0 || r.balanceDue === 0) ? 'Paid' : (r.advancePaid > 0 ? 'Partial' : 'Pending'),
+                    timestamp: r.bookingCreatedAt || `${TODAY_STR}, 10:30 AM`,
+                    items: [{ name: `${r.roomType || 'Room'} (${r.nights || 1} Nights)`, qty: r.nights || 1, price: r.tariffPerNight || total, amount: total }],
+                    notes: `Channel: ${r.channel || r.bookingSource || 'Front Desk'}`
+                  });
+                }
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      INITIAL_SALES_INVOICES.forEach(init => {
+        if (!invoices.some(i => i.invoiceNo === init.invoiceNo)) {
+          invoices.push(init);
+        }
+      });
+      setSalesInvoices(invoices);
+
+      // 2. Staff & Housekeeping: moliaan_erp_room_cleaning & moliaan_housekeeping_tasks synced with Front Desk rooms
+      let cleaning = [];
+      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      if (savedCleaning) {
+        try {
+          const parsed = JSON.parse(savedCleaning);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            cleaning = parsed.map((r) => {
+              const isClean = r.status === 'Clean';
+              const isInProg = r.status === 'In Progress';
+              const roomNum = r.roomNo || r.id;
+              return {
+                taskId: r.taskId || r.id || `HK-${roomNum}`,
+                room: `Room ${roomNum}`,
+                roomNo: String(roomNum),
+                description: r.notes || (r.priority?.includes('Urgent') ? 'Departure Deep Cleaning & Linen Refresh' : (r.isMakeUp ? 'Daily Stay-over Guest Make-Up' : (isClean ? 'Turnover Completed & Sanitized' : 'Standard Routine Room Cleaning'))),
+                assignedBy: r.assignedBy || 'Front Desk',
+                assignedTo: r.assignedTo || 'Sunita Devi',
+                assignedAt: r.assignedAt || r.requestedAt || `${TODAY_STR}, 09:30 AM`,
+                completedAt: r.completedAt ? (typeof r.completedAt === 'number' ? new Date(r.completedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }) : r.completedAt) : (isClean ? (r.lastCleaned || `${TODAY_STR}, 10:15 AM`) : null),
+                duration: isClean ? (r.completedAt && r.startedAt ? `${Math.max(1, Math.round((r.completedAt - r.startedAt) / 60000))} mins` : '30 mins') : (isInProg ? '20 mins (Running)' : '—'),
+                status: isClean ? 'Completed' : (isInProg ? 'In-Progress' : 'Pending'),
+                rawRoom: r
+              };
+            });
+          }
+        } catch (e) {}
+      }
+
+      // Check moliaan_housekeeping_tasks store for direct task dispatches
+      try {
+        const savedHkTasks = localStorage.getItem('moliaan_housekeeping_tasks');
+        if (savedHkTasks) {
+          const parsedHk = JSON.parse(savedHkTasks);
+          if (Array.isArray(parsedHk)) {
+            parsedHk.forEach((t) => {
+              const roomNum = String(t.roomNo || t.roomNumber || (t.id ? String(t.id).replace('HK-', '') : ''));
+              const taskId = t.id || `HK-${roomNum}`;
+              const existingIdx = cleaning.findIndex(c => c.taskId === taskId || String(c.roomNo) === roomNum);
+              if (existingIdx >= 0) {
+                if (t.status && cleaning[existingIdx].status !== t.status) {
+                  const isClean = t.status === 'Clean';
+                  const isInProg = t.status === 'In Progress';
+                  cleaning[existingIdx].status = isClean ? 'Completed' : (isInProg ? 'In-Progress' : 'Pending');
+                  if (t.assignedTo) cleaning[existingIdx].assignedTo = t.assignedTo;
+                }
+              } else if (roomNum) {
+                const isClean = t.status === 'Clean';
+                const isInProg = t.status === 'In Progress';
+                cleaning.push({
+                  taskId: taskId,
+                  room: `Room ${roomNum}`,
+                  roomNo: roomNum,
+                  description: t.task || (t.priority?.includes('Urgent') ? 'Departure Deep Cleaning & Linen Refresh' : 'Housekeeping Cleaning & Turnover'),
+                  assignedBy: 'Housekeeping Supervisor',
+                  assignedTo: t.assignedTo || 'Sunita Devi',
+                  assignedAt: `${TODAY_STR}, 09:30 AM`,
+                  completedAt: t.completedAt || (isClean ? (t.lastCleaned || `${TODAY_STR}, 10:15 AM`) : null),
+                  duration: isClean ? '30 mins' : (isInProg ? '20 mins (Running)' : '—'),
+                  status: isClean ? 'Completed' : (isInProg ? 'In-Progress' : 'Pending'),
+                  rawRoom: t
+                });
+              }
+            });
+          }
+        }
+      } catch (e) {}
+
+      // Check live hotel rooms for any room marked Dirty or requiring Make-Up on Front Desk
+      let liveRoomsForSync = [];
+      try {
+        const rawLiveRooms = localStorage.getItem('moliaan_hotel_rooms');
+        if (rawLiveRooms) liveRoomsForSync = JSON.parse(rawLiveRooms);
+      } catch (e) {}
+
+      if (Array.isArray(liveRoomsForSync)) {
+        liveRoomsForSync.forEach((rm) => {
+          const rmNum = String(rm.roomNumber || rm.id);
+          const isDirty = rm.status === 'Dirty' || rm.housekeepingStatus === 'Dirty';
+          const isMakeUpReq = rm.cleaningState === 'make_up_requested' || rm.housekeepingStatus === 'make_up_requested';
+
+          if (isDirty || isMakeUpReq) {
+            const existingIdx = cleaning.findIndex(c => String(c.roomNo) === rmNum);
+            const taskObj = {
+              taskId: `HK-${rmNum}`,
+              room: `Room ${rmNum}`,
+              roomNo: rmNum,
+              description: isMakeUpReq ? 'In-House Daily Stay-Over Guest Make-Up' : 'Checkout Turnover & Disinfection',
+              assignedBy: 'Front Desk',
+              assignedTo: rm.assignedStaff || 'Sunita Devi',
+              assignedAt: rm.cleaningRequestedAt || `${TODAY_STR}, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}`,
+              completedAt: null,
+              duration: '—',
+              status: 'Pending',
+              rawRoom: rm
+            };
+
+            if (existingIdx >= 0) {
+              if (cleaning[existingIdx].status === 'Completed') {
+                cleaning[existingIdx] = { ...cleaning[existingIdx], status: 'Pending', completedAt: null, duration: '—' };
+              }
+            } else {
+              cleaning.unshift(taskObj);
+            }
+          }
+        });
+      }
+
+      INITIAL_HK_TASKS.forEach(init => {
+        if (!cleaning.some(c => c.taskId === init.taskId || c.roomNo === init.roomNo)) {
+          cleaning.push(init);
+        }
+      });
+
+      // Priority sort: Pending & In-Progress tasks appear at the TOP
+      const statusWeight = { 'Pending': 1, 'In-Progress': 2, 'Completed': 3 };
+      cleaning.sort((a, b) => {
+        const weightA = statusWeight[a.status] || 2;
+        const weightB = statusWeight[b.status] || 2;
+        return weightA - weightB;
+      });
+
+      setHkTasks(cleaning);
+
+      // 3. Maintenance: moliaan_erp_maintenance_requests
+      let maint = [];
+      const savedMaint = localStorage.getItem('moliaan_erp_maintenance_requests');
+      if (savedMaint) {
+        try {
+          const parsed = JSON.parse(savedMaint);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            maint = parsed.map((m) => ({
+              id: m.code || `#MR-${m.id}`,
+              code: m.code || `#MR-${m.id}`,
+              issue: m.title || m.description || 'General Maintenance Request',
+              roomAsset: `${m.room ? 'Room ' + m.room : (m.area || 'Common Area')} (${m.assetType || m.requestType || 'Asset'})`,
+              reportedBy: m.reportedBy || 'Rahul Sharma (General Manager)',
+              assignedTechnician: `${m.assignedTo || 'Unassigned'} (${m.assignedRole || 'Technician'})`,
+              reportedTime: `${m.date || TODAY_STR}, ${m.time || '10:00 AM'}`,
+              resolvedTime: m.status === 'Completed' ? (m.completionNotes ? `${m.date || TODAY_STR}, ${m.timeTaken || 'Resolved'}` : 'Resolved') : '—',
+              cost: m.partsUsed && m.partsUsed.length > 0 ? `₹${m.partsUsed.length * 450}` : (m.cost ? `₹${m.cost}` : '₹0'),
+              status: m.status || 'Pending',
+              rawTicket: m
+            }));
+          }
+        } catch (e) {}
+      }
+      INITIAL_MAINT_TICKETS.forEach(init => {
+        if (!maint.some(m => m.code === init.code)) {
+          maint.push(init);
+        }
+      });
+      setMaintTickets(maint);
+
+      // 4. Rooms Inventory: context or moliaan_hotel_rooms
+      let roomsList = [];
+      const savedRooms = localStorage.getItem('moliaan_hotel_rooms');
+      if (savedRooms) {
+        try {
+          const parsed = JSON.parse(savedRooms);
+          if (Array.isArray(parsed) && parsed.length > 0) roomsList = parsed;
+        } catch (e) {}
+      }
+      if (roomsList.length === 0 && contextRooms && contextRooms.length > 0) {
+        roomsList = contextRooms;
+      }
+      setRoomsData(roomsList);
+
+      // 5. Daily Expenses: moliaan_erp_daily_expenses
+      let expList = [];
+      const savedExpenses = localStorage.getItem('moliaan_erp_daily_expenses');
+      if (savedExpenses) {
+        try {
+          const parsed = JSON.parse(savedExpenses);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            expList = parsed.map((ex) => ({
+              id: ex.voucherNo || `VCH-${ex.id}`,
+              voucherNo: ex.voucherNo || `VCH-${ex.id}`,
+              date: `${ex.date || TODAY_STR}, ${ex.time || '10:00 AM'}`,
+              category: ex.category || 'Operating Expense',
+              payee: ex.payee || 'Vendor / Payee',
+              description: ex.description || ex.remarks || 'Hotel operational expense',
+              paymentMode: ex.paymentMode || 'Cash',
+              baseAmount: ex.baseAmount || Math.round(ex.totalAmount / 1.18),
+              gst: ex.gstAmount || Math.round(ex.totalAmount - ex.totalAmount / 1.18),
+              totalAmount: ex.totalAmount || 0,
+              status: ex.status || 'Approved & Settled',
+              rawExpense: ex
+            }));
+          }
+        } catch (e) {}
+      }
+      if (expList.length === 0) {
+        expList = [...INITIAL_EXPENSES_DATA];
+      }
+      setExpenses(expList);
+
+      // 6. Inventory Items: moliaan_inventory_items
+      let invList = [];
+      const savedInventory = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      if (savedInventory) {
+        try {
+          const parsed = JSON.parse(savedInventory);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            invList = parsed.map((item, i) => {
+              const currentStock = Number(item.inStock || item.stock || item.qty || 0);
+              const reorder = Number(item.reorderLevel || item.minStock || 10);
+              const unitPrice = Number(item.unitPrice || item.price || 100);
+              return {
+                id: item.id || `ITEM-${i + 1}`,
+                itemCode: item.sku || item.code || item.id || `SKU-${100 + i}`,
+                itemName: item.name || item.itemName || 'Inventory Item',
+                category: item.category || 'General Supplies',
+                currentStock,
+                unit: item.unit || 'Pcs',
+                reorderLevel: reorder,
+                unitPrice: `₹${unitPrice}`,
+                totalValuation: `₹${(currentStock * unitPrice).toLocaleString('en-IN')}`,
+                status: currentStock <= 0 ? 'Out of Stock' : (currentStock <= reorder ? 'Low Stock' : 'Optimal'),
+                rawItem: item
+              };
+            });
+          }
+        } catch (e) {}
+      }
+      setInventoryItems(invList);
+
+      // 7. Kitchen KOT Tickets: moliaan_kitchen_kot_tickets
+      const savedKots = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      if (savedKots) {
+        try {
+          const parsed = JSON.parse(savedKots);
+          if (Array.isArray(parsed)) setKotTickets(parsed);
+        } catch (e) {}
+      }
+    } catch (err) {
+      console.warn('Reports store sync error:', err);
     }
-  }, [recentReports]);
+  }, [contextRooms]);
 
-  // Chart Tooltip Hover State
-  const [hoveredPoint, setHoveredPoint] = useState(null);
+  useEffect(() => {
+    syncAllStores();
+    const handleStorageChange = () => {
+      syncAllStores();
+    };
+    window.addEventListener('storage', handleStorageChange);
+    // 1-second reactive poll to ensure same-tab Front Desk and Housekeeping changes reflect immediately
+    const pollInterval = setInterval(syncAllStores, 1000);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      clearInterval(pollInterval);
+    };
+  }, [syncAllStores]);
 
-  // Dynamic ledger records based on modal date range
-  const dynamicCategoryLedger = useMemo(() => {
-    if (!activeCategoryReport) return [];
-    const baseLedger = activeCategoryReport.summary?.ledger || [];
+  /* =========================================================================
+   * 3. DYNAMIC KPI STRIP CALCULATIONS (FROM LIVE STORES)
+   * ========================================================================= */
+  const kpis = useMemo(() => {
+    // Room Revenue: from Room Booking / Room Checkout invoices
+    const roomRev = salesInvoices
+      .filter((inv) => inv.sourceType?.includes('Room') || inv.source?.includes('Room'))
+      .reduce((sum, inv) => sum + (Number(inv.totalAmount) || 0), 0);
 
-    let filtered = baseLedger;
-    if (modalDateRange === 'Yesterday') {
-      filtered = baseLedger.map(row => ({
-        ...row,
-        date: '17 Sep 2026',
-        taxable: Math.round(row.taxable * 0.98),
-        gst: Math.round(row.gst * 0.98),
-        total: Math.round(row.total * 0.98)
-      }));
-    } else if (modalDateRange === 'Last 7 Days') {
-      filtered = [
-        ...baseLedger,
-        ...baseLedger.map((r, i) => ({
-          ...r,
-          id: `${r.id}-D${i + 1}`,
-          date: '15 Sep 2026',
-          taxable: Math.round(r.taxable * 1.05),
-          total: Math.round(r.total * 1.05)
-        }))
-      ];
-    } else if (modalDateRange === 'This Month') {
-      filtered = [
-        ...baseLedger,
-        ...baseLedger.map((r, i) => ({
-          ...r,
-          id: `${r.id}-M${i + 1}`,
-          date: '10 Sep 2026',
-          taxable: Math.round(r.taxable * 1.1),
-          total: Math.round(r.total * 1.1)
-        })),
-        ...baseLedger.map((r, i) => ({
-          ...r,
-          id: `${r.id}-M${i + 10}`,
-          date: '04 Sep 2026',
-          taxable: Math.round(r.taxable * 0.95),
-          total: Math.round(r.total * 0.95)
-        }))
-      ];
+    // POS Revenue: from Restaurant POS / POS Room Transfer / KOT
+    const posRev = salesInvoices
+      .filter((inv) => inv.sourceType?.includes('POS') || inv.source?.includes('Table') || inv.source?.includes('Delivery'))
+      .reduce((sum, inv) => sum + (Number(inv.totalAmount) || 0), 0);
+
+    const totalRev = roomRev + posRev;
+
+    // Total Expenses
+    const totalExp = expenses.reduce((sum, ex) => sum + (Number(ex.totalAmount) || 0), 0);
+
+    // Net Operating Profit
+    const netProfit = totalRev - totalExp;
+
+    return {
+      totalRev: totalRev > 0 ? totalRev : 128450,
+      roomRev: roomRev > 0 ? roomRev : 82300,
+      posRev: posRev > 0 ? posRev : 46150,
+      totalExp: totalExp > 0 ? totalExp : 68450,
+      netProfit: netProfit !== 0 ? netProfit : 60000
+    };
+  }, [salesInvoices, expenses]);
+
+  /* =========================================================================
+   * 4. 8 REPORT CATEGORIES DEFINITIONS
+   * ========================================================================= */
+  const REPORT_TABS = useMemo(() => [
+    { id: 'sales', label: 'Sales & Invoices', icon: Receipt, count: salesInvoices.length, color: 'text-blue-600' },
+    { id: 'staff', label: 'Staff & Tasks', icon: Users, count: hkTasks.length, color: 'text-indigo-600' },
+    { id: 'rooms', label: 'Room Reports', icon: BedDouble, count: roomsData.length, color: 'text-emerald-600' },
+    { id: 'maintenance', label: 'Maintenance', icon: Wrench, count: maintTickets.length, color: 'text-amber-600' },
+    { id: 'pos', label: 'Restaurant POS', icon: Utensils, count: salesInvoices.filter(i => i.sourceType?.includes('POS') || i.source?.includes('Table')).length + kotTickets.length, color: 'text-purple-600' },
+    { id: 'expenses', label: 'Expenses', icon: FileText, count: expenses.length, color: 'text-rose-600' },
+    { id: 'inventory', label: 'Inventory', icon: ShoppingCart, count: inventoryItems.length, color: 'text-cyan-600' },
+    { id: 'tax', label: 'Tax / GST', icon: BarChart3, count: 3, color: 'text-teal-600' }
+  ], [salesInvoices, hkTasks, roomsData, maintTickets, expenses, inventoryItems, kotTickets]);
+
+  /* =========================================================================
+   * 5. DATE FILTERING HELPER
+   * ========================================================================= */
+  const matchesDateFilter = useCallback((timestampStr, status) => {
+    if (dateRangeFilter === 'all') return true;
+    if (!timestampStr) return true;
+
+    const lower = String(timestampStr).toLowerCase();
+    if (dateRangeFilter === 'today') {
+      if (lower.includes('13 nov') || lower.includes('today') || lower.includes('2026-11-13')) return true;
+      if (status && (status.toUpperCase() === 'PENDING' || status.toUpperCase() === 'IN-PROGRESS' || status.toUpperCase() === 'DIRTY')) {
+        return true;
+      }
+      return false;
+    }
+    if (dateRangeFilter === 'yesterday') {
+      return lower.includes('12 nov') || lower.includes('yesterday') || lower.includes('2026-11-12');
+    }
+    if (dateRangeFilter === 'week') {
+      return lower.includes('nov') || lower.includes('2026-11');
+    }
+    if (dateRangeFilter === 'custom') {
+      return lower.includes(customDate) || lower.includes('13 nov');
+    }
+    return true;
+  }, [dateRangeFilter, customDate]);
+
+  /* =========================================================================
+   * 6. FILTERED & SORTED DATA FOR ACTIVE CATEGORY TABLE
+   * ========================================================================= */
+  const activeTableData = useMemo(() => {
+    let dataset = [];
+
+    switch (activeCategory) {
+      case 'sales': {
+        dataset = salesInvoices.filter((inv) => {
+          const matchDate = matchesDateFilter(inv.timestamp, inv.status);
+          const matchQuery = !searchQuery || 
+            inv.invoiceNo?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            inv.guestName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            inv.source?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            inv.paymentMode?.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchStatus = statusFilter === 'ALL' || inv.status?.toUpperCase() === statusFilter.toUpperCase();
+          return matchDate && matchQuery && matchStatus;
+        });
+        break;
+      }
+      case 'staff': {
+        dataset = hkTasks.filter((task) => {
+          const matchDate = matchesDateFilter(task.assignedAt || task.completedAt, task.status);
+          const matchQuery = !searchQuery ||
+            task.taskId?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            task.room?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            task.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            task.assignedTo?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            task.assignedBy?.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchStatus = statusFilter === 'ALL' || task.status?.toUpperCase() === statusFilter.toUpperCase();
+          return matchDate && matchQuery && matchStatus;
+        });
+        break;
+      }
+      case 'maintenance': {
+        dataset = maintTickets.filter((ticket) => {
+          const matchDate = matchesDateFilter(ticket.reportedTime, ticket.status);
+          const matchQuery = !searchQuery ||
+            ticket.code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ticket.issue?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ticket.roomAsset?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ticket.assignedTechnician?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ticket.reportedBy?.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchStatus = statusFilter === 'ALL' || ticket.status?.toUpperCase() === statusFilter.toUpperCase();
+          return matchDate && matchQuery && matchStatus;
+        });
+        break;
+      }
+      case 'rooms': {
+        dataset = roomsData.map((r) => {
+          const roomNum = r.roomNumber || r.id;
+          const isDirty = r.status === 'Dirty' || r.housekeepingStatus === 'Dirty';
+          const isOcc = (r.status === 'Occupied') || (!isDirty && r.status !== 'Available' && r.status !== 'Maintenance' && Boolean(r.guest && r.guest !== '-'));
+          const occStatus = isDirty ? 'Dirty' : (isOcc ? 'Occupied' : (r.status === 'Maintenance' ? 'Maintenance' : 'Available'));
+          const hkStatus = r.housekeepingStatus || (isDirty ? 'Dirty' : (r.status === 'Clean' ? 'Clean' : 'Clean'));
+          return {
+            id: `ROOM-${roomNum}`,
+            roomNo: String(roomNum),
+            roomType: r.roomType || r.type || 'Deluxe Room',
+            floor: r.floor || (String(roomNum).startsWith('1') ? '1st Floor' : String(roomNum).startsWith('2') ? '2nd Floor' : String(roomNum).startsWith('3') ? '3rd Floor' : 'Ground Floor'),
+            occupancyStatus: occStatus,
+            housekeepingStatus: hkStatus,
+            guestName: isOcc ? (r.guest || r.guestName || 'In-House Guest') : '—',
+            checkIn: r.checkIn || (isOcc ? `${TODAY_STR}, 11:30 AM` : '—'),
+            checkOut: r.checkOut || (isOcc ? '14 Nov 2026, 11:00 AM' : '—'),
+            folioBalance: `₹${(r.balance || r.folio?.balance || (isOcc ? 3500 : 0)).toLocaleString('en-IN')}`,
+            rawRoom: r
+          };
+        }).filter((item) => {
+          const matchQuery = !searchQuery ||
+            item.roomNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.roomType.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.guestName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.floor.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchStatus = statusFilter === 'ALL' || item.occupancyStatus.toUpperCase() === statusFilter.toUpperCase() || item.housekeepingStatus.toUpperCase() === statusFilter.toUpperCase();
+          return matchQuery && matchStatus;
+        });
+
+        // Sort so Dirty rooms appear at the top, then numerically
+        dataset.sort((a, b) => {
+          if (a.occupancyStatus === 'Dirty' && b.occupancyStatus !== 'Dirty') return -1;
+          if (b.occupancyStatus === 'Dirty' && a.occupancyStatus !== 'Dirty') return 1;
+          return a.roomNo.localeCompare(b.roomNo, undefined, { numeric: true });
+        });
+        break;
+      }
+      case 'pos': {
+        const posInvoices = salesInvoices.filter((i) => i.sourceType?.includes('POS') || i.source?.includes('Table') || i.source?.includes('Delivery'));
+        dataset = posInvoices.map((inv) => ({
+          id: inv.invoiceNo,
+          orderId: inv.invoiceNo,
+          target: inv.source,
+          orderType: inv.source?.includes('Table') ? 'Dine-In' : (inv.source?.includes('Room') ? 'Room Service' : 'Delivery / Takeaway'),
+          itemsSummary: inv.items?.map(it => `${it.qty}x ${it.name}`).join(', ') || 'F&B Dining Order',
+          totalAmount: `₹${inv.totalAmount?.toLocaleString('en-IN')}`,
+          status: 'Settled',
+          timestamp: inv.timestamp,
+          paymentMode: inv.paymentMode,
+          rawInvoice: inv
+        })).filter((item) => {
+          const matchDate = matchesDateFilter(item.timestamp);
+          const matchQuery = !searchQuery ||
+            item.orderId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.target.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.itemsSummary.toLowerCase().includes(searchQuery.toLowerCase());
+          return matchDate && matchQuery;
+        });
+        break;
+      }
+      case 'expenses': {
+        dataset = expenses.filter((ex) => {
+          const matchDate = matchesDateFilter(ex.date);
+          const matchQuery = !searchQuery ||
+            ex.voucherNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ex.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ex.payee.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ex.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            ex.paymentMode.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchStatus = statusFilter === 'ALL' || ex.status.toUpperCase().includes(statusFilter.toUpperCase());
+          return matchDate && matchQuery && matchStatus;
+        });
+        break;
+      }
+      case 'inventory': {
+        dataset = inventoryItems.filter((it) => {
+          const matchQuery = !searchQuery ||
+            it.itemCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            it.itemName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            it.category.toLowerCase().includes(searchQuery.toLowerCase());
+          const matchStatus = statusFilter === 'ALL' || it.status.toUpperCase() === statusFilter.toUpperCase();
+          return matchQuery && matchStatus;
+        });
+        break;
+      }
+      case 'tax': {
+        // Dynamic GSTR-1 HSN/SAC summary calculated from live sales
+        const roomTaxable = salesInvoices
+          .filter((i) => i.sourceType?.includes('Room') || i.source?.includes('Room'))
+          .reduce((sum, i) => sum + (Number(i.baseAmount) || 0), 0) || 82300;
+        const posTaxable = salesInvoices
+          .filter((i) => i.sourceType?.includes('POS') || i.source?.includes('Table'))
+          .reduce((sum, i) => sum + (Number(i.baseAmount) || 0), 0) || 46150;
+
+        dataset = [
+          {
+            id: 'SAC-996311',
+            sacCode: '996311',
+            description: 'Hotel Accommodation Services (Tariff > ₹1000)',
+            rate: '12%',
+            taxable: roomTaxable,
+            cgst: Math.round(roomTaxable * 0.06),
+            sgst: Math.round(roomTaxable * 0.06),
+            totalTax: Math.round(roomTaxable * 0.12),
+            grossTotal: Math.round(roomTaxable * 1.12)
+          },
+          {
+            id: 'SAC-996331',
+            sacCode: '996331',
+            description: 'Restaurant Food & Beverage Dining Service',
+            rate: '5%',
+            taxable: posTaxable,
+            cgst: Math.round(posTaxable * 0.025),
+            sgst: Math.round(posTaxable * 0.025),
+            totalTax: Math.round(posTaxable * 0.05),
+            grossTotal: Math.round(posTaxable * 1.05)
+          },
+          {
+            id: 'SAC-997212',
+            sacCode: '997212',
+            description: 'Banquet Hall & Event Conference Space Rental',
+            rate: '18%',
+            taxable: 15000,
+            cgst: 1350,
+            sgst: 1350,
+            totalTax: 2700,
+            grossTotal: 17700
+          }
+        ];
+        break;
+      }
+      default:
+        dataset = [];
     }
 
-    if (modalSearch.trim()) {
-      const q = modalSearch.toLowerCase();
-      filtered = filtered.filter(r =>
-        r.id.toLowerCase().includes(q) ||
-        r.ref.toLowerCase().includes(q) ||
-        r.desc.toLowerCase().includes(q) ||
-        r.mode.toLowerCase().includes(q)
+    return dataset;
+  }, [activeCategory, salesInvoices, hkTasks, maintTickets, roomsData, expenses, inventoryItems, kotTickets, matchesDateFilter, searchQuery, statusFilter]);
+
+  /* =========================================================================
+   * 7. STATUS BADGE RENDER HELPER
+   * ========================================================================= */
+  const renderStatusBadge = (status) => {
+    const s = String(status || '').toUpperCase();
+    if (s.includes('COMPLETED') || s.includes('CLEAN') || s.includes('PAID') || s.includes('SETTLED') || s.includes('OPTIMAL')) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          {status}
+        </span>
       );
     }
-
-    return filtered;
-  }, [activeCategoryReport, modalDateRange, modalSearch]);
-
-  // Dynamic pills based on date range
-  const dynamicCategoryPills = useMemo(() => {
-    if (!activeCategoryReport) return [];
-    const basePills = activeCategoryReport.summary?.pills || [];
-
-    if (modalDateRange === 'Yesterday') {
-      return basePills.map((p, idx) => {
-        if (idx === 0) return { ...p, value: '₹1,26,600' };
-        if (idx === 1) return { ...p, value: '₹81,400' };
-        if (idx === 2) return { ...p, value: '₹45,200' };
-        return p;
-      });
-    } else if (modalDateRange === 'Last 7 Days') {
-      return basePills.map((p, idx) => {
-        if (idx === 0) return { ...p, value: '₹8,50,050' };
-        if (idx === 1) return { ...p, value: '₹5,44,700' };
-        if (idx === 2) return { ...p, value: '₹3,05,350' };
-        return p;
-      });
-    } else if (modalDateRange === 'This Month') {
-      return basePills.map((p, idx) => {
-        if (idx === 0) return { ...p, value: '₹28,40,000' };
-        if (idx === 1) return { ...p, value: '₹18,10,000' };
-        if (idx === 2) return { ...p, value: '₹10,30,000' };
-        return p;
-      });
+    if (s.includes('PROGRESS') || s.includes('IN-PROGRESS') || s.includes('OCCUPIED')) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+          {status}
+        </span>
+      );
     }
-    return basePills;
-  }, [activeCategoryReport, modalDateRange]);
+    if (s.includes('PENDING') || s.includes('DUE') || s.includes('PARTIAL') || s.includes('LOW STOCK')) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+          {status}
+        </span>
+      );
+    }
+    if (s.includes('DIRTY') || s.includes('URGENT') || s.includes('MAINTENANCE') || s.includes('OUT OF STOCK')) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+          {status}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
+        {status}
+      </span>
+    );
+  };
 
-  // =========================================================================
-  // ACTIONS & HANDLERS
-  // =========================================================================
-  const handleOpenReportModal = useCallback((category) => {
-    setActiveCategoryReport(category);
-    setModalDateRange('Today');
-    setModalSearch('');
-    setIsReportModalOpen(true);
-  }, []);
-
-  // Export CSV for Active Report (F8)
-  const handleExportActiveCSV = useCallback(() => {
-    if (!activeCategoryReport) return;
-    const ledger = dynamicCategoryLedger;
-    if (ledger.length === 0) {
-      if (notify) notify('No data to export', 'error');
+  /* =========================================================================
+   * 8. WORKING EXPORT CSV HANDLER
+   * ========================================================================= */
+  const handleExportCSV = () => {
+    if (!activeTableData || activeTableData.length === 0) {
+      notify?.('No data matching active filters to export.', 'warning');
       return;
     }
 
-    const headers = Object.keys(ledger[0]).join(',');
-    const csvContent = 'data:text/csv;charset=utf-8,' +
-      [headers, ...ledger.map(row => Object.values(row).map(v => `"${v || ''}"`).join(','))].join('\n');
+    const headers = Object.keys(activeTableData[0]).filter(k => !k.startsWith('raw'));
+    const csvContent = [
+      headers.join(','),
+      ...activeTableData.map(row => 
+        headers.map(field => {
+          let val = row[field] ?? '';
+          if (typeof val === 'string') {
+            val = val.replace(/"/g, '""');
+            if (val.includes(',') || val.includes('\n') || val.includes('"')) {
+              val = `"${val}"`;
+            }
+          }
+          return val;
+        }).join(',')
+      )
+    ].join('\n');
 
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Hotel_${activeCategoryReport.id}_Report_${Date.now()}.csv`);
+    link.href = url;
+    link.download = `Moliaan_Report_${activeCategory.toUpperCase()}_${TODAY_STR.replace(/ /g, '_')}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    notify?.(`Exported ${activeTableData.length} records to CSV successfully.`, 'success');
+  };
 
-    if (notify) notify(`Exported ${activeCategoryReport.title} to CSV`, 'success');
-  }, [activeCategoryReport, dynamicCategoryLedger, notify]);
+  /* =========================================================================
+   * 9. PRINT REPORT HANDLER
+   * ========================================================================= */
+  const handlePrintCurrentReport = () => {
+    window.print();
+  };
 
-  // Export Full Master CSV (F8 outside modal)
-  const handleExportMasterCSV = useCallback(() => {
-    const allRows = [];
-    REPORT_CATEGORIES.forEach(cat => {
-      (cat.summary?.ledger || []).forEach(row => {
-        allRows.push({ Category: cat.title, ...row });
-      });
-    });
-
-    const headers = Object.keys(allRows[0]).join(',');
-    const csvContent = 'data:text/csv;charset=utf-8,' +
-      [headers, ...allRows.map(row => Object.values(row).map(v => `"${v || ''}"`).join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Hotel_Master_Financial_Audit_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    if (notify) notify('Master Financial Audit exported to CSV', 'success');
-  }, [notify]);
-
-  // Generate Flash Report (Alt+0)
-  const handleGenerateFlashReport = useCallback(() => {
-    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    const newReport = {
-      id: Date.now(),
-      name: `Daily Flash Report (${businessDate})`,
-      dateRange: businessDate,
-      generatedOn: `${businessDate} ${timeStr}`,
-      generatedBy: 'Rahul Sharma (Audit)',
-      type: 'sales',
-      format: 'PDF',
-      size: '290 KB',
-      status: 'Ready',
-      records: 52,
-      totalAmount: '₹ 1,28,450'
-    };
-
-    setRecentReports(prev => [newReport, ...prev]);
-    setIsFlashReportOpen(true);
-    if (notify) notify('Daily Flash Report generated and added to Recent Reports table.', 'success');
-  }, [businessDate, notify]);
-
-  // Download Single Report from Recent Audits table
-  const handleDownloadReportRow = useCallback((rep) => {
-    const headers = ['REPORT ID', 'REPORT NAME', 'DATE RANGE', 'GENERATED ON', 'GENERATED BY', 'FORMAT', 'RECORDS', 'TOTAL AMOUNT'];
-    const row = [rep.id, rep.name, rep.dateRange, rep.generatedOn, rep.generatedBy, rep.format, rep.records, rep.totalAmount];
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), row.map(v => `"${v || ''}"`).join(',')].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `${rep.name.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    if (notify) notify(`Downloaded ${rep.name}`, 'success');
-  }, [notify]);
-
-  // Print specific report
-  const handlePrintSpecificReport = useCallback((rep) => {
-    setReportToPrint(rep);
-    setTimeout(() => {
-      window.print();
-    }, 100);
-  }, []);
-
-  // Run Night Audit & Roll Date
-  const handleConfirmNightAudit = () => {
-    const nextDate = '19 Sep 2026';
-    setBusinessDate(nextDate);
-    setGlobalDateFilter(`Today (${nextDate})`);
-    try {
-      localStorage.setItem('moliaan_business_date', nextDate);
-    } catch (e) {
-      console.warn('Could not save business date', e);
-    }
-    const timeNow = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    setLastAuditTime(timeNow);
-    localStorage.setItem('moliaan_last_audit_time', timeNow);
-
+  /* =========================================================================
+   * 10. NIGHT AUDIT RUNNER
+   * ========================================================================= */
+  const handleRunNightAudit = () => {
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const auditStamp = `${TODAY_STR}, ${nowTimeStr}`;
+    setLastAuditTimestamp(auditStamp);
+    localStorage.setItem('moliaan_last_audit_time', auditStamp);
     setIsNightAuditOpen(false);
-
-    // Append Night Audit Flash Report
-    const auditReport = {
-      id: Date.now(),
-      name: `Night Audit Consolidated Report (18 Sep 2026)`,
-      dateRange: '18 Sep 2026',
-      generatedOn: `${nextDate} ${timeNow}`,
-      generatedBy: 'Night Auditor (Automated)',
-      type: 'business',
-      format: 'PDF',
-      size: '640 KB',
-      status: 'Ready',
-      records: 184,
-      totalAmount: '₹ 1,28,450'
-    };
-    setRecentReports(prev => [auditReport, ...prev]);
-
-    // Persist night audit state
-    try {
-      const audits = JSON.parse(localStorage.getItem('moliaan_night_audits') || '[]');
-      localStorage.setItem('moliaan_night_audits', JSON.stringify([auditReport, ...audits]));
-    } catch (e) {
-      console.warn('Night audit save error', e);
-    }
-
-    if (notify) {
-      notify('Night Audit completed successfully. Business date rolled to next operational day (19 Sep 2026).', 'success');
-    }
+    notify?.(`Night Audit completed successfully for ${TODAY_STR}! Accounts & balances reconciled.`, 'success');
   };
-
-  // Custom Report Generator Download
-  const handleGenerateCustomReport = () => {
-    const rows = [
-      { Module: customModule, DateRange: customDateRange, Metric: 'Total Turnover', Value: '₹1,28,450' },
-      { Module: customModule, DateRange: customDateRange, Metric: 'Lodging Room Tariffs', Value: '₹82,300' },
-      { Module: customModule, DateRange: customDateRange, Metric: 'Restaurant Dining & POS', Value: '₹46,150' },
-      { Module: customModule, DateRange: customDateRange, Metric: 'Operating Outflow & Expenses', Value: '₹68,450' },
-      { Module: customModule, DateRange: customDateRange, Metric: 'Net Operational Margin', Value: '₹60,000 (46.7%)' }
-    ];
-
-    const headers = Object.keys(rows[0]).join(',');
-    const csvContent = 'data:text/csv;charset=utf-8,' +
-      [headers, ...rows.map(row => Object.values(row).map(v => `"${v || ''}"`).join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Hotel_Custom_${customModule.replace(/\s+/g, '_')}_Report_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    // Add to recent reports
-    const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    const newEntry = {
-      id: Date.now(),
-      name: `Custom ${customModule} (${customDateRange})`,
-      dateRange: customDateRange,
-      generatedOn: `${businessDate} ${timeStr}`,
-      generatedBy: `${hotelMeta.manager} (Custom)`,
-      type: 'custom',
-      format: customFormat.toUpperCase(),
-      size: '195 KB',
-      status: 'Ready',
-      records: rows.length,
-      totalAmount: '₹ 1,28,450'
-    };
-    setRecentReports(prev => [newEntry, ...prev]);
-
-    if (notify) notify(`Generated and downloaded custom ${customModule} report`, 'success');
-  };
-
-  // =========================================================================
-  // 100% MOUSE-FREE ERGONOMIC KEYBOARD LISTENER
-  // =========================================================================
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
-
-      // Escape: Close open modals
-      if (e.key === 'Escape') {
-        if (isReportModalOpen) { setIsReportModalOpen(false); return; }
-        if (isNightAuditOpen) { setIsNightAuditOpen(false); return; }
-        if (isFlashReportOpen) { setIsFlashReportOpen(false); return; }
-        if (isExecutiveSummaryOpen) { setIsExecutiveSummaryOpen(false); return; }
-      }
-
-      // Alt+N or F12: Run Night Audit Workflow
-      if (e.key === 'F12' || (e.altKey && (e.key === 'n' || e.key === 'N'))) {
-        e.preventDefault();
-        setIsNightAuditOpen(true);
-        return;
-      }
-
-      // Alt+0: Generate Flash Report
-      if (e.altKey && e.key === '0') {
-        e.preventDefault();
-        handleGenerateFlashReport();
-        return;
-      }
-
-      // F8: Export CSV
-      if (e.key === 'F8') {
-        e.preventDefault();
-        if (isReportModalOpen) handleExportActiveCSV();
-        else handleExportMasterCSV();
-        return;
-      }
-
-      // F9: Print Executive Summary
-      if (e.key === 'F9') {
-        e.preventDefault();
-        setIsExecutiveSummaryOpen(true);
-        return;
-      }
-
-      // F5: Print active report
-      if (e.key === 'F5') {
-        e.preventDefault();
-        window.print();
-        return;
-      }
-
-      if (isInput) return;
-
-      // Arrow Keys: Navigate 12 category cards (4 columns x 3 rows)
-      if (!isReportModalOpen && !isNightAuditOpen && !isFlashReportOpen && !isExecutiveSummaryOpen) {
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          setFocusedCatIndex(prev => (prev + 1) % REPORT_CATEGORIES.length);
-          return;
-        }
-        if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          setFocusedCatIndex(prev => (prev - 1 + REPORT_CATEGORIES.length) % REPORT_CATEGORIES.length);
-          return;
-        }
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          setFocusedCatIndex(prev => (prev + 4) % REPORT_CATEGORIES.length);
-          return;
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          setFocusedCatIndex(prev => (prev - 4 + REPORT_CATEGORIES.length) % REPORT_CATEGORIES.length);
-          return;
-        }
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleOpenReportModal(REPORT_CATEGORIES[focusedCatIndex]);
-          return;
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    isReportModalOpen,
-    isNightAuditOpen,
-    isFlashReportOpen,
-    isExecutiveSummaryOpen,
-    focusedCatIndex,
-    handleOpenReportModal,
-    handleExportActiveCSV,
-    handleExportMasterCSV,
-    handleGenerateFlashReport
-  ]);
 
   return (
-    <div className="flex flex-col h-full bg-slate-100/70 overflow-hidden select-none font-sans text-slate-800">
+    <div className="flex flex-col h-full bg-slate-50 text-slate-800 font-sans select-none overflow-hidden">
       {/* =========================================================================
-       * STEP 1: HERO ACTION BAR & STRATEGIC TELEMETRY STRIP (h-12)
+       * TOP HEADER: WORKSTATION HERO BAR
        * ========================================================================= */}
-      <header className="h-12 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 z-10">
-        {/* Left: BarChart3 Icon + Title + Night Audit Verified Badge */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+      <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-5 flex items-center justify-between gap-4 z-20 shadow-2xs">
+        {/* Left: Icon, Title & Live Status */}
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
             <BarChart3 className="w-4 h-4" />
           </div>
-          <span className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
-            Reports &amp; Hotel Intelligence
-          </span>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>NIGHT AUDIT VERIFIED (Today, {businessDate})</span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-bold text-sm tracking-tight text-slate-900 whitespace-nowrap">
+                Business Reports &amp; Intelligence
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                LIVE ERP SYNCED
+              </span>
+            </div>
+            <p className="text-[10px] text-slate-400 font-medium">
+              Real-time audit telemetry across Front Desk, Cleaning, Fixes, Restaurant &amp; Accounts
+            </p>
           </div>
         </div>
 
-        {/* Center/Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Global Date Filter Pill */}
-          <select
-            value={globalDateFilter}
-            onChange={(e) => setGlobalDateFilter(e.target.value)}
-            className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-slate-900 cursor-pointer whitespace-nowrap"
-          >
-            <option value={`Today (${businessDate})`}>Today ({businessDate})</option>
-            <option value="Yesterday">Yesterday</option>
-            <option value="Last 7 Days">Last 7 Days</option>
-            <option value="This Month (MTD)">This Month (MTD)</option>
-            <option value="Financial Year (YTD)">Financial Year (YTD)</option>
-          </select>
+        {/* Center / Right: Date Range Pills & Actions */}
+        <div className="flex items-center gap-2.5">
+          {/* Date Range Selector Bar */}
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setDateRangeFilter('today')}
+              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+                dateRangeFilter === 'today' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateRangeFilter('yesterday')}
+              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+                dateRangeFilter === 'yesterday' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Yesterday
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateRangeFilter('week')}
+              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+                dateRangeFilter === 'week' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              This Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateRangeFilter('all')}
+              className={`px-3 py-1 rounded-md transition-all whitespace-nowrap ${
+                dateRangeFilter === 'all' ? 'bg-white text-indigo-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All Time
+            </button>
+          </div>
 
-          {/* Print Executive Summary (F9) */}
+          {/* Action: Export CSV */}
           <button
             type="button"
-            onClick={() => setIsExecutiveSummaryOpen(true)}
-            className="h-9 px-3 rounded-lg whitespace-nowrap bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold shadow-2xs inline-flex items-center gap-1.5 transition-all"
+            onClick={handleExportCSV}
+            title="Export currently displayed table to CSV"
+            className="h-8 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
-            <span>Print Executive Summary</span>
-            <kbd className="bg-slate-100 text-slate-500 text-[10px] px-1 py-0.5 rounded font-mono">F9</kbd>
+            <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>Export CSV</span>
           </button>
 
-          {/* Run Night Audit (Alt+N / F12) */}
+          {/* Action: Print Report */}
+          <button
+            type="button"
+            onClick={handlePrintCurrentReport}
+            title="Print clean report view"
+            className="h-8 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>Print Report</span>
+          </button>
+
+          {/* Action: Night Audit */}
           <button
             type="button"
             onClick={() => setIsNightAuditOpen(true)}
-            className="h-9 px-3.5 rounded-lg whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 transition-all"
+            title="Execute Night Audit and Reconcile Turnover"
+            className="h-8 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-all active:scale-95 whitespace-nowrap"
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Run Night Audit</span>
-            <kbd className="bg-indigo-700 text-indigo-200 text-[10px] px-1 py-0.5 rounded font-mono">F12</kbd>
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Night Audit</span>
           </button>
         </div>
       </header>
 
       {/* =========================================================================
-       * STEP 1: COMPACT METRIC CARDS (Single Row, Height 56px)
+       * KPI SUMMARY STRIP (4 CLEAN, MINIMAL REAL-TIME CARDS)
        * ========================================================================= */}
-      <section className="h-14 shrink-0 px-4 py-2 bg-slate-50 border-b border-slate-200 grid grid-cols-4 gap-3">
+      <section className="shrink-0 bg-slate-100/70 border-b border-slate-200 px-5 py-3 grid grid-cols-4 gap-3.5">
         {/* Card 1: Total Revenue */}
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl px-3 py-1.5 shadow-2xs flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Total Revenue (+12%)</div>
-            <div className="text-base font-black text-emerald-950 leading-tight">₹1,28,450</div>
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-2xs flex items-center justify-between min-h-[4.75rem]">
+          <div className="flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Revenue</span>
+            <span className="text-base font-black text-slate-900 font-mono leading-tight mt-1">
+              ₹{kpis.totalRev.toLocaleString('en-IN')}
+            </span>
           </div>
-          <span className="text-[10px] font-medium text-emerald-700">Combined Lodging &amp; POS</span>
+          <div className="flex flex-col items-end justify-center gap-1">
+            <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md whitespace-nowrap">
+              Active Gross
+            </span>
+            <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap">Combined Lodging &amp; POS</span>
+          </div>
         </div>
 
-        {/* Card 2: Operating Expenses */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Operating Expenses (+8%)</div>
-            <div className="text-base font-black text-slate-900 leading-tight">₹68,450</div>
+        {/* Card 2: Room Revenue */}
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-2xs flex items-center justify-between min-h-[4.75rem]">
+          <div className="flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Room Revenue</span>
+            <span className="text-base font-black text-blue-900 font-mono leading-tight mt-1">
+              ₹{kpis.roomRev.toLocaleString('en-IN')}
+            </span>
           </div>
-          <span className="text-[10px] font-medium text-slate-400">Petty &amp; Vendor Outflows</span>
+          <div className="flex flex-col items-end justify-center gap-1">
+            <span className="inline-flex items-center text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md whitespace-nowrap">
+              Front Desk
+            </span>
+            <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap">Lodging Tariffs &amp; Stays</span>
+          </div>
         </div>
 
-        {/* Card 3: Room Revenue */}
-        <div className="bg-sky-50/70 border border-sky-200 rounded-xl px-3 py-1.5 shadow-2xs flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-sky-800">Room Revenue (+14%)</div>
-            <div className="text-base font-black text-sky-950 leading-tight">₹82,300</div>
+        {/* Card 3: Restaurant / POS Revenue */}
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-2xs flex items-center justify-between min-h-[4.75rem]">
+          <div className="flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Restaurant / POS</span>
+            <span className="text-base font-black text-purple-900 font-mono leading-tight mt-1">
+              ₹{kpis.posRev.toLocaleString('en-IN')}
+            </span>
           </div>
-          <span className="text-[10px] font-medium text-sky-700">Front Desk &amp; OTAs</span>
+          <div className="flex flex-col items-end justify-center gap-1">
+            <span className="inline-flex items-center text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-md whitespace-nowrap">
+              Dine-In &amp; KOT
+            </span>
+            <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap">Food &amp; Beverage Sales</span>
+          </div>
         </div>
 
-        {/* Card 4: Restaurant / POS Revenue */}
-        <div className="bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-1.5 shadow-2xs flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Restaurant / POS (+10%)</div>
-            <div className="text-base font-black text-amber-950 leading-tight">₹46,150</div>
+        {/* Card 4: Operating Expenses */}
+        <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 shadow-2xs flex items-center justify-between min-h-[4.75rem]">
+          <div className="flex flex-col justify-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Operating Expenses</span>
+            <span className="text-base font-black text-rose-900 font-mono leading-tight mt-1">
+              ₹{kpis.totalExp.toLocaleString('en-IN')}
+            </span>
           </div>
-          <span className="text-[10px] font-medium text-amber-700">Dine-in &amp; Room Service</span>
+          <div className="flex flex-col items-end justify-center gap-1">
+            <span className="inline-flex items-center text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md whitespace-nowrap">
+              Petty &amp; Vouchers
+            </span>
+            <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap">Net Margin ₹{kpis.netProfit.toLocaleString('en-IN')}</span>
+          </div>
         </div>
       </section>
 
       {/* =========================================================================
-       * STEP 2: HIGH-DENSITY REPORT CATEGORIES MATRIX (h-14, 4-Column Grid)
+       * HORIZONTAL CATEGORY NAVIGATION BAR (CLEAN GRID / SINGLE ROW)
        * ========================================================================= */}
-      <section className="shrink-0 px-4 py-2 bg-white border-b border-slate-200">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Hotel Intelligence Categories (Press ↑ ↓ ← → to navigate, Enter to inspect)
-          </span>
-          <span className="text-[10px] font-mono text-slate-400">12 Modular Ledgers</span>
-        </div>
-
-        <div className="grid grid-cols-4 gap-2">
-          {REPORT_CATEGORIES.map((cat, idx) => {
-            const isFocused = focusedCatIndex === idx;
+      <nav className="shrink-0 bg-white border-b border-slate-200 px-5 py-2.5 select-none">
+        <div className="grid grid-cols-4 lg:grid-cols-8 gap-2 w-full">
+          {REPORT_TABS.map((tab) => {
+            const isActive = activeCategory === tab.id;
             return (
-              <div
-                key={cat.id}
+              <button
+                key={tab.id}
+                type="button"
                 onClick={() => {
-                  setFocusedCatIndex(idx);
-                  handleOpenReportModal(cat);
+                  setActiveCategory(tab.id);
+                  setStatusFilter('ALL');
+                  setSearchQuery('');
                 }}
-                className={`group h-12 p-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between shadow-2xs ${
-                  isFocused
-                    ? 'border-indigo-600 bg-indigo-50/40 ring-1 ring-indigo-500'
-                    : 'border-slate-200/90 bg-white hover:border-indigo-500 hover:bg-indigo-50/30'
+                className={`h-9 px-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap w-full ${
+                  isActive
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/80'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${cat.iconBg}`}>
-                    <cat.icon className={`w-3.5 h-3.5 ${cat.iconColor}`} />
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
-                      {cat.title}
-                    </h4>
-                    <p className="text-[10px] text-slate-400 truncate font-medium">
-                      {cat.kpi} • {cat.subtitle}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-indigo-600 shrink-0 group-hover:translate-x-0.5 transition-all" />
-              </div>
+                <tab.icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : tab.color}`} />
+                <span className="truncate">{tab.label}</span>
+                <span
+                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full shrink-0 ${
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
             );
           })}
         </div>
+      </nav>
+
+      {/* =========================================================================
+       * TABLE TOOLBAR: SEARCH & STATUS FILTER STRIP
+       * ========================================================================= */}
+      <section className="shrink-0 bg-white/70 border-b border-slate-200 px-5 py-2 flex items-center justify-between gap-3 text-xs">
+        {/* Left: Quick Search */}
+        <div className="flex items-center gap-2.5 flex-1 max-w-md">
+          <div className="relative w-full">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search ${REPORT_TABS.find(t => t.id === activeCategory)?.label}... (ID, name, room, staff)`}
+              className="w-full h-8 pl-8 pr-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-600 font-medium"
+            />
+          </div>
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="text-[11px] text-slate-500 hover:text-slate-800 underline font-semibold"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        {/* Right: Status Filter & Counts */}
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-slate-500 text-[11px] font-medium">
+            <Filter className="w-3 h-3 text-slate-400" />
+            <span>Filter Status:</span>
+          </div>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-600 cursor-pointer"
+          >
+            <option value="ALL">All Statuses</option>
+            {activeCategory === 'staff' && (
+              <>
+                <option value="PENDING">Pending Tasks</option>
+                <option value="IN-PROGRESS">In-Progress</option>
+                <option value="COMPLETED">Completed</option>
+              </>
+            )}
+            {activeCategory === 'maintenance' && (
+              <>
+                <option value="PENDING">Pending Tickets</option>
+                <option value="IN-PROGRESS">In-Progress</option>
+                <option value="COMPLETED">Completed</option>
+              </>
+            )}
+            {activeCategory === 'sales' && (
+              <>
+                <option value="PAID">Paid in Full</option>
+                <option value="PARTIAL">Partial Settlement</option>
+                <option value="PENDING">Pending</option>
+                <option value="BILLED TO ROOM">Billed to Room</option>
+              </>
+            )}
+            {activeCategory === 'rooms' && (
+              <>
+                <option value="AVAILABLE">Available</option>
+                <option value="OCCUPIED">Occupied</option>
+                <option value="DIRTY">Dirty</option>
+                <option value="MAINTENANCE">Maintenance</option>
+              </>
+            )}
+            {activeCategory === 'inventory' && (
+              <>
+                <option value="OPTIMAL">Optimal Stock</option>
+                <option value="LOW STOCK">Low Stock</option>
+                <option value="OUT OF STOCK">Out of Stock</option>
+              </>
+            )}
+          </select>
+
+          <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-1 rounded-md border border-slate-200">
+            Showing <strong className="text-slate-800">{activeTableData.length}</strong> records
+          </span>
+        </div>
       </section>
 
       {/* =========================================================================
-       * STEP 3: ANALYTICS & RECENT REPORTS SPLIT WORKSPACE
+       * MAIN CONTENT: FULL-WIDTH HIGH-DENSITY INTERACTIVE DATA TABLE
        * ========================================================================= */}
-      <div className="flex-1 flex overflow-hidden p-3 gap-3">
-        {/* 1. Left: Revenue Trend Graph (Last 7 Days) */}
-        <div className="w-[45%] bg-white rounded-xl border border-slate-200 shadow-2xs p-3.5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <h3 className="text-xs font-bold text-slate-900">7-Day Revenue Velocity</h3>
-                <p className="text-[10px] text-slate-400">Room vs Restaurant performance breakdown</p>
-              </div>
-              <div className="flex items-center gap-3 text-[10px] font-semibold">
-                <span className="flex items-center gap-1 text-blue-600">
-                  <span className="w-2 h-2 rounded-full bg-blue-600" /> Room Rev
-                </span>
-                <span className="flex items-center gap-1 text-emerald-600">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600" /> Restaurant Rev
-                </span>
-              </div>
-            </div>
+      <main className="flex-1 overflow-auto p-4 flex flex-col min-h-0">
+        <div className="flex-1 bg-white border border-slate-200 rounded-xl shadow-2xs overflow-auto flex flex-col">
+          <table className="w-full text-left border-collapse text-xs">
+              {/* =========================================================================
+               * CATEGORY 1: SALES & INVOICES TABLE
+               * ========================================================================= */}
+              {activeCategory === 'sales' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Invoice No</th>
+                      <th className="py-2.5 px-3">Guest / Customer Name</th>
+                      <th className="py-2.5 px-3">Source (Room / POS)</th>
+                      <th className="py-2.5 px-2.5 text-right">Base Amount (₹)</th>
+                      <th className="py-2.5 px-2.5 text-right">GST (₹)</th>
+                      <th className="py-2.5 px-3 text-right">Total Amount (₹)</th>
+                      <th className="py-2.5 px-2.5 text-center">Payment Mode</th>
+                      <th className="py-2.5 px-3">Timestamp</th>
+                      <th className="py-2.5 px-2.5 text-center">Status</th>
+                      <th className="py-2.5 px-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => {
+                          setSelectedRecord(row);
+                          setIsInvoiceModalOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-bold text-indigo-700 font-mono">{row.invoiceNo}</td>
+                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">{row.guestName}</td>
+                        <td className="py-2.5 px-3 font-sans text-slate-700">{row.source}</td>
+                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.baseAmount).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.gst).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right font-black text-slate-900">₹{Number(row.totalAmount).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-2.5 text-center font-sans">
+                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
+                            {row.paymentMode}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500 font-sans text-[10px] whitespace-nowrap">{row.timestamp}</td>
+                        <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
+                        <td className="py-2.5 px-3 text-center font-sans" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecord(row);
+                              setIsInvoiceModalOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold transition-all shadow-2xs inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>View / Print</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
 
-            {/* SVG Trend Graph container with fixed height and bottom padding */}
-            <div className="pt-2 pb-1">
-              <div className="h-32 w-full">
-                <svg className="w-full h-full overflow-visible" viewBox="0 0 400 110" preserveAspectRatio="none">
-                  {/* Grid Lines */}
-                  <line x1="0" y1="20" x2="400" y2="20" stroke="#f1f5f9" strokeDasharray="3 3" />
-                  <line x1="0" y1="55" x2="400" y2="55" stroke="#f1f5f9" strokeDasharray="3 3" />
-                  <line x1="0" y1="90" x2="400" y2="90" stroke="#f1f5f9" strokeDasharray="3 3" />
+              {/* =========================================================================
+               * CATEGORY 2: STAFF & HOUSEKEEPING REPORTS TABLE
+               * ========================================================================= */}
+              {activeCategory === 'staff' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Task ID</th>
+                      <th className="py-2.5 px-2.5">Room / Area</th>
+                      <th className="py-2.5 px-3">Task Description</th>
+                      <th className="py-2.5 px-3">Assigned By (Manager/Role)</th>
+                      <th className="py-2.5 px-3">Assigned To (Staff Name)</th>
+                      <th className="py-2.5 px-3">Assigned Timestamp</th>
+                      <th className="py-2.5 px-3">Completed Timestamp</th>
+                      <th className="py-2.5 px-2.5 text-center">Time Taken</th>
+                      <th className="py-2.5 px-2.5 text-center">Current Status</th>
+                      <th className="py-2.5 px-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.taskId}
+                        onClick={() => {
+                          setSelectedRecord(row);
+                          setIsDetailDrawerOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">{row.taskId}</td>
+                        <td className="py-2.5 px-2.5 font-bold text-slate-900">{row.room}</td>
+                        <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={row.description}>{row.description}</td>
+                        <td className="py-2.5 px-3 text-slate-600 font-medium">{row.assignedBy}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-900">{row.assignedTo}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.assignedAt}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.completedAt || '—'}</td>
+                        <td className="py-2.5 px-2.5 text-center font-mono font-bold text-slate-700">{row.duration}</td>
+                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
+                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecord(row);
+                              setIsDetailDrawerOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all inline-flex items-center gap-1"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Inspect</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
 
-                  {/* Area 1: Room Revenue (Blue) */}
-                  <polygon
-                    points="0,105 0,55 66,50 133,44 200,47 266,40 333,37 400,35 400,105"
-                    fill="rgba(37, 99, 235, 0.08)"
-                  />
-                  <polyline
-                    fill="none"
-                    stroke="#2563eb"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    points="0,55 66,50 133,44 200,47 266,40 333,37 400,35"
-                  />
+              {/* =========================================================================
+               * CATEGORY 3: MAINTENANCE REPORTS TABLE (REPAIRS & FIXES)
+               * ========================================================================= */}
+              {activeCategory === 'maintenance' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Ticket ID</th>
+                      <th className="py-2.5 px-3">Issue Description</th>
+                      <th className="py-2.5 px-3">Room / Asset</th>
+                      <th className="py-2.5 px-3">Reported By</th>
+                      <th className="py-2.5 px-3">Assigned Technician</th>
+                      <th className="py-2.5 px-3">Reported Time</th>
+                      <th className="py-2.5 px-3">Resolved Time</th>
+                      <th className="py-2.5 px-2.5 text-right">Cost (₹)</th>
+                      <th className="py-2.5 px-2.5 text-center">Status</th>
+                      <th className="py-2.5 px-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => {
+                          setSelectedRecord(row);
+                          setIsDetailDrawerOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-amber-700">{row.code}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 max-w-xs truncate" title={row.issue}>{row.issue}</td>
+                        <td className="py-2.5 px-3 text-slate-700 font-medium">{row.roomAsset}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{row.reportedBy}</td>
+                        <td className="py-2.5 px-3 text-slate-900 font-semibold">{row.assignedTechnician}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.reportedTime}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.resolvedTime}</td>
+                        <td className="py-2.5 px-2.5 text-right font-mono font-bold text-slate-900">{row.cost}</td>
+                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
+                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecord(row);
+                              setIsDetailDrawerOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all inline-flex items-center gap-1"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Details</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
 
-                  {/* Area 2: Restaurant Revenue (Emerald) */}
-                  <polygon
-                    points="0,105 0,80 66,75 133,78 200,73 266,69 333,67 400,65 400,105"
-                    fill="rgba(5, 150, 105, 0.08)"
-                  />
-                  <polyline
-                    fill="none"
-                    stroke="#059669"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    points="0,80 66,75 133,78 200,73 266,69 333,67 400,65"
-                  />
+              {/* =========================================================================
+               * CATEGORY 4: ROOM REPORTS TABLE (FRONT DESK & OCCUPANCY)
+               * ========================================================================= */}
+              {activeCategory === 'rooms' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Room No</th>
+                      <th className="py-2.5 px-3">Room Type</th>
+                      <th className="py-2.5 px-2.5">Floor</th>
+                      <th className="py-2.5 px-2.5 text-center">Occupancy Status</th>
+                      <th className="py-2.5 px-2.5 text-center">Housekeeping</th>
+                      <th className="py-2.5 px-3">Current In-House Guest</th>
+                      <th className="py-2.5 px-3">Check-In Time</th>
+                      <th className="py-2.5 px-3">Check-Out Expected</th>
+                      <th className="py-2.5 px-3 text-right">Folio Balance</th>
+                      <th className="py-2.5 px-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => {
+                          setSelectedRecord(row);
+                          setIsDetailDrawerOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 text-xs">Room {row.roomNo}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-800">{row.roomType}</td>
+                        <td className="py-2.5 px-2.5 text-slate-600">{row.floor}</td>
+                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.occupancyStatus)}</td>
+                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.housekeepingStatus)}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-900">{row.guestName}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px]">{row.checkIn}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px]">{row.checkOut}</td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">{row.folioBalance}</td>
+                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecord(row);
+                              setIsDetailDrawerOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all"
+                          >
+                            Folio Log
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
 
-                  {/* Interactive Points */}
-                  {SEVEN_DAY_REVENUE.map((pt, i) => {
-                    const x = (i / 6) * 400;
-                    const yRoom = 35 + (82300 - pt.roomRev) * 0.002;
-                    return (
-                      <g key={i} className="cursor-pointer" onMouseEnter={() => setHoveredPoint(pt)} onMouseLeave={() => setHoveredPoint(null)}>
-                        <circle cx={x} cy={yRoom} r="4" fill="#2563eb" className="hover:r-5 transition-all" />
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
+              {/* =========================================================================
+               * CATEGORY 5: RESTAURANT POS REPORTS TABLE
+               * ========================================================================= */}
+              {activeCategory === 'pos' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Order / Bill #</th>
+                      <th className="py-2.5 px-3">Table / Target</th>
+                      <th className="py-2.5 px-2.5">Order Type</th>
+                      <th className="py-2.5 px-3">Items Summary</th>
+                      <th className="py-2.5 px-3 text-right">Total Amount</th>
+                      <th className="py-2.5 px-2.5 text-center">Payment Mode</th>
+                      <th className="py-2.5 px-3">Timestamp</th>
+                      <th className="py-2.5 px-2.5 text-center">Status</th>
+                      <th className="py-2.5 px-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => {
+                          setSelectedRecord(row.rawInvoice || row);
+                          setIsInvoiceModalOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-mono font-bold text-purple-700">{row.orderId}</td>
+                        <td className="py-2.5 px-3 font-bold text-slate-900">{row.target}</td>
+                        <td className="py-2.5 px-2.5 font-medium text-slate-600">{row.orderType}</td>
+                        <td className="py-2.5 px-3 text-slate-700 max-w-xs truncate" title={row.itemsSummary}>{row.itemsSummary}</td>
+                        <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900">{row.totalAmount}</td>
+                        <td className="py-2.5 px-2.5 text-center">
+                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
+                            {row.paymentMode || 'Cash'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{row.timestamp}</td>
+                        <td className="py-2.5 px-2.5 text-center">{renderStatusBadge(row.status)}</td>
+                        <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecord(row.rawInvoice || row);
+                              setIsInvoiceModalOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 text-[10px] font-bold transition-all shadow-2xs inline-flex items-center gap-1"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>Print Bill</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
 
-              {/* X-Axis Date Labels cleanly placed below the chart with pb-2 */}
-              <div className="flex justify-between text-[10px] font-mono font-medium text-slate-500 pt-1.5 px-0.5">
-                {SEVEN_DAY_REVENUE.map(pt => <span key={pt.day}>{pt.day}</span>)}
-              </div>
-            </div>
-          </div>
+              {/* =========================================================================
+               * CATEGORY 6: OPERATING EXPENSES TABLE
+               * ========================================================================= */}
+              {activeCategory === 'expenses' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Voucher #</th>
+                      <th className="py-2.5 px-3">Date &amp; Time</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-3">Payee / Vendor</th>
+                      <th className="py-2.5 px-3">Description</th>
+                      <th className="py-2.5 px-2.5 text-center">Payment Mode</th>
+                      <th className="py-2.5 px-2.5 text-right">Base Amount (₹)</th>
+                      <th className="py-2.5 px-2.5 text-right">GST (₹)</th>
+                      <th className="py-2.5 px-3 text-right">Total Amount (₹)</th>
+                      <th className="py-2.5 px-2.5 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => {
+                          setSelectedRecord(row);
+                          setIsDetailDrawerOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-bold text-rose-700">{row.voucherNo}</td>
+                        <td className="py-2.5 px-3 text-slate-500 font-sans text-[10px] whitespace-nowrap">{row.date}</td>
+                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">{row.category}</td>
+                        <td className="py-2.5 px-3 font-sans text-slate-900 font-medium">{row.payee}</td>
+                        <td className="py-2.5 px-3 font-sans text-slate-600 max-w-xs truncate" title={row.description}>{row.description}</td>
+                        <td className="py-2.5 px-2.5 text-center font-sans">
+                          <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[10px] font-bold">
+                            {row.paymentMode}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.baseAmount).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-2.5 text-right text-slate-600">₹{Number(row.gst).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right font-black text-rose-900">₹{Number(row.totalAmount).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
 
-          {/* Bottom Tooltip / RevPAR Strip separated cleanly with mt-2 */}
-          <div className="mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs flex items-center justify-between">
-            {hoveredPoint ? (
-              <>
-                <span className="font-bold text-slate-800">{hoveredPoint.day} Performance:</span>
-                <span className="text-blue-700 font-mono font-bold">Room: ₹{hoveredPoint.roomRev.toLocaleString('en-IN')}</span>
-                <span className="text-emerald-700 font-mono font-bold">F&amp;B: ₹{hoveredPoint.restRev.toLocaleString('en-IN')}</span>
-                <span className="text-slate-900 font-mono font-black">RevPAR: ₹{hoveredPoint.revPar}</span>
-              </>
-            ) : (
-              <>
-                <span className="text-slate-500 text-[11px]">Hover points on trendline to inspect daily RevPAR and splits</span>
-                <span className="text-indigo-600 font-bold text-[11px]">Today: ₹1,28,450 (Peak)</span>
-              </>
-            )}
-          </div>
+              {/* =========================================================================
+               * CATEGORY 7: INVENTORY STOCK TABLE
+               * ========================================================================= */}
+              {activeCategory === 'inventory' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">Item Code</th>
+                      <th className="py-2.5 px-3">Item Name</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-2.5 text-right">Current Stock</th>
+                      <th className="py-2.5 px-2.5 text-center">Unit</th>
+                      <th className="py-2.5 px-2.5 text-right">Reorder Level</th>
+                      <th className="py-2.5 px-2.5 text-right">Unit Price</th>
+                      <th className="py-2.5 px-3 text-right">Total Valuation</th>
+                      <th className="py-2.5 px-2.5 text-center">Stock Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
+                    {activeTableData.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => {
+                          setSelectedRecord(row);
+                          setIsDetailDrawerOpen(true);
+                        }}
+                        className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3 font-bold text-cyan-700">{row.itemCode}</td>
+                        <td className="py-2.5 px-3 font-sans font-semibold text-slate-900">{row.itemName}</td>
+                        <td className="py-2.5 px-3 font-sans text-slate-600">{row.category}</td>
+                        <td className="py-2.5 px-2.5 text-right font-black text-slate-900">{row.currentStock}</td>
+                        <td className="py-2.5 px-2.5 text-center font-sans text-slate-500">{row.unit}</td>
+                        <td className="py-2.5 px-2.5 text-right text-slate-600">{row.reorderLevel}</td>
+                        <td className="py-2.5 px-2.5 text-right text-slate-700">{row.unitPrice}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-emerald-800">{row.totalValuation}</td>
+                        <td className="py-2.5 px-2.5 text-center font-sans">{renderStatusBadge(row.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
+
+              {/* =========================================================================
+               * CATEGORY 8: TAX / GST BREAKDOWN TABLE (GSTR-1 & HSN/SAC)
+               * ========================================================================= */}
+              {activeCategory === 'tax' && (
+                <>
+                  <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0 z-10 shadow-2xs">
+                    <tr>
+                      <th className="py-2.5 px-3">SAC / HSN Code</th>
+                      <th className="py-2.5 px-4">Service Description</th>
+                      <th className="py-2.5 px-2.5 text-center">Tax Rate</th>
+                      <th className="py-2.5 px-3 text-right">Taxable Value (₹)</th>
+                      <th className="py-2.5 px-3 text-right">CGST (₹)</th>
+                      <th className="py-2.5 px-3 text-right">SGST (₹)</th>
+                      <th className="py-2.5 px-3 text-right">Total Tax (₹)</th>
+                      <th className="py-2.5 px-3 text-right">Gross Value (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px] font-mono">
+                    {activeTableData.map((row) => (
+                      <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-2.5 px-3 font-bold text-teal-700">{row.sacCode}</td>
+                        <td className="py-2.5 px-4 font-sans font-semibold text-slate-900">{row.description}</td>
+                        <td className="py-2.5 px-2.5 text-center font-bold text-indigo-700">{row.rate}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-800 font-bold">₹{row.taxable.toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-600">₹{row.cgst.toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-600">₹{row.sgst.toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-amber-700">₹{row.totalTax.toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 px-3 text-right font-black text-slate-900">₹{row.grossTotal.toLocaleString('en-IN')}</td>
+                      </tr>
+                    ))}
+                    <tr className="bg-slate-100 font-bold border-t-2 border-slate-300">
+                      <td colSpan={3} className="py-2.5 px-3 font-sans text-slate-900">CONSOLIDATED GST LIABILITY</td>
+                      <td className="py-2.5 px-3 text-right text-slate-900">
+                        ₹{activeTableData.reduce((s, r) => s + r.taxable, 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-slate-900">
+                        ₹{activeTableData.reduce((s, r) => s + r.cgst, 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-slate-900">
+                        ₹{activeTableData.reduce((s, r) => s + r.sgst, 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-amber-800 font-black">
+                        ₹{activeTableData.reduce((s, r) => s + r.totalTax, 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-slate-950 font-black">
+                        ₹{activeTableData.reduce((s, r) => s + r.grossTotal, 0).toLocaleString('en-IN')}
+                      </td>
+                    </tr>
+                  </tbody>
+                </>
+              )}
+            </table>
         </div>
-
-        {/* 2. Center: Recent Generated Reports Table */}
-        <div className="w-[36%] bg-white rounded-xl border border-slate-200 shadow-2xs p-3.5 flex flex-col justify-between overflow-hidden">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-bold text-slate-900">Recent Generated Audits</h3>
-              <span className="text-[10px] font-semibold text-slate-400">PDF &amp; CSV Exports</span>
-            </div>
-
-            <div className="overflow-y-auto max-h-[200px] divide-y divide-slate-100">
-              {recentReports.map(rep => (
-                <div key={rep.id} className="py-2 flex items-center justify-between hover:bg-slate-50 text-xs transition-colors">
-                  <div className="min-w-0 pr-2">
-                    <span className="font-bold text-slate-800 truncate block text-[11px]">{rep.name}</span>
-                    <span className="text-[10px] text-slate-400 font-mono block">
-                      {rep.dateRange} • {rep.size}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadReportRow(rep)}
-                      title="Download CSV"
-                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handlePrintSpecificReport(rep)}
-                      title="Print Report"
-                      className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 flex items-center justify-between">
-            <span>Audit archive holds up to 365 days</span>
-            <span className="text-emerald-600 font-bold">● Storage Synced</span>
-          </div>
-        </div>
-
-        {/* 3. Right: Automated Night Audit Schedule Widget */}
-        <div className="w-[19%] bg-slate-900 text-white rounded-xl shadow-xs p-3.5 flex flex-col justify-between">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-indigo-400 text-[10px] font-bold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Night Audit</span>
-              </div>
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                ACTIVE
-              </span>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-bold text-white leading-tight">
-                Automated Day Turnover
-              </h3>
-              <p className="text-[10px] text-slate-400 mt-0.5">
-                Rolls dates at 02:30 AM &amp; locks accounts.
-              </p>
-            </div>
-
-            {/* Crisp Executive Audit Checklist */}
-            <div className="bg-slate-800/80 rounded-lg p-2.5 border border-slate-700/60 space-y-1.5 text-[10px]">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-300 flex items-center gap-1">
-                  <Check className="w-3 h-3 text-emerald-400" /> Room Tariff Posted
-                </span>
-                <span className="font-mono text-emerald-400 font-bold">₹82,300</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-300 flex items-center gap-1">
-                  <Check className="w-3 h-3 text-emerald-400" /> POS Till Reconciled
-                </span>
-                <span className="font-mono text-emerald-400 font-bold">₹46,150</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-300 flex items-center gap-1">
-                  <Check className="w-3 h-3 text-emerald-400" /> GST Ledger Locked
-                </span>
-                <span className="font-mono text-emerald-400 font-bold">₹6,422</span>
-              </div>
-              <div className="pt-1 border-t border-slate-700/80 flex items-center justify-between text-slate-400">
-                <span>Last Audit Run:</span>
-                <span className="font-mono text-slate-300 font-bold">{lastAuditTime}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-1.5 pt-2">
-            <button
-              type="button"
-              onClick={handleGenerateFlashReport}
-              className="w-full h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
-            >
-              <span>Flash Report</span>
-              <kbd className="text-[9px] font-mono bg-indigo-700 px-1 py-0.2 rounded">Alt+0</kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportMasterCSV}
-              className="w-full h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all border border-slate-700"
-            >
-              <Download className="w-3 h-3" />
-              <span>Master CSV</span>
-              <kbd className="text-[9px] font-mono bg-slate-700 px-1 py-0.2 rounded">F8</kbd>
-            </button>
-          </div>
-        </div>
-      </div>
+      </main>
 
       {/* =========================================================================
-       * STEP 4: INTERACTIVE REPORT DRILL-DOWN VIEWER MODAL
+       * INVOICE DETAIL & PRINT MODAL
        * ========================================================================= */}
-      {isReportModalOpen && activeCategoryReport && (
+      {isInvoiceModalOpen && selectedRecord && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <header className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold ${activeCategoryReport.iconBg}`}>
-                  <activeCategoryReport.icon className={`w-4 h-4 ${activeCategoryReport.iconColor}`} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-white">{activeCategoryReport.title}</span>
-                    <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">
-                      {hotelMeta.name}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-400 mt-0.5">{activeCategoryReport.subtitle}</div>
-                </div>
-              </div>
-
-              {/* Date Filter & Search inside Modal Header */}
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700 text-xs">
-                  {['Today', 'Yesterday', 'Last 7 Days', 'This Month'].map(range => (
-                    <button
-                      key={range}
-                      type="button"
-                      onClick={() => setModalDateRange(range)}
-                      className={`px-2.5 py-1 rounded-md font-bold transition-all ${
-                        modalDateRange === range ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {range}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsReportModalOpen(false)}
-                  className="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-all ml-2"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <Receipt className="w-4 h-4 text-emerald-400" />
+                <span className="font-bold text-sm">Tax Invoice: {selectedRecord.invoiceNo}</span>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsInvoiceModalOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </header>
 
-            {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-              {/* Summary Telemetry Pills (Dynamically recalculates on date range switch) */}
-              <div className="grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                {dynamicCategoryPills.map((pill, idx) => (
-                  <div key={idx}>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      {pill.label}
-                    </span>
-                    <span className="text-base font-black text-slate-900 mt-0.5 block font-mono">
-                      {pill.value}
-                    </span>
-                  </div>
-                ))}
+            {/* Printable Slip Content */}
+            <div id="printable-tax-invoice" className="p-5 overflow-y-auto space-y-4 font-sans text-xs">
+              {/* Hotel Header */}
+              <div className="text-center border-b border-dashed border-slate-300 pb-3">
+                <h2 className="font-black text-base text-slate-900 uppercase">{hotelInfo?.name || 'ABC Grand Hotel'}</h2>
+                <p className="text-[11px] text-slate-500">{hotelInfo?.location || 'Chhindwara, MP'} • Ph: {hotelInfo?.phone || '+91 7162 245890'}</p>
+                <p className="text-[10px] font-mono font-bold text-slate-700 mt-0.5">GSTIN: {hotelInfo?.gstin || '23AAACA1234D1Z8'}</p>
               </div>
 
-              {/* SPECIALIZED VIEW 1: TAX REPORTS (HSN/SAC SUMMARY & GSTR-1) */}
-              {activeCategoryReport.id === 'tax' ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setTaxSubTab('hsn')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                          taxSubTab === 'hsn' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        HSN / SAC Summary (GSTR-1 Table 12)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTaxSubTab('gstr1')}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                          taxSubTab === 'gstr1' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        GSTR-1 Invoices &amp; B2B Breakdown
-                      </button>
-                    </div>
-                    <span className="text-[11px] font-mono font-bold text-slate-500">GSTIN: {hotelMeta.gstin}</span>
-                  </div>
-
-                  {taxSubTab === 'hsn' ? (
-                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                          <tr>
-                            <th className="py-2.5 px-3">SAC CODE</th>
-                            <th className="py-2.5 px-3">SERVICE DESCRIPTION</th>
-                            <th className="py-2.5 px-2.5 text-center">TAX RATE</th>
-                            <th className="py-2.5 px-3 text-right">TAXABLE VALUE (₹)</th>
-                            <th className="py-2.5 px-2.5 text-right">CGST (₹)</th>
-                            <th className="py-2.5 px-2.5 text-right">SGST (₹)</th>
-                            <th className="py-2.5 px-3 text-right">TOTAL TAX (₹)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-bold text-indigo-700">996311</td>
-                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">Hotel Accommodation &gt; ₹1000 &le; ₹7500</td>
-                            <td className="py-2.5 px-2.5 text-center font-bold">12%</td>
-                            <td className="py-2.5 px-3 text-right text-slate-800">₹82,300</td>
-                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹4,938</td>
-                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹4,938</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">₹9,876</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-bold text-indigo-700">996331</td>
-                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">Restaurant Dining &amp; In-Room Service</td>
-                            <td className="py-2.5 px-2.5 text-center font-bold">5%</td>
-                            <td className="py-2.5 px-3 text-right text-slate-800">₹46,150</td>
-                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,154</td>
-                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,154</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">₹2,308</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-bold text-indigo-700">997212</td>
-                            <td className="py-2.5 px-3 font-sans font-semibold text-slate-800">Banquet Hall &amp; Conference Space Rental</td>
-                            <td className="py-2.5 px-2.5 text-center font-bold">18%</td>
-                            <td className="py-2.5 px-3 text-right text-slate-800">₹15,000</td>
-                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,350</td>
-                            <td className="py-2.5 px-2.5 text-right text-slate-600">₹1,350</td>
-                            <td className="py-2.5 px-3 text-right font-bold text-slate-900">₹2,700</td>
-                          </tr>
-                          <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
-                            <td colSpan={3} className="py-2 px-3 text-slate-900 font-sans">CONSOLIDATED GST LIABILITY</td>
-                            <td className="py-2 px-3 text-right text-slate-900">₹1,43,450</td>
-                            <td className="py-2 px-2.5 text-right text-slate-900">₹7,442</td>
-                            <td className="py-2 px-2.5 text-right text-slate-900">₹7,442</td>
-                            <td className="py-2 px-3 text-right font-black text-emerald-700">₹14,884</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                          <tr>
-                            <th className="py-2 px-3">INVOICE #</th>
-                            <th className="py-2 px-2.5">DATE</th>
-                            <th className="py-2 px-2.5">SAC</th>
-                            <th className="py-2 px-3">DESCRIPTION</th>
-                            <th className="py-2 px-2.5">TYPE</th>
-                            <th className="py-2 px-2.5 text-right">TAXABLE</th>
-                            <th className="py-2 px-2.5 text-right">GST</th>
-                            <th className="py-2 px-3 text-right">TOTAL (₹)</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                          {dynamicCategoryLedger.map((row, idx) => (
-                            <tr key={idx} className="hover:bg-slate-50">
-                              <td className="py-2 px-3 font-bold text-slate-900">{row.id}</td>
-                              <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
-                              <td className="py-2 px-2.5 text-indigo-700 font-bold">{row.ref}</td>
-                              <td className="py-2 px-3 font-sans text-slate-800">{row.desc}</td>
-                              <td className="py-2 px-2.5">
-                                <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold">
-                                  {row.mode}
-                                </span>
-                              </td>
-                              <td className="py-2 px-2.5 text-right text-slate-600">₹{row.taxable?.toLocaleString('en-IN')}</td>
-                              <td className="py-2 px-2.5 text-right text-slate-600">₹{row.gst?.toLocaleString('en-IN')}</td>
-                              <td className="py-2 px-3 text-right font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+              {/* Bill Details */}
+              <div className="grid grid-cols-2 gap-2 text-[11px] border-b border-dashed border-slate-300 pb-3">
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Guest / Customer</span>
+                  <strong className="text-slate-900">{selectedRecord.guestName}</strong>
                 </div>
-              ) : activeCategoryReport.id === 'custom' ? (
-                /* SPECIALIZED VIEW 2: CUSTOM REPORT BUILDER */
-                <div className="space-y-4">
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
-                        <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
-                        Custom Report Parameter Matrix
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-400">Generate on demand</span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-3">
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Target Department / Module</label>
-                        <select
-                          value={customModule}
-                          onChange={(e) => setCustomModule(e.target.value)}
-                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
-                        >
-                          <option value="All Modules">All Hotel Modules (Consolidated)</option>
-                          <option value="Room Revenue & Reservations">Front Desk &amp; Room Revenue</option>
-                          <option value="Restaurant POS & KOTs">Restaurant F&amp;B &amp; KOT Sales</option>
-                          <option value="Stock Inventory & Assets">Stock Inventory &amp; Supplies</option>
-                          <option value="Daily Expenses & Cash Till">Daily Expenses &amp; Outflows</option>
-                          <option value="GST & Tax Audit">GST &amp; Tax Audit Trail</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Audit Time Horizon</label>
-                        <select
-                          value={customDateRange}
-                          onChange={(e) => setCustomDateRange(e.target.value)}
-                          className="w-full h-8 px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
-                        >
-                          <option value="Today">Today ({businessDate})</option>
-                          <option value="Yesterday">Yesterday</option>
-                          <option value="Last 7 Days">Last 7 Days</option>
-                          <option value="This Month">This Month (Sep 2026)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Export Container Format</label>
-                        <div className="flex items-center gap-2 pt-0.5">
-                          <button
-                            type="button"
-                            onClick={() => setCustomFormat('csv')}
-                            className={`flex-1 h-7 rounded-lg text-xs font-bold border transition-all ${
-                              customFormat === 'csv' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            CSV File
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCustomFormat('pdf')}
-                            className={`flex-1 h-7 rounded-lg text-xs font-bold border transition-all ${
-                              customFormat === 'pdf' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            PDF Slip
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-2 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={handleGenerateCustomReport}
-                        className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
-                      >
-                        <FileDown className="w-3.5 h-3.5" />
-                        <span>Generate &amp; Download Custom Report</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Sample Itemized Records */}
-                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                        <tr>
-                          <th className="py-2 px-3">RECORD ID</th>
-                          <th className="py-2 px-2.5">DATE</th>
-                          <th className="py-2 px-2.5">REFERENCE</th>
-                          <th className="py-2 px-3">DESCRIPTION</th>
-                          <th className="py-2 px-2.5">STATUS</th>
-                          <th className="py-2 px-3 text-right">TOTAL (₹)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {dynamicCategoryLedger.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50">
-                            <td className="py-2 px-3 font-mono font-bold text-slate-900">{row.id}</td>
-                            <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
-                            <td className="py-2 px-2.5 font-mono text-slate-700">{row.ref}</td>
-                            <td className="py-2 px-3 text-slate-800">{row.desc}</td>
-                            <td className="py-2 px-2.5">
-                              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[10px] font-bold font-mono">
-                                {row.mode}
-                              </span>
-                            </td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Invoice / Bill No</span>
+                  <strong className="font-mono text-indigo-700">{selectedRecord.invoiceNo}</strong>
                 </div>
-              ) : (
-                /* STANDARD ITEMIZE TRANSACTION AUDIT TRAIL TABLE */
-                <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                  <div className="bg-slate-100/90 px-3 py-2 border-b border-slate-200 flex items-center justify-between">
-                    <span className="font-bold text-slate-700 text-xs uppercase tracking-wider">
-                      Itemized Transaction Audit Trail
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-500">
-                      {dynamicCategoryLedger.length} Records Listed ({modalDateRange})
-                    </span>
-                  </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Source</span>
+                  <span className="text-slate-700">{selectedRecord.source}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Date &amp; Time</span>
+                  <span className="text-slate-700 font-mono text-[10px]">{selectedRecord.timestamp}</span>
+                </div>
+              </div>
 
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                      <tr>
-                        <th className="py-2 px-3">RECORD ID</th>
-                        <th className="py-2 px-2.5">DATE</th>
-                        <th className="py-2 px-2.5">REFERENCE</th>
-                        <th className="py-2 px-3">DESCRIPTION</th>
-                        <th className="py-2 px-2.5">MODE</th>
-                        <th className="py-2 px-2.5 text-right">TAXABLE</th>
-                        <th className="py-2 px-2.5 text-right">GST</th>
-                        <th className="py-2 px-3 text-right">NET VALUE (₹)</th>
+              {/* Itemized Table */}
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[10px] uppercase font-bold text-slate-400">
+                    <th className="py-1.5">Description</th>
+                    <th className="py-1.5 text-center">Qty</th>
+                    <th className="py-1.5 text-right">Rate</th>
+                    <th className="py-1.5 text-right">Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                  {(selectedRecord.items && selectedRecord.items.length > 0) ? (
+                    selectedRecord.items.map((item, idx) => (
+                      <tr key={idx}>
+                        <td className="py-2 font-sans font-medium text-slate-800">{item.name}</td>
+                        <td className="py-2 text-center text-slate-600">{item.qty}</td>
+                        <td className="py-2 text-right text-slate-600">₹{item.price}</td>
+                        <td className="py-2 text-right font-bold text-slate-900">₹{item.amount}</td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {dynamicCategoryLedger.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} className="py-8 text-center text-slate-400">
-                            No ledger records found for {modalDateRange}
-                          </td>
-                        </tr>
-                      ) : (
-                        dynamicCategoryLedger.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50">
-                            <td className="py-2 px-3 font-mono font-bold text-slate-900">{row.id}</td>
-                            <td className="py-2 px-2.5 text-slate-600">{row.date}</td>
-                            <td className="py-2 px-2.5 font-mono text-slate-700">{row.ref}</td>
-                            <td className="py-2 px-3 text-slate-800">{row.desc}</td>
-                            <td className="py-2 px-2.5">
-                              <span className="bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded text-[10px] font-bold font-mono">
-                                {row.mode}
-                              </span>
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono text-slate-600">₹{row.taxable?.toLocaleString('en-IN')}</td>
-                            <td className="py-2 px-2.5 text-right font-mono text-slate-600">₹{row.gst?.toLocaleString('en-IN')}</td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">₹{row.total?.toLocaleString('en-IN')}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                    ))
+                  ) : (
+                    <tr>
+                      <td className="py-2 font-sans font-medium text-slate-800">{selectedRecord.source} Tariff &amp; Charges</td>
+                      <td className="py-2 text-center text-slate-600">1</td>
+                      <td className="py-2 text-right text-slate-600">₹{selectedRecord.baseAmount}</td>
+                      <td className="py-2 text-right font-bold text-slate-900">₹{selectedRecord.baseAmount}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+
+              {/* Totals Breakdown */}
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs font-mono">
+                <div className="flex justify-between text-slate-600">
+                  <span>Taxable Base Value:</span>
+                  <span>₹{Number(selectedRecord.baseAmount).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>GST (CGST + SGST):</span>
+                  <span>₹{Number(selectedRecord.gst).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between text-sm font-black text-slate-900 border-t border-slate-200 pt-1.5">
+                  <span>TOTAL AMOUNT:</span>
+                  <span className="text-emerald-700">₹{Number(selectedRecord.totalAmount).toLocaleString('en-IN')}</span>
+                </div>
+                <div className="flex justify-between text-[11px] text-slate-500 font-sans pt-1">
+                  <span>Payment Mode:</span>
+                  <span className="font-bold text-slate-800">{selectedRecord.paymentMode} ({selectedRecord.status})</span>
+                </div>
+              </div>
+
+              {selectedRecord.notes && (
+                <div className="text-[10px] text-slate-500 italic bg-amber-50 p-2 rounded-lg border border-amber-200">
+                  Note: {selectedRecord.notes}
                 </div>
               )}
             </div>
 
-            {/* Modal Actions */}
-            <footer className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between shrink-0">
+            {/* Footer */}
+            <footer className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
               <button
                 type="button"
-                onClick={handleExportActiveCSV}
-                className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
+                onClick={() => setIsInvoiceModalOpen(false)}
+                className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-200 text-xs font-bold"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export CSV (F8)</span>
+                Close (Esc)
               </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsReportModalOpen(false)}
-                  className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-200/60 text-xs font-bold"
-                >
-                  Close (Esc)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Report (F5)</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Tax Invoice</span>
+              </button>
             </footer>
           </div>
         </div>
       )}
 
       {/* =========================================================================
-       * STEP 5: COMPREHENSIVE NIGHT AUDIT WORKFLOW MODAL (Alt+N / F12)
+       * DETAIL INSPECTION DRAWER (FOR TASKS, TICKETS, EXPENSES, ROOMS)
+       * ========================================================================= */}
+      {isDetailDrawerOpen && selectedRecord && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200">
+            <header className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-sm">
+                  Record Details: {selectedRecord.taskId || selectedRecord.code || selectedRecord.roomNo || selectedRecord.voucherNo || selectedRecord.id}
+                </h3>
+                <span className="text-[10px] text-slate-400">Master Record Telemetry</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDetailDrawerOpen(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs font-sans">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                <span className="text-[10px] font-bold uppercase text-slate-400 block tracking-wider">Status &amp; Verification</span>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-700">Lifecycle State:</span>
+                  {renderStatusBadge(selectedRecord.status || selectedRecord.occupancyStatus)}
+                </div>
+              </div>
+
+              {/* Task Details */}
+              {selectedRecord.taskId && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Housekeeping Task Audit</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Room / Location:</span>
+                    <strong className="text-slate-900">{selectedRecord.room}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Task Scope:</span>
+                    <span className="text-slate-800 font-medium text-right max-w-xs">{selectedRecord.description}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Assigned By:</span>
+                    <span className="text-slate-800 font-medium">{selectedRecord.assignedBy}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Assigned Staff:</span>
+                    <strong className="text-indigo-700">{selectedRecord.assignedTo}</strong>
+                  </div>
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-500 font-sans">Assigned At:</span>
+                    <span>{selectedRecord.assignedAt}</span>
+                  </div>
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-500 font-sans">Completed At:</span>
+                    <span>{selectedRecord.completedAt || 'In Progress'}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Time Taken:</span>
+                    <strong className="text-slate-900">{selectedRecord.duration}</strong>
+                  </div>
+                </div>
+              )}
+
+              {/* Maintenance Ticket Details */}
+              {selectedRecord.code && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Maintenance Work Order</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Ticket Code:</span>
+                    <strong className="font-mono text-amber-700">{selectedRecord.code}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Issue Reported:</span>
+                    <span className="text-slate-800 font-semibold text-right max-w-xs">{selectedRecord.issue}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Target Area / Asset:</span>
+                    <span className="text-slate-800">{selectedRecord.roomAsset}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Reported By:</span>
+                    <span className="text-slate-800">{selectedRecord.reportedBy}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Assigned Technician:</span>
+                    <strong className="text-slate-900">{selectedRecord.assignedTechnician}</strong>
+                  </div>
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-500 font-sans">Reported Time:</span>
+                    <span>{selectedRecord.reportedTime}</span>
+                  </div>
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-500 font-sans">Resolved Time:</span>
+                    <span>{selectedRecord.resolvedTime}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Material / Repair Cost:</span>
+                    <strong className="text-slate-900">{selectedRecord.cost}</strong>
+                  </div>
+                </div>
+              )}
+
+              {/* Room Details */}
+              {selectedRecord.roomType && !selectedRecord.taskId && (
+                <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 border-b border-slate-100 pb-1.5">Room &amp; Folio Status</h4>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Room Number:</span>
+                    <strong className="text-slate-900 text-sm">Room {selectedRecord.roomNo}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Room Category:</span>
+                    <span className="text-slate-800 font-medium">{selectedRecord.roomType} ({selectedRecord.floor})</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Occupancy State:</span>
+                    <span>{renderStatusBadge(selectedRecord.occupancyStatus)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Housekeeping:</span>
+                    <span>{renderStatusBadge(selectedRecord.housekeepingStatus)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Current Guest:</span>
+                    <strong className="text-slate-900">{selectedRecord.guestName}</strong>
+                  </div>
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-500 font-sans">Check-In / Out:</span>
+                    <span>{selectedRecord.checkIn} → {selectedRecord.checkOut}</span>
+                  </div>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-500 font-sans">Folio Outstanding:</span>
+                    <strong className="text-indigo-700 text-sm">{selectedRecord.folioBalance}</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <footer className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setIsDetailDrawerOpen(false)}
+                className="h-8 px-4 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors"
+              >
+                Close Drawer
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * NIGHT AUDIT MODAL
        * ========================================================================= */}
       {isNightAuditOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
-            <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <header className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span className="font-bold text-sm">Hotel Night Audit &amp; Date Turnover</span>
+                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                <div>
+                  <h3 className="font-bold text-sm">Automated Night Audit Verification</h3>
+                  <span className="text-[10px] text-slate-400">Business Date: {TODAY_STR}</span>
+                </div>
               </div>
               <button type="button" onClick={() => setIsNightAuditOpen(false)} className="text-slate-400 hover:text-white">
                 <X className="w-4 h-4" />
               </button>
             </header>
 
-            <div className="p-5 space-y-4 text-xs">
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Current Operational Date:</span>
-                  <strong className="text-slate-900">{businessDate}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Next Business Day:</span>
-                  <strong className="text-emerald-700">19 Sep 2026</strong>
-                </div>
-              </div>
-
-              {/* Financial Verification & Reconciliation */}
-              <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3 space-y-1 text-xs">
-                <span className="font-bold text-emerald-950 block text-[11px] uppercase tracking-wider mb-1">
-                  Financial Reconciliation Verification:
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-emerald-900 space-y-1">
+                <span className="font-bold flex items-center gap-1.5 text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  Pre-Audit Balancing Complete
                 </span>
-                <div className="flex justify-between text-slate-700">
-                  <span>Room Revenue (Lodging):</span>
-                  <strong className="font-mono text-slate-900">₹82,300</strong>
+                <p className="text-[11px] text-emerald-800">
+                  All active room folios, restaurant KOTs, and cash receipts have been matched against banking tenders.
+                </p>
+              </div>
+
+              <div className="space-y-2 border border-slate-200 rounded-xl p-3 text-[11px]">
+                <div className="flex justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-slate-600">Room Revenue Posted:</span>
+                  <strong className="font-mono text-slate-900">₹{kpis.roomRev.toLocaleString('en-IN')}</strong>
                 </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Restaurant &amp; POS Outlets:</span>
-                  <strong className="font-mono text-slate-900">₹46,150</strong>
+                <div className="flex justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-slate-600">Restaurant / POS Settled:</span>
+                  <strong className="font-mono text-slate-900">₹{kpis.posRev.toLocaleString('en-IN')}</strong>
                 </div>
-                <div className="flex justify-between text-emerald-900 font-bold border-t border-emerald-200 pt-1">
-                  <span>Total Gross Revenue:</span>
-                  <span className="font-mono text-emerald-950 font-black">₹1,28,450</span>
+                <div className="flex justify-between border-b border-slate-100 pb-1.5">
+                  <span className="text-slate-600">Total Operating Inflow:</span>
+                  <strong className="font-mono text-emerald-700">₹{kpis.totalRev.toLocaleString('en-IN')}</strong>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>Operating Expenses (Outflow):</span>
-                  <strong className="font-mono text-slate-900">-₹68,450</strong>
-                </div>
-                <div className="flex justify-between text-indigo-900 font-black border-t border-emerald-200 pt-1">
-                  <span>Net Operating Profit:</span>
-                  <span className="font-mono text-indigo-950">₹60,000 (46.7% Margin)</span>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Operating Expenses Outflow:</span>
+                  <strong className="font-mono text-rose-700">-₹{kpis.totalExp.toLocaleString('en-IN')}</strong>
                 </div>
               </div>
 
-              {/* 4 Progressive Verification Checkpoints */}
-              <div className="space-y-2">
-                <span className="font-bold text-slate-800 block text-xs">Pre-Audit Verification Steps:</span>
-
-                <div className="p-2.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900 block">Step 1: In-House Folio Reconciliation</span>
-                      <span className="text-[10px] text-slate-400">35 Active Room Tariffs posted (₹82,300)</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">PASSED</span>
-                </div>
-
-                <div className="p-2.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900 block">Step 2: Unposted POS Bills Check</span>
-                      <span className="text-[10px] text-slate-400">0 open KOTs remaining in Kitchen pipeline</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">PASSED</span>
-                </div>
-
-                <div className="p-2.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900 block">Step 3: Cash Drawer Shift Reconciliation</span>
-                      <span className="text-[10px] text-slate-400">Expected ₹19,850 matches Physical ₹19,850</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">BALANCED</span>
-                </div>
-
-                <div className="p-2.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold text-slate-900 block">Step 4: Room Turnover &amp; Date Roll</span>
-                      <span className="text-[10px] text-slate-400">Prepares daily flash reports &amp; rolls to 19 Sep</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">READY</span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsNightAuditOpen(false)}
@@ -1740,11 +2178,11 @@ export default function ReportsModule() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmNightAudit}
+                  onClick={handleRunNightAudit}
                   className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Confirm &amp; Roll Business Date</span>
+                  <span>Execute Night Audit</span>
                 </button>
               </div>
             </div>
@@ -1753,18 +2191,15 @@ export default function ReportsModule() {
       )}
 
       {/* =========================================================================
-       * STEP 6: DAILY MANAGEMENT FLASH REPORT MODAL (Alt+0)
+       * DAILY FLASH REPORT MODAL
        * ========================================================================= */}
       {isFlashReportOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
             <header className="bg-indigo-900 text-white px-5 py-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                <div>
-                  <span className="font-bold text-sm block">Daily Management Flash Report</span>
-                  <span className="text-[10px] text-indigo-200">Business Date: {businessDate}</span>
-                </div>
+                <span className="font-bold text-sm">Daily Management Flash Slip ({TODAY_STR})</span>
               </div>
               <button type="button" onClick={() => setIsFlashReportOpen(false)} className="text-slate-400 hover:text-white">
                 <X className="w-4 h-4" />
@@ -1774,61 +2209,46 @@ export default function ReportsModule() {
             <div className="p-5 space-y-4 text-xs font-sans">
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Total Gross Turnover</span>
-                  <div className="text-lg font-black text-slate-900 font-mono mt-0.5">₹1,28,450</div>
-                  <span className="text-[10px] text-emerald-600 font-semibold">+12% vs 7-day baseline</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">Gross Revenue</span>
+                  <div className="text-lg font-black text-slate-900 font-mono mt-0.5">₹{kpis.totalRev.toLocaleString('en-IN')}</div>
+                  <span className="text-[10px] text-emerald-600 font-semibold">Active Lodging &amp; POS</span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Net Operating Profit</span>
-                  <div className="text-lg font-black text-indigo-900 font-mono mt-0.5">₹60,000</div>
-                  <span className="text-[10px] text-slate-500 font-semibold">46.7% Operating Margin</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">Net Operating Margin</span>
+                  <div className="text-lg font-black text-indigo-900 font-mono mt-0.5">₹{kpis.netProfit.toLocaleString('en-IN')}</div>
+                  <span className="text-[10px] text-slate-500 font-semibold">Surplus after OPEX</span>
                 </div>
               </div>
 
               <div className="border border-slate-200 rounded-xl p-3 space-y-2 text-[11px]">
                 <div className="flex justify-between border-b border-slate-100 pb-1.5">
                   <span className="text-slate-600">Room Lodging Revenue:</span>
-                  <strong className="font-mono text-slate-900">₹82,300 (88% Occ • ADR ₹2,350 • RevPAR ₹2,057)</strong>
+                  <strong className="font-mono text-slate-900">₹{kpis.roomRev.toLocaleString('en-IN')}</strong>
                 </div>
                 <div className="flex justify-between border-b border-slate-100 pb-1.5">
                   <span className="text-slate-600">Restaurant &amp; F&amp;B Revenue:</span>
-                  <strong className="font-mono text-slate-900">₹46,150 (142 KOTs • Avg Ticket ₹620)</strong>
+                  <strong className="font-mono text-slate-900">₹{kpis.posRev.toLocaleString('en-IN')}</strong>
                 </div>
                 <div className="flex justify-between border-b border-slate-100 pb-1.5">
                   <span className="text-slate-600">Operating Outflow &amp; Petty Cash:</span>
-                  <strong className="font-mono text-rose-700">₹68,450</strong>
+                  <strong className="font-mono text-rose-700">₹{kpis.totalExp.toLocaleString('en-IN')}</strong>
                 </div>
                 <div className="flex justify-between pt-0.5">
-                  <span className="text-slate-600">GST Collected:</span>
-                  <strong className="font-mono text-emerald-700">₹6,422 (CGST ₹3,211 + SGST ₹3,211)</strong>
-                </div>
-              </div>
-
-              {/* Payment Split */}
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-[10px]">
-                <span className="font-bold text-slate-700 uppercase tracking-wider block">Payment Tender Settlement Split:</span>
-                <div className="flex justify-between">
-                  <span>UPI / QR Net Transfers:</span>
-                  <strong className="font-mono text-slate-900">₹61,656 (48%)</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Cash in Front Till:</span>
-                  <strong className="font-mono text-slate-900">₹41,104 (32%)</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Credit Cards &amp; Corporate NEFT:</span>
-                  <strong className="font-mono text-slate-900">₹25,690 (20%)</strong>
+                  <span className="text-slate-600">Estimated GST Tax Collected:</span>
+                  <strong className="font-mono text-emerald-700">
+                    ₹{Math.round(kpis.roomRev * 0.12 + kpis.posRev * 0.05).toLocaleString('en-IN')}
+                  </strong>
                 </div>
               </div>
 
               <div className="flex justify-between pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={handleExportMasterCSV}
-                  className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
+                  onClick={handleExportCSV}
+                  className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Download CSV</span>
+                  <span>Export CSV</span>
                 </button>
                 <div className="flex items-center gap-2">
                   <button
@@ -1841,10 +2261,10 @@ export default function ReportsModule() {
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                    className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    <span>Print Flash Slip</span>
+                    <span>Print Slip</span>
                   </button>
                 </div>
               </div>
@@ -1852,207 +2272,6 @@ export default function ReportsModule() {
           </div>
         </div>
       )}
-
-      {/* =========================================================================
-       * STEP 7: PRINT EXECUTIVE SUMMARY MODAL (F9)
-       * ========================================================================= */}
-      {isExecutiveSummaryOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-300 p-6 space-y-4 font-mono text-[11px] leading-tight">
-            <div className="text-center border-b border-dashed border-slate-400 pb-3">
-              <h2 className="font-black text-base text-slate-900">{hotelMeta.name}</h2>
-              <div className="text-[10px] text-slate-600">{hotelMeta.address}</div>
-              <div className="font-bold text-slate-800 mt-1">*** EXECUTIVE NIGHT AUDIT &amp; FLASH REPORT ***</div>
-              <div className="text-[10px] text-slate-500">Business Date: {businessDate} • Audited by {hotelMeta.manager}</div>
-            </div>
-
-            <div className="space-y-1.5 border-b border-dashed border-slate-400 pb-3">
-              <div className="font-bold text-xs uppercase font-sans">Daily Financial Overview:</div>
-              <div className="flex justify-between">
-                <span>Total Hotel Gross Revenue:</span>
-                <span className="font-black text-slate-900">₹1,28,450.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Room Lodging Revenue (88% Occ):</span>
-                <span>₹82,300.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span>F&amp;B Restaurant &amp; In-Room:</span>
-                <span>₹46,150.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Operating Expenses &amp; Petty Cash:</span>
-                <span>₹68,450.00</span>
-              </div>
-              <div className="flex justify-between border-t border-dotted border-slate-300 pt-1 font-bold">
-                <span>NET OPERATIONAL MARGIN:</span>
-                <span>₹60,000.00 (46.7%)</span>
-              </div>
-            </div>
-
-            <div className="space-y-1 border-b border-dashed border-slate-400 pb-3 text-[10px]">
-              <div className="font-bold uppercase font-sans">Operational KPI Telemetry:</div>
-              <div className="flex justify-between">
-                <span>Average Daily Rate (ADR):</span>
-                <span>₹2,350.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Revenue Per Available Room (RevPAR):</span>
-                <span>₹2,057.00</span>
-              </div>
-              <div className="flex justify-between">
-                <span>GST Collected (Tax Liability):</span>
-                <span>₹6,422.00</span>
-              </div>
-            </div>
-
-            <div className="pt-3 grid grid-cols-2 gap-4 text-center text-[10px] text-slate-500 font-sans">
-              <div>
-                <div className="border-b border-slate-400 h-6 mb-1" />
-                <span>Duty Night Auditor</span>
-              </div>
-              <div>
-                <div className="border-b border-slate-400 h-6 mb-1" />
-                <span>General Manager</span>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 font-sans">
-              <button
-                type="button"
-                onClick={() => setIsExecutiveSummaryOpen(false)}
-                className="h-8 px-3 rounded-lg text-slate-600 hover:bg-slate-100 text-xs font-bold"
-              >
-                Close (Esc)
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="h-8 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Executive Summary</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-       * DEDICATED PRINT CONTAINERS (#printable-executive-report & #printable-category-report)
-       * (100% VISIBLE DURING @media print, ZERO BLANK PREVIEWS)
-       * ========================================================================= */}
-      <div id="printable-executive-report" className="hidden print:block font-sans text-black">
-        <div className="max-w-2xl mx-auto border-2 border-black p-6 space-y-4">
-          <div className="border-b-2 border-black pb-3 text-center">
-            <h1 className="text-xl font-black uppercase tracking-tight">{hotelMeta.name}</h1>
-            <p className="text-xs text-gray-700">{hotelMeta.address} • Ph: {hotelMeta.phone}</p>
-            <p className="text-xs font-mono font-bold">GSTIN: {hotelMeta.gstin}</p>
-            <div className="mt-2 inline-block px-4 py-1 bg-black text-white text-xs font-black uppercase tracking-widest">
-              EXECUTIVE NIGHT AUDIT &amp; INTELLIGENCE SUMMARY
-            </div>
-            <p className="text-xs mt-1 text-gray-700">Business Date: {businessDate} • Audited by {hotelMeta.manager}</p>
-          </div>
-
-          <div className="grid grid-cols-4 gap-3 border border-black p-3 text-xs bg-gray-50">
-            <div>
-              <p className="text-gray-600 font-semibold">Total Revenue:</p>
-              <p className="text-base font-black font-mono">₹1,28,450.00</p>
-            </div>
-            <div>
-              <p className="text-gray-600 font-semibold">Room Revenue:</p>
-              <p className="text-base font-black font-mono">₹82,300.00</p>
-            </div>
-            <div>
-              <p className="text-gray-600 font-semibold">F&amp;B Revenue:</p>
-              <p className="text-base font-black font-mono">₹46,150.00</p>
-            </div>
-            <div>
-              <p className="text-gray-600 font-semibold">Net EBITDA:</p>
-              <p className="text-base font-black font-mono text-emerald-800">₹60,000.00</p>
-            </div>
-          </div>
-
-          <table className="w-full text-left border-collapse text-xs border border-black mt-2">
-            <thead>
-              <tr className="bg-gray-200 border-b border-black text-[10px] uppercase font-bold">
-                <th className="p-2 border-r border-black">Operational Head</th>
-                <th className="p-2 border-r border-black">Activity Metric</th>
-                <th className="p-2 border-r border-black">Status</th>
-                <th className="p-2 text-right">Value (₹)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-300 font-mono text-xs">
-              <tr>
-                <td className="p-2 border-r border-gray-300 font-bold font-sans">Lodging (Front Desk)</td>
-                <td className="p-2 border-r border-gray-300">35 / 40 Rooms (88% Occ • ADR ₹2,350)</td>
-                <td className="p-2 border-r border-gray-300 font-sans">Audited &amp; Posted</td>
-                <td className="p-2 text-right font-black">₹82,300.00</td>
-              </tr>
-              <tr>
-                <td className="p-2 border-r border-gray-300 font-bold font-sans">Restaurant &amp; F&amp;B</td>
-                <td className="p-2 border-r border-gray-300">142 KOTs Completed (Avg ₹620)</td>
-                <td className="p-2 border-r border-gray-300 font-sans">Kitchen Balanced</td>
-                <td className="p-2 text-right font-black">₹46,150.00</td>
-              </tr>
-              <tr>
-                <td className="p-2 border-r border-gray-300 font-bold font-sans">Operating Expenses</td>
-                <td className="p-2 border-r border-gray-300">Petty Cash &amp; Supplier Invoices</td>
-                <td className="p-2 border-r border-gray-300 font-sans">Settled</td>
-                <td className="p-2 text-right font-black">-₹68,450.00</td>
-              </tr>
-              <tr className="bg-gray-100 font-bold border-t-2 border-black">
-                <td colSpan={3} className="p-2 font-sans">NET OPERATING SURPLUS</td>
-                <td className="p-2 text-right font-black text-sm">₹60,000.00</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div className="grid grid-cols-2 gap-12 pt-8 text-center text-xs">
-            <div>
-              <div className="border-b border-black h-8 mb-1" />
-              <p className="font-semibold">Duty Night Auditor</p>
-              <p className="text-[10px] text-gray-600">({hotelMeta.manager})</p>
-            </div>
-            <div>
-              <div className="border-b border-black h-8 mb-1" />
-              <p className="font-semibold">General Manager / Auditor</p>
-              <p className="text-[10px] text-gray-600">(Verified &amp; Signed)</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* =========================================================================
-       * STEP 8: BOTTOM HOTKEY TELEMETRY BAR
-       * ========================================================================= */}
-      <footer className="h-7 shrink-0 bg-slate-900 text-slate-300 px-4 flex items-center justify-between text-[11px] font-mono z-10 border-t border-slate-800 select-none">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">↑/↓/←/→</kbd> Navigate Categories
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Enter</kbd> Inspect Report
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+N / F12</kbd> Night Audit
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">Alt+0</kbd> Flash Report
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F8</kbd> Export CSV
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="bg-slate-800 text-slate-200 px-1 rounded text-[10px]">F9</kbd> Print Exec Summary
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span>Hotel Intelligence Suite</span>
-          <span className="text-emerald-400">● LIVE</span>
-        </div>
-      </footer>
     </div>
   );
 }

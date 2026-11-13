@@ -994,6 +994,7 @@ export default function MaintenanceModule() {
   useEffect(() => {
     try {
       localStorage.setItem('moliaan_erp_maintenance_requests', JSON.stringify(requests));
+      window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn('Could not persist maintenance requests', e);
     }
@@ -1300,7 +1301,8 @@ export default function MaintenanceModule() {
     const nextId = requests.length > 0 ? Math.max(...requests.map(r => r.id || 0)) + 1 : 1;
     const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     const timeStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    const code = `#MR-20260918-${String(nextId).padStart(3, '0')}`;
+    const datePrefix = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const code = `#MR-${datePrefix}-${String(nextId).padStart(3, '0')}`;
     const staffObj = STAFF_OPTIONS.find(s => s.value === newForm.assignedTo);
 
     const newTicket = {
@@ -1308,6 +1310,7 @@ export default function MaintenanceModule() {
       code,
       date: dateStr,
       time: timeStr,
+      reportedBy: 'Rahul Sharma (General Manager)',
       area: newForm.area,
       room: newForm.room,
       roomType: newForm.area === 'Guest Rooms' ? `Room ${newForm.room}` : newForm.area,
@@ -1321,6 +1324,7 @@ export default function MaintenanceModule() {
       description: newForm.description || newForm.title,
       priority: newForm.priority,
       status: 'Pending',
+      cost: newForm.cost || 0,
       assignedTo: newForm.assignedTo,
       assignedRole: staffObj?.role || 'Maintenance Staff',
       avatar: staffObj?.avatar || 'AK',

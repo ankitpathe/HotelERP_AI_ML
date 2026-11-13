@@ -393,6 +393,9 @@ export default function DailyExpensesModule() {
 
   useEffect(() => {
     safeSetItem('moliaan_erp_daily_expenses', expenses);
+    try {
+      window.dispatchEvent(new Event('storage'));
+    } catch (e) {}
   }, [expenses]);
 
   // 2. Navigation Tabs ('master-ledger' | 'categories' | 'liabilities')

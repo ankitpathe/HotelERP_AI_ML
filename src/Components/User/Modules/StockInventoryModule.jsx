@@ -574,6 +574,9 @@ export const StockInventoryModule = () => {
     try {
       localStorage.setItem('moliaan_inventory_items', JSON.stringify(newItems));
       localStorage.setItem('moliaan_inventory_stock', JSON.stringify(newItems));
+      try {
+        window.dispatchEvent(new Event('storage'));
+      } catch (err) {}
     } catch (e) {
       console.error('Error saving inventory to localStorage:', e);
     }

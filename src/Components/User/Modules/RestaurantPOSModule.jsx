@@ -1680,6 +1680,38 @@ export const RestaurantPOSModule = () => {
     return tables.find(t => t.id === selectedTableId) || tables[0];
   }, [tables, selectedTableId]);
 
+  // Helper to get guest count for a table (manual override or capacity fallback)
+  const getTableGuests = useCallback((table) => {
+    if (!table) return 2;
+    if (table.guests !== undefined && table.guests !== null && table.guests !== '') {
+      return Number(table.guests);
+    }
+    if (table.capacity) {
+      const match = String(table.capacity).match(/\d+/);
+      if (match) return Number(match[0]);
+    }
+    return 2;
+  }, []);
+
+  // Update guest count manually for active table
+  const handleUpdateTableGuests = useCallback((newCount) => {
+    const val = Math.max(1, Math.min(50, Number(newCount) || 1));
+    setTables(prevTables => {
+      const updated = prevTables.map(t => {
+        if (t.id === selectedTableId) {
+          return { ...t, guests: val };
+        }
+        return t;
+      });
+      try {
+        safeSetItem('moliaan_pos_tables', updated);
+      } catch (e) {
+        console.error(e);
+      }
+      return updated;
+    });
+  }, [selectedTableId]);
+
   // Active Room Entity
   const selectedRoom = useMemo(() => {
     return roomsList.find(r => r.id === selectedRoomId) || roomsList[0];
@@ -5146,7 +5178,7 @@ export const RestaurantPOSModule = () => {
                   const isFocused = activeZone === ZONE_TABLES && focusedTableIndex === tIdx;
                   const row = Math.floor(tIdx / 3);
                   const col = tIdx % 3;
-                  const guestCount = table.capacity ? table.capacity.replace('Seater', 'P').replace(/\s+/g, '') : '2P';
+                  const guestCount = `${getTableGuests(table)}P`;
 
                   return (
                     <div
@@ -5311,7 +5343,34 @@ export const RestaurantPOSModule = () => {
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 text-[10px]">Guests:</span>
-                      <span className="font-medium text-slate-700 text-[10px]">{selectedTable.capacity ? selectedTable.capacity.replace('Seater', ' Pax') : '4 Pax'}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) - 1)}
+                          className="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-700 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors leading-none"
+                          title="Decrease guest count"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="number"
+                          min="1"
+                          max="50"
+                          value={getTableGuests(selectedTable)}
+                          onChange={(e) => handleUpdateTableGuests(e.target.value)}
+                          className="w-7 h-4 text-center font-mono font-bold text-slate-900 bg-white border border-slate-300 rounded text-[10px] outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          title="Manual Guest Count"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) + 1)}
+                          className="w-4 h-4 rounded bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-700 flex items-center justify-center text-[10px] font-bold cursor-pointer transition-colors leading-none"
+                          title="Increase guest count"
+                        >
+                          +
+                        </button>
+                        <span className="text-[10px] text-slate-500 font-semibold ml-0.5">Pax</span>
+                      </div>
                     </div>
                   </div>
 
@@ -5816,7 +5875,7 @@ export const RestaurantPOSModule = () => {
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
                         : 'bg-blue-50 text-blue-700 border border-blue-200'
                     }`}>
-                      {selectedTable.status === 'Occupied' ? `Running (${selectedTable.capacity ? selectedTable.capacity.replace('Seater', 'P').replace(/\s+/g, '') : '4P'})` : selectedTable.status}
+                      {selectedTable.status === 'Occupied' ? `Running (${getTableGuests(selectedTable)}P)` : selectedTable.status}
                     </span>
                     {(selectedTable?.assignedRoom || selectedTable?.linkedGuestRoom) && (
                       <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-[10px] flex items-center gap-1">

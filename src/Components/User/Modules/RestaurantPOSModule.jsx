@@ -4916,9 +4916,9 @@ export const RestaurantPOSModule = () => {
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-b border-slate-200 bg-white h-[calc(100vh-125px)]">
         {isParcelOrDelivery ? (
           /* -----------------------------------------------------------------------
-           * PANEL 1 (PARCEL / DELIVERY): ORDERED ITEMS LIST (w-60 shrink-0)
+           * PANEL 1 (PARCEL / DELIVERY): ORDERED ITEMS LIST (w-72 lg:w-[316px] shrink-0)
            * ----------------------------------------------------------------------- */
-          <div className="w-60 shrink-0 h-full flex flex-col border-r border-slate-200 bg-slate-50/70 p-2.5 overflow-hidden justify-between">
+          <div className="w-72 lg:w-[316px] shrink-0 h-full flex flex-col border-r border-slate-200 bg-slate-50/70 p-2.5 overflow-hidden justify-between">
             {/* Header: "Order Items" with total count and "Clear All" */}
             <div className="pb-2 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-1.5">
@@ -5019,9 +5019,9 @@ export const RestaurantPOSModule = () => {
           </div>
         ) : (
           /* -----------------------------------------------------------------------
-           * PANEL 1: CLASSIC TABLE MATRIX (w-60 shrink-0)
+           * PANEL 1: CLASSIC TABLE MATRIX (w-72 lg:w-[316px] shrink-0)
            * ----------------------------------------------------------------------- */
-          <div className="w-60 shrink-0 h-full flex flex-col border-r border-slate-200 bg-slate-50/70 p-2.5 overflow-hidden justify-between">
+          <div className="w-72 lg:w-[316px] shrink-0 h-full flex flex-col border-r border-slate-200 bg-slate-50/70 p-2.5 overflow-hidden justify-between">
             {/* Top Table / Room Header & Filters */}
             <div className="pb-2 border-b border-slate-200 flex-shrink-0">
               <div className="flex items-center justify-between mb-1.5">
@@ -5109,7 +5109,7 @@ export const RestaurantPOSModule = () => {
                         }
                         handleSelectRoom(room);
                       }}
-                      className={`h-14 rounded-xl flex flex-col items-center justify-center p-1 transition-all outline-none ${
+                      className={`min-h-[72px] rounded-xl flex flex-col justify-between items-center p-2.5 transition-all outline-none ${
                         !isOccupied
                           ? 'border border-slate-200 bg-white text-slate-400 opacity-60 cursor-not-allowed'
                           : isFocused
@@ -5119,18 +5119,22 @@ export const RestaurantPOSModule = () => {
                           : 'border-2 border-indigo-500 bg-indigo-50/80 text-slate-900 cursor-pointer shadow-2xs hover:bg-indigo-100/90'
                       }`}
                     >
-                      <span className={`font-black text-xs leading-tight ${isOccupied ? 'text-indigo-950' : 'text-slate-400'}`}>
-                        {room.id}
-                      </span>
-                      <span
-                        className={`text-[9px] font-bold px-1.5 py-0.2 rounded mt-1 leading-none ${
-                          isOccupied
-                            ? 'text-indigo-700 bg-white border border-indigo-200'
-                            : 'text-slate-500 bg-slate-100'
-                        }`}
-                      >
-                        {isOccupied ? 'In-House' : 'Vacant'}
-                      </span>
+                      <div className="flex items-center justify-between w-full">
+                        <span className={`font-black text-xs leading-tight whitespace-nowrap ${isOccupied ? 'text-indigo-950' : 'text-slate-400'}`}>
+                          Room {room.id}
+                        </span>
+                      </div>
+                      <div className="w-full mt-1.5">
+                        <span
+                          className={`block w-full text-center text-[10px] font-bold py-1 px-1 rounded-md leading-none ${
+                            isOccupied
+                              ? 'text-indigo-700 bg-white border border-indigo-200'
+                              : 'text-slate-500 bg-slate-100'
+                          }`}
+                        >
+                          {isOccupied ? 'In-House' : 'Vacant'}
+                        </span>
+                      </div>
                     </div>
                   );
                 })
@@ -5157,7 +5161,7 @@ export const RestaurantPOSModule = () => {
                         setFocusedTableIndex(tIdx);
                         handleSelectTable(table);
                       }}
-                      className={`relative min-h-[62px] p-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all outline-none ${
+                      className={`min-h-[72px] p-2.5 rounded-xl flex flex-col justify-between cursor-pointer transition-all outline-none ${
                         isFocused
                           ? 'ring-2 ring-blue-600 ring-offset-1 scale-[1.03] shadow-md z-10'
                           : isSelected
@@ -5171,31 +5175,40 @@ export const RestaurantPOSModule = () => {
                           : 'border-2 border-blue-500 bg-blue-50/80 text-slate-900 shadow-2xs hover:bg-blue-100'
                       }`}
                     >
-                      {!isAvailable && (
-                        <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-600 text-white leading-none shadow-2xs">
-                          {guestCount}
+                      {/* Top Row: Table Name + Guest Badge */}
+                      <div className="flex items-center justify-between w-full gap-1">
+                        <span className={`font-black text-xs leading-none whitespace-nowrap ${
+                          isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-blue-950'
+                        }`}>
+                          {table.name || table.code || table.id}
                         </span>
-                      )}
-                      <span className={`font-black text-xs leading-tight ${
-                        isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-blue-950'
-                      }`}>
-                        {table.name || table.code || table.id}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-1 leading-none ${
-                          isAvailable
-                            ? 'text-emerald-700 bg-emerald-50'
+                        {!isAvailable ? (
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-600 text-white leading-none shadow-2xs shrink-0">
+                            {guestCount}
+                          </span>
+                        ) : (
+                          <span className="w-2" />
+                        )}
+                      </div>
+
+                      {/* Bottom Pill: Running / Available / Billed */}
+                      <div className="w-full mt-1.5">
+                        <span
+                          className={`block w-full text-center text-[10px] font-bold py-1 px-1 rounded-md leading-none ${
+                            isAvailable
+                              ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
+                              : isBilled
+                              ? 'text-amber-700 bg-white border border-amber-200'
+                              : 'text-blue-700 bg-white border border-blue-200 shadow-2xs'
+                          }`}
+                        >
+                          {isAvailable
+                            ? 'Available'
                             : isBilled
-                            ? 'text-amber-700 bg-white border border-amber-200'
-                            : 'text-blue-700 bg-white border border-blue-200'
-                        }`}
-                      >
-                        {isAvailable
-                          ? 'Available'
-                          : isBilled
-                          ? 'Billed'
-                          : 'Running'}
-                      </span>
+                            ? 'Billed'
+                            : 'Running'}
+                        </span>
+                      </div>
                     </div>
                   );
                 })
@@ -5325,17 +5338,17 @@ export const RestaurantPOSModule = () => {
                   <button
                     type="button"
                     onClick={handleOpenMoveTableModal}
-                    className="h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs"
+                    className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs"
                     title="Transfer running food order to another table (Alt+T)"
                   >
                     <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                     <span>Change Table</span>
-                    <kbd className="text-[9px] font-mono font-bold px-1 py-0.2 bg-white text-blue-700 rounded border border-blue-200 shadow-2xs">Alt+T</kbd>
+                    <kbd className="text-[9px] font-mono font-bold px-1 py-0.5 bg-white text-blue-700 rounded border border-blue-200 shadow-2xs leading-none">Alt+T</kbd>
                   </button>
                   <button
                     type="button"
                     onClick={handleClearTable}
-                    className="h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs"
+                    className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs"
                     title="Clear Table"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
@@ -5545,9 +5558,9 @@ export const RestaurantPOSModule = () => {
         </div>
 
         {/* =======================================================================
-         * PANEL 3: RIGHT PANEL (ORDER SUMMARY & CART - w-80 lg:w-96 shrink-0)
+         * PANEL 3: RIGHT PANEL (ORDER SUMMARY & CART - w-72 lg:w-[316px] shrink-0)
          * ======================================================================= */}
-        <div className="w-80 lg:w-96 shrink-0 h-full flex flex-col bg-slate-50/90 overflow-hidden">
+        <div className="w-72 lg:w-[316px] shrink-0 h-full flex flex-col bg-slate-50/90 overflow-hidden">
           {isDelivery ? (
             /* Delivery Mode Panel */
             <>
@@ -5679,30 +5692,33 @@ export const RestaurantPOSModule = () => {
               {/* Cart items list in Delivery mode */}
               <div className="flex-1 overflow-y-auto p-3 space-y-2 divide-y divide-slate-100 no-scrollbar">
                 {cartItems.map((item, cIdx) => (
-                  <div key={`${item.code}-${item.portion}`} className="pt-2 first:pt-0 flex items-center justify-between gap-2 text-xs">
+                  <div
+                    key={`${item.code}-${item.portion}`}
+                    className="p-2.5 rounded-xl bg-white hover:bg-slate-50/90 border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2 text-xs transition-all"
+                  >
                     <div className="min-w-0 flex-1">
-                      <h4 className="font-bold text-slate-900 truncate leading-tight text-[11px]">{item.name}</h4>
+                      <h4 className="font-bold text-slate-900 truncate leading-tight text-xs">{item.name}</h4>
                       <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
                         {item.portion && item.portion !== 'Standard' && (
-                          <span className="font-bold px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-slate-600 font-mono">
+                          <span className="font-bold px-1.5 py-0.2 bg-blue-50 border border-blue-200 rounded text-blue-700 font-mono text-[9px]">
                             {item.portion}
                           </span>
                         )}
-                        <span className="font-mono">₹{item.rate}</span>
+                        <span className="font-mono text-slate-600">₹{item.rate}</span>
                       </div>
                     </div>
-                    <div className="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
-                      <button type="button" onClick={() => handleUpdateQty(item.code, item.portion, -1)} className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded cursor-pointer">
+                    <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
+                      <button type="button" onClick={() => handleUpdateQty(item.code, item.portion, -1)} className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 rounded cursor-pointer transition-colors">
                         <Minus className="w-2.5 h-2.5" />
                       </button>
-                      <span className="w-5 text-center text-xs font-mono font-bold text-slate-900">{item.qty}</span>
-                      <button type="button" onClick={() => handleUpdateQty(item.code, item.portion, 1)} className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded cursor-pointer">
+                      <span className="w-6 text-center text-xs font-mono font-bold text-slate-900">{item.qty}</span>
+                      <button type="button" onClick={() => handleUpdateQty(item.code, item.portion, 1)} className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 rounded cursor-pointer transition-colors">
                         <Plus className="w-2.5 h-2.5" />
                       </button>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <span className="font-bold font-mono text-slate-900 w-12 text-right text-xs">₹{item.rate * item.qty}</span>
-                      <button type="button" onClick={() => handleRemoveItem(item.code, item.portion)} className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer">
+                      <button type="button" onClick={() => handleRemoveItem(item.code, item.portion)} className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer" title="Remove item">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -5711,16 +5727,16 @@ export const RestaurantPOSModule = () => {
               </div>
 
               {/* Sticky Billing Footer (Delivery) */}
-              <div className="shrink-0 p-3 bg-white border-t border-slate-200 shadow-lg space-y-2">
+              <div className="shrink-0 bg-slate-50/90 border-t border-slate-200 p-3.5 rounded-b-xl shadow-xs space-y-2.5">
                 <input
                   type="text"
                   value={specialInstructions}
                   onChange={(e) => setSpecialInstructions(e.target.value)}
                   placeholder="Cooking notes: Less spicy, extra sauce..."
-                  className="h-7 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 w-full outline-none focus:bg-white focus:border-blue-500 font-medium placeholder:text-slate-400"
+                  className="h-8 text-xs bg-white border border-slate-200 rounded-lg px-2.5 w-full outline-none focus:border-blue-500 font-medium placeholder:text-slate-400 shadow-2xs"
                 />
 
-                <div className="space-y-1 text-xs">
+                <div className="space-y-1.5 text-xs bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
                   <div className="flex justify-between text-slate-600">
                     <span>Food Items Total:</span>
                     <span className="font-mono font-semibold text-slate-900">₹ {calculations.itemsTotal}</span>
@@ -5732,7 +5748,7 @@ export const RestaurantPOSModule = () => {
                     </span>
                     <span className="font-mono font-bold">+ ₹ {calculations.packagingCharge}</span>
                   </div>
-                  <div className="flex justify-between items-center text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded font-semibold border border-emerald-100">
+                  <div className="flex justify-between items-center text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded font-semibold border border-emerald-100">
                     <span className="flex items-center gap-1">
                       <Bike className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Doorstep Delivery:</span>
@@ -5743,8 +5759,8 @@ export const RestaurantPOSModule = () => {
                     <span>GST (5%):</span>
                     <span className="font-mono font-semibold text-slate-900">+ ₹ {calculations.gstAmount}</span>
                   </div>
-                  <div className="flex items-center justify-between text-base font-black text-slate-900 pt-1.5 border-t border-slate-200">
-                    <span>Grand Total:</span>
+                  <div className="flex items-center justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-200">
+                    <span className="text-sm font-bold text-slate-800">Grand Total:</span>
                     <span className="text-xl font-black text-blue-900 tracking-tight font-mono">
                       ₹ {calculations.grandTotal}
                     </span>
@@ -5798,9 +5814,9 @@ export const RestaurantPOSModule = () => {
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : selectedTable.status === 'Billed'
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                        : 'bg-blue-50 text-blue-700 border border-blue-200'
                     }`}>
-                      {selectedTable.status === 'Occupied' ? `Occupied (${selectedTable.capacity ? selectedTable.capacity.replace('Seater', 'P') : '3P'})` : selectedTable.status}
+                      {selectedTable.status === 'Occupied' ? `Running (${selectedTable.capacity ? selectedTable.capacity.replace('Seater', 'P').replace(/\s+/g, '') : '4P'})` : selectedTable.status}
                     </span>
                     {(selectedTable?.assignedRoom || selectedTable?.linkedGuestRoom) && (
                       <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-[10px] flex items-center gap-1">
@@ -5835,7 +5851,7 @@ export const RestaurantPOSModule = () => {
               {/* Middle: Cart items list */}
               <div className="flex-1 overflow-y-auto p-3 space-y-2 divide-y divide-slate-100 no-scrollbar">
                 {cartItems.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-4">
+                  <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-4">
                     <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-300 mb-2 shadow-2xs">
                       <Utensils className="w-5 h-5" />
                     </div>
@@ -5856,40 +5872,40 @@ export const RestaurantPOSModule = () => {
                           setActiveZone(ZONE_CART);
                           setFocusedCartIndex(cIdx);
                         }}
-                        className={`pt-2 first:pt-0 flex items-center justify-between gap-2 text-xs ${
-                          isFocused ? 'bg-blue-50/60 p-1.5 rounded-lg border border-blue-300' : ''
+                        className={`p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2 text-xs transition-all ${
+                          isFocused ? 'ring-2 ring-blue-500 bg-blue-50/60 border-blue-400' : 'hover:bg-slate-50/90'
                         }`}
                       >
                         {/* Item Name & Portion */}
                         <div className="min-w-0 flex-1">
-                          <h4 className="font-bold text-slate-900 truncate leading-tight text-[11px]">{item.name}</h4>
+                          <h4 className="font-bold text-slate-900 truncate leading-tight text-xs">{item.name}</h4>
                           <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
                             {item.portion && item.portion !== 'Standard' && (
-                              <span className="font-bold px-1.5 py-0.2 bg-slate-100 border border-slate-200 rounded text-slate-600 font-mono">
+                              <span className="font-bold px-1.5 py-0.2 bg-blue-50 border border-blue-200 rounded text-blue-700 font-mono text-[9px]">
                                 {item.portion}
                               </span>
                             )}
-                            <span className="font-mono">₹{item.rate}</span>
+                            <span className="font-mono text-slate-600">₹{item.rate}</span>
                           </div>
                         </div>
 
                         {/* Stepper [- Qty +] */}
-                        <div className="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
+                        <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
                           <button
                             type="button"
                             onClick={() => handleUpdateQty(item.code, item.portion, -1)}
-                            className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                            className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 rounded cursor-pointer transition-colors"
                             title="Decrease"
                           >
                             <Minus className="w-2.5 h-2.5" />
                           </button>
-                          <span className="w-5 text-center text-xs font-mono font-bold text-slate-900">
+                          <span className="w-6 text-center text-xs font-mono font-bold text-slate-900">
                             {item.qty}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleUpdateQty(item.code, item.portion, 1)}
-                            className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                            className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 rounded cursor-pointer transition-colors"
                             title="Increase"
                           >
                             <Plus className="w-2.5 h-2.5" />
@@ -5897,7 +5913,7 @@ export const RestaurantPOSModule = () => {
                         </div>
 
                         {/* Line Total & Remove */}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <span className="font-bold font-mono text-slate-900 w-12 text-right text-xs">
                             ₹{item.rate * item.qty}
                           </span>
@@ -5916,8 +5932,8 @@ export const RestaurantPOSModule = () => {
                 )}
               </div>
 
-              {/* Bottom: Sticky Billing Footer */}
-              <div className="shrink-0 p-3 bg-white border-t border-slate-200 shadow-lg space-y-2">
+              {/* Bottom: Cohesive, elevated bottom summary card */}
+              <div className="shrink-0 bg-slate-50/90 border-t border-slate-200 p-3.5 rounded-b-xl shadow-xs space-y-2.5">
                 {/* Compact Note Input */}
                 <input
                   type="text"
@@ -5930,18 +5946,18 @@ export const RestaurantPOSModule = () => {
                     }
                   }}
                   placeholder="Cooking notes: less spicy, no onion, extra chutney..."
-                  className="h-7 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2 w-full outline-none focus:bg-white focus:border-blue-500 font-medium placeholder:text-slate-400"
+                  className="h-8 text-xs bg-white border border-slate-200 rounded-lg px-2.5 w-full outline-none focus:border-blue-500 font-medium placeholder:text-slate-400 shadow-2xs"
                 />
 
                 {/* Itemized Financial Breakdown */}
-                <div className="space-y-1 text-xs">
+                <div className="space-y-1.5 text-xs bg-white p-3 rounded-xl border border-slate-200/90 shadow-2xs">
                   <div className="flex justify-between text-slate-600">
-                    <span>Items Total:</span>
+                    <span>Subtotal:</span>
                     <span className="font-mono font-semibold text-slate-900">₹ {calculations.itemsTotal}</span>
                   </div>
 
                   <div className="flex justify-between items-center text-slate-600">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <span>Discount %:</span>
                       <input
                         type="number"
@@ -5949,7 +5965,7 @@ export const RestaurantPOSModule = () => {
                         max="100"
                         value={discountPercent}
                         onChange={(e) => setDiscountPercent(e.target.value)}
-                        className="w-8 h-4 px-1 text-center font-mono font-bold bg-slate-100 border border-slate-200 rounded outline-none text-[10px]"
+                        className="w-10 h-5 px-1 text-center font-mono font-bold bg-slate-100 border border-slate-200 rounded outline-none text-[11px] focus:bg-white focus:border-blue-500"
                       />
                     </div>
                     <span className="font-mono font-semibold text-rose-600">
@@ -5981,7 +5997,7 @@ export const RestaurantPOSModule = () => {
 
                   {/* 2. Room Service Surcharge (+15%) */}
                   {(serviceMode === 'ROOM_SERVICE' || orderMode === 'room-service') && (
-                    <div className="flex justify-between items-center text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded font-semibold border border-amber-200/60">
+                    <div className="flex justify-between items-center text-amber-800 bg-amber-50 px-2 py-0.5 rounded font-semibold border border-amber-200/60">
                       <span className="flex items-center gap-1">
                         <BedDouble className="w-3.5 h-3.5 text-amber-700" />
                         <span>Room Service (15%):</span>
@@ -5992,7 +6008,7 @@ export const RestaurantPOSModule = () => {
 
                   {/* 3. Takeaway Packaging Fee (₹30, toggleable by cashier) */}
                   {(serviceMode === 'TAKEAWAY' || orderMode === 'takeaway') && (
-                    <div className="flex justify-between items-center text-purple-700 font-medium bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200/60">
+                    <div className="flex justify-between items-center text-purple-700 font-medium bg-purple-50 px-2 py-0.5 rounded border border-purple-200/60">
                       <span className="flex items-center gap-1.5">
                         <Package className="w-3.5 h-3.5 text-purple-600" />
                         <span>Packaging Fee (₹{takeawayPackagingCharge}):</span>
@@ -6015,9 +6031,9 @@ export const RestaurantPOSModule = () => {
                     </div>
                   )}
 
-                  {/* 2b. Taxable Amount Clarity Row (shown when service charge or packaging is added) */}
+                  {/* 2b. Taxable Amount Clarity Row */}
                   {(calculations.serviceChargeAmount > 0 || calculations.packagingCharge > 0 || calculations.roomServiceCharge > 0) && (
-                    <div className="flex justify-between items-center text-slate-500 text-[10px] bg-slate-100/80 px-1.5 py-0.5 rounded border border-slate-200/60 font-mono">
+                    <div className="flex justify-between items-center text-slate-500 text-[10px] bg-slate-50 px-2 py-0.5 rounded border border-slate-200/60 font-mono">
                       <span className="flex items-center gap-1">
                         <span>Taxable Base (incl. surcharges):</span>
                       </span>
@@ -6031,8 +6047,8 @@ export const RestaurantPOSModule = () => {
                   </div>
 
                   {/* Highlighted Solid Grand Total Row */}
-                  <div className="flex items-center justify-between text-base font-black text-slate-900 pt-1.5 border-t border-slate-200">
-                    <span>Grand Total:</span>
+                  <div className="flex items-center justify-between text-base font-black text-slate-900 pt-2 border-t border-slate-200">
+                    <span className="text-sm font-bold text-slate-800">Grand Total:</span>
                     <span className="text-xl font-black text-blue-900 tracking-tight font-mono">
                       ₹ {calculations.grandTotal}
                     </span>

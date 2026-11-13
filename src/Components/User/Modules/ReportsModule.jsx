@@ -1215,14 +1215,30 @@ export default function ReportsModule() {
    * ========================================================================= */
   useEffect(() => {
     const handleKeyDown = (e) => {
-      const isInputActive = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+      // Universal Escape Key: ALWAYS closes any open modal/drawer or clears active search
+      const isEscape = e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27;
+      if (isEscape) {
+        e.preventDefault();
+        e.stopPropagation();
 
-      if (isInputActive) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
+        const isAnyOpen = isInvoiceModalOpen || isDetailDrawerOpen || isNightAuditOpen || isFlashReportOpen;
+        if (isAnyOpen) {
+          setIsInvoiceModalOpen(false);
+          setIsDetailDrawerOpen(false);
+          setIsNightAuditOpen(false);
+          setIsFlashReportOpen(false);
+        } else if (searchQuery) {
+          setSearchQuery('');
+        }
+
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
           document.activeElement.blur();
         }
+        return;
+      }
+
+      const isInputActive = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+      if (isInputActive) {
         return;
       }
 
@@ -1239,7 +1255,7 @@ export default function ReportsModule() {
       const isAnyModalOpen = isInvoiceModalOpen || isDetailDrawerOpen || isNightAuditOpen || isFlashReportOpen;
 
       if (isAnyModalOpen) {
-        if (e.key === 'Escape' || e.key === ' ') {
+        if (e.key === ' ') {
           e.preventDefault();
           e.stopPropagation();
           setIsInvoiceModalOpen(false);
@@ -1469,8 +1485,8 @@ export default function ReportsModule() {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, [
     activeCategory,
     paginatedTableData,
@@ -2441,8 +2457,14 @@ export default function ReportsModule() {
        * INVOICE DETAIL & PRINT MODAL
        * ========================================================================= */}
       {isInvoiceModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsInvoiceModalOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Header */}
             <header className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2581,8 +2603,14 @@ export default function ReportsModule() {
        * DETAIL INSPECTION DRAWER (FOR TASKS, TICKETS, EXPENSES, ROOMS)
        * ========================================================================= */}
       {isDetailDrawerOpen && selectedRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end"
+          onClick={() => setIsDetailDrawerOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
             <header className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-sm">
@@ -2886,8 +2914,14 @@ export default function ReportsModule() {
        * NIGHT AUDIT MODAL
        * ========================================================================= */}
       {isNightAuditOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsNightAuditOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <header className="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
@@ -2957,8 +2991,14 @@ export default function ReportsModule() {
        * DAILY FLASH REPORT MODAL
        * ========================================================================= */}
       {isFlashReportOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsFlashReportOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
             <header className="bg-indigo-900 text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400" />

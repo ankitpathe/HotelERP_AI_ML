@@ -4176,17 +4176,17 @@ export const RestaurantPOSModule = () => {
               setIsOrdersDrawerOpen(true);
               setActiveDrawerTab('HELD');
             }}
-            className="h-8 px-2.5 sm:px-3 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shadow-2xs cursor-pointer border border-slate-200 shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
+            className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-2 shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
             title="View Held & Running Orders (Alt+O)"
           >
-            <ListOrdered className="w-3.5 h-3.5 text-blue-600" />
+            <ListOrdered className="w-3.5 h-3.5 text-blue-600 shrink-0" />
             <span>Orders</span>
             {heldOrders?.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[10px] font-mono font-bold leading-tight">
+              <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-mono font-bold leading-none">
                 {heldOrders.length} Held
               </span>
             )}
-            <kbd className="hidden md:inline-block font-mono text-[9px] bg-white border border-slate-200 px-1 rounded text-slate-500 font-bold">
+            <kbd className="hidden md:inline-block font-mono text-[9px] bg-slate-100 border border-slate-200 px-1 py-0.5 rounded text-slate-500 font-bold leading-none">
               Alt+O
             </kbd>
           </button>
@@ -4199,7 +4199,7 @@ export const RestaurantPOSModule = () => {
             data-pos-col={5}
             tabIndex={0}
             onClick={handleNewOrder}
-            className="h-8 px-3.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
+            className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
             title="Start New Clean Order (F2)"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -5062,7 +5062,7 @@ export const RestaurantPOSModule = () => {
                   : [
                       { id: 'All', label: `All (${tableCounts.all})` },
                       { id: 'Available', label: `Available (${tableCounts.available})` },
-                      { id: 'Occupied', label: `Occupied (${tableCounts.occupied})` }
+                      { id: 'Occupied', label: `Running (${tableCounts.occupied})` }
                     ].map(tab => (
                       <button
                         key={tab.id}
@@ -5080,7 +5080,7 @@ export const RestaurantPOSModule = () => {
               </div>
             </div>
 
-            {/* Dense 3-Column Grid: Tables (h-14 Chips with PMS Semantics) */}
+            {/* Dense 3-Column Grid: Tables */}
             <div className="grid grid-cols-3 gap-2 overflow-y-auto flex-1 content-start py-2 pr-0.5 no-scrollbar">
               {orderMode === 'room-service' ? (
                 filteredRooms.map((room, rIdx) => {
@@ -5142,6 +5142,7 @@ export const RestaurantPOSModule = () => {
                   const isFocused = activeZone === ZONE_TABLES && focusedTableIndex === tIdx;
                   const row = Math.floor(tIdx / 3);
                   const col = tIdx % 3;
+                  const guestCount = table.capacity ? table.capacity.replace('Seater', 'P').replace(/\s+/g, '') : '2P';
 
                   return (
                     <div
@@ -5156,7 +5157,7 @@ export const RestaurantPOSModule = () => {
                         setFocusedTableIndex(tIdx);
                         handleSelectTable(table);
                       }}
-                      className={`h-14 rounded-xl flex flex-col items-center justify-center p-1 cursor-pointer transition-all outline-none ${
+                      className={`relative min-h-[62px] p-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all outline-none ${
                         isFocused
                           ? 'ring-2 ring-blue-600 ring-offset-1 scale-[1.03] shadow-md z-10'
                           : isSelected
@@ -5167,28 +5168,33 @@ export const RestaurantPOSModule = () => {
                           ? 'border border-emerald-300 bg-white hover:bg-emerald-50 text-slate-900'
                           : isBilled
                           ? 'border-2 border-amber-400 bg-amber-50/80 text-slate-900 shadow-2xs hover:bg-amber-100'
-                          : 'border-2 border-indigo-500 bg-indigo-50/80 text-slate-900 shadow-2xs hover:bg-indigo-100'
+                          : 'border-2 border-blue-500 bg-blue-50/80 text-slate-900 shadow-2xs hover:bg-blue-100'
                       }`}
                     >
+                      {!isAvailable && (
+                        <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-600 text-white leading-none shadow-2xs">
+                          {guestCount}
+                        </span>
+                      )}
                       <span className={`font-black text-xs leading-tight ${
-                        isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-indigo-950'
+                        isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-blue-950'
                       }`}>
-                        {table.code || table.name || table.id}
+                        {table.name || table.code || table.id}
                       </span>
                       <span
-                        className={`text-[9px] font-bold px-1.5 py-0.2 rounded mt-1 leading-none ${
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded mt-1 leading-none ${
                           isAvailable
                             ? 'text-emerald-700 bg-emerald-50'
                             : isBilled
                             ? 'text-amber-700 bg-white border border-amber-200'
-                            : 'text-indigo-700 bg-white border border-indigo-200'
+                            : 'text-blue-700 bg-white border border-blue-200'
                         }`}
                       >
                         {isAvailable
                           ? 'Available'
                           : isBilled
                           ? 'Billed'
-                          : `Occupied (${table.capacity ? table.capacity.replace('Seater', 'P') : '3P'})`}
+                          : 'Running'}
                       </span>
                     </div>
                   );
@@ -5249,60 +5255,40 @@ export const RestaurantPOSModule = () => {
                 </div>
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xs space-y-1.5 flex-shrink-0 mt-2">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+              <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xs space-y-2 flex-shrink-0 mt-2">
+                {/* Header Row: Table Info on the left + crisp status pill on the right */}
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                   <div className="flex items-center gap-1.5">
+                    <UtensilsCrossed className="w-3.5 h-3.5 text-blue-600" />
                     <span className="font-bold text-xs text-slate-900">Table Info</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${
-                        selectedTable.status === 'Available'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : selectedTable.status === 'Billed'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                      }`}
-                    >
-                      {selectedTable.status === 'Occupied' ? 'Occupied' : selectedTable.status}
-                    </span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={handleOpenMoveTableModal}
-                      className="text-indigo-600 hover:bg-indigo-50 text-[10px] px-1.5 py-0.5 rounded border border-indigo-200 font-semibold cursor-pointer transition-colors flex items-center gap-0.5"
-                      title="Transfer running food order to another table (Alt+T)"
-                    >
-                      <ArrowRightLeft className="w-2.5 h-2.5" />
-                      <span>Change Table (Alt+T)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleClearTable}
-                      className="text-rose-600 hover:bg-rose-50 text-[10px] px-1.5 py-0.5 rounded border border-rose-200 font-semibold cursor-pointer transition-colors"
-                    >
-                      Clear
-                    </button>
-                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md font-bold text-[10px] leading-tight ${
+                      selectedTable.status === 'Available'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : selectedTable.status === 'Billed'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-blue-50 text-blue-700 border border-blue-200'
+                    }`}
+                  >
+                    {selectedTable.status === 'Occupied' ? 'Running' : selectedTable.status}
+                  </span>
                 </div>
 
-                {/* Compact 2-Column Key-Value Grid */}
-                <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-50/80 border border-slate-200/80 rounded-lg text-xs">
-                  <div className="space-y-1 pr-1.5 border-r border-slate-200">
+                {/* Clean 2-Column Metadata Grid: Table: T2 | Time: 24m, Steward: Ramesh | Guests: 4 Pax, Bill: ₹662 */}
+                <div className="grid grid-cols-2 gap-2 p-2 bg-slate-50 border border-slate-200/80 rounded-lg text-xs">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 text-[10px]">Table:</span>
-                      <span className="font-black text-slate-900 text-xs">{selectedTable.id}</span>
+                      <span className="font-bold text-slate-900 text-xs font-mono">{selectedTable.id}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 text-[10px]">Steward:</span>
                       <span className="font-semibold text-slate-800 truncate max-w-[65px] text-[10px]">{selectedTable.steward || 'Ramesh'}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 text-[10px]">Guests:</span>
-                      <span className="font-medium text-slate-700 text-[10px]">{selectedTable.capacity ? selectedTable.capacity.replace('Seater', ' Pax') : '3 Pax'}</span>
-                    </div>
                   </div>
 
-                  <div className="space-y-1 pl-1 flex flex-col justify-between">
+                  <div className="space-y-1.5 border-l border-slate-200 pl-2">
                     <div className="flex items-center justify-between">
                       <span className="text-slate-500 text-[10px]">Time:</span>
                       <span className="font-mono text-[9px] text-amber-700 font-bold bg-amber-50 px-1 py-0.2 rounded border border-amber-200 flex items-center gap-0.5">
@@ -5310,23 +5296,52 @@ export const RestaurantPOSModule = () => {
                         <span>{selectedTable.startedAt ? '24m' : 'Active'}</span>
                       </span>
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/80">
-                      <span className="text-slate-500 text-[10px]">Bill:</span>
-                      <span className="font-mono font-black text-indigo-700 text-xs">
-                        ₹ {calculations.grandTotal || (selectedTable.items && selectedTable.items.reduce((acc, it) => acc + (it.rate * it.qty), 0)) || 662}
-                      </span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500 text-[10px]">Guests:</span>
+                      <span className="font-medium text-slate-700 text-[10px]">{selectedTable.capacity ? selectedTable.capacity.replace('Seater', ' Pax') : '4 Pax'}</span>
                     </div>
+                  </div>
+
+                  <div className="col-span-2 pt-1.5 border-t border-slate-200/80 flex items-center justify-between">
+                    <span className="text-slate-500 text-[10px] font-medium">Bill:</span>
+                    <span className="font-mono font-black text-blue-700 text-xs">
+                      ₹ {calculations.grandTotal || (selectedTable.items && selectedTable.items.reduce((acc, it) => acc + (it.rate * it.qty), 0)) || 662}
+                    </span>
                   </div>
                 </div>
 
-                {/* Table Notes Box */}
+                {/* Clean single-line guest note */}
                 <input
                   type="text"
                   value={tableNotes}
                   onChange={(e) => setTableNotes(e.target.value)}
-                  placeholder="Enter table notes..."
-                  className="w-full text-[10px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 text-slate-700 placeholder:text-slate-400 font-medium"
+                  placeholder="Near garden window, requested prompt water refill..."
+                  className="w-full text-[10px] px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:ring-1 focus:ring-blue-500 text-slate-700 placeholder:text-slate-400 font-medium truncate"
+                  title={tableNotes}
                 />
+
+                {/* Uniform Action Button Row (grid-cols-2 gap-2 mt-2.5) */}
+                <div className="grid grid-cols-2 gap-2 mt-2.5">
+                  <button
+                    type="button"
+                    onClick={handleOpenMoveTableModal}
+                    className="h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs"
+                    title="Transfer running food order to another table (Alt+T)"
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>Change Table</span>
+                    <kbd className="text-[9px] font-mono font-bold px-1 py-0.2 bg-white text-blue-700 rounded border border-blue-200 shadow-2xs">Alt+T</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClearTable}
+                    className="h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs"
+                    title="Clear Table"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <span>Clear Table</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -5385,7 +5400,7 @@ export const RestaurantPOSModule = () => {
 
           {/* Scrollable Items Grid (Smooth, Full Space, 5 Columns) */}
           <div className="flex-1 p-3 overflow-y-auto no-scrollbar">
-            <div className="grid grid-cols-5 gap-2.5 pb-6">
+            <div className="grid grid-cols-5 gap-2.5 auto-rows-fr pb-6">
               {filteredCatalog.map((dish, dIdx) => {
                 const isHalf = selectedPortions[dish.code] === 'H';
                 const isFocused = activeZone === ZONE_MENU && focusedItemIndex === dIdx;
@@ -5405,49 +5420,49 @@ export const RestaurantPOSModule = () => {
                       isFocused
                         ? 'border-blue-500 ring-2 ring-blue-600 ring-offset-1 scale-[1.01] shadow-md z-10'
                         : 'border-slate-200/90 hover:border-blue-500 shadow-2xs hover:shadow-md'
-                    } rounded-xl overflow-hidden transition-all cursor-pointer flex flex-col justify-between h-44`}
+                    } rounded-xl overflow-hidden transition-all cursor-pointer flex flex-col justify-between h-full p-2.5`}
                   >
-                    {/* Food Image (h-[88px]) */}
-                    <div className="relative h-[88px] w-full bg-slate-100 overflow-hidden shrink-0">
-                      <img
-                        src={dish.image}
-                        alt={dish.name}
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80';
-                        }}
-                        className={`h-full w-full object-cover transition-transform duration-200 ${
-                          (dish.inStock === false || dish.isAvailable === false) ? 'grayscale opacity-60' : 'group-hover:scale-105'
-                        }`}
-                      />
+                    {/* Top Container: Image + Dish Title + Price / Portion selector */}
+                    <div className="flex-1 flex flex-col justify-between">
+                      {/* Food Image */}
+                      <div className="relative h-20 w-full rounded-lg bg-slate-100 overflow-hidden shrink-0">
+                        <img
+                          src={dish.image}
+                          alt={dish.name}
+                          onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80';
+                          }}
+                          className={`h-full w-full object-cover transition-transform duration-200 ${
+                            (dish.inStock === false || dish.isAvailable === false) ? 'grayscale opacity-60' : 'group-hover:scale-105'
+                          }`}
+                        />
 
-                      {/* Veg / Non-Veg Indicator Dot */}
-                      <div className={`absolute top-1.5 left-1.5 w-3.5 h-3.5 bg-white/95 backdrop-blur-xs border ${
-                        dish.isVeg ? 'border-emerald-600' : 'border-rose-700'
-                      } flex items-center justify-center rounded-xs shadow-2xs z-10`}>
-                        <div className={`w-1.5 h-1.5 rounded-full ${dish.isVeg ? 'bg-emerald-600' : 'bg-rose-700'}`} />
+                        {/* Veg / Non-Veg Indicator Dot */}
+                        <div className={`absolute top-1.5 left-1.5 w-3.5 h-3.5 bg-white/95 backdrop-blur-xs border ${
+                          dish.isVeg ? 'border-emerald-600' : 'border-rose-700'
+                        } flex items-center justify-center rounded-xs shadow-2xs z-10`}>
+                          <div className={`w-1.5 h-1.5 rounded-full ${dish.isVeg ? 'bg-emerald-600' : 'bg-rose-700'}`} />
+                        </div>
+
+                        {/* 86 Out of Stock Overlay Badge */}
+                        {(dish.inStock === false || dish.isAvailable === false) && (
+                          <div className="absolute inset-0 bg-slate-900/65 backdrop-blur-[1px] flex flex-col items-center justify-center p-1 text-center z-20">
+                            <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-mono font-bold text-[10px] tracking-wide shadow-xs uppercase">
+                              86 Out of Stock
+                            </span>
+                            <span className="text-[9px] text-slate-200 mt-0.5 font-medium">Kitchen Sold Out</span>
+                          </div>
+                        )}
                       </div>
 
-                      {/* 86 Out of Stock Overlay Badge */}
-                      {(dish.inStock === false || dish.isAvailable === false) && (
-                        <div className="absolute inset-0 bg-slate-900/65 backdrop-blur-[1px] flex flex-col items-center justify-center p-1 text-center z-20">
-                          <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-mono font-bold text-[10px] tracking-wide shadow-xs uppercase">
-                            86 Out of Stock
-                          </span>
-                          <span className="text-[9px] text-slate-200 mt-0.5 font-medium">Kitchen Sold Out</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Body container: p-2 flex flex-col justify-between flex-1 */}
-                    <div className="p-2 flex flex-col justify-between flex-1 bg-white">
-                      {/* Row 1: Item Name */}
-                      <h4 className="text-xs font-bold text-slate-800 line-clamp-1 leading-snug" title={dish.name}>
+                      {/* Dish Title */}
+                      <h4 className="text-xs font-bold text-slate-800 line-clamp-1 leading-snug mt-1.5" title={dish.name}>
                         {dish.name}
                       </h4>
 
-                      {/* Row 2: Price & Variant Switcher */}
-                      <div className="flex items-center justify-between min-h-[22px] my-0.5">
+                      {/* Price & Variant Switcher */}
+                      <div className="flex items-center min-h-[26px] mt-1">
                         {dish.hasPortions ? (
                           <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md w-full justify-between">
                             <button
@@ -5482,44 +5497,46 @@ export const RestaurantPOSModule = () => {
                             </button>
                           </div>
                         ) : (
-                          <span className="font-mono font-black text-slate-900 text-sm">
-                            ₹{dish.rate}
-                          </span>
+                          <div className="flex items-center h-[26px]">
+                            <span className="font-mono font-black text-slate-900 text-sm">
+                              ₹{dish.rate}
+                            </span>
+                          </div>
                         )}
                       </div>
-
-                      {/* Row 3: Single unified action button */}
-                      {(dish.inStock === false || dish.isAvailable === false) ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="h-6 w-full bg-slate-100 text-slate-400 text-[10px] font-bold rounded-lg flex items-center justify-center cursor-not-allowed border border-slate-200"
-                        >
-                          <span>86 Unavailable</span>
-                        </button>
-                      ) : isFocused ? (
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAddToCart(dish, isHalf ? 'H' : 'F');
-                          }}
-                          className="h-6 w-full bg-blue-600 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 shadow-xs animate-in fade-in duration-100 cursor-pointer"
-                        >
-                          <span>Enter ↵</span>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAddToCart(dish, isHalf ? 'H' : 'F');
-                          }}
-                          className="h-6 w-full bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 transition-all cursor-pointer"
-                        >
-                          <span>Add</span>
-                        </button>
-                      )}
                     </div>
+
+                    {/* Pinned Action Button at very bottom of card */}
+                    {(dish.inStock === false || dish.isAvailable === false) ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="mt-2 w-full h-7 rounded-lg text-xs font-semibold flex items-center justify-center bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200 shrink-0"
+                      >
+                        <span>86 Unavailable</span>
+                      </button>
+                    ) : isFocused ? (
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddToCart(dish, isHalf ? 'H' : 'F');
+                        }}
+                        className="mt-2 w-full h-7 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 bg-blue-600 text-white shadow-xs animate-in fade-in duration-100 cursor-pointer shrink-0"
+                      >
+                        <span>Enter ↵</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddToCart(dish, isHalf ? 'H' : 'F');
+                        }}
+                        className="mt-2 w-full h-7 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 transition-all cursor-pointer shrink-0"
+                      >
+                        <span>Add</span>
+                      </button>
+                    )}
                   </div>
                 );
               })}

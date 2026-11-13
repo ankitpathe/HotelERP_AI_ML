@@ -53,11 +53,13 @@ export const useHotkeys = () => {
         // Prevent native browser behavior (e.g., F1 browser help, F5 refresh, F11 fullscreen, F12 devtools)
         e.preventDefault();
 
-        // If on specialized workstation modules (e.g. Dashboard, Staff & Roles), allow active module's listener to handle its dedicated operational hotkeys
+        // If on specialized workstation modules (e.g. Dashboard, Staff & Roles, Business Reports), allow active module's listener to handle its dedicated operational hotkeys
         const isSpecializedWorkstation = 
           location.pathname === '/' || 
           location.pathname === '/dashboard' || 
-          location.pathname === '/staff';
+          location.pathname === '/staff' ||
+          location.pathname.startsWith('/reports') ||
+          location.pathname.startsWith('/business-reports');
         if (isSpecializedWorkstation) {
           return;
         }

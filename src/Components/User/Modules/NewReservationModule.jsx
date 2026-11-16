@@ -3275,7 +3275,7 @@ export const NewReservationModule = () => {
            * STEP 4: ADD-ON SERVICES & FOOD/BEVERAGE (3x3 Grid Specification)
            * ----------------------------------------------------------------- */}
           {currentStep === 4 && (
-            <div id="step-1-container" data-form-container="true" className="space-y-5">
+            <div id="step-4-container" data-form-container="true" className="space-y-5">
               <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 {/* Header & Filter Category Tab Bar + Search Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -3514,7 +3514,7 @@ export const NewReservationModule = () => {
            * STEP 5: PAYMENT SETTLEMENT & GUARANTEE WORKSPACE (EXECUTIVE SAAS)
            * ----------------------------------------------------------------- */}
           {currentStep === 5 && (
-            <div data-form-container="true" onKeyDown={handleFormKeyDown} className="space-y-5 animate-in fade-in duration-150">
+            <div id="step-5-container" data-form-container="true" className="space-y-5 animate-in fade-in duration-150">
               {/* Card 1: Bill & Folio Summary Card with Payment Mode Selector Tabs */}
               <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
                 {/* Header */}
@@ -4518,7 +4518,13 @@ export const NewReservationModule = () => {
                 {/* Room & Stay Dates */}
                 <div className="space-y-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="font-bold text-blue-900">Deluxe Room - 101</div>
+                    <div className="font-bold text-blue-900">
+                      {selectedRooms.length > 0 ? (
+                        selectedRooms.map((r) => `Room ${r.number} – ${r.type}`).join(', ')
+                      ) : (
+                        <span className="text-slate-400 font-normal italic">No room selected yet</span>
+                      )}
+                    </div>
                     <div className="text-[11px] text-slate-500 font-mono mt-0.5">{nights} Nights • {adults} Adults, {childrenCount} Kids</div>
                   </div>
                   <div className="flex items-center justify-between text-slate-600 text-[11px]">

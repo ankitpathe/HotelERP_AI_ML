@@ -48,11 +48,13 @@ import {
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
-import FrontDeskPage from './FrontDeskPage';
-import ExpressCheckInDrawer from './ExpressCheckInDrawer';
-import RoomFolioDrawer from './RoomFolioDrawer';
 import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
-import MobileReservationsApp from '../Mobile/MobileReservationsApp';
+
+// Lazy-loaded heavy offscreen subcomponents for instant workstation mounting
+const FrontDeskPage = React.lazy(() => import('./FrontDeskPage'));
+const ExpressCheckInDrawer = React.lazy(() => import('./ExpressCheckInDrawer'));
+const RoomFolioDrawer = React.lazy(() => import('./RoomFolioDrawer'));
+const MobileReservationsApp = React.lazy(() => import('../Mobile/MobileReservationsApp'));
 
 // ============================================================================
 // CONSTANTS & CATALOG DATA
@@ -1326,6 +1328,59 @@ const FocusBadge = ({ label = '' }) => {
   );
 };
 
+// Pre-calculate base mock reservations once at module level so zero time is spent during component mount
+const BASE_MOCK_RESERVATIONS = (() => {
+  const list = [];
+  const cycles = [-2, -1, 0, 1, 2, 3, 4, 5, 6];
+
+  cycles.forEach((cycle) => {
+    const cycleOffset = cycle * 14;
+    MOCK_RESERVATIONS_TEMPLATE.forEach((tpl) => {
+      const isBaseCycle = cycle === 0;
+      const offset = tpl.offset + cycleOffset;
+      const nights = tpl.nights;
+      const roomNo = tpl.roomNo;
+      const status = tpl.status;
+      const checkInDate = getRelDate(BASE_LIVE_DATE, offset);
+      const checkOutDate = getRelDate(BASE_LIVE_DATE, offset + nights);
+      const checkInFormatted = formatDisplayDate(BASE_LIVE_DATE, offset);
+      const checkOutFormatted = formatDisplayDate(BASE_LIVE_DATE, offset + nights);
+      const tariffPerNight = tpl.tariffPerNight || 3500;
+      const totalTariff = tariffPerNight * nights;
+      const advancePaid = tpl.advancePaid ?? 0;
+      const balanceDue = Math.max(0, totalTariff - advancePaid);
+      const bId = isBaseCycle ? tpl.id : `${tpl.id}_c${cycle}`;
+      const bookingNo = isBaseCycle
+        ? (tpl.bookingNo || tpl.id)
+        : `${tpl.bookingNo || tpl.id}-${cycle > 0 ? '+' : ''}${cycle * 2}w`;
+
+      list.push({
+        ...tpl,
+        id: bId,
+        bookingNo,
+        roomNo,
+        status,
+        checkInDate,
+        checkOutDate,
+        checkIn: checkInFormatted,
+        checkOut: checkOutFormatted,
+        checkInTime: tpl.checkInTime || '12:30 PM',
+        checkOutTime: tpl.checkOutTime || '11:00 AM',
+        createdAt: tpl.createdAt || '17 Sep 2026, 04:15 PM',
+        bookingCreatedAt: tpl.bookingCreatedAt || tpl.createdAt || '17 Sep 2026, 04:15 PM',
+        nights,
+        tariffPerNight,
+        totalTariff,
+        totalAmount: totalTariff,
+        advancePaid,
+        balanceDue,
+        balance: balanceDue
+      });
+    });
+  });
+  return list;
+})();
+
 // ============================================================================
 // MAIN COMPONENT
 // ============================================================================
@@ -1426,60 +1481,16 @@ export default function ReservationCalendarModule() {
   // User modifications/status overrides on mock reservations (Cancel, Room Swap, etc.)
   const [modifiedMocks, setModifiedMocks] = useState({});
 
-  // Dynamic relative mock reservations anchored across multi-week cycles around BASE_LIVE_DATE
+  // Dynamic relative mock reservations anchored across multi-week cycles around BASE_LIVE_DATE (Instant: zero recalculation on mount)
   const relativeMockReservations = useMemo(() => {
-    const list = [];
-    const cycles = [-2, -1, 0, 1, 2, 3, 4, 5, 6];
+    const hasOverrides = Object.keys(modifiedMocks).length > 0;
+    if (!hasOverrides) return BASE_MOCK_RESERVATIONS;
 
-    cycles.forEach((cycle) => {
-      const cycleOffset = cycle * 14;
-      MOCK_RESERVATIONS_TEMPLATE.forEach((tpl) => {
-        const isBaseCycle = cycle === 0;
-        const override = isBaseCycle ? (modifiedMocks[tpl.id] || {}) : {};
-        const offset = (override.offset !== undefined ? override.offset : tpl.offset) + cycleOffset;
-        const nights = override.nights !== undefined ? override.nights : tpl.nights;
-        const roomNo = override.roomNo !== undefined ? override.roomNo : tpl.roomNo;
-        const status = override.status !== undefined ? override.status : tpl.status;
-        const checkInDate = getRelDate(BASE_LIVE_DATE, offset);
-        const checkOutDate = getRelDate(BASE_LIVE_DATE, offset + nights);
-        const checkInFormatted = formatDisplayDate(BASE_LIVE_DATE, offset);
-        const checkOutFormatted = formatDisplayDate(BASE_LIVE_DATE, offset + nights);
-        const tariffPerNight = tpl.tariffPerNight || 3500;
-        const totalTariff = tariffPerNight * nights;
-        const advancePaid = override.advancePaid !== undefined ? override.advancePaid : (tpl.advancePaid ?? 0);
-        const balanceDue = Math.max(0, totalTariff - advancePaid);
-        const bId = isBaseCycle ? tpl.id : `${tpl.id}_c${cycle}`;
-        const bookingNo = isBaseCycle
-          ? (tpl.bookingNo || tpl.id)
-          : `${tpl.bookingNo || tpl.id}-${cycle > 0 ? '+' : ''}${cycle * 2}w`;
-
-        list.push({
-          ...tpl,
-          ...override,
-          id: bId,
-          bookingNo,
-          roomNo,
-          status,
-          checkInDate,
-          checkOutDate,
-          checkIn: checkInFormatted,
-          checkOut: checkOutFormatted,
-          checkInTime: override.checkInTime || tpl.checkInTime || '12:30 PM',
-          checkOutTime: override.checkOutTime || tpl.checkOutTime || '11:00 AM',
-          createdAt: override.createdAt || tpl.createdAt || '17 Sep 2026, 04:15 PM',
-          bookingCreatedAt: override.bookingCreatedAt || tpl.bookingCreatedAt || override.createdAt || tpl.createdAt || '17 Sep 2026, 04:15 PM',
-          nights,
-          tariffPerNight,
-          totalTariff,
-          totalAmount: totalTariff,
-          advancePaid,
-          balanceDue,
-          balance: balanceDue
-        });
-      });
+    return BASE_MOCK_RESERVATIONS.map((item) => {
+      const override = modifiedMocks[item.id];
+      if (!override) return item;
+      return { ...item, ...override };
     });
-
-    return list;
   }, [modifiedMocks]);
 
   // Combined Live Reservations Data
@@ -1939,35 +1950,29 @@ export default function ReservationCalendarModule() {
     return list;
   }, [floorsWithRooms, selectedFloor, selectedType, selectedStatus, searchQuery, collapsedFloors]);
 
-  // All bookings lookup map
-  const allBookingsMap = useMemo(() => {
-    const map = new Map();
-    reservationsData.forEach((b) => {
-      const timeline = computeBookingTimeline(b);
-      map.set(b.id, {
-        ...b,
-        bookingNo: b.bookingNo || b.id,
-        source: b.bookingSource || b.source || 'Direct',
-        totalAmount: b.totalTariff ?? b.totalAmount ?? 0,
-        balance: b.balanceDue ?? b.balance ?? 0,
-        adults: b.pax?.adults ?? b.adults ?? 1,
-        children: b.pax?.children ?? b.children ?? 0,
-        startDay: timeline?.startDay ?? 0,
-        span: timeline?.span ?? 1,
-        colStart: timeline?.colStart ?? 1,
-        colSpan: timeline?.colSpan ?? 1,
-        isContinuingStay: Boolean(timeline?.isContinuingStay),
-        remainingNights: timeline?.remainingNights ?? 1,
-        isVisible: Boolean(timeline?.isVisible)
-      });
-    });
-    return map;
-  }, [reservationsData, computeBookingTimeline]);
-
-  // Currently selected booking object
+  // Currently selected booking object (direct targeted lookup: zero overhead on mount)
   const selectedBooking = useMemo(() => {
-    return allBookingsMap.get(selectedBookingId) || null;
-  }, [allBookingsMap, selectedBookingId]);
+    if (!selectedBookingId) return null;
+    const raw = reservationsData.find((b) => b.id === selectedBookingId);
+    if (!raw) return null;
+    const timeline = computeBookingTimeline(raw);
+    return {
+      ...raw,
+      bookingNo: raw.bookingNo || raw.id,
+      source: raw.bookingSource || raw.source || 'Direct',
+      totalAmount: raw.totalTariff ?? raw.totalAmount ?? 0,
+      balance: raw.balanceDue ?? raw.balance ?? 0,
+      adults: raw.pax?.adults ?? raw.adults ?? 1,
+      children: raw.pax?.children ?? raw.children ?? 0,
+      startDay: timeline?.startDay ?? 0,
+      span: timeline?.span ?? 1,
+      colStart: timeline?.colStart ?? 1,
+      colSpan: timeline?.colSpan ?? 1,
+      isContinuingStay: Boolean(timeline?.isContinuingStay),
+      remainingNights: timeline?.remainingNights ?? 1,
+      isVisible: Boolean(timeline?.isVisible)
+    };
+  }, [reservationsData, selectedBookingId, computeBookingTimeline]);
 
   // Context-aware Search Placeholder text
   const searchPlaceholder = useMemo(() => {
@@ -1985,43 +1990,6 @@ export default function ReservationCalendarModule() {
     const year = d.getFullYear();
     return `Viewing: ${dayName}, ${day} ${month} ${year}`;
   }, [timelineStartDate]);
-
-  // Dynamic Daily Metrics Calculator for timelineStartDate
-  const dailyMetrics = useMemo(() => {
-    const d = new Date(timelineStartDate);
-    d.setHours(0, 0, 0, 0);
-    const pad = (n) => String(n).padStart(2, '0');
-    const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-    // Expected check-ins (Arrivals) starting on this exact date
-    const checkIns = reservationsData.filter(
-      (b) => b.checkInDate === dateStr
-    ).length;
-
-    // Expected check-outs (Departures) ending on this exact date
-    const checkOuts = reservationsData.filter(
-      (b) => b.checkOutDate === dateStr
-    ).length;
-
-    // Active in-house stays residing in room on this date
-    const activeStays = reservationsData.filter((b) => {
-      const inDate = b.checkInDate || '';
-      const outDate = b.checkOutDate || '';
-      return inDate <= dateStr && outDate > dateStr;
-    }).length;
-
-    const totalRooms = HOTEL_ROOMS_CATALOG.length || 18;
-    const occupancyPercent = totalRooms > 0 ? Math.round((activeStays / totalRooms) * 100) : 0;
-
-    return {
-      dateStr,
-      checkIns,
-      checkOuts,
-      activeStays,
-      totalRooms,
-      occupancyPercent
-    };
-  }, [timelineStartDate, reservationsData]);
 
   // Flattened reservations list for List View mode (Context-Aware Live Search & Date Filtering)
   const filteredReservationsList = useMemo(() => {
@@ -3408,22 +3376,24 @@ export default function ReservationCalendarModule() {
     triggerNotice(`Group ${groupForm.groupName} allocated across ${candidateRooms.length} rooms.`);
   }, [groupForm, triggerNotice]);
 
-  // Sync active booking when room row changes
+  // Sync active booking when room row changes (guarded to avoid re-renders)
   useEffect(() => {
     if (visibleRooms.length === 0) return;
     const clampedRowIdx = Math.max(0, Math.min(roomRowIdx, visibleRooms.length - 1));
     const currRoom = visibleRooms[clampedRowIdx];
     if (currRoom) {
-      setActiveRowNo(currRoom.roomNo);
+      if (currRoom.roomNo !== activeRowNo) {
+        setActiveRowNo(currRoom.roomNo);
+      }
       if (currRoom.bookings.length > 0) {
         const clampedBIdx = Math.max(0, Math.min(roomBookingIdx, currRoom.bookings.length - 1));
         const activeB = currRoom.bookings[clampedBIdx];
-        if (activeB) {
+        if (activeB && activeB.id !== selectedBookingId) {
           setSelectedBookingId(activeB.id);
         }
       }
     }
-  }, [roomRowIdx, roomBookingIdx, visibleRooms]);
+  }, [roomRowIdx, roomBookingIdx, visibleRooms, activeRowNo, selectedBookingId]);
 
   // DOM Focus Sync & Viewport Scroll Centering
   useEffect(() => {
@@ -3449,17 +3419,12 @@ export default function ReservationCalendarModule() {
     if (targetSelector) {
       const el = document.querySelector(targetSelector);
       if (el) {
-        if (typeof el.focus === 'function' && document.activeElement !== el) {
+        // Only steal focus if user is actively keyboard navigating outside grid
+        if (currentLevel !== LEVEL_2_GRID && typeof el.focus === 'function' && document.activeElement !== el) {
           el.focus({ preventScroll: true });
         }
-        if (currentLevel === LEVEL_2_GRID) {
-          if (roomRowIdx === 0) {
-            if (gridScrollRef.current) {
-              gridScrollRef.current.scrollTop = 0;
-            }
-          } else {
-            el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-          }
+        if (currentLevel === LEVEL_2_GRID && roomRowIdx > 0) {
+          el.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
         }
       }
     }

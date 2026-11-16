@@ -3434,6 +3434,497 @@ export const PurchaseSuppliersModule = () => {
       )}
 
       {/* =========================================================================
+       * MODAL 4: GOODS RETURN / DEBIT NOTE (माल वापसी)
+       * ========================================================================= */}
+      {showReturnModal && selectedBillForReturn && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setShowReturnModal(false)}
+        >
+          <div
+            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
+
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 bg-rose-950 text-white flex items-center justify-between flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center font-bold flex-shrink-0">
+                  <RotateCcw className="w-5 h-5 stroke-[2.5]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white tracking-tight leading-tight flex items-center gap-2">
+                    <span>Goods Return / Debit Note</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-900 text-rose-300 border border-rose-700">
+                      DN-{selectedBillForReturn.id}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-rose-200 mt-0.5">
+                    Return spoiled/damaged items and deduct from vendor dues
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReturnModal(false)}
+                className="text-rose-300 hover:text-white p-1 rounded-lg hover:bg-rose-900/60 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmDebitNote} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="p-3 bg-rose-50/60 border border-rose-200 rounded-xl space-y-1">
+                <div className="flex justify-between font-mono text-[11px] text-rose-900">
+                  <span>Vendor: <b>{selectedBillForReturn.supplierName}</b></span>
+                  <span>Bill Ref: <b>{selectedBillForReturn.invoiceRef}</b></span>
+                </div>
+                <div className="text-[11px] text-rose-700">
+                  Amount deducted will directly reduce the outstanding balance of this vendor.
+                </div>
+              </div>
+
+              {/* Select Item to Return */}
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">
+                  Select Item to Return <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={returnForm.itemIndex}
+                  onChange={(e) => setReturnForm({ ...returnForm, itemIndex: parseInt(e.target.value) || 0 })}
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-slate-800 font-medium"
+                >
+                  {selectedBillForReturn.items?.map((it, idx) => (
+                    <option key={idx} value={idx}>
+                      {it.name} — Billed: {it.qty} {it.unit} @ ₹{it.rate} (GST {it.gstPct}%)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Return Quantity <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    max={selectedBillForReturn.items?.[returnForm.itemIndex]?.qty || 999}
+                    required
+                    value={returnForm.returnQty}
+                    onChange={(e) => setReturnForm({ ...returnForm, returnQty: e.target.value })}
+                    className="w-full text-xs font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-slate-900"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">
+                    Max: {selectedBillForReturn.items?.[returnForm.itemIndex]?.qty || 0} {selectedBillForReturn.items?.[returnForm.itemIndex]?.unit}
+                  </span>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Reason for Return <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={returnForm.reason}
+                    onChange={(e) => setReturnForm({ ...returnForm, reason: e.target.value })}
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-slate-800 font-medium"
+                  >
+                    {RETURN_REASONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-800 block mb-1">
+                  Remark / Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={returnForm.notes}
+                  onChange={(e) => setReturnForm({ ...returnForm, notes: e.target.value })}
+                  placeholder="e.g. 5kg sour milk returned to delivery boy"
+                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-slate-800"
+                />
+              </div>
+
+              {/* Debit Note Refund Preview Card */}
+              {(() => {
+                const curItem = selectedBillForReturn.items?.[returnForm.itemIndex] || selectedBillForReturn.items?.[0];
+                const q = parseFloat(returnForm.returnQty) || 0;
+                const r = parseFloat(curItem?.rate) || 0;
+                const g = parseFloat(curItem?.gstPct) || 0;
+                const sub = q * r;
+                const gstAmt = (sub * g) / 100;
+                const totalDebit = sub + gstAmt;
+                return (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs font-mono">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Return Taxable Value:</span>
+                      <span>₹{sub.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600">
+                      <span>GST Reversal ({g}%):</span>
+                      <span>₹{gstAmt.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between pt-1 border-t border-slate-200 text-sm font-bold text-rose-700">
+                      <span>Total Debit Note Amount:</span>
+                      <span>₹{totalDebit.toFixed(2)}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="flex items-center gap-3 pt-2 border-t border-slate-100 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowReturnModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+                  <span>Issue Debit Note</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MODAL 5: VENDOR KHATA / PASSBOOK STATEMENT (खाता हिसाब)
+       * ========================================================================= */}
+      {showKhataModal && selectedKhataSupplier && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-150"
+          onClick={() => setShowKhataModal(false)}
+        >
+          <div
+            className="max-w-4xl w-full bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden max-h-[92vh] my-auto animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Bar (no-print) */}
+            <div className="no-print px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold">
+                  <BookOpen className="w-5 h-5 stroke-[2.5]" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white tracking-tight leading-tight flex items-center gap-2">
+                    <span>Vendor Khata &amp; Ledger Passbook</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-700">
+                      {selectedKhataSupplier.name}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    Category: {selectedKhataSupplier.category} • GSTIN: {selectedKhataSupplier.gstin}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const supBills = bills.filter((b) => b.supplierName === selectedKhataSupplier.name);
+                    handleShareKhataWhatsApp(selectedKhataSupplier, supBills, selectedKhataSupplier.outstandingBalance);
+                  }}
+                  className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
+                  title="Share Khata Statement on WhatsApp"
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>WhatsApp Share</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="h-8 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
+                  title="Print Statement (A4)"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print (F5)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowKhataModal(false)}
+                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Scrollable Printable Statement Body */}
+            <div className="p-6 space-y-4 text-xs overflow-y-auto flex-1 bg-white">
+              <div id="printable-khata-statement" className="bg-white space-y-4">
+                {/* Statement Header */}
+                <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between gap-4">
+                  <div>
+                    <span className="text-[10px] font-bold tracking-widest text-blue-700 uppercase font-mono block">
+                      STATEMENT OF ACCOUNT • VENDOR KHATA
+                    </span>
+                    <h2 className="text-xl font-black text-slate-900 tracking-tight mt-0.5">
+                      {selectedKhataSupplier.name}
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      {selectedKhataSupplier.location}, {selectedKhataSupplier.city}, {selectedKhataSupplier.state}
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Phone: <span className="font-mono">{selectedKhataSupplier.phone}</span> • GSTIN: <span className="font-mono text-blue-700 font-bold">{selectedKhataSupplier.gstin}</span>
+                    </p>
+                  </div>
+
+                  <div className="text-right flex flex-col items-end">
+                    <div className="text-slate-900 font-bold text-sm">ABC Grand Hotel</div>
+                    <p className="text-[11px] text-slate-500 max-w-[220px]">
+                      Plot 45, Commercial Enclave, MP Nagar Zone 1, Bhopal, MP 462011
+                    </p>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Statement Date: <b>{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</b>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Khata Metrics Summary Row */}
+                {(() => {
+                  const supplierBills = bills.filter((b) => b.supplierName === selectedKhataSupplier.name);
+                  const totalPurchases = supplierBills.reduce((acc, b) => acc + (b.grandTotal || 0), 0);
+                  const totalPaid = supplierBills.reduce((acc, b) => acc + (b.paidAmount || 0), 0);
+                  const totalReturns = supplierBills.reduce((acc, b) => acc + (b.returnedAmount || 0), 0);
+                  const netDue = selectedKhataSupplier.outstandingBalance;
+
+                  return (
+                    <div className="grid grid-cols-4 gap-2.5">
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                        <span className="text-[10px] text-slate-500 font-bold uppercase block">Total Purchases</span>
+                        <p className="text-base font-bold text-slate-900 font-mono mt-0.5">₹{Math.round(totalPurchases).toLocaleString('en-IN')}</p>
+                      </div>
+                      <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl">
+                        <span className="text-[10px] text-emerald-700 font-bold uppercase block">Total Paid (Settled)</span>
+                        <p className="text-base font-bold text-emerald-950 font-mono mt-0.5">₹{Math.round(totalPaid).toLocaleString('en-IN')}</p>
+                      </div>
+                      <div className="p-3 bg-rose-50/70 border border-rose-200 rounded-xl">
+                        <span className="text-[10px] text-rose-700 font-bold uppercase block">Debit Notes (Returns)</span>
+                        <p className="text-base font-bold text-rose-950 font-mono mt-0.5">₹{Math.round(totalReturns).toLocaleString('en-IN')}</p>
+                      </div>
+                      <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-xl">
+                        <span className="text-[10px] text-amber-800 font-bold uppercase block">Current Due (Balance)</span>
+                        <p className="text-base font-bold text-amber-950 font-mono mt-0.5">₹{Math.round(netDue).toLocaleString('en-IN')}</p>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Ledger Transactions Table */}
+                <div className="border border-slate-300 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase border-b border-slate-300">
+                      <tr>
+                        <th className="py-2 px-3 w-24">Date</th>
+                        <th className="py-2 px-3 w-36">Type</th>
+                        <th className="py-2 px-3 w-32">Reference #</th>
+                        <th className="py-2 px-3">Description / Line Items</th>
+                        <th className="py-2 px-3 w-28 text-right">Debit (Purchases)</th>
+                        <th className="py-2 px-3 w-28 text-right">Credit (Paid/Returned)</th>
+                        <th className="py-2 px-3 w-28 text-right font-bold">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 font-sans">
+                      {(() => {
+                        const supBills = bills.filter((b) => b.supplierName === selectedKhataSupplier.name);
+                        let runningBal = 0;
+                        const entries = [];
+
+                        supBills.forEach((b) => {
+                          runningBal += b.grandTotal;
+                          entries.push({
+                            date: b.billDate,
+                            type: 'Inward Purchase Bill',
+                            ref: b.id,
+                            desc: `${b.items?.map((it) => it.name).join(', ') || 'Inward goods'} (Dept: ${b.department || 'F&B'})`,
+                            debit: b.grandTotal,
+                            credit: 0,
+                            balance: runningBal
+                          });
+
+                          // Returns
+                          b.returns?.forEach((r) => {
+                            runningBal -= r.amount;
+                            entries.push({
+                              date: r.date,
+                              type: 'Debit Note (Return)',
+                              ref: r.id,
+                              desc: `Return: ${r.qty} ${r.unit} ${r.itemName} (${r.reason})`,
+                              debit: 0,
+                              credit: r.amount,
+                              balance: runningBal
+                            });
+                          });
+
+                          // Payments
+                          b.payments?.forEach((p) => {
+                            runningBal -= p.amount;
+                            entries.push({
+                              date: p.date,
+                              type: `Payment (${p.mode})`,
+                              ref: p.id,
+                              desc: p.referenceNote || 'Payment recorded',
+                              debit: 0,
+                              credit: p.amount,
+                              balance: runningBal
+                            });
+                          });
+                        });
+
+                        if (entries.length === 0) {
+                          return (
+                            <tr>
+                              <td colSpan="7" className="py-8 text-center text-slate-400">
+                                No transaction entries found for this supplier.
+                              </td>
+                            </tr>
+                          );
+                        }
+
+                        return entries.map((entry, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/50">
+                            <td className="py-2 px-3 text-slate-600 font-mono whitespace-nowrap">{entry.date}</td>
+                            <td className="py-2 px-3 font-semibold text-slate-800">
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                  entry.type.includes('Purchase')
+                                    ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                                    : entry.type.includes('Return')
+                                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                }`}
+                              >
+                                {entry.type}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 font-mono font-bold text-slate-700">{entry.ref}</td>
+                            <td className="py-2 px-3 text-slate-600 max-w-xs truncate">{entry.desc}</td>
+                            <td className="py-2 px-3 text-right font-mono text-slate-900 font-semibold">
+                              {entry.debit > 0 ? `₹${entry.debit.toFixed(2)}` : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-emerald-700 font-semibold">
+                              {entry.credit > 0 ? `₹${entry.credit.toFixed(2)}` : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                              ₹{entry.balance.toFixed(2)}
+                            </td>
+                          </tr>
+                        ));
+                      })()}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="pt-4 border-t border-dashed border-slate-300 flex justify-between items-end">
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-slate-500 font-mono">
+                      * Verified Computer Generated Statement • ABC Grand Hotel
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      Payment Terms: {selectedKhataSupplier.paymentTerms} • Credit Limit: ₹{selectedKhataSupplier.creditLimit}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs font-bold text-slate-800">Accounts Department</p>
+                    <p className="text-[10px] text-slate-500">Authorized Signatory</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Actions Strip */}
+            <div className="no-print p-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+              <span className="text-xs text-slate-500 font-mono">
+                Click WhatsApp to share current ledger or Settle to record payment
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowKhataModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 cursor-pointer text-xs"
+                >
+                  Close (Esc)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowKhataModal(false);
+                    handleOpenPayModal(null, selectedKhataSupplier);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer text-xs flex items-center gap-1.5 shadow-xs"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Make Payment to Vendor</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+       * MODAL 6: BILL SLIP PHOTO LIGHTBOX PREVIEW (पर्चा फोटो)
+       * ========================================================================= */}
+      {showSlipPreviewModal && selectedSlipUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150"
+          onClick={() => setShowSlipPreviewModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full flex flex-col overflow-hidden max-h-[92vh] animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Camera className="w-4 h-4 text-emerald-400" />
+                <span className="text-sm font-bold text-white">Vendor Bill Slip / Physical Receipt Photo</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSlipPreviewModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-100 flex items-center justify-center overflow-auto flex-1 min-h-[300px] max-h-[70vh]">
+              <img
+                src={selectedSlipUrl}
+                alt="Original Bill Slip"
+                className="max-w-full max-h-[65vh] object-contain rounded-xl shadow-md border border-slate-200 bg-white"
+              />
+            </div>
+            <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs">
+              <span className="text-slate-500 font-mono">Original physical paper slip uploaded by storekeeper</span>
+              <button
+                type="button"
+                onClick={() => setShowSlipPreviewModal(false)}
+                className="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer hover:bg-slate-800"
+              >
+                Close Preview (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
        * MODAL 3: REGISTER NEW SUPPLIER (F1) - 100% MOUSE-FREE 2D SPATIAL CONTROLLER
        * ========================================================================= */}
       {showAddSupplierModal && (

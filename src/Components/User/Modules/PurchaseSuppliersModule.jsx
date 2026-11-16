@@ -539,8 +539,9 @@ export const PurchaseSuppliersModule = () => {
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [billStatusFilter, setBillStatusFilter] = useState('All'); // 'All' | 'Unpaid' | 'Paid' | 'Overdue'
+  const [billStatusFilter, setBillStatusFilter] = useState('All'); // 'All' | 'Unpaid' | 'Partial' | 'Paid' | 'Overdue'
   const [vendorCategoryFilter, setVendorCategoryFilter] = useState('All');
+  const [departmentFilter, setDepartmentFilter] = useState('All');
 
   // Keyboard Navigation: Selected Table Row Index
   const [focusedRowIdx, setFocusedRowIdx] = useState(0);
@@ -551,11 +552,32 @@ export const PurchaseSuppliersModule = () => {
   const [showAddSupplierModal, setShowAddSupplierModal] = useState(false);
   const [showInvoiceDetailModal, setShowInvoiceDetailModal] = useState(false);
 
+  // Feature 1: Goods Return / Debit Note State (माल वापसी)
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [selectedBillForReturn, setSelectedBillForReturn] = useState(null);
+  const [returnForm, setReturnForm] = useState({
+    itemIndex: 0,
+    returnQty: 1,
+    reason: RETURN_REASONS[0],
+    notes: ''
+  });
+
+  // Feature 2: Bill Slip Photo Upload Ref & Fullscreen Lightbox
+  const [showSlipPreviewModal, setShowSlipPreviewModal] = useState(false);
+  const [selectedSlipUrl, setSelectedSlipUrl] = useState('');
+  const billSlipFileInputRef = useRef(null);
+  const invoiceSlipAttachRef = useRef(null);
+
+  // Feature 3: Vendor Khata Passbook & WhatsApp Statement State (खाता हिसाब)
+  const [showKhataModal, setShowKhataModal] = useState(false);
+  const [selectedKhataSupplier, setSelectedKhataSupplier] = useState(null);
+  const [khataTimeframe, setKhataTimeframe] = useState('all'); // 'all' | 'month' | '30days'
+
   // Inspected Item States
   const [selectedBill, setSelectedBill] = useState(bills[0] || null);
   const [selectedSupplierForPayment, setSelectedSupplierForPayment] = useState(null);
 
-  // Pay Vendor / Settle Bill Form State
+  // Pay Vendor / Settle Bill Form State (with Part-Payment Support)
   const [payFormData, setPayFormData] = useState({
     supplierName: '',
     billId: '',
@@ -564,13 +586,15 @@ export const PurchaseSuppliersModule = () => {
     referenceNote: ''
   });
 
-  // New Purchase Bill Form State
+  // New Purchase Bill Form State (with Department Tagging & Slip Photo Upload)
   const [newBillForm, setNewBillForm] = useState({
     supplierName: INITIAL_SUPPLIERS[0]?.name || '',
     invoiceRef: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
     billDate: new Date().toISOString().split('T')[0],
     dueDate: new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0],
+    department: 'Kitchen & F&B',
     paymentStatus: 'Credit / Unpaid',
+    billSlipImage: '',
     notes: '',
     items: [
       { name: 'Fresh Paneer Block', hsn: '0406', qty: 10, unit: 'Kg', rate: 320, gstPct: 5 }

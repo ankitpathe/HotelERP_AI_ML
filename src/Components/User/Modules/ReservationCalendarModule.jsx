@@ -333,6 +333,9 @@ const HOTEL_ROOMS_CATALOG = [
   { roomNo: '306', floorId: 'second', floorName: 'Second Floor', type: 'Family Room', cap: 4, defaultRate: 5500 }
 ];
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 // Helper: Generate ISO date string relative to active timeline start
 export const getRelDate = (baseDate, offsetDays) => {
   const d = new Date(baseDate);
@@ -343,14 +346,14 @@ export const getRelDate = (baseDate, offsetDays) => {
   return `${year}-${month}-${day}`;
 };
 
-// Helper: Format human-readable date relative to active timeline start
+// Helper: Format human-readable date relative to active timeline start (fast array lookup)
 export const formatDisplayDate = (baseDate, offsetDays) => {
   const d = new Date(baseDate);
   d.setDate(d.getDate() + offsetDays);
   const day = String(d.getDate()).padStart(2, '0');
-  const month = d.toLocaleDateString('en-US', { month: 'short' });
+  const month = MONTH_NAMES[d.getMonth()];
   const year = d.getFullYear();
-  const weekday = d.toLocaleDateString('en-US', { weekday: 'short' });
+  const weekday = WEEKDAY_NAMES[d.getDay()];
   return `${day} ${month} ${year} (${weekday})`;
 };
 

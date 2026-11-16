@@ -91,13 +91,13 @@ const DEPARTMENT_BADGES = {
 };
 
 const RETURN_REASONS = [
-  'Spoiled / Stale / Quality Issue (खराब / बासी)',
-  'Damaged / Broken in Transit (टूटा / क्षतिग्रस्त)',
-  'Excess Delivery / Not Ordered (ज्यादा सामान)',
-  'Rate Difference / Discrepancy (रेट में अंतर)',
-  'Expired / Near Expiry (एक्सपायर / पुरानी तारीख)',
-  'Short Weight / Less Quantity (कम वजन)',
-  'Other / Miscellaneous (अन्य कारण)'
+  'Spoiled / Stale / Quality Issue',
+  'Damaged / Broken in Transit',
+  'Excess Delivery / Not Ordered',
+  'Rate Difference / Discrepancy',
+  'Expired / Near Expiry',
+  'Short Weight / Less Quantity',
+  'Other / Miscellaneous'
 ];
 
 const VENDOR_TAX_TYPES = [
@@ -316,7 +316,7 @@ const INITIAL_BILLS = [
         rate: 24,
         gstPct: 5,
         amount: 252,
-        reason: 'Spoiled / Stale / Quality Issue (खराब / बासी)',
+        reason: 'Spoiled / Stale / Quality Issue',
         notes: '10kg rotten tomatoes returned to vendor vehicle'
       }
     ],

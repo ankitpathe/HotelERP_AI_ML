@@ -1581,8 +1581,9 @@ export const NewReservationModule = () => {
             let dynamicSublabel = step.sublabel;
             const currentSelected = selectedRoomsRef.current || selectedRooms || [];
             const roomLabel = currentSelected.length > 0 ? `Room ${currentSelected[0].number} - ${currentSelected[0].type}` : 'No room selected';
-            const datesLabel = `${checkInDate.split(' ')[0]} - ${checkOutDate.split(' ')[0]}, ${nights}N`;
-            const addonsLabel = `${addonsList.length} Items, ₹${addonsTotal.toLocaleString('en-IN')}`;
+            const datesLabel = `${(checkInDate || '').split(' ')[0]} - ${(checkOutDate || '').split(' ')[0]}, ${nights}N`;
+            const addonsCount = Object.values(selectedAddonsCart || {}).filter((qty) => qty > 0).length;
+            const addonsLabel = addonsCount > 0 ? `${addonsCount} Items, ₹${totalAddonsAmount.toLocaleString('en-IN')}` : 'Optional';
 
             if (step.id === 1 && (currentStep > 1 || currentStep === 6 || isBookingSuccess)) {
               dynamicSublabel = datesLabel;
@@ -1700,12 +1701,18 @@ export const NewReservationModule = () => {
           selectedRooms={selectedRooms}
           currentRatePlan={currentRatePlan}
           selectedAddonsCart={selectedAddonsCart}
+          roomCharges={roomCharges}
+          roomTaxes={roomTaxes}
+          addonsTotal={totalAddonsAmount}
+          subtotal={roomCharges + addonsSubtotal}
+          taxes={roomTaxes + addonsTaxes}
           grandTotal={grandTotal}
           totalSettlementNow={
             bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
               ? 0
               : totalSettlementNow
           }
+          balanceDueAtCheckout={balanceDueAtCheckout}
           paymentTab={
             bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
               ? 'btc'

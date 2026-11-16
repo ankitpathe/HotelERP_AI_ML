@@ -4561,12 +4561,14 @@ export default function ReservationCalendarModule() {
       ) : (
         /* In-Place Arrivals & In-House Guest Workstation */
         <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col">
-          <FrontDeskPage
-            isEmbedded={true}
-            searchQuery={searchQuery}
-            onSearchQueryChange={setSearchQuery}
-            onFocusSearch={handleFocusSearch}
-          />
+          <React.Suspense fallback={<div className="p-8 text-center text-xs text-slate-400">Loading Front Desk Workstation...</div>}>
+            <FrontDeskPage
+              isEmbedded={true}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              onFocusSearch={handleFocusSearch}
+            />
+          </React.Suspense>
         </div>
       )}
 
@@ -5182,34 +5184,38 @@ export default function ReservationCalendarModule() {
        * ========================================================================= */}
       {/* Room Folio Comprehensive Breakdown Drawer */}
       {showFolioDrawer && (
-        <RoomFolioDrawer
-          isOpen={showFolioDrawer}
-          onClose={() => setShowFolioDrawer(false)}
-          booking={selectedBooking}
-          roomFolioCharges={roomFolioCharges}
-          onSettlePayment={handleSettleFolioPayment}
-          onPrintVoucher={() => {
-            setShowFolioDrawer(false);
-            handlePrintVoucher(selectedBooking);
-          }}
-          notify={notify}
-        />
+        <React.Suspense fallback={null}>
+          <RoomFolioDrawer
+            isOpen={showFolioDrawer}
+            onClose={() => setShowFolioDrawer(false)}
+            booking={selectedBooking}
+            roomFolioCharges={roomFolioCharges}
+            onSettlePayment={handleSettleFolioPayment}
+            onPrintVoucher={() => {
+              setShowFolioDrawer(false);
+              handlePrintVoucher(selectedBooking);
+            }}
+            notify={notify}
+          />
+        </React.Suspense>
       )}
 
       {Boolean(expressDrawerRoom) && (
-        <ExpressCheckInDrawer
-          isOpen={Boolean(expressDrawerRoom)}
-          onClose={() => setExpressDrawerRoom(null)}
-          selectedRoom={expressDrawerRoom}
-          allRooms={rooms}
-          reservedBooking={
-            selectedBooking && String(selectedBooking.roomNo) === String(expressDrawerRoom?.roomNo || expressDrawerRoom?.id)
-              ? selectedBooking
-              : null
-          }
-          onConfirmCheckIn={handleConfirmExpressDrawerCheckIn}
-          notify={notify}
-        />
+        <React.Suspense fallback={null}>
+          <ExpressCheckInDrawer
+            isOpen={Boolean(expressDrawerRoom)}
+            onClose={() => setExpressDrawerRoom(null)}
+            selectedRoom={expressDrawerRoom}
+            allRooms={rooms}
+            reservedBooking={
+              selectedBooking && String(selectedBooking.roomNo) === String(expressDrawerRoom?.roomNo || expressDrawerRoom?.id)
+                ? selectedBooking
+                : null
+            }
+            onConfirmCheckIn={handleConfirmExpressDrawerCheckIn}
+            notify={notify}
+          />
+        </React.Suspense>
       )}
 
       {/* =========================================================================
@@ -5835,13 +5841,15 @@ export default function ReservationCalendarModule() {
       {/* 100% Feature-Complete Mobile App Shell (< 1024px) */}
       {isMobileScreen && (
         <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-100 text-slate-900 select-none">
-          <MobileReservationsApp
-            reservationsData={reservationsData}
-            setReservationsData={setReservationsData}
-            selectedBookingId={selectedBookingId}
-            setSelectedBookingId={setSelectedBookingId}
-            notify={notify}
-          />
+          <React.Suspense fallback={null}>
+            <MobileReservationsApp
+              reservationsData={reservationsData}
+              setReservationsData={setReservationsData}
+              selectedBookingId={selectedBookingId}
+              setSelectedBookingId={setSelectedBookingId}
+              notify={notify}
+            />
+          </React.Suspense>
         </div>
       )}
     </>

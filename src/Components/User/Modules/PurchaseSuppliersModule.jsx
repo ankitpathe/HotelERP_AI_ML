@@ -527,12 +527,36 @@ export const PurchaseSuppliersModule = () => {
   const [bills, setBills] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_erp_purchase_bills');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        // Automatically sanitize legacy Hindi text from browser localStorage
+        const sanitized = saved
+          .replace(/\s*\([\u0900-\u097F\s\/]+\)/g, '')
+          .replace(/[\u0900-\u097F]+/g, '')
+          .trim();
+        return JSON.parse(sanitized);
+      }
     } catch (e) {
       console.error(e);
     }
     return INITIAL_BILLS;
   });
+
+  // Auto-clean any lingering Hindi text in browser localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_erp_purchase_bills');
+      if (saved && /[\u0900-\u097F]/.test(saved)) {
+        const sanitized = saved
+          .replace(/\s*\([\u0900-\u097F\s\/]+\)/g, '')
+          .replace(/[\u0900-\u097F]+/g, '')
+          .trim();
+        localStorage.setItem('moliaan_erp_purchase_bills', sanitized);
+        setBills(JSON.parse(sanitized));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
 
   // Active View Tab: 'bills' | 'vendors'
   const [activeTab, setActiveTab] = useState('bills');
@@ -552,7 +576,7 @@ export const PurchaseSuppliersModule = () => {
   const [showAddSupplierModal, setShowAddSupplierModal] = useState(false);
   const [showInvoiceDetailModal, setShowInvoiceDetailModal] = useState(false);
 
-  // Feature 1: Goods Return / Debit Note State (माल वापसी)
+  // Feature 1: Goods Return / Debit Note State
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [selectedBillForReturn, setSelectedBillForReturn] = useState(null);
   const [returnForm, setReturnForm] = useState({
@@ -568,7 +592,7 @@ export const PurchaseSuppliersModule = () => {
   const billSlipFileInputRef = useRef(null);
   const invoiceSlipAttachRef = useRef(null);
 
-  // Feature 3: Vendor Khata Passbook & WhatsApp Statement State (खाता हिसाब)
+  // Feature 3: Vendor Khata Passbook & WhatsApp Statement State
   const [showKhataModal, setShowKhataModal] = useState(false);
   const [selectedKhataSupplier, setSelectedKhataSupplier] = useState(null);
   const [khataTimeframe, setKhataTimeframe] = useState('all'); // 'all' | 'month' | '30days'
@@ -882,7 +906,7 @@ export const PurchaseSuppliersModule = () => {
     setShowPayModal(false);
   }, [bills, payFormData, persistBills, persistSuppliers, selectedBill, suppliers, notify]);
 
-  // Feature 1 Handlers: Goods Return / Debit Note (माल वापसी)
+  // Feature 1 Handlers: Goods Return / Debit Note
   const handleOpenReturnModal = useCallback((targetBill = null) => {
     const bill = targetBill || selectedBill;
     if (!bill) return;
@@ -1838,7 +1862,7 @@ export const PurchaseSuppliersModule = () => {
                             ? 'bg-orange-100 text-orange-900 border border-orange-300 shadow-2xs'
                             : 'text-orange-800 hover:bg-orange-50'
                         }`}
-                        title="Filter Partially Paid Bills (किश्त भुगतान)"
+                        title="Filter Partially Paid Bills"
                       >
                         <span>Part-Paid</span>
                         <span className="text-[9px] opacity-75 font-mono">Part</span>
@@ -1880,7 +1904,7 @@ export const PurchaseSuppliersModule = () => {
                         onChange={(e) => setDepartmentFilter(e.target.value)}
                         className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
                       >
-                        <option value="All">All Departments (सभी विभाग)</option>
+                        <option value="All">All Departments</option>
                         {HOTEL_DEPARTMENTS.map((dept) => (
                           <option key={dept} value={dept}>
                             {dept}
@@ -2026,7 +2050,7 @@ export const PurchaseSuppliersModule = () => {
                                   type="button"
                                   onClick={() => handleOpenReturnModal(bill)}
                                   className="h-7 px-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
-                                  title="Goods Return / Debit Note (माल वापसी)"
+                                  title="Goods Return / Debit Note"
                                 >
                                   <RotateCcw className="w-3 h-3" />
                                 </button>
@@ -2141,7 +2165,7 @@ export const PurchaseSuppliersModule = () => {
                                 type="button"
                                 onClick={() => handleOpenKhata(supplier)}
                                 className="h-7 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                                title="View Vendor Khata / Ledger (खाता हिसाब)"
+                                title="View Vendor Khata / Ledger Statement"
                               >
                                 <BookOpen className="w-3 h-3" />
                                 <span>Khata</span>
@@ -3034,7 +3058,7 @@ export const PurchaseSuppliersModule = () => {
 
                 <div>
                   <label className="font-bold text-slate-800 block mb-1">
-                    Bill Slip Photo (पर्चा फोटो)
+                    Bill Slip Photo (Paper Receipt)
                   </label>
                   <input
                     type="file"
@@ -3375,7 +3399,7 @@ export const PurchaseSuppliersModule = () => {
                   />
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1">
-                  You can enter a partial amount to record an installment (किश्तों में भुगतान).
+                  You can enter a partial amount to record an installment payment.
                 </p>
               </div>
 
@@ -3434,7 +3458,7 @@ export const PurchaseSuppliersModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 4: GOODS RETURN / DEBIT NOTE (माल वापसी)
+       * MODAL 4: GOODS RETURN / DEBIT NOTE
        * ========================================================================= */}
       {showReturnModal && selectedBillForReturn && (
         <div
@@ -3603,7 +3627,7 @@ export const PurchaseSuppliersModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 5: VENDOR KHATA / PASSBOOK STATEMENT (खाता हिसाब)
+       * MODAL 5: VENDOR KHATA / PASSBOOK STATEMENT
        * ========================================================================= */}
       {showKhataModal && selectedKhataSupplier && (
         <div
@@ -3879,7 +3903,7 @@ export const PurchaseSuppliersModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 6: BILL SLIP PHOTO LIGHTBOX PREVIEW (पर्चा फोटो)
+       * MODAL 6: BILL SLIP PHOTO LIGHTBOX PREVIEW
        * ========================================================================= */}
       {showSlipPreviewModal && selectedSlipUrl && (
         <div

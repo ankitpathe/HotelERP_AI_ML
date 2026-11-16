@@ -3785,10 +3785,11 @@ export default function ReservationCalendarModule() {
   return (
     <>
       {/* Desktop Workstation View (>= 1024px) */}
-      <div
-        ref={containerRef}
-        className="hidden lg:flex h-full flex-1 overflow-hidden flex-col justify-between bg-[#f8fafc] p-0 gap-2 font-sans text-slate-800 select-none"
-      >
+      {!isMobileScreen && (
+        <div
+          ref={containerRef}
+          className="hidden lg:flex h-full flex-1 overflow-hidden flex-col justify-between bg-[#f8fafc] p-0 gap-2 font-sans text-slate-800 select-none"
+        >
       {/* Toast Notification Banner */}
       {actionNotice && (
         <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-top-2 duration-200">
@@ -5213,32 +5214,36 @@ export default function ReservationCalendarModule() {
        * 6. UNIFIED EXPRESS CHECK-IN DRAWER (Matches Front Desk Standards)
        * ========================================================================= */}
       {/* Room Folio Comprehensive Breakdown Drawer */}
-      <RoomFolioDrawer
-        isOpen={showFolioDrawer}
-        onClose={() => setShowFolioDrawer(false)}
-        booking={selectedBooking}
-        roomFolioCharges={roomFolioCharges}
-        onSettlePayment={handleSettleFolioPayment}
-        onPrintVoucher={() => {
-          setShowFolioDrawer(false);
-          handlePrintVoucher(selectedBooking);
-        }}
-        notify={notify}
-      />
+      {showFolioDrawer && (
+        <RoomFolioDrawer
+          isOpen={showFolioDrawer}
+          onClose={() => setShowFolioDrawer(false)}
+          booking={selectedBooking}
+          roomFolioCharges={roomFolioCharges}
+          onSettlePayment={handleSettleFolioPayment}
+          onPrintVoucher={() => {
+            setShowFolioDrawer(false);
+            handlePrintVoucher(selectedBooking);
+          }}
+          notify={notify}
+        />
+      )}
 
-      <ExpressCheckInDrawer
-        isOpen={Boolean(expressDrawerRoom)}
-        onClose={() => setExpressDrawerRoom(null)}
-        selectedRoom={expressDrawerRoom}
-        allRooms={rooms}
-        reservedBooking={
-          selectedBooking && String(selectedBooking.roomNo) === String(expressDrawerRoom?.roomNo || expressDrawerRoom?.id)
-            ? selectedBooking
-            : null
-        }
-        onConfirmCheckIn={handleConfirmExpressDrawerCheckIn}
-        notify={notify}
-      />
+      {Boolean(expressDrawerRoom) && (
+        <ExpressCheckInDrawer
+          isOpen={Boolean(expressDrawerRoom)}
+          onClose={() => setExpressDrawerRoom(null)}
+          selectedRoom={expressDrawerRoom}
+          allRooms={rooms}
+          reservedBooking={
+            selectedBooking && String(selectedBooking.roomNo) === String(expressDrawerRoom?.roomNo || expressDrawerRoom?.id)
+              ? selectedBooking
+              : null
+          }
+          onConfirmCheckIn={handleConfirmExpressDrawerCheckIn}
+          notify={notify}
+        />
+      )}
 
       {/* =========================================================================
        * 7. GROUP BOOKING ALLOCATION MODAL (F6)
@@ -5857,18 +5862,21 @@ export default function ReservationCalendarModule() {
           </div>
         </div>
       )}
-      </div>
+        </div>
+      )}
 
       {/* 100% Feature-Complete Mobile App Shell (< 1024px) */}
-      <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-100 text-slate-900 select-none">
-        <MobileReservationsApp
-          reservationsData={reservationsData}
-          setReservationsData={setReservationsData}
-          selectedBookingId={selectedBookingId}
-          setSelectedBookingId={setSelectedBookingId}
-          notify={notify}
-        />
-      </div>
+      {isMobileScreen && (
+        <div className="lg:hidden flex flex-col min-h-screen w-full max-w-full overflow-x-hidden bg-slate-100 text-slate-900 select-none">
+          <MobileReservationsApp
+            reservationsData={reservationsData}
+            setReservationsData={setReservationsData}
+            selectedBookingId={selectedBookingId}
+            setSelectedBookingId={setSelectedBookingId}
+            notify={notify}
+          />
+        </div>
+      )}
     </>
   );
 }

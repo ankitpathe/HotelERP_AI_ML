@@ -79,7 +79,8 @@ export const KeyboardListener = ({ children }) => {
           location.pathname === '/dashboard' ||
           location.pathname === '/inventory' ||
           location.pathname.startsWith('/inventory') ||
-          location.pathname === '/restaurant-pos';
+          location.pathname === '/restaurant-pos' ||
+          location.pathname.startsWith('/new-reservation');
 
         if (isSpecializedModule) {
           return;

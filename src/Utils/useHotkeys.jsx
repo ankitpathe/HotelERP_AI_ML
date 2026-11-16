@@ -70,7 +70,8 @@ export const useHotkeys = () => {
           location.pathname === '/restaurant-pos' ||
           location.pathname === '/staff' ||
           location.pathname.startsWith('/reports') ||
-          location.pathname.startsWith('/business-reports');
+          location.pathname.startsWith('/business-reports') ||
+          location.pathname.startsWith('/new-reservation');
         if (isSpecializedWorkstation) {
           return;
         }

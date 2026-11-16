@@ -344,7 +344,7 @@ const ADDONS_CATALOG = [
     id: 'srv-extrabed',
     category: 'Other Services',
     name: 'Extra Bed / Mattress',
-    description: 'अतिरिक्त गद्दा / फोल्डिंग बेड (Extra mattress with pillow)',
+    description: 'Extra comfortable rollaway bed with pillow and fresh linen',
     rate: 500,
     unit: 'night',
     badgeType: 'vector',
@@ -354,7 +354,7 @@ const ADDONS_CATALOG = [
     id: 'srv-laundry',
     category: 'Other Services',
     name: 'Laundry & Ironing',
-    description: 'कपड़े धोना और प्रेस (Washing, ironing & pressing)',
+    description: 'Same-day washing, ironing, and steam pressing',
     rate: 150,
     unit: 'kg',
     badgeType: 'image',
@@ -365,7 +365,7 @@ const ADDONS_CATALOG = [
     id: 'srv-earlycheckin',
     category: 'Other Services',
     name: 'Early Check-in (9 AM)',
-    description: 'सुबह 9:00 बजे से कमरे में प्रवेश (Subject to room availability)',
+    description: 'Early room access from 9:00 AM onwards (subject to availability)',
     rate: 500,
     unit: 'stay',
     badgeType: 'vector',
@@ -375,7 +375,7 @@ const ADDONS_CATALOG = [
     id: 'srv-latecheckout',
     category: 'Other Services',
     name: 'Late Check-out (2 PM)',
-    description: 'दोपहर 2:00 बजे तक ठहरने का अतिरिक्त समय',
+    description: 'Extended room access up to 2:00 PM on departure day',
     rate: 500,
     unit: 'stay',
     badgeType: 'vector',
@@ -385,7 +385,7 @@ const ADDONS_CATALOG = [
     id: 'srv-station-pickup',
     category: 'Other Services',
     name: 'Station / Airport Pickup',
-    description: 'रेलवे स्टेशन या एयरपोर्ट से कैब पिकअप / ड्रॉप सुविधा',
+    description: 'AC cab pickup or drop from Railway Station or Airport',
     rate: 800,
     unit: 'trip',
     badgeType: 'image',
@@ -396,7 +396,7 @@ const ADDONS_CATALOG = [
     id: 'srv-breakfast-pack',
     category: 'Other Services',
     name: 'Buffet Breakfast',
-    description: 'होटल का अनलिमिटेड गरमा-गरम बुफे नाश्ता',
+    description: 'Unlimited hot breakfast buffet with live eggs and beverage counters',
     rate: 250,
     unit: 'person',
     badgeType: 'vector',
@@ -406,7 +406,7 @@ const ADDONS_CATALOG = [
     id: 'srv-water-pack',
     category: 'Other Services',
     name: 'Mineral Water & Drinks',
-    description: '1L सीलबंद मिनरल वाटर की बोतलें व कोल्ड ड्रिंक्स',
+    description: 'Packaged 1L mineral water bottles and cold beverages',
     rate: 50,
     unit: 'bottle',
     badgeType: 'vector',
@@ -416,7 +416,7 @@ const ADDONS_CATALOG = [
     id: 'srv-city-cab',
     category: 'Other Services',
     name: 'Local City Taxi on Call',
-    description: 'शहर में घूमने के लिए पूरे दिन की एसी कैब (Local sight tour)',
+    description: 'Full day AC sedan cab for local city business & sightseeing',
     rate: 1200,
     unit: 'day',
     badgeType: 'image',
@@ -427,7 +427,7 @@ const ADDONS_CATALOG = [
     id: 'srv-wakeup',
     category: 'Other Services',
     name: 'Morning Tea & Wake-up Call',
-    description: 'समय पर वेक-अप कॉल और गरमा-गरम चाय (फ्री कॉम्प्लिमेंट्री)',
+    description: 'Morning wake-up telephone call with fresh hot tea (Complimentary)',
     rate: 0,
     unit: 'free',
     badgeType: 'vector',
@@ -545,14 +545,20 @@ export const NewReservationModule = () => {
     }
     return []; // Empty by default for new reservation so user chooses room explicitly
   });
+  const selectedRoomsRef = useRef(selectedRooms);
+  selectedRoomsRef.current = selectedRooms;
+  useEffect(() => {
+    selectedRoomsRef.current = selectedRooms;
+  }, [selectedRooms]);
+
   const [selectedRatePlanId, setSelectedRatePlanId] = useState(() => {
     if (initialCategory === 'WALK_IN') return 'walkin';
     if (initialCategory === 'CORPORATE') return 'corporate';
     return 'bar';
   });
-  const [bedConfig, setBedConfig] = useState('King Size Bed (बड़ा डबल बेड)');
-  const [mealPlanChoice, setMealPlanChoice] = useState('EP - Room Only (सिर्फ कमरा)');
-  const [floorPreference, setFloorPreference] = useState('Any Available Floor (कोई भी फ्लोर)');
+  const [bedConfig, setBedConfig] = useState('King Size Bed');
+  const [mealPlanChoice, setMealPlanChoice] = useState('EP - Room Only');
+  const [floorPreference, setFloorPreference] = useState('Any Available Floor');
 
   // -------------------------------------------------------------------------
   // CORPORATE BOOKING STATE (Flow B)
@@ -1207,22 +1213,25 @@ export const NewReservationModule = () => {
   }, []);
 
   const handleProceedFromStep1 = useCallback(() => {
-    if (!selectedRooms || selectedRooms.length === 0) {
+    const currentRooms = selectedRoomsRef.current || [];
+    if (currentRooms.length === 0) {
       setRoomValidationError(true);
-      notify?.('⚠️ कृपया आगे बढ़ने के लिए कम से कम 1 रूम सेलेक्ट करें (Please select at least 1 room)', 'warning');
+      notify?.('⚠️ Please select at least one room to proceed', 'warning');
       const tableSection = document.getElementById('available-rooms-section');
       if (tableSection) {
         tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setTimeout(() => {
         const firstRoomRow = document.querySelector('[data-room-row="true"]');
         if (firstRoomRow) firstRoomRow.focus();
-      }
+      }, 50);
       return false;
     }
     setRoomValidationError(false);
     setCurrentStep(2);
     notify?.('Step 2: Room Preferences & Meal Plan', 'info');
     return true;
-  }, [selectedRooms, notify]);
+  }, [notify]);
 
   const handleStartNewBooking = useCallback(() => {
     setIsBookingSuccess(false);
@@ -1324,6 +1333,30 @@ export const NewReservationModule = () => {
         }
       }
 
+      // Step 1 Specific Hotkeys
+      if (currentStep === 1) {
+        if (e.key === 'F4') {
+          e.preventDefault();
+          handleProceedFromStep1();
+          return;
+        }
+      }
+
+      // Step 2 Specific Hotkeys
+      if (currentStep === 2) {
+        if (e.key === 'F3' || e.key === 'Escape') {
+          e.preventDefault();
+          setCurrentStep(1);
+          return;
+        }
+        if (e.key === 'F4') {
+          e.preventDefault();
+          setCurrentStep(3);
+          notify?.('Step 3: Guest Details', 'info');
+          return;
+        }
+      }
+
       // Step 4 Specific Hotkeys & 3x3 Grid Keyboard Navigation
       if (currentStep === 4) {
         if (e.key === 'F3') {
@@ -1331,20 +1364,15 @@ export const NewReservationModule = () => {
           setCurrentStep(3);
           return;
         }
-        if (e.key === 'F5') {
+        if (e.key === 'F4' || e.key === 'F5') {
           e.preventDefault();
-          if (document.activeElement === addonSearchInputRef.current) {
-            setCurrentStep(5);
-            notify('Step 5: Payment & Guarantee', 'info');
-          } else {
-            addonSearchInputRef.current?.focus();
-            addonSearchInputRef.current?.select();
-          }
+          setCurrentStep(5);
+          notify?.('Step 5: Payment & Guarantee', 'info');
           return;
         }
         if (e.key === 'Escape') {
           e.preventDefault();
-          navigate('/bookings');
+          setCurrentStep(3);
           return;
         }
 
@@ -1383,13 +1411,12 @@ export const NewReservationModule = () => {
           return;
         }
 
-        // Enter key on card: Add / increment quantity
-        if (!isInput && e.key === 'Enter') {
+        // Enter key in Step 4: Advance to Step 5 (Payment & Settlement)
+        // Does NOT add extra beds on Enter!
+        if (e.key === 'Enter') {
           e.preventDefault();
-          const targetItem = filteredAddons[focusedServiceCardIndex];
-          if (targetItem) {
-            handleUpdateAddonQty(targetItem.id, 1);
-          }
+          setCurrentStep(5);
+          notify?.('Step 5: Payment & Settlement', 'info');
           return;
         }
       }
@@ -1399,25 +1426,25 @@ export const NewReservationModule = () => {
         if (e.key === 'F2') {
           e.preventDefault();
           setPaymentTab('upi');
-          notify('Settlement mode: UPI / Dynamic QR (F2)', 'info');
+          notify?.('Settlement mode: UPI / Dynamic QR (F2)', 'info');
           return;
         }
         if (e.key === 'F3') {
           e.preventDefault();
           setPaymentTab('card');
-          notify('Settlement mode: Credit / Debit Card (F3)', 'info');
+          notify?.('Settlement mode: Credit / Debit Card (F3)', 'info');
           return;
         }
         if (e.key === 'F4') {
           e.preventDefault();
           setPaymentTab('cash');
-          notify('Settlement mode: Cash Payment (F4)', 'info');
+          notify?.('Settlement mode: Cash Payment (F4)', 'info');
           return;
         }
         if (e.key === 'F7') {
           e.preventDefault();
           setCurrentStep(6);
-          notify('Step 6: Review Folio & Confirm Booking', 'info');
+          notify?.('Step 6: Review Folio & Confirm Booking', 'info');
           return;
         }
         if (e.key === 'Escape') {
@@ -1442,13 +1469,37 @@ export const NewReservationModule = () => {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
           e.preventDefault();
           window.print();
-          notify('Pro-forma advance receipt sent to printer', 'info');
+          notify?.('Pro-forma advance receipt sent to printer', 'info');
           return;
         }
       }
 
       // Enter inside any form input moves to the next input or action button
       if (isInput && e.key === 'Enter') {
+        if (currentStep === 1) {
+          const stayInputIds = ['step1-checkin-date', 'step1-checkin-time', 'step1-checkout-date', 'step1-checkout-time'];
+          const currentId = activeEl.id;
+          const idx = stayInputIds.indexOf(currentId);
+          if (idx >= 0 && idx < stayInputIds.length - 1) {
+            e.preventDefault();
+            const nextEl = document.getElementById(stayInputIds[idx + 1]);
+            if (nextEl) {
+              nextEl.focus();
+              if (typeof nextEl.select === 'function') nextEl.select();
+            }
+            return;
+          } else if (idx === stayInputIds.length - 1) {
+            e.preventDefault();
+            const tableSection = document.getElementById('available-rooms-section');
+            if (tableSection) tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const firstRoomRow = document.querySelector('[data-room-row="true"]');
+            if (firstRoomRow) firstRoomRow.focus();
+            return;
+          }
+          e.preventDefault();
+          handleProceedFromStep1();
+          return;
+        }
         handleFormKeyDown(e);
         return;
       }
@@ -1461,12 +1512,25 @@ export const NewReservationModule = () => {
       // Continue on Enter if outside inputs
       if (e.key === 'Enter' && !isInput) {
         e.preventDefault();
-        if (currentStep === 1) setCurrentStep(2);
-        else if (currentStep === 2) setCurrentStep(3);
-        else if (currentStep === 3) setCurrentStep(4);
-        else if (currentStep === 4) setCurrentStep(5);
-        else if (currentStep === 5) setCurrentStep(6);
-        else if (currentStep === 6) handleConfirmReservation();
+        if (currentStep === 1) {
+          const roomRow = activeEl?.closest?.('[data-room-row="true"]');
+          if (roomRow) {
+            // Handled by room row onKeyDown
+            return;
+          }
+          handleProceedFromStep1();
+        } else if (currentStep === 2) {
+          setCurrentStep(3);
+        } else if (currentStep === 3) {
+          setCurrentStep(4);
+        } else if (currentStep === 4) {
+          setCurrentStep(5);
+          notify?.('Step 5: Payment & Settlement', 'info');
+        } else if (currentStep === 5) {
+          setCurrentStep(6);
+        } else if (currentStep === 6) {
+          handleConfirmReservation();
+        }
       }
     };
 
@@ -1485,7 +1549,9 @@ export const NewReservationModule = () => {
     handleToggleSelect,
     handleUpdateAddonQty,
     paymentTab,
-    scrollElementIntoSafeView
+    scrollElementIntoSafeView,
+    handleProceedFromStep1,
+    selectedRooms
   ]);
 
   return (
@@ -1513,19 +1579,23 @@ export const NewReservationModule = () => {
 
             // Contextual sublabel logic matching 1:1 luxury enterprise specification
             let dynamicSublabel = step.sublabel;
-            if (currentStep === 6 || isBookingSuccess) {
-              if (step.id === 1) dynamicSublabel = '18 Sep - 20 Sep, 2 Nights';
-              else if (step.id === 2) dynamicSublabel = `Room ${selectedRooms[0]?.number || '101'} - ${selectedRooms[0]?.type || 'Deluxe'}`;
-              else if (step.id === 3) dynamicSublabel = `1 Primary Guest, ${additionalGuests.length > 0 ? `${additionalGuests.length} Extra` : '1 Extra'}`;
-              else if (step.id === 4) dynamicSublabel = '3 Items, ₹ 620';
-              else if (step.id === 5) dynamicSublabel = 'Optional';
-              else if (step.id === 6) dynamicSublabel = isBookingSuccess ? 'Booking Confirmed' : 'Complete booking';
-            } else {
-              if (step.id === 1 && currentStep > 1) dynamicSublabel = '18 Sep - 20 Sep, 2 Nights';
-              else if (step.id === 2 && currentStep > 2) dynamicSublabel = `Room ${selectedRooms[0]?.number || '101'} - ${selectedRooms[0]?.type || 'Deluxe'}`;
-              else if (step.id === 3 && currentStep > 3) dynamicSublabel = `1 Primary Guest, ${additionalGuests.length > 0 ? `${additionalGuests.length} Extra` : '1 Extra'}`;
-              else if (step.id === 4 && currentStep > 4) dynamicSublabel = '3 Items, ₹ 620';
-              else if (step.id === 5 && currentStep > 5) dynamicSublabel = 'Optional';
+            const currentSelected = selectedRoomsRef.current || selectedRooms || [];
+            const roomLabel = currentSelected.length > 0 ? `Room ${currentSelected[0].number} - ${currentSelected[0].type}` : 'No room selected';
+            const datesLabel = `${checkInDate.split(' ')[0]} - ${checkOutDate.split(' ')[0]}, ${nights}N`;
+            const addonsLabel = `${addonsList.length} Items, ₹${addonsTotal.toLocaleString('en-IN')}`;
+
+            if (step.id === 1 && (currentStep > 1 || currentStep === 6 || isBookingSuccess)) {
+              dynamicSublabel = datesLabel;
+            } else if (step.id === 2 && (currentStep > 2 || currentStep === 6 || isBookingSuccess)) {
+              dynamicSublabel = roomLabel;
+            } else if (step.id === 3 && (currentStep > 3 || currentStep === 6 || isBookingSuccess)) {
+              dynamicSublabel = `${primaryGuest.fullName || 'Primary Guest'}, ${additionalGuests.length} Extra`;
+            } else if (step.id === 4 && (currentStep > 4 || currentStep === 6 || isBookingSuccess)) {
+              dynamicSublabel = addonsLabel;
+            } else if (step.id === 5 && (currentStep > 5 || currentStep === 6 || isBookingSuccess)) {
+              dynamicSublabel = `Paid ₹${totalSettlementNow.toLocaleString('en-IN')}`;
+            } else if (step.id === 6 && isBookingSuccess) {
+              dynamicSublabel = 'Booking Confirmed';
             }
 
             return (
@@ -1536,6 +1606,10 @@ export const NewReservationModule = () => {
                     if (isBookingSuccess) {
                       handleEditStep(step.id);
                     } else {
+                      if (step.id > 1 && (!selectedRoomsRef.current || selectedRoomsRef.current.length === 0)) {
+                        handleProceedFromStep1();
+                        return;
+                      }
                       setCurrentStep(step.id);
                     }
                   }}
@@ -1657,7 +1731,7 @@ export const NewReservationModule = () => {
            * STEP 1: Stay Details & Room Selection
            * ----------------------------------------------------------------- */}
           {currentStep === 1 && (
-            <div data-form-container="true" onKeyDown={handleFormKeyDown} className="space-y-5">
+            <div id="step-1-container" data-form-container="true" className="space-y-5">
               <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
@@ -1750,16 +1824,44 @@ export const NewReservationModule = () => {
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-in Date &amp; Time</label>
                     <div className="flex gap-1.5">
                       <input
+                        id="step1-checkin-date"
                         type="text"
                         value={checkInDate}
                         onChange={(e) => setCheckInDate(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkin-time');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkin-time');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          }
+                        }}
                         className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
                       />
                       <input
+                        id="step1-checkin-time"
                         type="text"
                         value={checkInTime}
                         onChange={(e) => setCheckInTime(e.target.value)}
                         placeholder="12:00 PM"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkout-date');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkin-date');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkout-date');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          }
+                        }}
                         className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center"
                         title="Check-In Time (e.g. 12:00 PM)"
                       />
@@ -1769,16 +1871,46 @@ export const NewReservationModule = () => {
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-out Date &amp; Time</label>
                     <div className="flex gap-1.5">
                       <input
+                        id="step1-checkout-date"
                         type="text"
                         value={checkOutDate}
                         onChange={(e) => setCheckOutDate(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkout-time');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkin-time');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkout-time');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          }
+                        }}
                         className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
                       />
                       <input
+                        id="step1-checkout-time"
                         type="text"
                         value={checkOutTime}
                         onChange={(e) => setCheckOutTime(e.target.value)}
                         placeholder="11:00 AM"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            const tableSection = document.getElementById('available-rooms-section');
+                            if (tableSection) tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            const firstRoomRow = document.querySelector('[data-room-row="true"]');
+                            if (firstRoomRow) firstRoomRow.focus();
+                          } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkout-date');
+                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                          }
+                        }}
                         className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center"
                         title="Check-Out Time (e.g. 11:00 AM)"
                       />
@@ -1833,8 +1965,26 @@ export const NewReservationModule = () => {
                 </div>
               </div>
 
+              {/* Validation Warning Alert */}
+              {roomValidationError && (
+                <div className="p-3.5 bg-rose-50 border-2 border-rose-400 rounded-xl flex items-center justify-between text-rose-800 text-xs font-bold animate-pulse shadow-xs">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-5 h-5 text-rose-600 flex-shrink-0" />
+                    <span>⚠️ No room selected! Please select at least one room below to proceed.</span>
+                  </div>
+                  <span className="text-[10px] bg-rose-200 text-rose-900 px-2 py-0.5 rounded font-mono uppercase">
+                    Required
+                  </span>
+                </div>
+              )}
+
               {/* Available Rooms Table */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+              <div
+                id="available-rooms-section"
+                className={`bg-white border rounded-2xl p-5 shadow-xs space-y-3 transition-all ${
+                  roomValidationError ? 'border-2 border-rose-400 ring-2 ring-rose-200' : 'border-slate-200'
+                }`}
+              >
                 <div className="flex items-center justify-between pb-2">
                   <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                     <BedDouble className="w-4 h-4 text-blue-600" />
@@ -1864,14 +2014,42 @@ export const NewReservationModule = () => {
                         return (
                           <tr
                             key={room.number}
-                            onClick={() => {
-                              setSelectedRooms((prev) =>
-                                prev.some((r) => r.number === room.number)
-                                  ? prev.filter((r) => r.number !== room.number)
-                                  : [...prev, room]
-                              );
+                            data-room-row="true"
+                            tabIndex={0}
+                            onClick={() => handleToggleRoom(room)}
+                            onKeyDown={(e) => {
+                              if (e.key === ' ') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleToggleRoom(room);
+                              } else if (e.key === 'Enter') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const isCurSelected = (selectedRoomsRef.current || selectedRooms || []).some((r) => r.number === room.number);
+                                if (!isCurSelected) {
+                                  handleToggleRoom(room);
+                                } else {
+                                  handleProceedFromStep1();
+                                }
+                              } else if (e.key === 'ArrowDown') {
+                                e.preventDefault();
+                                const nextRow = e.currentTarget.nextElementSibling;
+                                if (nextRow) nextRow.focus();
+                              } else if (e.key === 'ArrowUp') {
+                                e.preventDefault();
+                                const prevRow = e.currentTarget.previousElementSibling;
+                                if (prevRow) {
+                                  prevRow.focus();
+                                } else {
+                                  const timeInput = document.getElementById('step1-checkout-time');
+                                  if (timeInput) {
+                                    timeInput.focus();
+                                    if (typeof timeInput.select === 'function') timeInput.select();
+                                  }
+                                }
+                              }
                             }}
-                            className={`cursor-pointer transition-all ${
+                            className={`cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-500 focus:bg-blue-50/80 ${
                               isSelected ? 'bg-blue-50/60 font-semibold' : 'hover:bg-slate-50/80'
                             }`}
                           >
@@ -1927,26 +2105,69 @@ export const NewReservationModule = () => {
                 </div>
 
                 <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-100">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Selected Room(s) ({selectedRooms.length})
-                  </h3>
-                  {selectedRooms.map((room) => (
-                    <div key={room.number} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">Room {room.number} – {room.type}</div>
-                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">{nights} Nights • ₹{room.rate * nights}</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRooms((prev) => prev.filter((r) => r.number !== room.number))}
-                        className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      Selected Room(s) ({selectedRooms.length})
+                    </h3>
+                    {selectedRooms.length === 0 && (
+                      <span className="text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                        Required
+                      </span>
+                    )}
+                  </div>
+                  {selectedRooms.length === 0 ? (
+                    <div className="p-4 rounded-xl border border-dashed border-slate-300 text-center text-slate-400 text-xs py-6">
+                      <BedDouble className="w-6 h-6 mx-auto mb-1 text-slate-300" />
+                      <p className="font-semibold text-slate-600">No room selected yet</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Please click or press Space on a room above</p>
                     </div>
-                  ))}
+                  ) : (
+                    selectedRooms.map((room) => (
+                      <div key={room.number} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-bold text-slate-900">Room {room.number} – {room.type}</div>
+                          <div className="text-[11px] text-slate-500 font-mono mt-0.5">{nights} Nights • ₹{(Math.round(room.rate * rateMultiplier) * nights).toLocaleString('en-IN')}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRooms((prev) => prev.filter((r) => r.number !== room.number))}
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))
+                  )}
                 </div>
+              </div>
+
+              {/* Step 1 Navigation Action Bar */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => navigate('/bookings')}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 text-slate-500" />
+                  <span>Cancel / Back</span>
+                  <ShortcutBadge variant="default" size="xs">Esc</ShortcutBadge>
+                </button>
+
+                <button
+                  type="button"
+                  data-submit-btn="true"
+                  onClick={handleProceedFromStep1}
+                  className={`font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer ${
+                    selectedRooms.length > 0
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white active:scale-95'
+                      : 'bg-blue-600/80 hover:bg-blue-600 text-white'
+                  }`}
+                >
+                  <span>Continue to Preferences &amp; Meals</span>
+                  <ShortcutBadge variant="primary" size="xs">F4 / Enter</ShortcutBadge>
+                  <ArrowRight className="w-4 h-4 ml-0.5" />
+                </button>
               </div>
             </div>
           )}
@@ -1957,8 +2178,8 @@ export const NewReservationModule = () => {
           {currentStep === 2 && (
             <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
               <div className="border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Room Preferences & Meal Configuration</h3>
-                <p className="text-xs text-slate-500">Customize room attributes and meal inclusive plans</p>
+                <h3 className="text-sm font-bold text-slate-900">Room Preferences &amp; Meal Plan</h3>
+                <p className="text-xs text-slate-500">Customize bed preferences and dining meal inclusive plan</p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -1969,8 +2190,9 @@ export const NewReservationModule = () => {
                     onChange={(val) => setBedConfig(val)}
                     options={[
                       'King Size Bed (Default)',
-                      'Twin Hollywood Beds',
-                      'Queen Bed with Extra Daybed',
+                      'Twin Single Beds',
+                      'Queen Bed with Daybed',
+                      'Extra Bed / Mattress (+₹500)',
                     ]}
                     size="md"
                   />
@@ -1981,9 +2203,10 @@ export const NewReservationModule = () => {
                     value={mealPlanChoice}
                     onChange={(val) => setMealPlanChoice(val)}
                     options={[
-                      'European Plan (EP - Room Only)',
-                      'Continental Plan (CP - Room with Breakfast)',
-                      'Modified American Plan (MAP - Breakfast + Dinner)',
+                      'EP - Room Only (European Plan)',
+                      'CP - Room with Breakfast (Continental Plan)',
+                      'MAP - Breakfast + Dinner (Modified Plan)',
+                      'AP - All Meals Included (American Plan)'
                     ]}
                     size="md"
                   />
@@ -1996,17 +2219,41 @@ export const NewReservationModule = () => {
                   <div className="flex items-center gap-1.5"><Wind className="w-4 h-4 text-blue-500" /> High-speed AC</div>
                   <div className="flex items-center gap-1.5"><Wifi className="w-4 h-4 text-blue-500" /> 100 Mbps Wi-Fi</div>
                   <div className="flex items-center gap-1.5"><Tv className="w-4 h-4 text-blue-500" /> Smart 43" 4K TV</div>
-                  <div className="flex items-center gap-1.5"><Coffee className="w-4 h-4 text-blue-500" /> Electric Kettle & Tea</div>
+                  <div className="flex items-center gap-1.5"><Coffee className="w-4 h-4 text-blue-500" /> Electric Kettle &amp; Tea</div>
                 </div>
+              </div>
+
+              {/* Step 2 Navigation Action Bar */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(1)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 text-slate-500" />
+                  <span>Previous</span>
+                  <ShortcutBadge variant="default" size="xs">Esc / F3</ShortcutBadge>
+                </button>
+
+                <button
+                  type="button"
+                  data-submit-btn="true"
+                  onClick={() => setCurrentStep(3)}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
+                >
+                  <span>Continue to Guest Details</span>
+                  <ShortcutBadge variant="primary" size="xs">F4 / Enter</ShortcutBadge>
+                  <ArrowRight className="w-4 h-4 ml-0.5" />
+                </button>
               </div>
             </div>
           )}
 
           {/* -----------------------------------------------------------------
-           * STEP 3: GUEST DETAILS (Exact 1:1 image_603c40.jpg)
+           * STEP 3: GUEST DETAILS
            * ----------------------------------------------------------------- */}
           {currentStep === 3 && (
-            <div data-form-container="true" onKeyDown={handleFormKeyDown} className="space-y-5">
+            <div id="step-3-container" data-form-container="true" className="space-y-5">
               {/* =============================================================
                * FLOW A: WALK-IN GUEST MODE (Desk Special Express Check-in)
                * ============================================================= */}
@@ -3028,7 +3275,7 @@ export const NewReservationModule = () => {
            * STEP 4: ADD-ON SERVICES & FOOD/BEVERAGE (3x3 Grid Specification)
            * ----------------------------------------------------------------- */}
           {currentStep === 4 && (
-            <div data-form-container="true" onKeyDown={handleFormKeyDown} className="space-y-5">
+            <div id="step-1-container" data-form-container="true" className="space-y-5">
               <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
                 {/* Header & Filter Category Tab Bar + Search Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">

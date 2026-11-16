@@ -505,6 +505,11 @@ export const PurchaseSuppliersModule = () => {
     }
   }, []);
 
+  const handleFieldFocus = useCallback((r, c) => {
+    supplierPosRef.current = { row: r, col: c };
+    setSupplierPos({ row: r, col: c });
+  }, []);
+
   // Persist State Changes to LocalStorage
   const persistSuppliers = useCallback((updated) => {
     setSuppliers(updated);
@@ -2786,7 +2791,7 @@ export const PurchaseSuppliersModule = () => {
                       required
                       value={newSupplierForm.name}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, name: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 0, col: 0 })}
+                      onFocus={() => handleFieldFocus(0, 0)}
                       placeholder="e.g. Kisan Mandi Hub, Amul Dairy Depot"
                       className={`w-full text-xs font-semibold px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 0 && supplierPos.col === 0
@@ -2802,7 +2807,7 @@ export const PurchaseSuppliersModule = () => {
                       ref={(el) => (supplierRefs.current['category'] = el)}
                       value={newSupplierForm.category}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, category: val })}
-                      onFocus={() => setSupplierPos({ row: 0, col: 1 })}
+                      onFocus={() => handleFieldFocus(0, 1)}
                       options={SUPPLIER_CATEGORIES}
                       size="md"
                       className="w-full"
@@ -2820,7 +2825,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.contactPerson}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, contactPerson: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 1, col: 0 })}
+                      onFocus={() => handleFieldFocus(1, 0)}
                       placeholder="e.g. Ramesh Patel (Owner / Sales Head)"
                       className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 1 && supplierPos.col === 0
@@ -2840,7 +2845,7 @@ export const PurchaseSuppliersModule = () => {
                       required
                       value={newSupplierForm.phone}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, phone: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 1, col: 1 })}
+                      onFocus={() => handleFieldFocus(1, 1)}
                       placeholder="+91 98201 12345"
                       className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 1 && supplierPos.col === 1
@@ -2860,7 +2865,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.altPhone}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, altPhone: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 2, col: 0 })}
+                      onFocus={() => handleFieldFocus(2, 0)}
                       placeholder="e.g. +91 755 2441099"
                       className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 2 && supplierPos.col === 0
@@ -2877,7 +2882,7 @@ export const PurchaseSuppliersModule = () => {
                       type="email"
                       value={newSupplierForm.email}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, email: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 2, col: 1 })}
+                      onFocus={() => handleFieldFocus(2, 1)}
                       placeholder="vendor@example.com"
                       className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 2 && supplierPos.col === 1
@@ -2904,7 +2909,7 @@ export const PurchaseSuppliersModule = () => {
                       ref={(el) => (supplierRefs.current['vendorType'] = el)}
                       value={newSupplierForm.vendorType}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, vendorType: val })}
-                      onFocus={() => setSupplierPos({ row: 3, col: 0 })}
+                      onFocus={() => handleFieldFocus(3, 0)}
                       options={VENDOR_TAX_TYPES}
                       size="md"
                       className="w-full"
@@ -2919,7 +2924,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.gstin}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, gstin: e.target.value.toUpperCase() })}
-                      onFocus={() => setSupplierPos({ row: 3, col: 1 })}
+                      onFocus={() => handleFieldFocus(3, 1)}
                       placeholder="e.g. 23AABCF1234M1Z5"
                       className={`w-full text-xs font-mono uppercase px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 3 && supplierPos.col === 1
@@ -2940,7 +2945,7 @@ export const PurchaseSuppliersModule = () => {
                       maxLength={10}
                       value={newSupplierForm.panNumber}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, panNumber: e.target.value.toUpperCase() })}
-                      onFocus={() => setSupplierPos({ row: 4, col: 0 })}
+                      onFocus={() => handleFieldFocus(4, 0)}
                       placeholder="e.g. ABCDE1234F"
                       className={`w-full text-xs font-mono uppercase px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 4 && supplierPos.col === 0
@@ -2978,7 +2983,7 @@ export const PurchaseSuppliersModule = () => {
                         min="0"
                         value={newSupplierForm.openingBalance}
                         onChange={(e) => setNewSupplierForm({ ...newSupplierForm, openingBalance: e.target.value })}
-                        onFocus={() => setSupplierPos({ row: 4, col: 1 })}
+                        onFocus={() => handleFieldFocus(4, 1)}
                         placeholder="0"
                         className={`w-full text-xs font-mono pl-6 pr-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                           supplierPos.row === 4 && supplierPos.col === 1
@@ -3007,7 +3012,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.bankName}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, bankName: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 5, col: 0 })}
+                      onFocus={() => handleFieldFocus(5, 0)}
                       placeholder="e.g. State Bank of India, HDFC"
                       className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 5 && supplierPos.col === 0
@@ -3024,7 +3029,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.accountNumber}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, accountNumber: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 5, col: 1 })}
+                      onFocus={() => handleFieldFocus(5, 1)}
                       placeholder="e.g. 50100234123891"
                       className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 5 && supplierPos.col === 1
@@ -3044,7 +3049,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.ifscCode}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, ifscCode: e.target.value.toUpperCase() })}
-                      onFocus={() => setSupplierPos({ row: 6, col: 0 })}
+                      onFocus={() => handleFieldFocus(6, 0)}
                       placeholder="e.g. SBIN0001234"
                       className={`w-full text-xs font-mono uppercase px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 6 && supplierPos.col === 0
@@ -3061,7 +3066,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.upiId}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, upiId: e.target.value.toLowerCase() })}
-                      onFocus={() => setSupplierPos({ row: 6, col: 1 })}
+                      onFocus={() => handleFieldFocus(6, 1)}
                       placeholder="e.g. amuldairy@okhdfcbank"
                       className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 6 && supplierPos.col === 1
@@ -3088,7 +3093,7 @@ export const PurchaseSuppliersModule = () => {
                       ref={(el) => (supplierRefs.current['paymentTerms'] = el)}
                       value={newSupplierForm.paymentTerms}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, paymentTerms: val })}
-                      onFocus={() => setSupplierPos({ row: 7, col: 0 })}
+                      onFocus={() => handleFieldFocus(7, 0)}
                       options={PAYMENT_TERMS}
                       size="md"
                       className="w-full"
@@ -3107,7 +3112,7 @@ export const PurchaseSuppliersModule = () => {
                         step="1000"
                         value={newSupplierForm.creditLimit}
                         onChange={(e) => setNewSupplierForm({ ...newSupplierForm, creditLimit: e.target.value })}
-                        onFocus={() => setSupplierPos({ row: 7, col: 1 })}
+                        onFocus={() => handleFieldFocus(7, 1)}
                         placeholder="50000"
                         className={`w-full text-xs font-mono pl-6 pr-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                           supplierPos.row === 7 && supplierPos.col === 1
@@ -3136,7 +3141,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.location}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, location: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 8, col: 0 })}
+                      onFocus={() => handleFieldFocus(8, 0)}
                       placeholder="e.g. APMC Wholesale Yard, Shop #14"
                       className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 8 && supplierPos.col === 0
@@ -3153,7 +3158,7 @@ export const PurchaseSuppliersModule = () => {
                       type="text"
                       value={newSupplierForm.city}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, city: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 8, col: 1 })}
+                      onFocus={() => handleFieldFocus(8, 1)}
                       placeholder="e.g. Bhopal"
                       className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 8 && supplierPos.col === 1
@@ -3172,7 +3177,7 @@ export const PurchaseSuppliersModule = () => {
                       ref={(el) => (supplierRefs.current['state'] = el)}
                       value={newSupplierForm.state}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, state: val })}
-                      onFocus={() => setSupplierPos({ row: 9, col: 0 })}
+                      onFocus={() => handleFieldFocus(9, 0)}
                       options={INDIAN_STATES}
                       size="md"
                       className="w-full"
@@ -3188,7 +3193,7 @@ export const PurchaseSuppliersModule = () => {
                       maxLength={6}
                       value={newSupplierForm.pincode}
                       onChange={(e) => setNewSupplierForm({ ...newSupplierForm, pincode: e.target.value })}
-                      onFocus={() => setSupplierPos({ row: 9, col: 1 })}
+                      onFocus={() => handleFieldFocus(9, 1)}
                       placeholder="e.g. 462001"
                       className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
                         supplierPos.row === 9 && supplierPos.col === 1
@@ -3206,7 +3211,7 @@ export const PurchaseSuppliersModule = () => {
                   ref={(el) => (supplierRefs.current['cancelBtn'] = el)}
                   type="button"
                   onClick={() => setShowAddSupplierModal(false)}
-                  onFocus={() => setSupplierPos({ row: 10, col: 0 })}
+                  onFocus={() => handleFieldFocus(10, 0)}
                   className={`px-4 py-2.5 rounded-xl border font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs ${
                     supplierPos.row === 10 && supplierPos.col === 0
                       ? 'ring-2 ring-slate-600 bg-slate-100 text-slate-900 border-slate-400'
@@ -3218,7 +3223,7 @@ export const PurchaseSuppliersModule = () => {
                 <button
                   ref={(el) => (supplierRefs.current['saveBtn'] = el)}
                   type="submit"
-                  onFocus={() => setSupplierPos({ row: 10, col: 1 })}
+                  onFocus={() => handleFieldFocus(10, 1)}
                   className={`px-4 py-2.5 rounded-xl font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5 ${
                     supplierPos.row === 10 && supplierPos.col === 1
                       ? 'ring-2 ring-blue-800 bg-blue-700 text-white'

@@ -36,14 +36,21 @@ export const Step6ReviewConfirm = ({
   checkOutDate,
   checkOutTime = '11:00 AM',
   bookingCreatedAt,
-  nights,
+  nights = 1,
   primaryGuest,
   additionalGuests = [],
   selectedRooms = [],
   currentRatePlan,
   selectedAddonsCart = {},
-  grandTotal,
-  totalSettlementNow,
+  addonsList = [],
+  roomCharges = 0,
+  roomTaxes = 0,
+  addonsTotal = 0,
+  subtotal = 0,
+  taxes = 0,
+  grandTotal = 0,
+  totalSettlementNow = 0,
+  balanceDueAtCheckout = 0,
   paymentTab = 'upi',
   upiUtr = 'UPI1234567890',
   specialPreferences,
@@ -430,27 +437,27 @@ export const Step6ReviewConfirm = ({
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Payment Recorded:</span>
                 <span className="font-mono font-black text-emerald-600 text-sm">
-                  ₹ 5,000
+                  ₹ {totalSettlementNow.toLocaleString('en-IN')}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Payment Method:</span>
                 <span className="font-bold text-slate-900 uppercase">
-                  {paymentTab ? paymentTab.toUpperCase() : 'UPI'}
+                  {paymentTab ? paymentTab.toUpperCase() : 'CASH'}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Transaction ID:</span>
                 <span className="font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded text-[11px]">
-                  {upiUtr || 'UPI1234567890'}
+                  {upiUtr || (paymentTab === 'cash' ? 'CASH-REC' : 'DIRECT-PAY')}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Payment Date:</span>
-                <span className="text-slate-800 font-medium">18 Sep 2026 04:20 PM</span>
+                <span className="text-slate-800 font-medium">{bookingCreatedAt || `${checkInDate} ${checkInTime}`}</span>
               </div>
 
               <div className="flex items-center justify-between pt-1 border-t border-slate-100">
@@ -551,24 +558,20 @@ export const Step6ReviewConfirm = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    <tr>
-                      <td className="py-1.5 font-medium text-slate-800">Breakfast (2 days)</td>
-                      <td className="py-1.5 text-center font-mono">2</td>
-                      <td className="py-1.5 text-right font-mono">150</td>
-                      <td className="py-1.5 text-right font-mono font-bold text-slate-900">300</td>
-                    </tr>
-                    <tr>
-                      <td className="py-1.5 font-medium text-slate-800">Room Service</td>
-                      <td className="py-1.5 text-center font-mono">1</td>
-                      <td className="py-1.5 text-right font-mono">200</td>
-                      <td className="py-1.5 text-right font-mono font-bold text-slate-900">200</td>
-                    </tr>
-                    <tr>
-                      <td className="py-1.5 font-medium text-slate-800">Transport (Airport)</td>
-                      <td className="py-1.5 text-center font-mono">1</td>
-                      <td className="py-1.5 text-right font-mono">120</td>
-                      <td className="py-1.5 text-right font-mono font-bold text-slate-900">120</td>
-                    </tr>
+                    {addonsList && addonsList.length > 0 ? (
+                      addonsList.map((item) => (
+                        <tr key={item.id}>
+                          <td className="py-1.5 font-medium text-slate-800">{item.name}</td>
+                          <td className="py-1.5 text-center font-mono">{item.qty}</td>
+                          <td className="py-1.5 text-right font-mono">{item.rate}</td>
+                          <td className="py-1.5 text-right font-mono font-bold text-slate-900">₹ {(item.rate * item.qty).toLocaleString('en-IN')}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="4" className="py-3 text-center text-slate-400 italic">No add-on services selected</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -576,7 +579,7 @@ export const Step6ReviewConfirm = ({
               <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-600">Total Add-ons:</span>
                 <span className="font-mono font-bold text-slate-900 text-sm">
-                  Total: ₹ 620
+                  Total: ₹ {addonsTotal.toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
@@ -679,23 +682,23 @@ export const Step6ReviewConfirm = ({
 
             <div className="pt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between text-slate-600">
-                <span className="pr-2 truncate">Room Charges (Deluxe Room (Room 101) - 2 Nights):</span>
-                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ 10,000</span>
+                <span className="pr-2 truncate">Room Charges ({selectedRooms.map(r => `Room ${r.number}`).join(', ') || 'Selected Room'} - {nights} {nights === 1 ? 'Night' : 'Nights'}):</span>
+                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ {roomCharges.toLocaleString('en-IN')}</span>
               </div>
 
               <div className="flex items-center justify-between text-slate-600">
                 <span>Add-ons &amp; Services:</span>
-                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ 620</span>
+                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ {addonsTotal.toLocaleString('en-IN')}</span>
               </div>
 
               <div className="flex items-center justify-between text-slate-600">
                 <span>Subtotal:</span>
-                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ 10,620</span>
+                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ {((roomCharges || 0) + (addonsTotal || 0)).toLocaleString('en-IN')}</span>
               </div>
 
               <div className="flex items-center justify-between text-slate-600">
                 <span>Taxes (GST 12%):</span>
-                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ 2,000</span>
+                <span className="font-mono font-bold text-slate-900 whitespace-nowrap">₹ {taxes.toLocaleString('en-IN')}</span>
               </div>
 
               {/* Highlight Strip */}
@@ -704,7 +707,7 @@ export const Step6ReviewConfirm = ({
                   Total Booking Amount:
                 </span>
                 <span className="text-xl font-black text-slate-900 font-mono">
-                  ₹ 12,620
+                  ₹ {grandTotal.toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
@@ -733,22 +736,27 @@ export const Step6ReviewConfirm = ({
             <div className="pt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Amount Paid:</span>
-                <span className="font-mono font-black text-emerald-600 text-sm">₹ 5,000</span>
+                <span className="font-mono font-black text-emerald-600 text-sm">₹ {totalSettlementNow.toLocaleString('en-IN')}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Payment Method:</span>
-                <span className="font-bold text-slate-900 uppercase">UPI</span>
+                <span className="font-bold text-slate-900 uppercase">{paymentTab ? paymentTab.toUpperCase() : 'CASH'}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Transaction ID:</span>
                 <span className="font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded text-[11px]">
-                  UPI1234567890
+                  {upiUtr || (paymentTab === 'cash' ? 'CASH-REC' : 'DIRECT-PAY')}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Date &amp; Time:</span>
-                <span className="text-slate-800 font-medium">18 Sep 2026 04:20 PM</span>
+                <span className="text-slate-800 font-medium">{bookingCreatedAt || `${checkInDate} ${checkInTime}`}</span>
               </div>
+              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                <span className="text-slate-500 font-semibold">Balance Due:</span>
+                <span className="font-mono font-bold text-amber-700">₹ {balanceDueAtCheckout.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
             </div>
           </div>
 
@@ -1002,38 +1010,38 @@ export const Step6ReviewConfirm = ({
                 </div>
                 <div>
                   <span className="text-slate-500 font-sans">Room Assigned:</span>
-                  <div className="font-bold text-blue-700">Room 101 (Deluxe)</div>
+                  <div className="font-bold text-blue-700">{selectedRooms.map(r => `Room ${r.number} (${r.type})`).join(', ') || 'Room 101 (Deluxe)'}</div>
                 </div>
                 <div>
                   <span className="text-slate-500 font-sans">Rate Plan:</span>
-                  <div className="font-bold text-slate-900">Best Available Rate</div>
+                  <div className="font-bold text-slate-900">{currentRatePlan?.name || 'Standard Rate'}</div>
                 </div>
               </div>
 
               <div className="pt-2 border-t border-dashed border-slate-300 text-[11px] space-y-1">
                 <div className="flex justify-between">
-                  <span>Room Charges (2 Nights):</span>
-                  <span>₹ 10,000.00</span>
+                  <span>Room Charges ({nights} {nights === 1 ? 'Night' : 'Nights'}):</span>
+                  <span>₹ {roomCharges.toLocaleString('en-IN')}.00</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Add-ons &amp; Services:</span>
-                  <span>₹ 620.00</span>
+                  <span>₹ {addonsTotal.toLocaleString('en-IN')}.00</span>
                 </div>
                 <div className="flex justify-between">
                   <span>GST (12%):</span>
-                  <span>₹ 2,000.00</span>
+                  <span>₹ {taxes.toLocaleString('en-IN')}.00</span>
                 </div>
                 <div className="flex justify-between font-bold text-slate-900 pt-1 border-t border-slate-200">
                   <span>TOTAL ESTIMATED BILL:</span>
-                  <span>₹ 12,620.00</span>
+                  <span>₹ {grandTotal.toLocaleString('en-IN')}.00</span>
                 </div>
                 <div className="flex justify-between text-emerald-700 font-bold">
-                  <span>ADVANCE PAID (UPI):</span>
-                  <span>- ₹ 5,000.00</span>
+                  <span>ADVANCE PAID ({paymentTab ? paymentTab.toUpperCase() : 'CASH'}):</span>
+                  <span>- ₹ {totalSettlementNow.toLocaleString('en-IN')}.00</span>
                 </div>
                 <div className="flex justify-between font-black text-blue-700 text-xs pt-1 border-t border-slate-300">
                   <span>BALANCE AT CHECK-OUT:</span>
-                  <span>₹ 7,620.00</span>
+                  <span>₹ {balanceDueAtCheckout.toLocaleString('en-IN')}.00</span>
                 </div>
               </div>
             </div>

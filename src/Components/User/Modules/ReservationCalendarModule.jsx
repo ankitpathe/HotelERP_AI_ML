@@ -4358,11 +4358,13 @@ export default function ReservationCalendarModule() {
                                 data-nav-id={`booking-${b.id}`}
                                 tabIndex={0}
                                 onFocus={() => {
-                                  setCurrentLevel(LEVEL_2_GRID);
-                                  setRoomRowIdx(roomIdx);
-                                  setRoomBookingIdx(bIdx);
-                                  setSelectedBookingId(b.id);
-                                  setActiveRowNo(room.roomNo);
+                                  if (roomRowIdx !== roomIdx || roomBookingIdx !== bIdx || selectedBookingId !== b.id || currentLevel !== LEVEL_2_GRID) {
+                                    setCurrentLevel(LEVEL_2_GRID);
+                                    setRoomRowIdx(roomIdx);
+                                    setRoomBookingIdx(bIdx);
+                                    setSelectedBookingId(b.id);
+                                    setActiveRowNo(room.roomNo);
+                                  }
                                 }}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {

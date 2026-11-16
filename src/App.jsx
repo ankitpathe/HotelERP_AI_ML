@@ -13,7 +13,7 @@ export const ScrollToTop = () => {
     window.scrollTo({
       top: 0,
       left: 0,
-      behavior: 'smooth'
+      behavior: 'auto'
     });
   }, [pathname]);
 
@@ -36,7 +36,7 @@ export const KeyboardListener = ({ children }) => {
         switch (e.key) {
           case '1': e.preventDefault(); navigate('/dashboard'); return;
           case '2': e.preventDefault(); navigate('/front-desk'); return;
-          case '3': e.preventDefault(); navigate('/reservations'); return;
+          case '3': e.preventDefault(); navigate('/bookings'); return;
           case '4': e.preventDefault(); navigate('/rooms'); return;
           case '5': e.preventDefault(); navigate('/restaurant-pos'); return;
           case '6': e.preventDefault(); navigate('/kitchen-kot'); return; // Instant switch to Kitchen

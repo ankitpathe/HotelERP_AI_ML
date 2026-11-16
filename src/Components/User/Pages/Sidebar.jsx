@@ -37,7 +37,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   const navItems = [
     { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: Home, shortcut: 'Alt+1' },
     { id: 'front-desk', path: '/front-desk', label: 'Front Desk', icon: UserCheck, shortcut: 'Alt+2' },
-    { id: 'reservations', path: '/reservations', label: 'Bookings', icon: CalendarCheck, shortcut: 'Alt+3' },
+    { id: 'reservations', path: '/bookings', label: 'Bookings', icon: CalendarCheck, shortcut: 'Alt+3' },
     { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant Billing', icon: UtensilsCrossed, shortcut: 'Alt+5' },
     { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen Orders', icon: ChefHat, shortcut: 'Alt+6', badge: 'Live' },
     { id: 'inventory', path: '/inventory', label: 'Stock & Items', icon: Package, shortcut: 'Alt+7' },
@@ -165,7 +165,8 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
             location.pathname === item.path ||
             (item.path === '/dashboard' && location.pathname === '/') ||
             (item.id === 'reservations' &&
-              (location.pathname === '/reservations' ||
+              (location.pathname === '/bookings' ||
+                location.pathname === '/reservations' ||
                 location.pathname === '/new-reservation' ||
                 location.pathname === '/corporate-booking' ||
                 location.pathname === '/reservation-calendar' ||

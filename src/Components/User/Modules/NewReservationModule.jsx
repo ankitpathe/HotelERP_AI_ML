@@ -71,11 +71,11 @@ import ReservationWizardHero from './ReservationWizardHero';
  * STATIC CATALOG & REFERENCE CONSTANTS
  * ========================================================================= */
 const STEP_DEFINITIONS = [
-  { id: 1, label: 'Stay Details', sublabel: 'Dates & Occupancy' },
-  { id: 2, label: 'Room & Rate', sublabel: 'Choose Room(s)' },
-  { id: 3, label: 'Guest Details', sublabel: 'Enter guest information' },
-  { id: 4, label: 'Add-ons', sublabel: 'Services & preferences' },
-  { id: 5, label: 'Payment', sublabel: 'Advance / Guarantee' },
+  { id: 1, label: 'Stay & Rooms', sublabel: 'Dates & Room Selection' },
+  { id: 2, label: 'Preferences & Meals', sublabel: 'Bed & Meal Plan' },
+  { id: 3, label: 'Guest Details', sublabel: 'Contact & ID Proof' },
+  { id: 4, label: 'Extra Services', sublabel: 'Add-ons & Amenities' },
+  { id: 5, label: 'Payment & Advance', sublabel: 'Advance & Guarantee' },
   { id: 6, label: 'Review & Confirm', sublabel: 'Complete Booking' }
 ];
 
@@ -85,66 +85,61 @@ const INITIAL_ROOMS = [
   {
     number: '101',
     type: 'Deluxe',
-    description: 'Well furnished AC room',
+    floor: '1st Floor',
+    description: 'Well furnished AC room with king bed',
     bedType: 'King Bed',
     maxOccupancy: 2,
     rate: 2500,
     status: 'Available',
     category: 'Deluxe',
-    smoking: false,
-    accessible: true,
     thumbnail: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=200&auto=format&fit=crop&q=80'
   },
   {
     number: '102',
     type: 'Deluxe',
-    description: 'City view room',
+    floor: '1st Floor',
+    description: 'City view room with modern amenities',
     bedType: 'King Bed',
     maxOccupancy: 2,
     rate: 2500,
     status: 'Available',
     category: 'Deluxe',
-    smoking: false,
-    accessible: false,
     thumbnail: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=200&auto=format&fit=crop&q=80'
   },
   {
     number: '103',
     type: 'Executive',
-    description: 'Spacious with work desk',
+    floor: '1st Floor',
+    description: 'Spacious room with dedicated work desk',
     bedType: 'King Bed',
     maxOccupancy: 2,
     rate: 3500,
     status: 'Available',
     category: 'Executive',
-    smoking: false,
-    accessible: false,
     thumbnail: 'https://images.unsplash.com/photo-1591088398332-8a7791972843?w=200&auto=format&fit=crop&q=80'
   },
   {
     number: '104',
     type: 'Suite',
-    description: 'Premium suite with lounge',
+    floor: '1st Floor',
+    description: 'Premium suite with separate lounge & sofa',
     bedType: 'King Bed',
     maxOccupancy: 4,
     rate: 5000,
     status: 'Available',
     category: 'Suite',
-    smoking: true,
-    accessible: false,
     thumbnail: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=200&auto=format&fit=crop&q=80'
   },
   {
     number: '105',
     type: 'Family Room',
-    description: 'Ideal for families',
+    floor: '1st Floor',
+    description: 'Spacious family room with two queen beds',
     bedType: '2 Queen Beds',
     maxOccupancy: 4,
     rate: 4000,
     status: 'Available',
     category: 'Family Room',
-    smoking: false,
-    accessible: true,
     thumbnail: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=200&auto=format&fit=crop&q=80'
   }
 ];
@@ -152,31 +147,31 @@ const INITIAL_ROOMS = [
 const RATE_PLANS = [
   {
     id: 'bar',
-    name: 'Best Available Rate',
-    tag: 'Flexible',
+    name: 'Standard Daily Tariff',
+    tag: 'Standard Tariff',
     discount: 0,
-    desc: 'Standard daily rate with free cancellation up to 24 hrs prior to arrival.'
-  },
-  {
-    id: 'advance',
-    name: 'Advance Purchase',
-    tag: 'Save 15%',
-    discount: 15,
-    desc: 'Non-refundable discounted rate. Instant booking guarantee.'
-  },
-  {
-    id: 'corporate',
-    name: 'Corporate Rate',
-    tag: '10% Off + Bfast',
-    discount: 10,
-    desc: 'Negotiated corporate tariff with complimentary buffet breakfast.'
+    desc: 'Regular daily rack rate with free cancellation up to 24 hrs prior to arrival.'
   },
   {
     id: 'walkin',
-    name: 'Walk-in Rate',
-    tag: 'Desk Special (5%)',
+    name: 'Front Desk Walk-in Special',
+    tag: '5% Desk Special',
     discount: 5,
-    desc: 'Front desk direct walk-in concession applied for instant check-in.'
+    desc: 'Instant walk-in front desk concession applied for immediate check-in.'
+  },
+  {
+    id: 'advance',
+    name: 'Advance Booking Rate',
+    tag: 'Save 15%',
+    discount: 15,
+    desc: 'Special non-refundable discounted tariff for early confirmed bookings.'
+  },
+  {
+    id: 'corporate',
+    name: 'Corporate Tariff',
+    tag: '10% Discount',
+    discount: 10,
+    desc: 'Special negotiated corporate rate for company business travelers.'
   }
 ];
 
@@ -260,7 +255,7 @@ const getGstinState = (gstin = '') => {
   return stateMap[code] ? `State Code: ${code} (${stateMap[code]})` : `State Code: ${code}`;
 };
 
-const QUICK_FILTER_KEYS = ['Deluxe', 'Executive', 'Suite', 'Family Room', 'Smoking', 'Accessible Room'];
+const QUICK_FILTER_KEYS = ['All Rooms', 'Deluxe', 'Executive', 'Suite', 'Family Room'];
 
 // Master Database of Guest Profiles (for Search Modal A)
 const MOCK_GUEST_DATABASE = [
@@ -346,10 +341,20 @@ const ADDONS_CATALOG = [
   // 9 DISTINCT OTHER SERVICES CARDS (1:1 Reference Design Specification)
   // -------------------------------------------------------------------------
   {
+    id: 'srv-extrabed',
+    category: 'Other Services',
+    name: 'Extra Bed / Mattress',
+    description: 'अतिरिक्त गद्दा / फोल्डिंग बेड (Extra mattress with pillow)',
+    rate: 500,
+    unit: 'night',
+    badgeType: 'vector',
+    icon: Bed
+  },
+  {
     id: 'srv-laundry',
     category: 'Other Services',
-    name: 'Laundry Service',
-    description: 'Washing, ironing & dry cleaning service',
+    name: 'Laundry & Ironing',
+    description: 'कपड़े धोना और प्रेस (Washing, ironing & pressing)',
     rate: 150,
     unit: 'kg',
     badgeType: 'image',
@@ -357,87 +362,74 @@ const ADDONS_CATALOG = [
     icon: Shirt
   },
   {
-    id: 'srv-wifi',
+    id: 'srv-earlycheckin',
     category: 'Other Services',
-    name: 'Wi-Fi Access',
-    description: 'High speed internet access (Guest devices)',
-    rate: 0,
-    unit: 'day',
-    badgeType: 'vector',
-    icon: Wifi
-  },
-  {
-    id: 'srv-flower',
-    category: 'Other Services',
-    name: 'Flower Bouquet',
-    description: 'Fresh flower bouquet for special occasions',
+    name: 'Early Check-in (9 AM)',
+    description: 'सुबह 9:00 बजे से कमरे में प्रवेश (Subject to room availability)',
     rate: 500,
-    unit: '',
-    badgeType: 'image',
-    image: 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?w=300&auto=format&fit=crop&q=80',
-    icon: Sparkles
+    unit: 'stay',
+    badgeType: 'vector',
+    icon: Clock
   },
   {
-    id: 'srv-parking',
+    id: 'srv-latecheckout',
     category: 'Other Services',
-    name: 'Valet Parking',
-    description: 'Secure valet parking service for your vehicle',
-    rate: 300,
-    unit: 'day',
+    name: 'Late Check-out (2 PM)',
+    description: 'दोपहर 2:00 बजे तक ठहरने का अतिरिक्त समय',
+    rate: 500,
+    unit: 'stay',
+    badgeType: 'vector',
+    icon: Clock
+  },
+  {
+    id: 'srv-station-pickup',
+    category: 'Other Services',
+    name: 'Station / Airport Pickup',
+    description: 'रेलवे स्टेशन या एयरपोर्ट से कैब पिकअप / ड्रॉप सुविधा',
+    rate: 800,
+    unit: 'trip',
     badgeType: 'image',
     image: 'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?w=300&auto=format&fit=crop&q=80',
     icon: Car
   },
   {
-    id: 'srv-spa',
+    id: 'srv-breakfast-pack',
     category: 'Other Services',
-    name: 'Spa & Wellness',
-    description: 'Relax and rejuvenate with our spa services',
-    rate: 1200,
-    unit: 'session',
-    badgeType: 'image',
-    image: 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=300&auto=format&fit=crop&q=80',
-    icon: Sparkles
+    name: 'Buffet Breakfast',
+    description: 'होटल का अनलिमिटेड गरमा-गरम बुफे नाश्ता',
+    rate: 250,
+    unit: 'person',
+    badgeType: 'vector',
+    icon: UtensilsCrossed
   },
   {
-    id: 'srv-sightseeing',
+    id: 'srv-water-pack',
     category: 'Other Services',
-    name: 'Local Sightseeing',
-    description: 'City tour with private vehicle (4 hours)',
-    rate: 1000,
-    unit: '',
+    name: 'Mineral Water & Drinks',
+    description: '1L सीलबंद मिनरल वाटर की बोतलें व कोल्ड ड्रिंक्स',
+    rate: 50,
+    unit: 'bottle',
+    badgeType: 'vector',
+    icon: Coffee
+  },
+  {
+    id: 'srv-city-cab',
+    category: 'Other Services',
+    name: 'Local City Taxi on Call',
+    description: 'शहर में घूमने के लिए पूरे दिन की एसी कैब (Local sight tour)',
+    rate: 1200,
+    unit: 'day',
     badgeType: 'image',
     image: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=300&auto=format&fit=crop&q=80',
     icon: MapPin
   },
   {
-    id: 'srv-business',
-    category: 'Other Services',
-    name: 'Business Center',
-    description: 'Printing, scanning & other office services',
-    rate: 200,
-    unit: 'hour',
-    badgeType: 'image',
-    image: 'https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=300&auto=format&fit=crop&q=80',
-    icon: Building2
-  },
-  {
-    id: 'srv-latecheckout',
-    category: 'Other Services',
-    name: 'Late Checkout',
-    description: 'Extended check-out time (up to 2 hours)',
-    rate: 500,
-    unit: '',
-    badgeType: 'vector',
-    icon: Clock
-  },
-  {
     id: 'srv-wakeup',
     category: 'Other Services',
-    name: 'Wake-up Call',
-    description: 'Morning call service (at requested time)',
+    name: 'Morning Tea & Wake-up Call',
+    description: 'समय पर वेक-अप कॉल और गरमा-गरम चाय (फ्री कॉम्प्लिमेंट्री)',
     rate: 0,
-    unit: '',
+    unit: 'free',
     badgeType: 'vector',
     icon: Bell
   },
@@ -536,13 +528,13 @@ export const NewReservationModule = () => {
   const [roomCount, setRoomCount] = useState(initialCategory === 'GROUP' ? 3 : 1);
   const [specialRequest, setSpecialRequest] = useState('All Types');
   const [activePills, setActivePills] = useState({
+    'All Rooms': true,
     Deluxe: false,
     Executive: false,
     Suite: false,
-    'Family Room': false,
-    Smoking: false,
-    'Accessible Room': false
+    'Family Room': false
   });
+  const [roomValidationError, setRoomValidationError] = useState(false);
   const [selectedRooms, setSelectedRooms] = useState(() => {
     if (location.state?.prefilledRoomNo) {
       const match = INITIAL_ROOMS.find((r) => String(r.number) === String(location.state.prefilledRoomNo));
@@ -551,15 +543,16 @@ export const NewReservationModule = () => {
     if (initialCategory === 'GROUP') {
       return INITIAL_ROOMS.slice(0, 3);
     }
-    return [INITIAL_ROOMS[0]];
+    return []; // Empty by default for new reservation so user chooses room explicitly
   });
   const [selectedRatePlanId, setSelectedRatePlanId] = useState(() => {
     if (initialCategory === 'WALK_IN') return 'walkin';
     if (initialCategory === 'CORPORATE') return 'corporate';
     return 'bar';
   });
-  const [bedConfig, setBedConfig] = useState('King Size Bed (Default)');
-  const [mealPlanChoice, setMealPlanChoice] = useState('European Plan (EP - Room Only)');
+  const [bedConfig, setBedConfig] = useState('King Size Bed (बड़ा डबल बेड)');
+  const [mealPlanChoice, setMealPlanChoice] = useState('EP - Room Only (सिर्फ कमरा)');
+  const [floorPreference, setFloorPreference] = useState('Any Available Floor (कोई भी फ्लोर)');
 
   // -------------------------------------------------------------------------
   // CORPORATE BOOKING STATE (Flow B)
@@ -668,6 +661,7 @@ export const NewReservationModule = () => {
   // Filtered rooms list for Step 1
   const filteredRooms = useMemo(() => {
     return INITIAL_ROOMS.filter((room) => {
+      if (activePills['All Rooms']) return true;
       const hasCategoryFilter = activePills.Deluxe || activePills.Executive || activePills.Suite || activePills['Family Room'];
       if (hasCategoryFilter) {
         if (activePills.Deluxe && room.category === 'Deluxe') return true;
@@ -676,8 +670,6 @@ export const NewReservationModule = () => {
         if (activePills['Family Room'] && room.category === 'Family Room') return true;
         return false;
       }
-      if (activePills.Smoking && !room.smoking) return false;
-      if (activePills['Accessible Room'] && !room.accessible) return false;
       return true;
     });
   }, [activePills]);
@@ -1040,8 +1032,10 @@ export const NewReservationModule = () => {
       hour12: true
     });
 
+    const bookingRefId = `BK-${Math.floor(100000 + Math.random() * 900000)}`;
     const bookingPayload = {
-      bookingNumber: 'BKG-20260918-0042',
+      id: bookingRefId,
+      bookingNumber: bookingRefId,
       bookingTimestamp: nowTimestamp,
       createdAt: nowTimestamp,
       bookingCreatedAt: nowTimestamp,
@@ -1052,10 +1046,11 @@ export const NewReservationModule = () => {
       phone: computedPhone,
       email: computedEmail,
       address: computedAddress,
-      idProof: `${primaryGuest.idProofType || 'Aadhar Card'} (${primaryGuest.idProofNumber ? primaryGuest.idProofNumber.slice(-4) : 'XXXX-1234'})`,
-      additionalGuestsCount: `${additionalGuests.length || 1} Guest`,
-      roomType: selectedRooms[0]?.type || 'Deluxe',
+      idProof: `${primaryGuest.idProofType || 'Aadhaar Card'} (${primaryGuest.idProofNumber ? primaryGuest.idProofNumber.slice(-4) : 'XXXX'})`,
+      additionalGuestsCount: `${additionalGuests.length} Extra Guests`,
+      roomType: selectedRooms.map((r) => r.type).join(', ') || 'Deluxe',
       roomNumber: assignedRoomNumber,
+      roomsList: selectedRooms.map((r) => r.number),
       checkInDate: checkInDate,
       checkInTime: checkInTime,
       checkOutDate: checkOutDate,
@@ -1066,20 +1061,20 @@ export const NewReservationModule = () => {
       adults,
       children: childrenCount,
       ratePlan: currentRatePlan.name,
-      amountPaid: '5,000',
+      amountPaid: totalSettlementNow.toLocaleString('en-IN'),
       paymentMethod:
         bookingCategory === 'CORPORATE' && corporateData.billingRouting === 'BTC'
           ? 'Bill to Company (BTC)'
           : paymentTab.toUpperCase(),
-      transactionId: 'UPI1234567890',
+      transactionId: paymentTab === 'cash' ? `CASH-${Date.now().toString().slice(-4)}` : (upiUtr || `TXN-${Date.now().toString().slice(-6)}`),
       paymentDate: nowTimestamp,
-      remarks: 'Advance for booking',
-      roomCharges: '10,000',
-      addonsTotal: '620',
-      subtotal: '10,620',
-      taxes: '2,000',
-      totalBookingAmount: '12,620',
-      balance: '7,620',
+      remarks: primaryGuest.specialRequests || 'Front desk reservation',
+      roomCharges: roomCharges.toLocaleString('en-IN'),
+      addonsTotal: totalAddonsAmount.toLocaleString('en-IN'),
+      subtotal: (roomCharges + addonsSubtotal).toLocaleString('en-IN'),
+      taxes: (roomTaxes + addonsTaxes).toLocaleString('en-IN'),
+      totalBookingAmount: grandTotal.toLocaleString('en-IN'),
+      balance: balanceDueAtCheckout.toLocaleString('en-IN'),
       source: computedSource,
       amount: grandTotal,
       advancePaid:
@@ -1095,24 +1090,77 @@ export const NewReservationModule = () => {
 
     addNewBooking(bookingPayload);
     if (updateRoomStatus) {
-      updateRoomStatus(assignedRoomNumber, 'Reserved', {
-        guest: computedGuestName,
-        phone: computedPhone,
-        checkIn: `${checkInDate} (${checkInTime})`,
-        checkInDate: checkInDate,
-        checkInTime: checkInTime,
-        checkOut: `${checkOutDate} (${checkOutTime})`,
-        checkOutDate: checkOutDate,
-        checkOutTime: checkOutTime,
-        bookingCreatedAt: nowTimestamp,
-        createdAt: nowTimestamp,
-        amount: grandTotal
+      selectedRooms.forEach((rm) => {
+        updateRoomStatus(rm.number, 'Reserved', {
+          guest: computedGuestName,
+          phone: computedPhone,
+          checkIn: `${checkInDate} (${checkInTime})`,
+          checkInDate: checkInDate,
+          checkInTime: checkInTime,
+          checkOut: `${checkOutDate} (${checkOutTime})`,
+          checkOutDate: checkOutDate,
+          checkOutTime: checkOutTime,
+          bookingCreatedAt: nowTimestamp,
+          createdAt: nowTimestamp,
+          amount: grandTotal
+        });
       });
+    }
+
+    try {
+      const existingRes = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
+      const newCustomRes = {
+        id: bookingRefId,
+        bookingId: bookingRefId,
+        guestName: computedGuestName,
+        phone: computedPhone,
+        roomNumber: assignedRoomNumber,
+        roomType: selectedRooms[0]?.type || 'Deluxe',
+        checkInDate,
+        checkInTime,
+        checkOutDate,
+        checkOutTime,
+        nights,
+        adults,
+        children: childrenCount,
+        totalAmount: grandTotal,
+        amount: grandTotal,
+        advancePaid: totalSettlementNow,
+        balance: balanceDueAtCheckout,
+        paymentStatus: totalSettlementNow >= grandTotal ? 'Paid' : totalSettlementNow > 0 ? 'Partial' : 'Pending',
+        bookingSource: bookingCategory === 'CORPORATE' ? 'Corporate' : bookingCategory === 'GROUP' ? 'Group' : 'Direct Desk',
+        status: 'Confirmed',
+        createdAt: new Date().toISOString()
+      };
+      localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newCustomRes, ...existingRes]));
+      localStorage.setItem('moliaan_reservations', JSON.stringify([newCustomRes, ...existingRes]));
+
+      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      if (roomsSaved) {
+        const parsedRooms = JSON.parse(roomsSaved);
+        const updatedRooms = parsedRooms.map((r) => {
+          if (selectedRooms.some((sr) => String(sr.number) === String(r.roomNumber || r.roomNo || r.id))) {
+            return {
+              ...r,
+              status: 'Reserved',
+              guest: computedGuestName,
+              phone: computedPhone,
+              checkIn: `${checkInDate} (${checkInTime})`,
+              checkOut: `${checkOutDate} (${checkOutTime})`,
+              amount: grandTotal
+            };
+          }
+          return r;
+        });
+        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      }
+    } catch (e) {
+      console.warn('LocalStorage reservation sync warning:', e);
     }
 
     setConfirmedBookingData(bookingPayload);
     setIsBookingSuccess(true);
-    notify?.('Booking Confirmed! Reservation BKG-20260918-0042 created and room blocked.', 'success');
+    notify?.(`Booking Confirmed! Reservation ${bookingRefId} created and room blocked.`, 'success');
   }, [
     bookingCategory,
     corporateData,
@@ -1123,8 +1171,15 @@ export const NewReservationModule = () => {
     selectedRooms,
     checkInDate,
     checkOutDate,
+    checkInTime,
+    checkOutTime,
     bookingType,
     grandTotal,
+    roomCharges,
+    totalAddonsAmount,
+    addonsSubtotal,
+    roomTaxes,
+    addonsTaxes,
     totalSettlementNow,
     balanceDueAtCheckout,
     paymentTab,
@@ -1139,6 +1194,35 @@ export const NewReservationModule = () => {
     updateRoomStatus,
     notify
   ]);
+
+  const handleToggleRoom = useCallback((room) => {
+    setSelectedRooms((prev) => {
+      const exists = prev.some((r) => r.number === room.number);
+      const next = exists ? prev.filter((r) => r.number !== room.number) : [...prev, room];
+      if (next.length > 0) {
+        setRoomValidationError(false);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleProceedFromStep1 = useCallback(() => {
+    if (!selectedRooms || selectedRooms.length === 0) {
+      setRoomValidationError(true);
+      notify?.('⚠️ कृपया आगे बढ़ने के लिए कम से कम 1 रूम सेलेक्ट करें (Please select at least 1 room)', 'warning');
+      const tableSection = document.getElementById('available-rooms-section');
+      if (tableSection) {
+        tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const firstRoomRow = document.querySelector('[data-room-row="true"]');
+        if (firstRoomRow) firstRoomRow.focus();
+      }
+      return false;
+    }
+    setRoomValidationError(false);
+    setCurrentStep(2);
+    notify?.('Step 2: Room Preferences & Meal Plan', 'info');
+    return true;
+  }, [selectedRooms, notify]);
 
   const handleStartNewBooking = useCallback(() => {
     setIsBookingSuccess(false);
@@ -1155,8 +1239,8 @@ export const NewReservationModule = () => {
   // Spatial Navigation Hook for DOM-driven Arrow Key navigation across interactive controls
   useSpatialNavigation(containerRef, !showSearchGuestModal && !showAddGuestModal && currentStep !== 6 && !isBookingSuccess);
 
-  // Form Enter-to-Next Navigation Hook
-  useFormEnterNavigation(containerRef);
+  // Form Enter-to-Next Navigation is managed uniformly in handleKeyDown
+  // to prevent duplicate keydown triggers across nested containers
 
   // -------------------------------------------------------------------------
   // GLOBAL KEYBOARD NAVIGATION
@@ -1260,7 +1344,7 @@ export const NewReservationModule = () => {
         }
         if (e.key === 'Escape') {
           e.preventDefault();
-          navigate('/reservations');
+          navigate('/bookings');
           return;
         }
 

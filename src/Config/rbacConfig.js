@@ -22,6 +22,7 @@ export const ROUTE_ACCESS_MAP = [
 
   // TIER 2: MANAGERS & SUPERVISORS (Manager, Owner, Super Admin)
   { path: '/dashboard', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
+  { path: '/bookings', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/reservations', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/new-reservation', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/corporate-booking', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },

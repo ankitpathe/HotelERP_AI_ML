@@ -52,11 +52,11 @@ const INITIAL_PROPERTIES = [
  * ========================================================================= */
 const OMNI_SEARCH_INDEX = [
   // Guests
-  { type: 'Guest', label: 'Vikramaditya Roy', sub: 'Room 104 • Executive Suite • MakeMyTrip', target: '/reservations', action: 'GUEST_PROFILE' },
-  { type: 'Guest', label: 'Dr. Sunita Deshmukh', sub: 'Room 208 • Deluxe King • Due on Desk', target: '/reservations', action: 'GUEST_PROFILE' },
+  { type: 'Guest', label: 'Vikramaditya Roy', sub: 'Room 104 • Executive Suite • MakeMyTrip', target: '/bookings', action: 'GUEST_PROFILE' },
+  { type: 'Guest', label: 'Dr. Sunita Deshmukh', sub: 'Room 208 • Deluxe King • Due on Desk', target: '/bookings', action: 'GUEST_PROFILE' },
   { type: 'Guest', label: 'Rajesh Agrawal', sub: 'Room 204 • Deluxe King • Due: ₹1,450', target: '/payments', action: 'GUEST_FOLIO' },
   { type: 'Guest', label: 'Col. Sanjeev Bakshi', sub: 'Room 108 • Executive Suite • Cleared', target: '/payments', action: 'GUEST_FOLIO' },
-  { type: 'Guest', label: 'Amitabh Sen & Family', sub: 'Room 305 • Family Suite • Booking.com', target: '/reservations', action: 'GUEST_PROFILE' },
+  { type: 'Guest', label: 'Amitabh Sen & Family', sub: 'Room 305 • Family Suite • Booking.com', target: '/bookings', action: 'GUEST_PROFILE' },
   { type: 'Guest', label: 'Pooja Jain', sub: 'Front Desk Staff • Morning Shift', target: '/roles', action: 'STAFF_PROFILE' },
 
   // Rooms
@@ -80,7 +80,7 @@ const OMNI_SEARCH_INDEX = [
 
   // Navigation
   { type: 'Navigation', label: 'Front Desk & Tape Chart', sub: 'Room rack matrix, check-ins and keycards', target: '/front-desk', action: 'NAV' },
-  { type: 'Navigation', label: 'Reservations & Booking Calendar', sub: 'OTA bookings, advance payments and calendar', target: '/reservations', action: 'NAV' },
+  { type: 'Navigation', label: 'Reservations & Booking Calendar', sub: 'OTA bookings, advance payments and calendar', target: '/bookings', action: 'NAV' },
   { type: 'Navigation', label: 'Restaurant POS & Table Billing', sub: 'Dine-in tables, KOT generation and settle', target: '/restaurant-pos', action: 'NAV' },
   { type: 'Navigation', label: 'Kitchen Display System (KDS)', sub: 'Live kitchen order tickets and preparation', target: '/kitchen-kot', action: 'NAV' },
   { type: 'Navigation', label: 'Stock Items & Inventory', sub: 'Stock-in, stock-out and material audit', target: '/inventory', action: 'NAV' },

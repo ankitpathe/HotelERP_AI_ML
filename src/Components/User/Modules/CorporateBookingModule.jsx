@@ -339,7 +339,7 @@ export const CorporateBookingModule = () => {
 
     addNewBooking(bookingPayload);
     notify(`Corporate Reservation confirmed for ${selectedCompany.name}! Folio and corporate ledger updated.`, 'success');
-    navigate('/reservations');
+    navigate('/bookings');
   };
 
   // Keyboard Event Handlers
@@ -351,7 +351,7 @@ export const CorporateBookingModule = () => {
       // Global Hotkeys
       if (e.key === 'Escape') {
         e.preventDefault();
-        navigate('/reservations');
+        navigate('/bookings');
         return;
       }
 
@@ -431,7 +431,7 @@ export const CorporateBookingModule = () => {
       if (activeZone === ZONE_0_HEADER) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          navigate('/reservations');
+          navigate('/bookings');
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
           setActiveZone(ZONE_1_COMPANY);
@@ -562,7 +562,7 @@ export const CorporateBookingModule = () => {
         <button
           ref={(el) => (controlRefs.current['header-back'] = el)}
           type="button"
-          onClick={() => navigate('/reservations')}
+          onClick={() => navigate('/bookings')}
           className={`bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-2xs transition-all cursor-pointer ${
             activeZone === ZONE_0_HEADER ? FOCUS_RING : ''
           }`}

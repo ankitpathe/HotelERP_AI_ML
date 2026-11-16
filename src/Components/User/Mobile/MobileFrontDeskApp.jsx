@@ -440,7 +440,7 @@ export const MobileFrontDeskApp = ({
   const rawMoreModules = [
     { label: 'Dashboard Home', icon: LayoutDashboard, path: '/dashboard', color: 'bg-blue-50 text-blue-700 border-blue-200' },
     { label: 'Front Desk Overview', icon: UserCheck, path: '/front-desk', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    { label: 'Central Bookings', icon: CalendarCheck, path: '/reservations', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+    { label: 'Central Bookings', icon: CalendarCheck, path: '/bookings', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
     { label: 'Restaurant Billing', icon: UtensilsCrossed, path: '/restaurant-pos', color: 'bg-orange-50 text-orange-700 border-orange-200' },
     { label: 'Kitchen KOT', icon: UtensilsCrossed, path: '/kitchen-kot', color: 'bg-amber-50 text-amber-700 border-amber-200' },
     { label: 'Stock & Inventory', icon: Package, path: '/inventory', color: 'bg-teal-50 text-teal-700 border-teal-200' },

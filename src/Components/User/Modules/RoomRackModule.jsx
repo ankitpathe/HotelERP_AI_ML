@@ -3631,7 +3631,7 @@ export const RoomRackModule = () => {
               {/* Right: Quick Action to Dedicated Reservations Page */}
               <button
                 type="button"
-                onClick={() => navigate('/reservations')}
+                onClick={() => navigate('/bookings')}
                 className="bg-white hover:bg-slate-100 text-blue-600 border border-slate-200 font-semibold px-2.5 py-1 rounded-xl text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
                 title="Open Dedicated Fullscreen Tape Chart"
               >

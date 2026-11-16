@@ -389,9 +389,9 @@ export const UserRoute = [
       }
     />
 
-    {/* TIER 2: Reservations & Tape Chart */}
+    {/* TIER 2: Bookings / Reservations & Tape Chart */}
     <Route
-      path="reservations"
+      path="bookings"
       element={
         <ProtectedRoute
           allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
@@ -401,10 +401,10 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
-    <Route path="reservation-calendar" element={<Navigate to="/reservations" replace />} />
-    <Route path="tape-chart" element={<Navigate to="/reservations" replace />} />
-    <Route path="calendar" element={<Navigate to="/reservations" replace />} />
-    <Route path="bookings" element={<Navigate to="/reservations" replace />} />
+    <Route path="reservations" element={<Navigate to="/bookings" replace />} />
+    <Route path="reservation-calendar" element={<Navigate to="/bookings" replace />} />
+    <Route path="tape-chart" element={<Navigate to="/bookings" replace />} />
+    <Route path="calendar" element={<Navigate to="/bookings" replace />} />
 
     {/* TIER 2: New Reservation Entry */}
     <Route
@@ -412,9 +412,9 @@ export const UserRoute = [
       element={
         <ProtectedRoute
           allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/reservations"
+          fallback="/bookings"
         >
-          <RouteWrapper Component={NewReservationModule} fallbackBack="/reservations" />
+          <RouteWrapper Component={NewReservationModule} fallbackBack="/bookings" />
         </ProtectedRoute>
       }
     />
@@ -426,9 +426,9 @@ export const UserRoute = [
       element={
         <ProtectedRoute
           allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/reservations"
+          fallback="/bookings"
         >
-          <RouteWrapper Component={CorporateBookingModule} fallbackBack="/reservations" />
+          <RouteWrapper Component={CorporateBookingModule} fallbackBack="/bookings" />
         </ProtectedRoute>
       }
     />

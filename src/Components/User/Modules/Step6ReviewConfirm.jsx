@@ -757,7 +757,6 @@ export const Step6ReviewConfirm = ({
                 <span className="font-mono font-bold text-amber-700">₹ {balanceDueAtCheckout.toLocaleString('en-IN')}</span>
               </div>
             </div>
-            </div>
           </div>
 
           {/* 3. Amber Notice Pill */}

@@ -39,9 +39,66 @@ import {
   MapPin,
   Phone,
   Landmark,
-  Hash
+  Hash,
+  Upload,
+  Image,
+  Camera,
+  RotateCcw,
+  MessageSquare,
+  BookOpen,
+  Receipt,
+  ArrowDownLeft,
+  ArrowUpRight,
+  ArrowDownRight,
+  Tag
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
+
+const HOTEL_DEPARTMENTS = [
+  'Kitchen & F&B',
+  'Housekeeping & Laundry',
+  'Front Office & Stationery',
+  'Bar & Beverages',
+  'Engineering & Maintenance'
+];
+
+const DEPARTMENT_BADGES = {
+  'Kitchen & F&B': {
+    label: 'Kitchen & F&B',
+    color: 'bg-amber-50 text-amber-800 border-amber-300',
+    dot: 'bg-amber-500'
+  },
+  'Housekeeping & Laundry': {
+    label: 'Housekeeping',
+    color: 'bg-purple-50 text-purple-800 border-purple-300',
+    dot: 'bg-purple-500'
+  },
+  'Front Office & Stationery': {
+    label: 'Front Office',
+    color: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+    dot: 'bg-emerald-500'
+  },
+  'Bar & Beverages': {
+    label: 'Bar & Beverages',
+    color: 'bg-rose-50 text-rose-800 border-rose-300',
+    dot: 'bg-rose-500'
+  },
+  'Engineering & Maintenance': {
+    label: 'Maintenance',
+    color: 'bg-blue-50 text-blue-800 border-blue-300',
+    dot: 'bg-blue-500'
+  }
+};
+
+const RETURN_REASONS = [
+  'Spoiled / Stale / Quality Issue (खराब / बासी)',
+  'Damaged / Broken in Transit (टूटा / क्षतिग्रस्त)',
+  'Excess Delivery / Not Ordered (ज्यादा सामान)',
+  'Rate Difference / Discrepancy (रेट में अंतर)',
+  'Expired / Near Expiry (एक्सपायर / पुरानी तारीख)',
+  'Short Weight / Less Quantity (कम वजन)',
+  'Other / Miscellaneous (अन्य कारण)'
+];
 
 const VENDOR_TAX_TYPES = [
   'Regular GST',
@@ -227,19 +284,68 @@ const INITIAL_SUPPLIERS = [
  * ========================================================================= */
 const INITIAL_BILLS = [
   {
+    id: 'BILL-2026-00143',
+    invoiceRef: 'INV-FM-9080',
+    billDate: '29 Sep 2026',
+    dueDate: '14 Oct 2026',
+    supplierId: 'SUP-001',
+    supplierName: 'Fresh Mart Supply Co.',
+    department: 'Kitchen & F&B',
+    paymentStatus: 'Partially Paid',
+    subtotal: 6200,
+    taxGst: 310,
+    grandTotal: 6510,
+    paidAmount: 3000,
+    returnedAmount: 252,
+    paymentMode: 'UPI / QR Code Scan',
+    paidDate: '30 Sep 2026',
+    billSlipImage: '',
+    payments: [
+      { id: 'PAY-101', date: '30 Sep 2026', amount: 3000, mode: 'UPI / QR Code Scan', referenceNote: 'Part payment via UPI ref #UPI99218' }
+    ],
+    returns: [
+      {
+        id: 'DN-2026-001',
+        billId: 'BILL-2026-00143',
+        invoiceRef: 'INV-FM-9080',
+        supplierName: 'Fresh Mart Supply Co.',
+        date: '29 Sep 2026',
+        itemName: 'Tomato (Grade A)',
+        qty: 10,
+        unit: 'Kg',
+        rate: 24,
+        gstPct: 5,
+        amount: 252,
+        reason: 'Spoiled / Stale / Quality Issue (खराब / बासी)',
+        notes: '10kg rotten tomatoes returned to vendor vehicle'
+      }
+    ],
+    items: [
+      { name: 'Tomato (Grade A)', hsn: '0702', qty: 50, unit: 'Kg', rate: 24, gstPct: 5, total: 1260 },
+      { name: 'Bell Peppers / Shimla Mirch', hsn: '0709', qty: 30, unit: 'Kg', rate: 70, gstPct: 5, total: 2205 },
+      { name: 'Cauliflower (Fresh Crates)', hsn: '0704', qty: 40, unit: 'Kg', rate: 65, gstPct: 5, total: 2730 }
+    ],
+    notes: 'Partial payment settled on unloading. Balance due.'
+  },
+  {
     id: 'BILL-2026-00142',
     invoiceRef: 'INV-FM-9021',
     billDate: '28 Sep 2026',
     dueDate: '12 Oct 2026',
     supplierId: 'SUP-001',
     supplierName: 'Fresh Mart Supply Co.',
+    department: 'Kitchen & F&B',
     paymentStatus: 'Credit / Unpaid',
     subtotal: 3560,
     taxGst: 178,
     grandTotal: 3738,
     paidAmount: 0,
+    returnedAmount: 0,
     paymentMode: '',
     paidDate: '',
+    billSlipImage: '',
+    payments: [],
+    returns: [],
     items: [
       { name: 'Tomato (Grade A)', hsn: '0702', qty: 40, unit: 'Kg', rate: 24, gstPct: 5, total: 1008 },
       { name: 'Onion (Nashik Red)', hsn: '0703', qty: 50, unit: 'Kg', rate: 28, gstPct: 5, total: 1470 },
@@ -254,13 +360,18 @@ const INITIAL_BILLS = [
     dueDate: '05 Oct 2026',
     supplierId: 'SUP-002',
     supplierName: 'Amul Dairy Depot',
+    department: 'Kitchen & F&B',
     paymentStatus: 'Credit / Unpaid',
     subtotal: 12150,
     taxGst: 800,
     grandTotal: 12950,
     paidAmount: 0,
+    returnedAmount: 0,
     paymentMode: '',
     paidDate: '',
+    billSlipImage: '',
+    payments: [],
+    returns: [],
     items: [
       { name: 'Paneer (Malai Block)', hsn: '0406', qty: 20, unit: 'Kg', rate: 320, gstPct: 5, total: 6720 },
       { name: 'Fresh Milk (Cow Milk)', hsn: '0401', qty: 50, unit: 'Ltr', rate: 60, gstPct: 5, total: 3150 },
@@ -275,13 +386,18 @@ const INITIAL_BILLS = [
     dueDate: '24 Oct 2026',
     supplierId: 'SUP-003',
     supplierName: 'Royal Grain Mills',
+    department: 'Kitchen & F&B',
     paymentStatus: 'Credit / Unpaid',
     subtotal: 15650,
     taxGst: 782.5,
     grandTotal: 16432.5,
     paidAmount: 0,
+    returnedAmount: 0,
     paymentMode: '',
     paidDate: '',
+    billSlipImage: '',
+    payments: [],
+    returns: [],
     items: [
       { name: 'Basmati Rice (Daawat Royal)', hsn: '1006', qty: 100, unit: 'Kg', rate: 85, gstPct: 5, total: 8925 },
       { name: 'Chakki Atta (Whole Wheat)', hsn: '1101', qty: 150, unit: 'Kg', rate: 35, gstPct: 5, total: 5512.5 },
@@ -296,13 +412,18 @@ const INITIAL_BILLS = [
     dueDate: '29 Sep 2026',
     supplierId: 'SUP-005',
     supplierName: 'Premium Poultry Farm',
+    department: 'Kitchen & F&B',
     paymentStatus: 'Credit / Unpaid',
     subtotal: 8715,
     taxGst: 367.5,
     grandTotal: 9082.5,
     paidAmount: 0,
+    returnedAmount: 0,
     paymentMode: '',
     paidDate: '',
+    billSlipImage: '',
+    payments: [],
+    returns: [],
     items: [
       { name: 'Fresh Chicken (Curry Cut)', hsn: '0207', qty: 35, unit: 'Kg', rate: 210, gstPct: 5, total: 7717.5 },
       { name: 'Farm Fresh Eggs', hsn: '0407', qty: 210, unit: 'Pcs', rate: 6.5, gstPct: 0, total: 1365 }
@@ -316,13 +437,20 @@ const INITIAL_BILLS = [
     dueDate: '04 Oct 2026',
     supplierId: 'SUP-004',
     supplierName: 'MDH Spices Agency',
+    department: 'Kitchen & F&B',
     paymentStatus: 'Paid',
     subtotal: 9490,
     taxGst: 474.5,
     grandTotal: 9964.5,
     paidAmount: 9964.5,
+    returnedAmount: 0,
     paymentMode: 'Bank Transfer (NEFT)',
     paidDate: '19 Sep 2026',
+    billSlipImage: '',
+    payments: [
+      { id: 'PAY-100', date: '19 Sep 2026', amount: 9964.5, mode: 'Bank Transfer (NEFT)', referenceNote: 'Full payment ref #NEFT9921' }
+    ],
+    returns: [],
     items: [
       { name: 'Jeera (Whole Cumin)', hsn: '0909', qty: 10, unit: 'Kg', rate: 420, gstPct: 5, total: 4410 },
       { name: 'Kadai Paneer Masala', hsn: '0910', qty: 8, unit: 'Kg', rate: 380, gstPct: 5, total: 3192 },
@@ -337,13 +465,20 @@ const INITIAL_BILLS = [
     dueDate: '22 Sep 2026',
     supplierId: 'SUP-006',
     supplierName: 'Golden Crust Bakery',
+    department: 'Kitchen & F&B',
     paymentStatus: 'Paid',
     subtotal: 2700,
     taxGst: 135,
     grandTotal: 2835,
     paidAmount: 2835,
+    returnedAmount: 0,
     paymentMode: 'Cash Register (F12)',
     paidDate: '15 Sep 2026',
+    billSlipImage: '',
+    payments: [
+      { id: 'PAY-099', date: '15 Sep 2026', amount: 2835, mode: 'Cash Register (F12)', referenceNote: 'Settled cash at gate' }
+    ],
+    returns: [],
     items: [
       { name: 'Jumbo Sandwich Bread', hsn: '1905', qty: 40, unit: 'Pcs', rate: 45, gstPct: 5, total: 1890 },
       { name: 'Burger Buns (Pack of 4)', hsn: '1905', qty: 30, unit: 'Pack', rate: 30, gstPct: 5, total: 945 }

@@ -239,7 +239,7 @@ export function MobileDashboardApp() {
               </div>
               <button 
                 type="button"
-                onClick={() => navigate('/reservations')} 
+                onClick={() => navigate('/bookings')} 
                 className="text-xs font-bold text-blue-600 flex items-center gap-0.5 cursor-pointer"
               >
                 View All <ChevronRight className="w-3.5 h-3.5"/>
@@ -289,7 +289,7 @@ export function MobileDashboardApp() {
               </div>
               <button 
                 type="button"
-                onClick={() => navigate('/reservations')} 
+                onClick={() => navigate('/bookings')} 
                 className="text-xs font-bold text-blue-600 flex items-center gap-0.5 cursor-pointer"
               >
                 View All <ChevronRight className="w-3.5 h-3.5"/>

@@ -1112,7 +1112,7 @@ export const Dashboard = () => {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/reservations')}
+                onClick={() => navigate('/bookings')}
                 className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
               >
                 View All →

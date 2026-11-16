@@ -1636,6 +1636,23 @@ export default function ReservationCalendarModule() {
     }
   }, []);
 
+  // Viewport mode detector to avoid mounting desktop & mobile UI simultaneously
+  const [isMobileScreen, setIsMobileScreen] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth < 1024;
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth < 1024;
+      setIsMobileScreen((prev) => (prev !== mobile ? mobile : prev));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const isAnyModalOpen =
     showBookingTypeModal ||
     detailsModalOpen ||
@@ -1717,14 +1734,18 @@ export default function ReservationCalendarModule() {
     return `${year}-${month}-${day}`;
   }, [selectedFocusDate]);
 
+  // Dynamic 14-day window bounds pre-calculated once
+  const { windowStart, windowEnd, windowStartTime } = useMemo(() => {
+    const ws = new Date(timelineStartDate);
+    ws.setHours(0, 0, 0, 0);
+    const we = new Date(ws);
+    we.setDate(ws.getDate() + 12);
+    return { windowStart: ws, windowEnd: we, windowStartTime: ws.getTime() };
+  }, [timelineStartDate]);
+
   // Calculate dynamic startDay & span relative to current timelineStartDate
   const computeBookingTimeline = useCallback(
     (b) => {
-      const windowStart = new Date(timelineStartDate);
-      windowStart.setHours(0, 0, 0, 0);
-      const windowEnd = new Date(windowStart);
-      windowEnd.setDate(windowStart.getDate() + 12);
-
       const parseDateSafe = (val) => {
         if (!val) return null;
         if (val instanceof Date && !isNaN(val.getTime())) return new Date(val);
@@ -1751,7 +1772,7 @@ export default function ReservationCalendarModule() {
       let inDate = parseDateSafe(b.checkInDate || b.checkIn);
       if (!inDate) {
         if (typeof b.startDay === 'number') {
-          inDate = new Date(windowStart.getTime() + b.startDay * 86400000);
+          inDate = new Date(windowStartTime + b.startDay * 86400000);
         } else {
           inDate = new Date(windowStart);
         }
@@ -1769,8 +1790,8 @@ export default function ReservationCalendarModule() {
       }
 
       const isContinuingStay = inDate < windowStart;
-      const diffDaysIn = Math.floor((inDate.getTime() - windowStart.getTime()) / 86400000);
-      const diffDaysOut = Math.round((outDate.getTime() - windowStart.getTime()) / 86400000);
+      const diffDaysIn = Math.floor((inDate.getTime() - windowStartTime) / 86400000);
+      const diffDaysOut = Math.round((outDate.getTime() - windowStartTime) / 86400000);
 
       const colStart = isContinuingStay ? 1 : Math.max(1, diffDaysIn + 1);
       const colEnd = Math.min(13, Math.max(colStart + 1, diffDaysOut + 1));
@@ -1778,7 +1799,7 @@ export default function ReservationCalendarModule() {
 
       const remainingNights = Math.max(
         1,
-        Math.round((outDate.getTime() - Math.max(inDate.getTime(), windowStart.getTime())) / 86400000)
+        Math.round((outDate.getTime() - Math.max(inDate.getTime(), windowStartTime)) / 86400000)
       );
 
       return {
@@ -1791,10 +1812,10 @@ export default function ReservationCalendarModule() {
         isVisible: true
       };
     },
-    [timelineStartDate]
+    [windowStart, windowEnd, windowStartTime]
   );
 
-  // Dynamic floors grouping from HOTEL_ROOMS_CATALOG + live reservationsData
+  // Dynamic floors grouping from HOTEL_ROOMS_CATALOG + live reservationsData (O(N) single-pass)
   const floorsWithRooms = useMemo(() => {
     const floorGroups = {
       ground: { id: 'ground', name: 'Ground Floor', rooms: [] },
@@ -1802,13 +1823,26 @@ export default function ReservationCalendarModule() {
       second: { id: 'second', name: 'Second Floor', rooms: [] }
     };
 
+    const bookingsByRoom = new Map();
+    for (let i = 0; i < reservationsData.length; i++) {
+      const b = reservationsData[i];
+      const rNo = String(b.roomNo);
+      let arr = bookingsByRoom.get(rNo);
+      if (!arr) {
+        arr = [];
+        bookingsByRoom.set(rNo, arr);
+      }
+      arr.push(b);
+    }
+
     HOTEL_ROOMS_CATALOG.forEach((room) => {
-      const roomBookings = reservationsData
-        .filter((b) => String(b.roomNo) === String(room.roomNo))
-        .map((b) => {
-          const timeline = computeBookingTimeline(b);
-          if (!timeline) return null;
-          return {
+      const rawList = bookingsByRoom.get(String(room.roomNo)) || [];
+      const roomBookings = [];
+      for (let i = 0; i < rawList.length; i++) {
+        const b = rawList[i];
+        const timeline = computeBookingTimeline(b);
+        if (timeline) {
+          roomBookings.push({
             ...b,
             bookingNo: b.bookingNo || b.id,
             source: b.bookingSource || b.source || 'Direct',
@@ -1822,9 +1856,9 @@ export default function ReservationCalendarModule() {
             colSpan: timeline.colSpan,
             isContinuingStay: timeline.isContinuingStay,
             remainingNights: timeline.remainingNights
-          };
-        })
-        .filter(Boolean);
+          });
+        }
+      }
 
       if (floorGroups[room.floorId]) {
         floorGroups[room.floorId].rooms.push({
@@ -1945,10 +1979,11 @@ export default function ReservationCalendarModule() {
   // Contextual Human-Readable Date Label (Viewing: Fri, 06 Nov 2026)
   const focusDateLabel = useMemo(() => {
     const d = new Date(timelineStartDate);
-    d.setHours(0, 0, 0, 0);
-    const dayName = d.toLocaleDateString('en-IN', { weekday: 'short' });
-    const formatted = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    return `Viewing: ${dayName}, ${formatted}`;
+    const dayName = WEEKDAY_NAMES[d.getDay()];
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = MONTH_NAMES[d.getMonth()];
+    const year = d.getFullYear();
+    return `Viewing: ${dayName}, ${day} ${month} ${year}`;
   }, [timelineStartDate]);
 
   // Dynamic Daily Metrics Calculator for timelineStartDate

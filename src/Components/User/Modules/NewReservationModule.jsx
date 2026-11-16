@@ -1236,8 +1236,8 @@ export const NewReservationModule = () => {
     notify?.(`Navigated to Step ${stepNum} to modify reservation`, 'info');
   }, [notify]);
 
-  // Spatial Navigation Hook for DOM-driven Arrow Key navigation across interactive controls
-  useSpatialNavigation(containerRef, !showSearchGuestModal && !showAddGuestModal && currentStep !== 6 && !isBookingSuccess);
+  // Spatial Navigation Hook disabled on form steps to allow natural caret and input arrow keys
+  useSpatialNavigation(containerRef, false);
 
   // Form Enter-to-Next Navigation is managed uniformly in handleKeyDown
   // to prevent duplicate keydown triggers across nested containers

@@ -709,13 +709,17 @@ export const PurchaseSuppliersModule = () => {
   // Filtered Bills List
   const filteredBills = useMemo(() => {
     return bills.filter((b) => {
+      // Department Filter
+      if (departmentFilter !== 'All' && (b.department || 'Kitchen & F&B') !== departmentFilter) return false;
+
       // Status Filter
       if (billStatusFilter === 'Unpaid' && b.paymentStatus !== 'Credit / Unpaid') return false;
+      if (billStatusFilter === 'Partial' && b.paymentStatus !== 'Partially Paid') return false;
       if (billStatusFilter === 'Paid' && b.paymentStatus !== 'Paid') return false;
       if (billStatusFilter === 'Overdue') {
-        const isUnpaid = b.paymentStatus === 'Credit / Unpaid';
+        const isPending = b.paymentStatus === 'Credit / Unpaid' || b.paymentStatus === 'Partially Paid';
         const isPastDue = new Date(b.dueDate) < new Date();
-        if (!isUnpaid || !isPastDue) return false;
+        if (!isPending || !isPastDue) return false;
       }
 
       // Search Query
@@ -724,12 +728,13 @@ export const PurchaseSuppliersModule = () => {
         const matchId = b.id.toLowerCase().includes(q);
         const matchInv = b.invoiceRef.toLowerCase().includes(q);
         const matchSup = b.supplierName.toLowerCase().includes(q);
+        const matchDept = (b.department || '').toLowerCase().includes(q);
         const matchItem = b.items?.some((it) => it.name.toLowerCase().includes(q));
-        if (!matchId && !matchInv && !matchSup && !matchItem) return false;
+        if (!matchId && !matchInv && !matchSup && !matchDept && !matchItem) return false;
       }
       return true;
     });
-  }, [bills, billStatusFilter, searchQuery]);
+  }, [bills, billStatusFilter, departmentFilter, searchQuery]);
 
   // Filtered Suppliers List
   const filteredSuppliers = useMemo(() => {

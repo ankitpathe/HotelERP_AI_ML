@@ -507,21 +507,6 @@ export const UserRoute = [
 
     {/* TIER 2: Vendors & Suppliers (PurchaseSuppliersModule) */}
     <Route
-      path="purchase"
-      element={
-        <ProtectedRoute
-          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
-          fallback="/front-desk"
-        >
-          <RouteWrapper
-            Component={PurchaseSuppliersModule}
-            fallbackBack="/dashboard"
-            title={null}
-          />
-        </ProtectedRoute>
-      }
-    />
-    <Route
       path="suppliers"
       element={
         <ProtectedRoute
@@ -536,6 +521,18 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
+    <Route path="purchase" element={<Navigate to="/suppliers" replace />} />
+    <Route
+      path="suppliers/add-supplier"
+      element={
+        <ProtectedRoute
+          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/front-desk"
+        >
+          <RouteWrapper Component={AddSupplierModule} fallbackBack="/dashboard" title={null} />
+        </ProtectedRoute>
+      }
+    />
     <Route
       path="purchase/add-supplier"
       element={
@@ -547,11 +544,11 @@ export const UserRoute = [
         </ProtectedRoute>
       }
     />
-    <Route path="vendors" element={<Navigate to="/purchase" replace />} />
-    <Route path="supplier-ledger" element={<Navigate to="/purchase" replace />} />
-    <Route path="purchase-ledger" element={<Navigate to="/purchase" replace />} />
-    <Route path="add-supplier" element={<Navigate to="/purchase" replace />} />
-    <Route path="inventory/add-supplier" element={<Navigate to="/purchase" replace />} />
+    <Route path="vendors" element={<Navigate to="/suppliers" replace />} />
+    <Route path="supplier-ledger" element={<Navigate to="/suppliers" replace />} />
+    <Route path="purchase-ledger" element={<Navigate to="/suppliers" replace />} />
+    <Route path="add-supplier" element={<Navigate to="/suppliers" replace />} />
+    <Route path="inventory/add-supplier" element={<Navigate to="/suppliers" replace />} />
 
     {/* TIER 1: Housekeeping & Room Turnaround (RoomCleaningModule) */}
     <Route

@@ -138,6 +138,7 @@ export const MoliaanSelect = forwardRef(({
         id={id}
         name={name}
         tabIndex={tabIndex}
+        aria-expanded={isOpen}
         disabled={disabled}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}

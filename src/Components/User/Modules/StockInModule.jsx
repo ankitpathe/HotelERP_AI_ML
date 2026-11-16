@@ -602,7 +602,7 @@ export const StockInModule = () => {
           {/* Purchase Orders */}
           <button
             type="button"
-            onClick={() => navigate('/purchase')}
+            onClick={() => navigate('/suppliers')}
             className="border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold py-1.5 px-3 rounded-lg flex items-center gap-1.5 cursor-pointer bg-white shadow-2xs transition-colors"
           >
             <FileText className="w-3.5 h-3.5 text-slate-500" />

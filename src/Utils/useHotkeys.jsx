@@ -28,7 +28,7 @@ export const useHotkeys = () => {
           case 'v':
           case 'V':
             if (location.pathname === '/kitchen-kot') return;
-            e.preventDefault(); navigate('/purchase'); return;
+            e.preventDefault(); navigate('/suppliers'); return;
           case 'e':
           case 'E': e.preventDefault(); navigate('/expenses'); return;
           case 'r':
@@ -53,10 +53,21 @@ export const useHotkeys = () => {
         // Prevent native browser behavior (e.g., F1 browser help, F5 refresh, F11 fullscreen, F12 devtools)
         e.preventDefault();
 
-        // If on specialized workstation modules (e.g. Dashboard, Staff & Roles, Business Reports), allow active module's listener to handle its dedicated operational hotkeys
+        // Allow Escape to propagate so page-level modals (like in Inventory, POS, etc.) can close cleanly
+        if (isEscape) {
+          if (activeModal) {
+            setActiveModal(null);
+          }
+          return;
+        }
+
+        // If on specialized workstation modules (e.g. Dashboard, Inventory, Staff & Roles, Business Reports, POS), allow active module's listener to handle its dedicated operational hotkeys
         const isSpecializedWorkstation = 
           location.pathname === '/' || 
           location.pathname === '/dashboard' || 
+          location.pathname === '/inventory' ||
+          location.pathname.startsWith('/inventory') ||
+          location.pathname === '/restaurant-pos' ||
           location.pathname === '/staff' ||
           location.pathname.startsWith('/reports') ||
           location.pathname.startsWith('/business-reports');

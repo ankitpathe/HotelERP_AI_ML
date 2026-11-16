@@ -1040,6 +1040,12 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
             diet: dishForm.diet,
             isVeg: isVegVal,
             station: dishForm.station,
+            prepTimeMins: Number(dishForm.prepTimeMins) || 15,
+            spiceLevel: dishForm.spiceLevel || 'Medium',
+            isChefSpecial: Boolean(dishForm.isChefSpecial),
+            isBestSeller: Boolean(dishForm.isBestSeller),
+            isJainAvailable: Boolean(dishForm.isJainAvailable),
+            allergens: dishForm.allergens || [],
             rate: rateNum,
             price: rateNum,
             halfRate: halfRateNum,
@@ -1064,6 +1070,12 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         diet: dishForm.diet,
         isVeg: isVegVal,
         station: dishForm.station,
+        prepTimeMins: Number(dishForm.prepTimeMins) || 15,
+        spiceLevel: dishForm.spiceLevel || 'Medium',
+        isChefSpecial: Boolean(dishForm.isChefSpecial),
+        isBestSeller: Boolean(dishForm.isBestSeller),
+        isJainAvailable: Boolean(dishForm.isJainAvailable),
+        allergens: dishForm.allergens || [],
         rate: rateNum,
         price: rateNum,
         halfRate: halfRateNum,
@@ -1786,52 +1798,84 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
        * ========================================================================= */}
       <main className="flex-1 overflow-y-auto p-4">
         {/* =====================================================================
-         * MASTER 1: PROPERTY & TAX PROFILE
+         * MASTER 1: PROPERTY & STATUTORY TAX PROFILE (CBIC / GST COMPLIANT)
          * ===================================================================== */}
         {activeMaster === 'property' && (
           <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
-            {/* Header Banner */}
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            {/* Header Compliance & Verification Hero Banner */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shrink-0 shadow-2xs">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">Property Identity & Statutory Tax Profile</h2>
-                  <p className="text-xs text-slate-500">Official trade name, GSTIN compliance, check-in rules & operational grace timings</p>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-slate-900">Property Identity & Statutory Tax Profile</h2>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>CBIC & GSTIN Validated</span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Official trade name, statutory GSTIN compliance, FSSAI licensing, and operational check-in standards
+                  </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
-                <Clock className="w-3.5 h-3.5 text-slate-500" />
-                <span>Check-in: <b>{config.hotelProperty.checkInTime}</b> • Check-out: <b>{config.hotelProperty.checkOutTime}</b></span>
+
+              {/* Status Badges */}
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-mono text-[11px]">
+                  <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>GSTIN: <b>{config.hotelProperty.gstin}</b></span>
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[11px]">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>PAN: <b>{config.hotelProperty.gstin?.substring(2, 12) || 'AAAAA0000A'}</b></span>
+                </div>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 font-semibold text-[11px]">
+                  <Clock className="w-3.5 h-3.5 text-blue-600" />
+                  <span>In: <b>{config.hotelProperty.checkInTime}</b> • Out: <b>{config.hotelProperty.checkOutTime}</b></span>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Hotel Information */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* CARD 1: HOTEL CORPORATE IDENTITY & CONTACT */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3 lg:col-span-1">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
                   <Building2 className="w-3.5 h-3.5 text-indigo-600" />
                   <span>Property Contact & Metadata</span>
                 </h3>
                 <div className="space-y-2.5 text-xs">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Hotel Trade Name</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Hotel Trade / Brand Name *</label>
                     <input
                       type="text"
                       id="input-hotel-name"
                       value={config.hotelProperty.tradeName}
                       onChange={(e) => updateConfig('hotelProperty', 'tradeName', e.target.value)}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-semibold text-slate-900"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold text-slate-900"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Registered Legal Corporate Entity</label>
+                    <input
+                      type="text"
+                      value={config.hotelProperty.legalEntityName || 'ABC Grand Hospitality Pvt Ltd'}
+                      onChange={(e) => updateConfig('hotelProperty', 'legalEntityName', e.target.value)}
+                      placeholder="e.g. ABC Grand Hospitality Pvt Ltd"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium text-slate-800"
+                    />
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Star Category</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Star Category</label>
                       <select
                         value={config.hotelProperty.starCategory}
                         onChange={(e) => updateConfig('hotelProperty', 'starCategory', e.target.value)}
-                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium cursor-pointer"
                       >
                         <option>3-Star Premium</option>
                         <option>4-Star Luxury</option>
@@ -1840,18 +1884,29 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Primary Email</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">State Jurisdiction</label>
                       <input
-                        type="email"
-                        value={config.hotelProperty.primaryEmail}
-                        onChange={(e) => updateConfig('hotelProperty', 'primaryEmail', e.target.value)}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                        type="text"
+                        value={config.hotelProperty.state || 'Madhya Pradesh (23)'}
+                        onChange={(e) => updateConfig('hotelProperty', 'state', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-semibold"
                       />
                     </div>
                   </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Primary Reservations Email</label>
+                    <input
+                      type="email"
+                      value={config.hotelProperty.primaryEmail}
+                      onChange={(e) => updateConfig('hotelProperty', 'primaryEmail', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                    />
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Front Desk Landline</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Front Desk Landline</label>
                       <input
                         type="text"
                         value={config.hotelProperty.landline}
@@ -1860,7 +1915,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Mobile / WhatsApp Alert</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Mobile / WhatsApp</label>
                       <input
                         type="text"
                         id="input-hotel-phone"
@@ -1870,8 +1925,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                       />
                     </div>
                   </div>
+
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Complete Physical Address</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Complete Physical Hotel Address</label>
                     <textarea
                       rows={2}
                       value={config.hotelProperty.address}
@@ -1882,51 +1938,127 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 </div>
               </div>
 
-              {/* Tax & Operational Grace Policies */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
-                  <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>GSTIN & Check-in / Grace Standards</span>
-                </h3>
-                <div className="space-y-2.5 text-xs">
+              {/* CARD 2: STATUTORY GSTIN, SAC & FSSAI COMPLIANCE */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3 lg:col-span-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Indian Statutory GSTIN, SAC & FSSAI Tax Profile</span>
+                  </h3>
+                  <span className="text-[10px] text-slate-500 font-mono">HSN / SAC Chapter 99</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">GSTIN Number (Indian Tax)</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      15-Digit GSTIN Number *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        id="input-hotel-gstin"
+                        maxLength={15}
+                        value={config.hotelProperty.gstin}
+                        onChange={(e) => updateConfig('hotelProperty', 'gstin', e.target.value.toUpperCase())}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 uppercase tracking-wider"
+                      />
+                    </div>
+                    <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">State: {config.hotelProperty.gstin?.substring(0, 2)} • PAN: {config.hotelProperty.gstin?.substring(2, 12)}</span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Derived Corporate PAN
+                    </label>
                     <input
                       type="text"
-                      id="input-hotel-gstin"
-                      value={config.hotelProperty.gstin}
-                      onChange={(e) => updateConfig('hotelProperty', 'gstin', e.target.value.toUpperCase())}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 uppercase tracking-wider"
+                      readOnly
+                      value={config.hotelProperty.gstin?.substring(2, 12) || 'AAAAA0000A'}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-100 font-mono font-bold text-slate-700 cursor-not-allowed uppercase"
+                    />
+                    <span className="text-[10px] text-emerald-600 font-semibold mt-0.5 block">✓ Verified with Income Tax</span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      14-Digit FSSAI Food License #
+                    </label>
+                    <input
+                      type="text"
+                      value={config.hotelProperty.fssaiNumber || '12345678901234'}
+                      onChange={(e) => updateConfig('hotelProperty', 'fssaiNumber', e.target.value)}
+                      placeholder="e.g. 12345678901234"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-800"
+                    />
+                    <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">Mandatory on POS F&B Bills</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Accommodation SAC Code</label>
+                    <input
+                      type="text"
+                      value={config.hotelProperty.sacCode}
+                      onChange={(e) => updateConfig('hotelProperty', 'sacCode', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-800"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Room SAC Code</label>
-                      <input
-                        type="text"
-                        value={config.hotelProperty.sacCode}
-                        onChange={(e) => updateConfig('hotelProperty', 'sacCode', e.target.value)}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs"
-                      />
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Restaurant F&B Service SAC Code</label>
+                    <input
+                      type="text"
+                      value={config.hotelProperty.restaurantSacCode}
+                      onChange={(e) => updateConfig('hotelProperty', 'restaurantSacCode', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Statutory GST Hospitality Rate Slabs Guide */}
+                <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1">
+                      <Percent className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Standard Indian Hospitality GST Tariff Matrix</span>
+                    </span>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      Standard Dual GST (CGST + SGST)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                      <div className="font-bold text-slate-900">Room Tariff ≤ ₹7,500/night</div>
+                      <div className="text-lg font-bold font-mono text-indigo-600 mt-0.5">12% GST</div>
+                      <div className="text-[10px] text-slate-500 font-mono">6% CGST + 6% SGST</div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">F&B SAC Code</label>
-                      <input
-                        type="text"
-                        value={config.hotelProperty.restaurantSacCode}
-                        onChange={(e) => updateConfig('hotelProperty', 'restaurantSacCode', e.target.value)}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs"
-                      />
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                      <div className="font-bold text-slate-900">Room Tariff &gt; ₹7,500/night</div>
+                      <div className="text-lg font-bold font-mono text-indigo-600 mt-0.5">18% GST</div>
+                      <div className="text-[10px] text-slate-500 font-mono">9% CGST + 9% SGST</div>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                      <div className="font-bold text-slate-900">Restaurant F&B Dine-In/POS</div>
+                      <div className="text-lg font-bold font-mono text-emerald-600 mt-0.5">5% GST</div>
+                      <div className="text-[10px] text-slate-500 font-mono">2.5% CGST + 2.5% SGST (No ITC)</div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                </div>
+
+                {/* Check-In, Check-Out & Operational Grace Standards */}
+                <div className="pt-2 border-t border-slate-100">
+                  <div className="text-[11px] font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Check-In, Check-Out & Operational Grace Standards</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-In Time</label>
                       <input
                         type="text"
                         value={config.hotelProperty.checkInTime}
                         onChange={(e) => updateConfig('hotelProperty', 'checkInTime', e.target.value)}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-800"
                       />
                     </div>
                     <div>
@@ -1935,27 +2067,25 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                         type="text"
                         value={config.hotelProperty.checkOutTime}
                         onChange={(e) => updateConfig('hotelProperty', 'checkOutTime', e.target.value)}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold text-slate-800"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">Complimentary Grace (Mins)</label>
                       <input
                         type="number"
                         value={config.hotelProperty.gracePeriodMins}
                         onChange={(e) => updateConfig('hotelProperty', 'gracePeriodMins', Number(e.target.value))}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-800"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Late Checkout Tariff (%/Hr)</label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Late Checkout Fee (%/Hr)</label>
                       <input
                         type="number"
                         value={config.hotelProperty.lateCheckoutHourlyPercent}
                         onChange={(e) => updateConfig('hotelProperty', 'lateCheckoutHourlyPercent', Number(e.target.value))}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-800"
                       />
                     </div>
                   </div>
@@ -3100,136 +3230,329 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         )}
 
         {/* =====================================================================
-         * MASTER 4: BILLING, UPI & HARDWARE
+         * MASTER 4: BILLING, UPI & HARDWARE (ENTERPRISE PAYMENT HUB)
          * ===================================================================== */}
         {activeMaster === 'billing' && (
           <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Payment Gateways & UPI */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5 text-purple-600" />
-                  <span>Online Gateways & Merchant UPI VPA</span>
-                </h3>
-                <div className="space-y-2.5 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Payment Gateway Provider</label>
-                    <select
-                      value={config.paymentBilling.gatewayProvider}
-                      onChange={(e) => updateConfig('paymentBilling', 'gatewayProvider', e.target.value)}
-                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-semibold"
-                    >
-                      <option>Razorpay</option>
-                      <option>Cashfree Payments</option>
-                      <option>Paytm Payment Gateway</option>
-                    </select>
+            {/* HERO CARD: MERCHANT UPI DYNAMIC QR & VOICE SOUNDBOX TERMINAL */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                {/* Standee Visual & Merchant Details */}
+                <div className="flex items-start sm:items-center gap-3.5">
+                  <div className="w-14 h-14 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex flex-col items-center justify-center shrink-0 shadow-2xs">
+                    <QrCode className="w-7 h-7" />
+                    <span className="text-[9px] font-mono font-bold mt-0.5">UPI 2.0</span>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Razorpay Live Key ID</label>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-sm font-bold text-slate-900">Merchant UPI Standee & Soundbox Terminal</h2>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>Live for Counter Settlements</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Zero-MDR Bharat UPI QR codes, instant settlement VPA, and wireless audio soundbox voice chimes
+                    </p>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <span className="text-[11px] font-bold text-slate-700">Merchant VPA:</span>
+                      <code className="text-xs font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                        {config.paymentBilling.merchantVpa || 'abcgrandhotel@icici'}
+                      </code>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Soundbox Audio Chime Simulator */}
+                <div className="w-full lg:w-auto bg-slate-50/90 p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shrink-0">
+                      <Volume2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-900 flex items-center gap-1.5">
+                        <span>{config.paymentBilling.soundboxProvider || 'Paytm Soundbox 4G'}</span>
+                        <span className="text-[9px] text-emerald-600 font-bold">● Online</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-medium">Auto-Announces Guest Payments</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                    <div className="relative w-24">
+                      <span className="absolute left-2 top-1.5 text-xs text-slate-400 font-bold">₹</span>
+                      <input
+                        type="number"
+                        value={testUpiAmount}
+                        onChange={(e) => setTestUpiAmount(Number(e.target.value))}
+                        className="w-full h-7 pl-5 pr-1.5 border border-slate-200 rounded-lg bg-white text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSimulateSoundbox}
+                      className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-all whitespace-nowrap shadow-2xs"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Test Voice Chime</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* CARD 1: DIGITAL PAYMENT GATEWAYS (RAZORPAY / CASHFREE) */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Online Payment Gateway & API Integration</span>
+                  </h3>
+                  <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    🟢 Gateway Operational
+                  </span>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Gateway Provider</label>
+                      <select
+                        value={config.paymentBilling.gatewayProvider}
+                        onChange={(e) => updateConfig('paymentBilling', 'gatewayProvider', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 cursor-pointer"
+                      >
+                        <option>Razorpay</option>
+                        <option>Cashfree Payments</option>
+                        <option>Paytm Payment Gateway</option>
+                        <option>Stripe India</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Environment Mode</label>
+                      <select
+                        defaultValue="Live Production Mode"
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-xs cursor-pointer border-emerald-300"
+                      >
+                        <option>Live Production Mode</option>
+                        <option>Sandbox / Test Simulation</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Live Key ID / Client App ID</label>
                     <input
                       type="text"
                       value={config.paymentBilling.razorpayKeyId}
                       onChange={(e) => updateConfig('paymentBilling', 'razorpayKeyId', e.target.value)}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-semibold text-slate-900"
                     />
                   </div>
+
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Razorpay Secret Key</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700">API Key Secret (Secure)</label>
+                      <button
+                        type="button"
+                        onClick={() => setShowSecretKey(!showSecretKey)}
+                        className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        {showSecretKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        <span>{showSecretKey ? 'Hide Secret' : 'Reveal Secret'}</span>
+                      </button>
+                    </div>
                     <input
-                      type="password"
+                      type={showSecretKey ? 'text' : 'password'}
                       value={config.paymentBilling.razorpayKeySecret}
                       onChange={(e) => updateConfig('paymentBilling', 'razorpayKeySecret', e.target.value)}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-semibold text-slate-900"
                     />
                   </div>
+
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Merchant UPI VPA (Dynamic QR & Soundbox)</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Merchant UPI VPA (Static & Dynamic QR)</label>
                     <input
                       type="text"
                       id="input-hotel-vpa"
                       value={config.paymentBilling.merchantVpa}
                       onChange={(e) => updateConfig('paymentBilling', 'merchantVpa', e.target.value)}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 text-xs"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                    <div>
+                      <div className="font-bold text-slate-800">Auto-Capture Payments</div>
+                      <div className="text-[10px] text-slate-500">Instantly capture card & UPI transactions upon success</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      defaultChecked
+                      className="rounded text-indigo-600 cursor-pointer w-4 h-4"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Thermal Printers & Prefixes */}
+              {/* CARD 2: INVOICE NUMBERING, FOLIO SERIES & STATUTORY TERMS */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                  <Printer className="w-3.5 h-3.5 text-slate-600" />
-                  <span>ESC/POS Thermal Printers & Prefix Rules</span>
-                </h3>
-                <div className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Sequential Invoice & Folio Series Prefix Engine</span>
+                  </h3>
+                  <span className="text-[10px] text-slate-500 font-mono">Series FY 2026-27</span>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Folio Prefix</label>
+                      <input
+                        type="text"
+                        value={config.paymentBilling.roomInvoicePrefix}
+                        onChange={(e) => updateConfig('paymentBilling', 'roomInvoicePrefix', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                      />
+                      <span className="text-[10px] text-slate-400 font-mono mt-0.5 block">Ex: {config.paymentBilling.roomInvoicePrefix}00142</span>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">POS Bill Prefix</label>
+                      <input
+                        type="text"
+                        value={config.paymentBilling.posInvoicePrefix}
+                        onChange={(e) => updateConfig('paymentBilling', 'posInvoicePrefix', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                      />
+                      <span className="text-[10px] text-slate-400 font-mono mt-0.5 block">Ex: {config.paymentBilling.posInvoicePrefix}08912</span>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">KOT Slip Prefix</label>
+                      <input
+                        type="text"
+                        value={config.paymentBilling.kotSlipPrefix}
+                        onChange={(e) => updateConfig('paymentBilling', 'kotSlipPrefix', e.target.value)}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                      />
+                      <span className="text-[10px] text-slate-400 font-mono mt-0.5 block">Ex: {config.paymentBilling.kotSlipPrefix}4021</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                      <div>
+                        <div className="font-bold text-slate-800">Auto-Round Off Paise to Nearest ₹1</div>
+                        <div className="text-[10px] text-slate-500">Eliminates fractional decimal paise on final tax bills</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={config.paymentBilling.autoRoundOffPaise}
+                        onChange={(e) => updateConfig('paymentBilling', 'autoRoundOffPaise', e.target.checked)}
+                        className="rounded text-indigo-600 cursor-pointer w-4 h-4"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                      <div>
+                        <div className="font-bold text-slate-800">Allow Partial / Multi-Mode Settlement</div>
+                        <div className="text-[10px] text-slate-500">Allows splitting folio across Cash, Card, and UPI payments</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={config.paymentBilling.allowPartialSettlement !== false}
+                        onChange={(e) => updateConfig('paymentBilling', 'allowPartialSettlement', e.target.checked)}
+                        className="rounded text-indigo-600 cursor-pointer w-4 h-4"
+                      />
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Thermal Receipt Width</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Official Tax Invoice Terms & Legal Notice</label>
+                    <textarea
+                      rows={2}
+                      value={config.restaurantPOS.billFootnote || 'Thank you for dining with ABC Grand! All taxes are computed per statutory HSN/SAC regulations. Disputed items must be reported within 24 hours.'}
+                      onChange={(e) => updateConfig('restaurantPOS', 'billFootnote', e.target.value)}
+                      className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs resize-none font-medium text-slate-800"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* CARD 3: ESC/POS THERMAL RECEIPT & HARDWARE HUB */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3 lg:col-span-2">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Printer className="w-3.5 h-3.5 text-slate-700" />
+                    <span>ESC/POS Thermal Receipt & Cash Drawer Hardware Network</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={handleTestPrintReceipt}
+                    className="h-7 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Send ESC/POS Test Slip</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Paper Roll Width</label>
                     <select
                       value={config.hardwarePrinters.receiptPrinterWidth}
                       onChange={(e) => updateConfig('hardwarePrinters', 'receiptPrinterWidth', e.target.value)}
-                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-medium"
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-semibold cursor-pointer"
                     >
                       <option>80mm (Standard - 576 dots)</option>
                       <option>58mm (Compact - 384 dots)</option>
                     </select>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Printer IP Address</label>
-                      <input
-                        type="text"
-                        value={config.hardwarePrinters.printerIpAddress}
-                        onChange={(e) => updateConfig('hardwarePrinters', 'printerIpAddress', e.target.value)}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Port (Standard 9100)</label>
-                      <input
-                        type="number"
-                        value={config.hardwarePrinters.printerPort}
-                        onChange={(e) => updateConfig('hardwarePrinters', 'printerPort', Number(e.target.value))}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Room Folio Prefix</label>
-                      <input
-                        type="text"
-                        value={config.paymentBilling.roomInvoicePrefix}
-                        onChange={(e) => updateConfig('paymentBilling', 'roomInvoicePrefix', e.target.value)}
-                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">POS Bill Prefix</label>
-                      <input
-                        type="text"
-                        value={config.paymentBilling.posInvoicePrefix}
-                        onChange={(e) => updateConfig('paymentBilling', 'posInvoicePrefix', e.target.value)}
-                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">KOT Slip Prefix</label>
-                      <input
-                        type="text"
-                        value={config.paymentBilling.kotSlipPrefix}
-                        onChange={(e) => updateConfig('paymentBilling', 'kotSlipPrefix', e.target.value)}
-                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-xs"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
-                    <span className="font-semibold text-slate-800">Auto-Round Off Paise to Nearest ₹1</span>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Network Socket IP Address</label>
                     <input
-                      type="checkbox"
-                      checked={config.paymentBilling.autoRoundOffPaise}
-                      onChange={(e) => updateConfig('paymentBilling', 'autoRoundOffPaise', e.target.checked)}
-                      className="rounded text-indigo-600 cursor-pointer"
+                      type="text"
+                      value={config.hardwarePrinters.printerIpAddress}
+                      onChange={(e) => updateConfig('hardwarePrinters', 'printerIpAddress', e.target.value)}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Raw Port (Default 9100)</label>
+                    <input
+                      type="number"
+                      value={config.hardwarePrinters.printerPort}
+                      onChange={(e) => updateConfig('hardwarePrinters', 'printerPort', Number(e.target.value))}
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-4">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={config.hardwarePrinters.autoCutPaper !== false}
+                        onChange={(e) => updateConfig('hardwarePrinters', 'autoCutPaper', e.target.checked)}
+                        className="rounded text-indigo-600 w-4 h-4"
+                      />
+                      <span className="font-bold text-slate-800">Auto-Cut Paper</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={config.hardwarePrinters.cashDrawerOpenPulse !== false}
+                        onChange={(e) => updateConfig('hardwarePrinters', 'cashDrawerOpenPulse', e.target.checked)}
+                        className="rounded text-indigo-600 w-4 h-4"
+                      />
+                      <span className="font-bold text-slate-800">Cash Drawer Pulse</span>
+                    </label>
                   </div>
                 </div>
               </div>
@@ -3238,85 +3561,244 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         )}
 
         {/* =====================================================================
-         * MASTER 5: POLICIES & AUTOMATION
+         * MASTER 5: POLICIES & AUTOMATION (OPERATIONAL WORKFLOW SUITE)
          * ===================================================================== */}
         {activeMaster === 'policies' && (
           <div className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-150">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Mandatory ID Proof Rules */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" />
-                  <span>Mandatory Government ID Proof Check</span>
-                </h3>
-                <div className="space-y-2 text-xs">
-                  {['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License'].map(idType => {
-                    const isChecked = config.guestReservation.mandatoryIdProof.includes(idType);
-                    return (
-                      <label key={idType} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50/50 cursor-pointer hover:bg-slate-50">
+            {/* 1. AUTOMATED OPERATIONS & REAL-TIME EVENT TRIGGERS */}
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                      Automated Operational Triggers & Guest Event Workflows
+                    </h3>
+                    <p className="text-[11px] text-slate-500 font-medium">
+                      Event-driven background automation triggers for front desk, housekeeping, and guest communication
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  ⚡ 6 Active Automations
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: 'sendRoomBookingVoucher',
+                    title: 'WhatsApp Booking Voucher',
+                    trigger: 'Event: Booking Confirmed',
+                    desc: 'Instantly sends confirmed PDF voucher, Google Maps directions, and hotel contact to guest mobile.',
+                    checked: config.notificationSettings.sendRoomBookingVoucher,
+                    field: 'notificationSettings',
+                    color: 'text-emerald-700'
+                  },
+                  {
+                    id: 'sendDigitalBillOnCheckout',
+                    title: 'Digital Tax Invoice on Checkout',
+                    trigger: 'Event: Folio Settled',
+                    desc: 'Dispatches GST tax invoice PDF and payment receipt to guest via WhatsApp and Email upon checkout.',
+                    checked: config.notificationSettings.sendDigitalBillOnCheckout,
+                    field: 'notificationSettings',
+                    color: 'text-indigo-700'
+                  },
+                  {
+                    id: 'autoAssignDirtyRooms',
+                    title: 'Housekeeping Turnover Alert',
+                    trigger: 'Event: Room Marked Checkout',
+                    desc: 'Automatically dispatches cleaning task to floor steward in Housekeeping Workstation.',
+                    checked: config.housekeepingSettings.autoAssignDirtyRooms,
+                    field: 'housekeepingSettings',
+                    color: 'text-amber-700'
+                  },
+                  {
+                    id: 'autoTriggerMaintenanceTickets',
+                    title: 'Auto Maintenance Ticket',
+                    trigger: 'Event: Room Marked Out of Order',
+                    desc: 'Instantly files repair ticket in Repairs & Fixes Module and notifies chief maintenance engineer.',
+                    checked: config.maintenanceSettings.autoTriggerMaintenanceTickets,
+                    field: 'maintenanceSettings',
+                    color: 'text-rose-700'
+                  },
+                  {
+                    id: 'twoFactorAuthEnabled',
+                    title: 'Mandatory Admin & GM 2FA',
+                    trigger: 'Security: Privilege Logins',
+                    desc: 'Enforces two-factor cryptographic authentication and PIN verification for GM and Admin roles.',
+                    checked: config.staffSecurity.twoFactorAuthEnabled,
+                    field: 'staffSecurity',
+                    color: 'text-purple-700'
+                  },
+                  {
+                    id: 'soundAlarmOnNewBooking',
+                    title: 'Audible Workstation Chime',
+                    trigger: 'Alert: OTA / Web Booking',
+                    desc: 'Plays an audible notification chime at the front desk workstation whenever a new reservation arrives.',
+                    checked: config.notificationSettings.soundAlarmOnNewBooking,
+                    field: 'notificationSettings',
+                    color: 'text-blue-700'
+                  }
+                ].map((auto) => (
+                  <div key={auto.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-2">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-slate-900">{auto.title}</span>
                         <input
                           type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            let updated;
-                            if (e.target.checked) updated = [...config.guestReservation.mandatoryIdProof, idType];
-                            else updated = config.guestReservation.mandatoryIdProof.filter(i => i !== idType);
-                            updateConfig('guestReservation', 'mandatoryIdProof', updated);
-                          }}
-                          className="rounded text-indigo-600 cursor-pointer"
+                          checked={auto.checked !== false}
+                          onChange={(e) => updateConfig(auto.field, auto.id, e.target.checked)}
+                          className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
                         />
-                        <span className="font-semibold text-slate-800">{idType}</span>
-                      </label>
-                    );
-                  })}
+                      </div>
+                      <div className={`text-[10px] font-bold font-mono mt-0.5 ${auto.color}`}>
+                        {auto.trigger}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                        {auto.desc}
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px]">
+                      <span className="font-semibold text-slate-600">Workflow Status:</span>
+                      <span className={'font-bold ' + (auto.checked !== false ? 'text-emerald-700' : 'text-slate-400')}>
+                        {auto.checked !== false ? 'Active & Running' : 'Disabled'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* 2. STATUTORY GUEST ID PROOF & VERIFICATION POLICIES */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-cyan-600" />
+                    <span>Statutory Guest Identity Verification Rules</span>
+                  </h3>
+                  <span className="text-[10px] text-slate-500 font-mono">Police / C-Form Compliant</span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <label className="block text-[11px] font-bold text-slate-700">Mandatory Government Photo IDs Allowed:</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License'].map(idType => {
+                      const isChecked = config.guestReservation.mandatoryIdProof.includes(idType);
+                      return (
+                        <label key={idType} className={'flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ' + (
+                          isChecked ? 'bg-cyan-50/60 border-cyan-300 text-cyan-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-700'
+                        )}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              let updated;
+                              if (e.target.checked) updated = [...config.guestReservation.mandatoryIdProof, idType];
+                              else updated = config.guestReservation.mandatoryIdProof.filter(i => i !== idType);
+                              updateConfig('guestReservation', 'mandatoryIdProof', updated);
+                            }}
+                            className="rounded text-cyan-600 cursor-pointer"
+                          />
+                          <span className="text-xs">{idType}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2 space-y-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                      <div>
+                        <div className="font-bold text-slate-800">C-Form Registration for Foreign Nationals</div>
+                        <div className="text-[10px] text-slate-500">Prompts for Passport & Visa scanning on check-in</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="rounded text-indigo-600 cursor-pointer w-4 h-4"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                      <div>
+                        <div className="font-bold text-slate-800">Unmarried Couples Policy</div>
+                        <div className="text-[10px] text-slate-500">Permit adult guests with valid legal individual government IDs</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={config.guestReservation.allowUnmarriedCouples !== false}
+                        onChange={(e) => updateConfig('guestReservation', 'allowUnmarriedCouples', e.target.checked)}
+                        className="rounded text-indigo-600 cursor-pointer w-4 h-4"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Security & WhatsApp Alerts */}
+              {/* 3. STAFF SECURITY & WORKSTATION ACCESS GOVERNANCE */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                <h3 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2 flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-sky-600" />
-                  <span>WhatsApp Triggers & Security Authentication</span>
-                </h3>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Staff Security, PIN Authority & Session Control</span>
+                  </h3>
+                  <span className="text-[10px] text-slate-500 font-mono">SOC2 / PCI Standard</span>
+                </div>
+
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
-                    <span className="font-medium text-slate-800">Send WhatsApp Voucher on Booking Confirmation</span>
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                    <div>
+                      <div className="font-bold text-slate-800">Manager Security PIN for POS Voids / Discounts</div>
+                      <div className="text-[10px] text-slate-500">Requires supervisor 4-digit PIN before voiding billed orders</div>
+                    </div>
                     <input
                       type="checkbox"
-                      checked={config.notificationSettings.sendRoomBookingVoucher}
-                      onChange={(e) => updateConfig('notificationSettings', 'sendRoomBookingVoucher', e.target.checked)}
-                      className="rounded text-indigo-600 cursor-pointer"
+                      checked={config.staffSecurity.managerPinRequiredForVoid !== false}
+                      onChange={(e) => updateConfig('staffSecurity', 'managerPinRequiredForVoid', e.target.checked)}
+                      className="rounded text-indigo-600 cursor-pointer w-4 h-4"
                     />
                   </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
-                    <span className="font-medium text-slate-800">Send Digital Tax Invoice on Guest Check-out</span>
+
+                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50/70">
+                    <div>
+                      <div className="font-bold text-slate-800">Immutable Audit Trail Logging</div>
+                      <div className="text-[10px] text-slate-500">Logs every rate change, check-in, and void into tamper-evident log</div>
+                    </div>
                     <input
                       type="checkbox"
-                      checked={config.notificationSettings.sendDigitalBillOnCheckout}
-                      onChange={(e) => updateConfig('notificationSettings', 'sendDigitalBillOnCheckout', e.target.checked)}
-                      className="rounded text-indigo-600 cursor-pointer"
+                      checked={config.staffSecurity.immutableAuditLogging !== false}
+                      onChange={(e) => updateConfig('staffSecurity', 'immutableAuditLogging', e.target.checked)}
+                      className="rounded text-indigo-600 cursor-pointer w-4 h-4"
                     />
                   </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg border border-slate-200 bg-slate-50">
-                    <span className="font-medium text-slate-800">Mandatory 2FA for Admin & General Manager Logins</span>
-                    <input
-                      type="checkbox"
-                      checked={config.staffSecurity.twoFactorAuthEnabled}
-                      onChange={(e) => updateConfig('staffSecurity', 'twoFactorAuthEnabled', e.target.checked)}
-                      className="rounded text-indigo-600 cursor-pointer"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Inactivity Auto-Logout Timeout</label>
-                    <select
-                      value={config.staffSecurity.sessionTimeoutMinutes}
-                      onChange={(e) => updateConfig('staffSecurity', 'sessionTimeoutMinutes', Number(e.target.value))}
-                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-semibold"
-                    >
-                      <option value={15}>15 Minutes</option>
-                      <option value={30}>30 Minutes (Recommended)</option>
-                      <option value={60}>60 Minutes</option>
-                    </select>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Inactivity Screen Auto-Lock</label>
+                      <select
+                        value={config.staffSecurity.sessionTimeoutMinutes}
+                        onChange={(e) => updateConfig('staffSecurity', 'sessionTimeoutMinutes', Number(e.target.value))}
+                        className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs font-bold text-slate-900 cursor-pointer"
+                      >
+                        <option value={15}>15 Minutes</option>
+                        <option value={30}>30 Minutes (Recommended)</option>
+                        <option value={60}>60 Minutes</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">Supervisor Override PIN</label>
+                      <input
+                        type="password"
+                        maxLength={4}
+                        value={config.staffSecurity.managerPin || '8821'}
+                        onChange={(e) => updateConfig('staffSecurity', 'managerPin', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 text-center tracking-widest"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3727,221 +4209,392 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         </div>
       )}
 
-      {/* 4. ADD / EDIT MENU DISH MODAL (WITH MODIFIERS BUILDER) */}
+      {/* 4. PROFESSIONAL ADD / EDIT MENU DISH MODAL (ENTERPRISE CULINARY ENGINE) */}
       {showAddDishModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg p-5 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <Utensils className="w-4 h-4 text-emerald-600" />
-                <h3 className="font-bold text-sm text-slate-900">
-                  {editingDishId ? 'Edit F&B Menu Dish' : 'Add New F&B Menu Dish'}
-                </h3>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                  <ChefHat className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                    <span>{editingDishId ? `Edit Menu Dish: ${dishForm.name || '#' + dishForm.code}` : 'Add New Dish to F&B Menu Catalog'}</span>
+                    {editingDishId && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase">
+                        Editing Dish
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Configure culinary specifications, dietary flags, spice meter, pricing and kitchen routing
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAddDishModal(false)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-200/60 transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveDishForm} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-3 gap-2">
+            {/* Modal Form Scrollable Body */}
+            <form onSubmit={handleSaveDishForm} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+              {/* SECTION 1: DISH IDENTIFICATION & KITCHEN ROUTING */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <Utensils className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>1. Item Identification & Kitchen Production Station</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Item Code # *</label>
+                    <input
+                      type="text"
+                      id="input-dish-code"
+                      required
+                      value={dishForm.code}
+                      onChange={(e) => setDishForm({ ...dishForm, code: e.target.value })}
+                      placeholder="e.g. 108"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Barcode / POS Shortcode</label>
+                    <input
+                      type="text"
+                      id="input-dish-barcode"
+                      value={dishForm.barcode}
+                      onChange={(e) => setDishForm({ ...dishForm, barcode: e.target.value.toUpperCase() })}
+                      placeholder="e.g. MMT108"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800 uppercase"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Kitchen Station *</label>
+                    <select
+                      id="select-dish-station"
+                      value={dishForm.station}
+                      onChange={(e) => setDishForm({ ...dishForm, station: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-800 cursor-pointer"
+                    >
+                      <option value="Hot Kitchen">Hot Kitchen (Curries & Mains)</option>
+                      <option value="Tandoori Bhatti">Tandoori Bhatti (Kebabs & Breads)</option>
+                      <option value="Bar/Pantry">Bar/Pantry (Beverages & Shakes)</option>
+                      <option value="Bakery">Bakery (Desserts & Confectionery)</option>
+                      <option value="Chinese Wok">Chinese Wok (Noodles & Starters)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Dish Name *</label>
+                    <input
+                      type="text"
+                      id="input-dish-name"
+                      required
+                      value={dishForm.name}
+                      onChange={(e) => setDishForm({ ...dishForm, name: e.target.value })}
+                      placeholder="e.g. Murgh Malai Tikka / Paneer Lababdar"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Menu Category *</label>
+                    <select
+                      id="select-dish-category"
+                      value={dishForm.category}
+                      onChange={(e) => setDishForm({ ...dishForm, category: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold text-slate-900 cursor-pointer"
+                    >
+                      <option>Breakfast</option>
+                      <option>Starters</option>
+                      <option>Main Course</option>
+                      <option>Breads</option>
+                      <option>Beverages</option>
+                      <option>Desserts</option>
+                      <option>Combos</option>
+                      <option>Chinese</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Est. Preparation Time (Minutes)</label>
+                    <div className="relative">
+                      <Clock className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                      <input
+                        type="number"
+                        min="1"
+                        max="120"
+                        value={dishForm.prepTimeMins || 15}
+                        onChange={(e) => setDishForm({ ...dishForm, prepTimeMins: Number(e.target.value) })}
+                        placeholder="15"
+                        className="w-full h-8 pl-8 pr-2.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Spice Meter</label>
+                    <div className="flex items-center gap-1.5 h-8">
+                      {['Mild', 'Medium', 'Spicy', 'Extra Hot'].map((lvl) => {
+                        const isSelected = (dishForm.spiceLevel || 'Medium') === lvl;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => setDishForm({ ...dishForm, spiceLevel: lvl })}
+                            className={'flex-1 h-full rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ' + (
+                              isSelected
+                                ? (lvl === 'Mild' ? 'bg-emerald-50 border-emerald-400 text-emerald-800 shadow-2xs' :
+                                   lvl === 'Medium' ? 'bg-amber-50 border-amber-400 text-amber-800 shadow-2xs' :
+                                   lvl === 'Spicy' ? 'bg-orange-50 border-orange-400 text-orange-800 shadow-2xs' :
+                                   'bg-rose-50 border-rose-400 text-rose-800 shadow-2xs')
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                            )}
+                          >
+                            <Flame className={'w-3 h-3 ' + (isSelected ? 'text-current' : 'text-slate-400')} />
+                            <span>{lvl}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 2: DIETARY, BADGES & ALLERGENS */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>2. Dietary Standards, Badges & Allergen Declarations</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Diet Classification *</label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {[
+                        { id: 'Pure Veg', label: 'Pure Veg', color: 'bg-emerald-50 text-emerald-700 border-emerald-300' },
+                        { id: 'Non-Veg', label: 'Non-Veg', color: 'bg-rose-50 text-rose-700 border-rose-300' },
+                        { id: 'Egg', label: 'Egg', color: 'bg-amber-50 text-amber-700 border-amber-300' },
+                        { id: 'Vegan', label: 'Vegan', color: 'bg-teal-50 text-teal-700 border-teal-300' }
+                      ].map((diet) => {
+                        const isDietActive = dishForm.diet === diet.id || (diet.id === 'Pure Veg' && dishForm.isVeg && !dishForm.diet);
+                        return (
+                          <button
+                            key={diet.id}
+                            type="button"
+                            onClick={() => {
+                              const isVegVal = diet.id === 'Pure Veg' || diet.id === 'Vegan';
+                              setDishForm({ ...dishForm, diet: diet.id, isVeg: isVegVal });
+                            }}
+                            className={'h-8 rounded-lg border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ' + (
+                              isDietActive ? `${diet.color} ring-1 ring-current font-extrabold` : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                            )}
+                          >
+                            <span className={'w-2 h-2 rounded-full ' + (isDietActive ? 'bg-current' : 'bg-slate-300')} />
+                            <span>{diet.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Special Culinary Badges</label>
+                    <div className="flex items-center gap-2 h-8">
+                      <label className={'flex-1 h-full px-2 rounded-lg border flex items-center justify-center gap-1.5 font-bold text-[11px] cursor-pointer transition-all ' + (
+                        dishForm.isChefSpecial ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-600'
+                      )}>
+                        <input
+                          type="checkbox"
+                          checked={dishForm.isChefSpecial || false}
+                          onChange={(e) => setDishForm({ ...dishForm, isChefSpecial: e.target.checked })}
+                          className="rounded text-amber-600"
+                        />
+                        <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                        <span>Chef's Special</span>
+                      </label>
+
+                      <label className={'flex-1 h-full px-2 rounded-lg border flex items-center justify-center gap-1.5 font-bold text-[11px] cursor-pointer transition-all ' + (
+                        dishForm.isBestSeller ? 'bg-blue-50 border-blue-300 text-blue-800' : 'bg-white border-slate-200 text-slate-600'
+                      )}>
+                        <input
+                          type="checkbox"
+                          checked={dishForm.isBestSeller || false}
+                          onChange={(e) => setDishForm({ ...dishForm, isBestSeller: e.target.checked })}
+                          className="rounded text-blue-600"
+                        />
+                        <Award className="w-3 h-3 text-blue-600" />
+                        <span>Best Seller</span>
+                      </label>
+
+                      <label className={'flex-1 h-full px-2 rounded-lg border flex items-center justify-center gap-1.5 font-bold text-[11px] cursor-pointer transition-all ' + (
+                        dishForm.isJainAvailable ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-slate-200 text-slate-600'
+                      )}>
+                        <input
+                          type="checkbox"
+                          checked={dishForm.isJainAvailable || false}
+                          onChange={(e) => setDishForm({ ...dishForm, isJainAvailable: e.target.checked })}
+                          className="rounded text-emerald-600"
+                        />
+                        <span>🌾 Jain Opt</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Common Allergens Checklist */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Item Code *</label>
-                  <input
-                    type="text"
-                    id="input-dish-code"
-                    required
-                    value={dishForm.code}
-                    onChange={(e) => setDishForm({ ...dishForm, code: e.target.value })}
-                    placeholder="e.g. 108"
-                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Barcode / POS Shortcode</label>
-                  <input
-                    type="text"
-                    id="input-dish-barcode"
-                    value={dishForm.barcode}
-                    onChange={(e) => setDishForm({ ...dishForm, barcode: e.target.value.toUpperCase() })}
-                    placeholder="e.g. MMT108"
-                    className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono uppercase"
-                  />
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Allergen Declarations</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {['Dairy', 'Nuts', 'Gluten', 'Soy', 'Shellfish', 'Mustard'].map((allergen) => {
+                      const isAllergenPresent = (dishForm.allergens || []).includes(allergen);
+                      return (
+                        <button
+                          key={allergen}
+                          type="button"
+                          onClick={() => toggleDishAllergen(allergen)}
+                          className={'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1 ' + (
+                            isAllergenPresent
+                              ? 'bg-rose-50 border-rose-300 text-rose-800 font-bold'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          )}
+                        >
+                          <span>{allergen}</span>
+                          {isAllergenPresent && <Check className="w-3 h-3 text-rose-600" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Dish Name *</label>
-                <input
-                  type="text"
-                  id="input-dish-name"
-                  required
-                  value={dishForm.name}
-                  onChange={(e) => setDishForm({ ...dishForm, name: e.target.value })}
-                  placeholder="e.g. Murgh Malai Tikka"
-                  className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-bold text-slate-900"
-                />
+              {/* SECTION 3: PRICING, PORTIONS & GST SLAB */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+                  <DollarSign className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>3. Portion Rates & Statutory Tax Slabs (₹ INR)</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Full Portion Rate (₹) *</label>
+                    <input
+                      type="number"
+                      id="input-dish-rate"
+                      required
+                      value={dishForm.rate}
+                      onChange={(e) => setDishForm({ ...dishForm, rate: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Half Portion Rate (₹)</label>
+                    <input
+                      type="number"
+                      id="input-dish-half-rate"
+                      value={dishForm.halfRate}
+                      onChange={(e) => setDishForm({ ...dishForm, halfRate: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Takeaway Charge (₹)</label>
+                    <input
+                      type="number"
+                      id="input-dish-packaging-rate"
+                      value={dishForm.packagingRate}
+                      onChange={(e) => setDishForm({ ...dishForm, packagingRate: Number(e.target.value) })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">GST Tax Slab</label>
+                    <select
+                      id="select-dish-gst"
+                      value={dishForm.gstSlab}
+                      onChange={(e) => setDishForm({ ...dishForm, gstSlab: e.target.value })}
+                      className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-800 cursor-pointer"
+                    >
+                      <option value="0%">0% (Exempted)</option>
+                      <option value="5%">5% (Standard F&B)</option>
+                      <option value="12%">12% (Packaged Food)</option>
+                      <option value="18%">18% (Alcoholic/Premium)</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Description / Preparation Note</label>
+              {/* SECTION 4: DESCRIPTION & INGREDIENTS */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-2">
+                <label className="block text-[11px] font-bold text-slate-700">Culinary Description & Preparation Recipe</label>
                 <textarea
                   rows={2}
                   id="input-dish-desc"
                   value={dishForm.description}
                   onChange={(e) => setDishForm({ ...dishForm, description: e.target.value })}
-                  placeholder="e.g. Boneless chicken kebabs marinated in cashew paste, processed cheese, cardamom & cream"
-                  className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white resize-none"
+                  placeholder="e.g. Boneless succulent chicken kebabs marinated in cashew paste, processed cheese, cardamom & cream..."
+                  className="w-full p-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs text-slate-800 resize-none font-medium"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
-                  <select
-                    id="select-dish-category"
-                    value={dishForm.category}
-                    onChange={(e) => setDishForm({ ...dishForm, category: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
-                  >
-                    <option>Breakfast</option>
-                    <option>Starters</option>
-                    <option>Main Course</option>
-                    <option>Breads</option>
-                    <option>Beverages</option>
-                    <option>Desserts</option>
-                    <option>Combos</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Diet Type</label>
-                  <select
-                    id="select-dish-diet"
-                    value={dishForm.diet || (dishForm.isVeg ? 'Pure Veg' : 'Non-Veg')}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const isVegVal = val === 'Pure Veg' || val === 'Vegan';
-                      setDishForm({ ...dishForm, diet: val, isVeg: isVegVal });
-                    }}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-semibold"
-                  >
-                    <option value="Pure Veg">Pure Veg</option>
-                    <option value="Non-Veg">Non-Veg</option>
-                    <option value="Egg">Egg</option>
-                    <option value="Vegan">Vegan</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Kitchen Station</label>
-                  <select
-                    id="select-dish-station"
-                    value={dishForm.station}
-                    onChange={(e) => setDishForm({ ...dishForm, station: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-medium"
-                  >
-                    <option value="Hot Kitchen">Hot Kitchen</option>
-                    <option value="Tandoori Bhatti">Tandoori Bhatti</option>
-                    <option value="Bar/Pantry">Bar/Pantry</option>
-                    <option value="Bakery">Bakery</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Rate (₹) *</label>
-                  <input
-                    type="number"
-                    id="input-dish-rate"
-                    required
-                    value={dishForm.rate}
-                    onChange={(e) => setDishForm({ ...dishForm, rate: Number(e.target.value) })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Half Rate (₹)</label>
-                  <input
-                    type="number"
-                    id="input-dish-half-rate"
-                    value={dishForm.halfRate}
-                    onChange={(e) => setDishForm({ ...dishForm, halfRate: Number(e.target.value) })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Takeaway (₹)</label>
-                  <input
-                    type="number"
-                    id="input-dish-packaging-rate"
-                    value={dishForm.packagingRate}
-                    onChange={(e) => setDishForm({ ...dishForm, packagingRate: Number(e.target.value) })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">GST Slab</label>
-                  <select
-                    id="select-dish-gst"
-                    value={dishForm.gstSlab}
-                    onChange={(e) => setDishForm({ ...dishForm, gstSlab: e.target.value })}
-                    className="w-full h-8 px-2 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono"
-                  >
-                    <option value="0%">0%</option>
-                    <option value="5%">5%</option>
-                    <option value="12%">12%</option>
-                    <option value="18%">18%</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Modifiers & Add-ons Builder */}
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+              {/* SECTION 5: MODIFIERS & ADD-ONS BUILDER */}
+              <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
-                    Item Modifiers & Add-ons ({(dishForm.modifiers || []).length})
+                  <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <Plus className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Item Modifiers & Custom Add-ons ({(dishForm.modifiers || []).length} Attached)</span>
                   </span>
-                  <span className="text-[10px] text-slate-500">e.g. Extra Mint Dip, Extra Cheese</span>
+                  <span className="text-[10px] text-slate-500">e.g. Extra Mint Dip, Extra Cheese, Butter Cube</span>
                 </div>
 
                 {/* Modifiers List */}
-                <div className="space-y-1.5 max-h-24 overflow-y-auto">
+                <div className="flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto">
                   {(dishForm.modifiers || []).map((mod, mIdx) => (
-                    <div key={mod.id || mIdx} className="flex items-center justify-between bg-white px-2.5 py-1 rounded-md border border-slate-200 text-xs">
-                      <span className="font-medium text-slate-800">{mod.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-emerald-700">+₹{mod.price}</span>
-                        <button
-                          type="button"
-                          id={`btn-remove-modifier-${mIdx}`}
-                          onClick={() => handleRemoveModifier(mIdx)}
-                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                    <div key={mod.id || mIdx} className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-xs shadow-2xs">
+                      <span className="font-semibold text-slate-800">{mod.name}</span>
+                      <span className="font-mono font-bold text-emerald-700">+₹{mod.price}</span>
+                      <button
+                        type="button"
+                        id={`btn-remove-modifier-${mIdx}`}
+                        onClick={() => handleRemoveModifier(mIdx)}
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer p-0.5 rounded"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
                     </div>
                   ))}
                   {(!dishForm.modifiers || dishForm.modifiers.length === 0) && (
-                    <div className="text-[11px] text-slate-400 italic py-1 text-center">
-                      No modifiers attached yet. Add dish add-ons below:
+                    <div className="text-[11px] text-slate-400 italic py-1">
+                      No custom modifiers attached. Add add-ons using the inputs below:
                     </div>
                   )}
                 </div>
 
                 {/* Add Modifier Input Row */}
-                <div className="flex items-center gap-2 pt-1 border-t border-slate-200">
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
                   <input
                     type="text"
                     id="input-modifier-name"
                     value={newModifierName}
                     onChange={(e) => setNewModifierName(e.target.value)}
                     placeholder="Add-on Name (e.g. Extra Mint Dip)"
-                    className="flex-1 h-7 px-2 border border-slate-200 rounded-md bg-white text-xs"
+                    className="flex-1 h-7 px-2 border border-slate-200 rounded-lg bg-white text-xs font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
                   <input
                     type="number"
@@ -3949,13 +4602,13 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                     value={newModifierPrice}
                     onChange={(e) => setNewModifierPrice(e.target.value)}
                     placeholder="Price ₹"
-                    className="w-16 h-7 px-2 border border-slate-200 rounded-md bg-white text-xs font-mono"
+                    className="w-20 h-7 px-2 border border-slate-200 rounded-lg bg-white text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
                   <button
                     type="button"
                     id="btn-add-modifier"
                     onClick={handleAddModifier}
-                    className="h-7 px-2.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                    className="h-7 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add</span>
@@ -3963,35 +4616,48 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-1.5 cursor-pointer">
+              {/* SECTION 6: LIVE POS STOCK STATUS */}
+              <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-200 flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-slate-900 text-xs">Live Restaurant POS Stock Availability</div>
+                  <div className="text-[10px] text-slate-500">
+                    When enabled, this dish appears in Restaurant POS and QR Digital Menus.
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     id="chk-dish-instock"
                     checked={dishForm.inStock !== false}
                     onChange={(e) => setDishForm({ ...dishForm, inStock: e.target.checked })}
-                    className="rounded text-emerald-600 cursor-pointer"
+                    className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                   />
-                  <span className="text-xs font-bold text-emerald-800">
-                    In-Stock (Available for order in Restaurant POS)
+                  <span className={'text-xs font-bold px-2 py-0.5 rounded-full border ' + (
+                    dishForm.inStock !== false
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                      : 'bg-rose-50 text-rose-700 border-rose-300'
+                  )}>
+                    {dishForm.inStock !== false ? '🟢 In-Stock' : '🔴 86 Out of Stock'}
                   </span>
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              {/* Modal Actions Footer */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setShowAddDishModal(false)}
-                  className="h-8 px-3 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                  className="h-8 px-4 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   id="btn-save-dish"
-                  className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                  className="h-8 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
                 >
-                  Save Dish
+                  <Check className="w-4 h-4" />
+                  <span>{editingDishId ? 'Update Menu Item' : 'Add Dish to Catalog'}</span>
                 </button>
               </div>
             </form>

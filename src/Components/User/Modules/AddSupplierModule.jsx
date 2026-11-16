@@ -218,7 +218,7 @@ export const AddSupplierModule = () => {
       setErrors({});
       focusElementAt(0, 0);
     } else {
-      navigate('/purchase');
+      navigate('/suppliers');
     }
   };
 

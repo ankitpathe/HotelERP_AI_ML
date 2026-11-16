@@ -37,9 +37,41 @@ import {
   FileSpreadsheet,
   Sparkles,
   MapPin,
-  Phone
+  Phone,
+  Landmark,
+  Hash
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
+
+const VENDOR_TAX_TYPES = [
+  'Regular GST',
+  'Composition Scheme',
+  'Unregistered / Exempt',
+  'Overseas / Import'
+];
+
+const INDIAN_STATES = [
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Delhi',
+  'Rajasthan',
+  'Gujarat',
+  'Karnataka',
+  'Uttar Pradesh',
+  'Punjab',
+  'Haryana',
+  'West Bengal',
+  'Tamil Nadu',
+  'Telangana',
+  'Andhra Pradesh',
+  'Kerala',
+  'Goa',
+  'Bihar',
+  'Odisha',
+  'Assam',
+  'Uttarakhand',
+  'Himachal Pradesh'
+];
 
 /* =========================================================================
  * INDIAN RUPEE NUMBER-TO-WORDS CONVERTER (GST Standard)
@@ -410,20 +442,68 @@ export const PurchaseSuppliersModule = () => {
     ]
   });
 
-  // New Supplier Form State
-  const [newSupplierForm, setNewSupplierForm] = useState({
+  // Comprehensive Initial Supplier Form State for Hotel ERP
+  const initialSupplierForm = {
     name: '',
-    category: SUPPLIER_CATEGORIES[0],
+    category: SUPPLIER_CATEGORIES[0] || 'Vegetables & Fruits',
     contactPerson: '',
     phone: '',
+    altPhone: '',
     email: '',
+    vendorType: 'Regular GST',
     gstin: '',
+    panNumber: '',
+    openingBalance: '0',
+    openingBalanceType: 'Payable',
+    bankName: '',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: '',
+    paymentTerms: 'Net 30 Days',
+    creditLimit: '50000',
+    location: '',
     city: 'Bhopal',
     state: 'Madhya Pradesh',
-    location: '',
-    creditLimit: '50000',
-    paymentTerms: 'Net 30 Days'
-  });
+    pincode: ''
+  };
+
+  // New Supplier Form State
+  const [newSupplierForm, setNewSupplierForm] = useState(initialSupplierForm);
+
+  // 100% Mouse-Free 2D Spatial Navigation Grid for Add Supplier Modal
+  const ADD_SUPPLIER_ROWS = 11;
+  const ADD_SUPPLIER_COLS = 2;
+  const ADD_SUPPLIER_KEYS = [
+    ['name', 'category'],
+    ['contactPerson', 'phone'],
+    ['altPhone', 'email'],
+    ['vendorType', 'gstin'],
+    ['panNumber', 'openingBalance'],
+    ['bankName', 'accountNumber'],
+    ['ifscCode', 'upiId'],
+    ['paymentTerms', 'creditLimit'],
+    ['location', 'city'],
+    ['state', 'pincode'],
+    ['cancelBtn', 'saveBtn']
+  ];
+
+  const [supplierPos, setSupplierPos] = useState({ row: 0, col: 0 });
+  const supplierPosRef = useRef({ row: 0, col: 0 });
+  const supplierRefs = useRef({});
+
+  const focusSupplierField = useCallback((row, col) => {
+    const clampedRow = Math.max(0, Math.min(ADD_SUPPLIER_ROWS - 1, row));
+    const clampedCol = Math.max(0, Math.min(ADD_SUPPLIER_COLS - 1, col));
+    supplierPosRef.current = { row: clampedRow, col: clampedCol };
+    setSupplierPos({ row: clampedRow, col: clampedCol });
+    const key = ADD_SUPPLIER_KEYS[clampedRow]?.[clampedCol];
+    if (key && supplierRefs.current[key]) {
+      supplierRefs.current[key].focus();
+      if (typeof supplierRefs.current[key].select === 'function' && supplierRefs.current[key].tagName === 'INPUT') {
+        supplierRefs.current[key].select();
+      }
+    }
+  }, []);
 
   // Persist State Changes to LocalStorage
   const persistSuppliers = useCallback((updated) => {
@@ -718,6 +798,46 @@ export const PurchaseSuppliersModule = () => {
       persistSuppliers(updatedSuppliers);
     }
 
+    // Synchronize received inward items directly into Stock & Inventory
+    try {
+      const invSaved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      if (invSaved) {
+        let invItems = JSON.parse(invSaved);
+        let updatedCount = 0;
+        calculatedItems.forEach((bItem) => {
+          if (!bItem.name) return;
+          const bName = bItem.name.toLowerCase().trim();
+          const matchIdx = invItems.findIndex(
+            (ii) => ii.name.toLowerCase().trim() === bName || (ii.sku && ii.sku.toLowerCase() === bName)
+          );
+          if (matchIdx >= 0) {
+            const cur = invItems[matchIdx];
+            const addedQty = parseFloat(bItem.qty) || 0;
+            const newStock = Math.round((cur.currentStock + addedQty) * 10) / 10;
+            const newStatus = newStock > cur.minStock ? 'In Stock' : newStock > 0 ? 'Low Stock' : 'Out of Stock';
+            invItems[matchIdx] = {
+              ...cur,
+              currentStock: newStock,
+              cost: parseFloat(bItem.rate) || cur.cost,
+              status: newStatus,
+              lastPurchase: newBillForm.billDate || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+              supplier: newBillForm.supplierName || cur.supplier
+            };
+            updatedCount++;
+          }
+        });
+        if (updatedCount > 0) {
+          localStorage.setItem('moliaan_inventory_items', JSON.stringify(invItems));
+          localStorage.setItem('moliaan_inventory_stock', JSON.stringify(invItems));
+          try {
+            window.dispatchEvent(new Event('storage'));
+          } catch (e) {}
+        }
+      }
+    } catch (err) {
+      console.error('Error auto-syncing purchase bill items to inventory:', err);
+    }
+
     notify?.(`Purchase Bill Saved: ${newBill.id} (₹${Math.round(newBill.grandTotal).toLocaleString('en-IN')}) added to ledger!`, 'success');
     setShowNewBillModal(false);
   };
@@ -727,21 +847,34 @@ export const PurchaseSuppliersModule = () => {
     if (e) e.preventDefault();
     if (!newSupplierForm.name.trim()) {
       notify?.('Please enter supplier company name.', 'warning');
+      focusSupplierField(0, 0);
       return;
     }
     const newId = `SUP-00${suppliers.length + 1}`;
+    const openingBal = parseFloat(newSupplierForm.openingBalance) || 0;
+    const finalBalance = newSupplierForm.openingBalanceType === 'Advance' ? -openingBal : openingBal;
+
     const newSupplier = {
       id: newId,
       name: newSupplierForm.name.trim(),
       category: newSupplierForm.category,
       contactPerson: newSupplierForm.contactPerson || 'Store Manager',
       phone: newSupplierForm.phone || '+91 98000 00000',
+      altPhone: newSupplierForm.altPhone || '',
       email: newSupplierForm.email || 'vendor@example.com',
-      gstin: newSupplierForm.gstin || '23AABCC0000Z1Z1',
+      vendorType: newSupplierForm.vendorType || 'Regular GST',
+      gstin: newSupplierForm.gstin || '',
+      panNumber: newSupplierForm.panNumber || '',
+      bankName: newSupplierForm.bankName || '',
+      accountNumber: newSupplierForm.accountNumber || '',
+      ifscCode: newSupplierForm.ifscCode || '',
+      upiId: newSupplierForm.upiId || '',
+      outstandingBalance: finalBalance,
+      openingBalance: finalBalance,
       city: newSupplierForm.city || 'Bhopal',
       state: newSupplierForm.state || 'Madhya Pradesh',
       location: newSupplierForm.location || 'Local Wholesale Market',
-      outstandingBalance: 0,
+      pincode: newSupplierForm.pincode || '',
       creditLimit: parseFloat(newSupplierForm.creditLimit) || 50000,
       paymentTerms: newSupplierForm.paymentTerms || 'Net 30 Days',
       status: 'Active'
@@ -749,21 +882,91 @@ export const PurchaseSuppliersModule = () => {
 
     const updated = [newSupplier, ...suppliers];
     persistSuppliers(updated);
-    notify?.(`New Supplier Registered: ${newSupplier.name} added to vendor directory.`, 'success');
+    notify?.(`✓ Supplier "${newSupplier.name}" registered successfully with bank and tax details!`, 'success');
     setShowAddSupplierModal(false);
-    setNewSupplierForm({
-      name: '',
-      category: SUPPLIER_CATEGORIES[0],
-      contactPerson: '',
-      phone: '',
-      email: '',
-      gstin: '',
-      city: 'Bhopal',
-      state: 'Madhya Pradesh',
-      location: '',
-      creditLimit: '50000',
-      paymentTerms: 'Net 30 Days'
-    });
+    setNewSupplierForm(initialSupplierForm);
+  };
+
+  // Auto-focus first field when Add Supplier modal opens
+  useEffect(() => {
+    if (showAddSupplierModal) {
+      setSupplierPos({ row: 0, col: 0 });
+      const timer = setTimeout(() => {
+        focusSupplierField(0, 0);
+      }, 80);
+      return () => clearTimeout(timer);
+    }
+  }, [showAddSupplierModal, focusSupplierField]);
+
+  // 100% Mouse-Free Keyboard Controller for Add Supplier Modal
+  const handleSupplierModalKeyDown = (e) => {
+    if (!showAddSupplierModal) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setShowAddSupplierModal(false);
+      return;
+    }
+
+    if (e.key === 'F8' || (e.ctrlKey && e.key === 'Enter')) {
+      e.preventDefault();
+      handleSaveSupplier(e);
+      return;
+    }
+
+    const { row, col } = supplierPosRef.current;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextRow = Math.min(ADD_SUPPLIER_ROWS - 1, row + 1);
+      focusSupplierField(nextRow, col);
+      return;
+    }
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevRow = Math.max(0, row - 1);
+      focusSupplierField(prevRow, col);
+      return;
+    }
+
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (col < ADD_SUPPLIER_COLS - 1) {
+        focusSupplierField(row, col + 1);
+      } else if (row < ADD_SUPPLIER_ROWS - 1) {
+        focusSupplierField(row + 1, 0);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (col > 0) {
+        focusSupplierField(row, col - 1);
+      } else if (row > 0) {
+        focusSupplierField(row - 1, ADD_SUPPLIER_COLS - 1);
+      }
+      return;
+    }
+
+    if (e.key === 'Enter') {
+      if (row === ADD_SUPPLIER_ROWS - 1) {
+        if (col === 0) {
+          e.preventDefault();
+          setShowAddSupplierModal(false);
+          return;
+        }
+        return;
+      }
+      e.preventDefault();
+      if (col < ADD_SUPPLIER_COLS - 1) {
+        focusSupplierField(row, col + 1);
+      } else {
+        focusSupplierField(row + 1, 0);
+      }
+      return;
+    }
   };
 
   // View Invoice Detail Modal
@@ -823,10 +1026,19 @@ export const PurchaseSuppliersModule = () => {
   // STEP 2: GLOBAL KEYBOARD LISTENER (F1, F2, F3, F4, Alt+1, Alt+2, Alt+A/U/P/O, Arrow keys, Enter, P, Esc)
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // If Add Supplier modal is open, dispatch directly to its 100% mouse-free 2D arrow controller
+      if (showAddSupplierModal) {
+        handleSupplierModalKeyDown(e);
+        return;
+      }
+
       const activeEl = document.activeElement;
       const isInput =
         activeEl &&
-        (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable);
 
       // F1: Add Supplier
       if (e.key === 'F1') {
@@ -940,7 +1152,7 @@ export const PurchaseSuppliersModule = () => {
         return;
       }
 
-      // Enter on focused row: Open detailed Tax Invoice
+      // Enter inside Invoice Modal: Proceed to payment if unpaid
       if (e.key === 'Enter') {
         if (showInvoiceDetailModal && selectedBill) {
           e.preventDefault();
@@ -950,40 +1162,9 @@ export const PurchaseSuppliersModule = () => {
           }
           return;
         }
-        if (!showNewBillModal && !showPayModal && !showAddSupplierModal && !showInvoiceDetailModal) {
-          e.preventDefault();
-          if (activeTab === 'bills' && filteredBills[focusedRowIdx]) {
-            handleOpenInvoiceDetail(filteredBills[focusedRowIdx]);
-          } else if (activeTab === 'vendors' && filteredSuppliers[focusedRowIdx]) {
-            handleOpenPayModal(null, filteredSuppliers[focusedRowIdx]);
-          }
-          return;
-        }
       }
 
-      // P: Directly trigger print for selected invoice
-      if (e.key === 'p' || e.key === 'P') {
-        if (!e.ctrlKey && !e.altKey && !e.metaKey) {
-          if (showInvoiceDetailModal) {
-            e.preventDefault();
-            window.print();
-            return;
-          }
-          if (!showNewBillModal && !showPayModal && !showAddSupplierModal) {
-            if (activeTab === 'bills' && filteredBills[focusedRowIdx]) {
-              e.preventDefault();
-              setSelectedBill(filteredBills[focusedRowIdx]);
-              setShowInvoiceDetailModal(true);
-              setTimeout(() => {
-                window.print();
-              }, 250);
-              return;
-            }
-          }
-        }
-      }
-
-      // F5 or Ctrl+P inside Invoice Modal
+      // F5 or Ctrl+P inside Invoice Modal to Print
       if (showInvoiceDetailModal && (e.key === 'F5' || (e.ctrlKey && (e.key === 'p' || e.key === 'P')))) {
         e.preventDefault();
         window.print();
@@ -997,6 +1178,7 @@ export const PurchaseSuppliersModule = () => {
     showNewBillModal,
     showPayModal,
     showAddSupplierModal,
+    handleSupplierModalKeyDown,
     showInvoiceDetailModal,
     searchQuery,
     activeTab,
@@ -1347,14 +1529,23 @@ export const PurchaseSuppliersModule = () => {
                             key={bill.id}
                             onClick={() => {
                               setFocusedRowIdx(index);
-                              handleOpenInvoiceDetail(bill);
                             }}
-                            className={`cursor-pointer transition-colors ${
+                            className={`transition-colors ${
                               isFocused ? 'bg-blue-50/70 ring-1 ring-blue-300' : 'hover:bg-slate-50/80'
                             }`}
                           >
                             <td className="py-2.5 px-3 font-mono font-bold text-blue-700">
-                              {bill.id}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenInvoiceDetail(bill);
+                                }}
+                                className="hover:underline text-blue-700 text-left cursor-pointer font-bold font-mono"
+                                title="Click to view invoice details"
+                              >
+                                {bill.id}
+                              </button>
                             </td>
                             <td className="py-2.5 px-3 font-mono text-slate-600">
                               {bill.invoiceRef}
@@ -1557,19 +1748,11 @@ export const PurchaseSuppliersModule = () => {
                 </span>
                 <span className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">↑/↓</kbd>
-                  <span>Navigate</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Enter</kbd>
-                  <span>View Invoice</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">P</kbd>
-                  <span>Print</span>
+                  <span>Select Row</span>
                 </span>
                 <span className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Esc</kbd>
-                  <span>Close</span>
+                  <span>Close / Clear</span>
                 </span>
               </div>
             </div>
@@ -1710,8 +1893,7 @@ export const PurchaseSuppliersModule = () => {
               filteredBills.map((bill) => (
                 <div
                   key={bill.id}
-                  onClick={() => handleOpenInvoiceDetail(bill)}
-                  className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5 shadow-2xs cursor-pointer active:scale-99 transition-transform"
+                  className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5 shadow-2xs"
                 >
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <div>
@@ -2531,30 +2713,33 @@ export const PurchaseSuppliersModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 3: REGISTER NEW SUPPLIER (F1)
+       * MODAL 3: REGISTER NEW SUPPLIER (F1) - 100% MOUSE-FREE 2D SPATIAL CONTROLLER
        * ========================================================================= */}
       {showAddSupplierModal && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
           onClick={() => setShowAddSupplierModal(false)}
+          onKeyDown={handleSupplierModalKeyDown}
         >
           <div
-            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200"
+            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
 
+            {/* Modal Header */}
             <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 text-blue-400 flex items-center justify-center font-bold flex-shrink-0">
                   <Truck className="w-5 h-5 stroke-[2.5]" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                    Add New Supplier / Vendor
+                  <h3 className="text-base font-bold text-white tracking-tight leading-tight flex items-center gap-2">
+                    <span>Add New Supplier / Vendor</span>
+                    <span className="text-[10px] font-mono bg-blue-600/60 text-blue-200 px-2 py-0.5 rounded-full border border-blue-400/30">F1</span>
                   </h3>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Register vendor profile, credit limit, and payment terms
+                    100% Mouse-Free ERP Master: Bank Payouts, Tax, Credit &amp; Supply Terms
                   </p>
                 </div>
               </div>
@@ -2562,125 +2747,486 @@ export const PurchaseSuppliersModule = () => {
                 type="button"
                 onClick={() => setShowAddSupplierModal(false)}
                 className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Close (Esc)"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {/* Quick Keyboard Hotkey Navigation Banner */}
+            <div className="bg-slate-100 border-b border-slate-200 px-5 py-1.5 flex items-center justify-between text-[11px] text-slate-600 font-mono">
+              <div className="flex items-center gap-3">
+                <span><b>↑/↓</b> Rows</span>
+                <span><b>←/→</b> Fields</span>
+                <span><b>Enter</b> Next Field</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span><b>F8</b> Quick Save</span>
+                <span><b>Esc</b> Close</span>
+              </div>
+            </div>
+
             <form onSubmit={handleSaveSupplier} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Company / Supplier Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={newSupplierForm.name}
-                  onChange={(e) => setNewSupplierForm({ ...newSupplierForm, name: e.target.value })}
-                  placeholder="e.g. Kisan Mandi Hub, Amul Dairy Depot"
-                  className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
-                />
+              {/* SECTION 1: SUPPLIER IDENTITY & CONTACT */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs pb-1 border-b border-slate-100">
+                  <Building2 className="w-4 h-4 text-blue-600" />
+                  <span>1. Supplier Identity &amp; Contact Information</span>
+                </div>
+
+                {/* Row 0: Company Name & Category */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">
+                      Company / Supplier Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      ref={(el) => (supplierRefs.current['name'] = el)}
+                      type="text"
+                      required
+                      value={newSupplierForm.name}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, name: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 0, col: 0 })}
+                      placeholder="e.g. Kisan Mandi Hub, Amul Dairy Depot"
+                      className={`w-full text-xs font-semibold px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 0 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Business Category</label>
+                    <MoliaanSelect
+                      ref={(el) => (supplierRefs.current['category'] = el)}
+                      value={newSupplierForm.category}
+                      onChange={(val) => setNewSupplierForm({ ...newSupplierForm, category: val })}
+                      onFocus={() => setSupplierPos({ row: 0, col: 1 })}
+                      options={SUPPLIER_CATEGORIES}
+                      size="md"
+                      className="w-full"
+                      buttonClassName={supplierPos.row === 0 && supplierPos.col === 1 ? 'ring-2 ring-blue-500 border-blue-500' : ''}
+                    />
+                  </div>
+                </div>
+
+                {/* Row 1: Contact Person & Primary Phone */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Contact Person</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['contactPerson'] = el)}
+                      type="text"
+                      value={newSupplierForm.contactPerson}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, contactPerson: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 1, col: 0 })}
+                      placeholder="e.g. Ramesh Patel (Owner / Sales Head)"
+                      className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 1 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">
+                      Primary Phone / Mobile <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      ref={(el) => (supplierRefs.current['phone'] = el)}
+                      type="text"
+                      required
+                      value={newSupplierForm.phone}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, phone: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 1, col: 1 })}
+                      placeholder="+91 98201 12345"
+                      className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 1 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Row 2: Alternate Phone & Email Address */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Secondary / Alternate Phone</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['altPhone'] = el)}
+                      type="text"
+                      value={newSupplierForm.altPhone}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, altPhone: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 2, col: 0 })}
+                      placeholder="e.g. +91 755 2441099"
+                      className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 2 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Email Address</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['email'] = el)}
+                      type="email"
+                      value={newSupplierForm.email}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, email: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 2, col: 1 })}
+                      placeholder="vendor@example.com"
+                      className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 2 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Business Category</label>
-                  <MoliaanSelect
-                    value={newSupplierForm.category}
-                    onChange={(val) => setNewSupplierForm({ ...newSupplierForm, category: val })}
-                    options={SUPPLIER_CATEGORIES}
-                    size="md"
-                    className="w-full"
-                  />
+              {/* SECTION 2: TAXATION & COMPLIANCE */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs pb-1 border-b border-slate-100">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>2. Taxation, GSTIN &amp; Compliance</span>
                 </div>
 
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Contact Person</label>
-                  <input
-                    type="text"
-                    value={newSupplierForm.contactPerson}
-                    onChange={(e) => setNewSupplierForm({ ...newSupplierForm, contactPerson: e.target.value })}
-                    placeholder="e.g. Ramesh Patel"
-                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
-                  />
+                {/* Row 3: Tax Type & GSTIN */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Tax / Vendor Type</label>
+                    <MoliaanSelect
+                      ref={(el) => (supplierRefs.current['vendorType'] = el)}
+                      value={newSupplierForm.vendorType}
+                      onChange={(val) => setNewSupplierForm({ ...newSupplierForm, vendorType: val })}
+                      onFocus={() => setSupplierPos({ row: 3, col: 0 })}
+                      options={VENDOR_TAX_TYPES}
+                      size="md"
+                      className="w-full"
+                      buttonClassName={supplierPos.row === 3 && supplierPos.col === 0 ? 'ring-2 ring-blue-500 border-blue-500' : ''}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">GSTIN Number</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['gstin'] = el)}
+                      type="text"
+                      value={newSupplierForm.gstin}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, gstin: e.target.value.toUpperCase() })}
+                      onFocus={() => setSupplierPos({ row: 3, col: 1 })}
+                      placeholder="e.g. 23AABCF1234M1Z5"
+                      className={`w-full text-xs font-mono uppercase px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 3 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Row 4: PAN Number & Opening Balance */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">PAN Number</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['panNumber'] = el)}
+                      type="text"
+                      maxLength={10}
+                      value={newSupplierForm.panNumber}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, panNumber: e.target.value.toUpperCase() })}
+                      onFocus={() => setSupplierPos({ row: 4, col: 0 })}
+                      placeholder="e.g. ABCDE1234F"
+                      className={`w-full text-xs font-mono uppercase px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 4 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="font-bold text-slate-800">Opening Balance (₹)</label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewSupplierForm({
+                            ...newSupplierForm,
+                            openingBalanceType: newSupplierForm.openingBalanceType === 'Payable' ? 'Advance' : 'Payable'
+                          })
+                        }
+                        className={`text-[10px] font-bold px-1.5 py-0.2 rounded cursor-pointer ${
+                          newSupplierForm.openingBalanceType === 'Payable'
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-emerald-100 text-emerald-700'
+                        }`}
+                      >
+                        {newSupplierForm.openingBalanceType === 'Payable' ? 'Dues (Payable)' : 'Advance (Paid)'}
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-2 text-xs text-slate-400 font-mono">₹</span>
+                      <input
+                        ref={(el) => (supplierRefs.current['openingBalance'] = el)}
+                        type="number"
+                        min="0"
+                        value={newSupplierForm.openingBalance}
+                        onChange={(e) => setNewSupplierForm({ ...newSupplierForm, openingBalance: e.target.value })}
+                        onFocus={() => setSupplierPos({ row: 4, col: 1 })}
+                        placeholder="0"
+                        className={`w-full text-xs font-mono pl-6 pr-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                          supplierPos.row === 4 && supplierPos.col === 1
+                            ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                            : 'border-slate-300'
+                        }`}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Phone Number <span className="text-rose-500">*</span></label>
-                  <input
-                    type="text"
-                    required
-                    value={newSupplierForm.phone}
-                    onChange={(e) => setNewSupplierForm({ ...newSupplierForm, phone: e.target.value })}
-                    placeholder="+91 98201 12345"
-                    className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
-                  />
+              {/* SECTION 3: BANKING & PAYOUT DETAILS */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs pb-1 border-b border-slate-100">
+                  <Landmark className="w-4 h-4 text-indigo-600" />
+                  <span>3. Banking &amp; Direct Payout Details</span>
                 </div>
 
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">GSTIN Number</label>
-                  <input
-                    type="text"
-                    value={newSupplierForm.gstin}
-                    onChange={(e) => setNewSupplierForm({ ...newSupplierForm, gstin: e.target.value })}
-                    placeholder="e.g. 23AABCF1234M1Z5"
-                    className="w-full text-xs font-mono uppercase px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
-                  />
+                {/* Row 5: Bank Name & Account Number */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Bank Name</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['bankName'] = el)}
+                      type="text"
+                      value={newSupplierForm.bankName}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, bankName: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 5, col: 0 })}
+                      placeholder="e.g. State Bank of India, HDFC"
+                      className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 5 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Bank Account Number</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['accountNumber'] = el)}
+                      type="text"
+                      value={newSupplierForm.accountNumber}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, accountNumber: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 5, col: 1 })}
+                      placeholder="e.g. 50100234123891"
+                      className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 5 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Row 6: IFSC Code & UPI ID */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Bank IFSC Code</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['ifscCode'] = el)}
+                      type="text"
+                      value={newSupplierForm.ifscCode}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, ifscCode: e.target.value.toUpperCase() })}
+                      onFocus={() => setSupplierPos({ row: 6, col: 0 })}
+                      placeholder="e.g. SBIN0001234"
+                      className={`w-full text-xs font-mono uppercase px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 6 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">UPI ID / VPA</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['upiId'] = el)}
+                      type="text"
+                      value={newSupplierForm.upiId}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, upiId: e.target.value.toLowerCase() })}
+                      onFocus={() => setSupplierPos({ row: 6, col: 1 })}
+                      placeholder="e.g. amuldairy@okhdfcbank"
+                      className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 6 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Payment Terms</label>
-                  <MoliaanSelect
-                    value={newSupplierForm.paymentTerms}
-                    onChange={(val) => setNewSupplierForm({ ...newSupplierForm, paymentTerms: val })}
-                    options={PAYMENT_TERMS}
-                    size="md"
-                    className="w-full"
-                  />
+              {/* SECTION 4: PAYMENT TERMS & CREDIT LIMIT */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs pb-1 border-b border-slate-100">
+                  <CreditCard className="w-4 h-4 text-purple-600" />
+                  <span>4. Credit Policy &amp; Commercial Terms</span>
                 </div>
 
-                <div>
-                  <label className="font-bold text-slate-800 block mb-1">Credit Limit (₹)</label>
-                  <input
-                    type="number"
-                    value={newSupplierForm.creditLimit}
-                    onChange={(e) => setNewSupplierForm({ ...newSupplierForm, creditLimit: e.target.value })}
-                    placeholder="50000"
-                    className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
-                  />
+                {/* Row 7: Payment Terms & Credit Limit */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Payment Terms</label>
+                    <MoliaanSelect
+                      ref={(el) => (supplierRefs.current['paymentTerms'] = el)}
+                      value={newSupplierForm.paymentTerms}
+                      onChange={(val) => setNewSupplierForm({ ...newSupplierForm, paymentTerms: val })}
+                      onFocus={() => setSupplierPos({ row: 7, col: 0 })}
+                      options={PAYMENT_TERMS}
+                      size="md"
+                      className="w-full"
+                      buttonClassName={supplierPos.row === 7 && supplierPos.col === 0 ? 'ring-2 ring-blue-500 border-blue-500' : ''}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Credit Limit (₹)</label>
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-2 text-xs text-slate-400 font-mono">₹</span>
+                      <input
+                        ref={(el) => (supplierRefs.current['creditLimit'] = el)}
+                        type="number"
+                        min="0"
+                        step="1000"
+                        value={newSupplierForm.creditLimit}
+                        onChange={(e) => setNewSupplierForm({ ...newSupplierForm, creditLimit: e.target.value })}
+                        onFocus={() => setSupplierPos({ row: 7, col: 1 })}
+                        placeholder="50000"
+                        className={`w-full text-xs font-mono pl-6 pr-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                          supplierPos.row === 7 && supplierPos.col === 1
+                            ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                            : 'border-slate-300'
+                        }`}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">Warehouse / Shop Address</label>
-                <input
-                  type="text"
-                  value={newSupplierForm.location}
-                  onChange={(e) => setNewSupplierForm({ ...newSupplierForm, location: e.target.value })}
-                  placeholder="e.g. APMC Wholesale Yard, Shop #14"
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900"
-                />
+              {/* SECTION 5: ADDRESS & MANDI LOCATION */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs pb-1 border-b border-slate-100">
+                  <MapPin className="w-4 h-4 text-rose-600" />
+                  <span>5. Mandi Yard, Shop &amp; Warehouse Address</span>
+                </div>
+
+                {/* Row 8: Location & City */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Warehouse / Shop Address</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['location'] = el)}
+                      type="text"
+                      value={newSupplierForm.location}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, location: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 8, col: 0 })}
+                      placeholder="e.g. APMC Wholesale Yard, Shop #14"
+                      className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 8 && supplierPos.col === 0
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">City</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['city'] = el)}
+                      type="text"
+                      value={newSupplierForm.city}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, city: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 8, col: 1 })}
+                      placeholder="e.g. Bhopal"
+                      className={`w-full text-xs px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 8 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Row 9: State & Pincode */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">State</label>
+                    <MoliaanSelect
+                      ref={(el) => (supplierRefs.current['state'] = el)}
+                      value={newSupplierForm.state}
+                      onChange={(val) => setNewSupplierForm({ ...newSupplierForm, state: val })}
+                      onFocus={() => setSupplierPos({ row: 9, col: 0 })}
+                      options={INDIAN_STATES}
+                      size="md"
+                      className="w-full"
+                      buttonClassName={supplierPos.row === 9 && supplierPos.col === 0 ? 'ring-2 ring-blue-500 border-blue-500' : ''}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">Pincode</label>
+                    <input
+                      ref={(el) => (supplierRefs.current['pincode'] = el)}
+                      type="text"
+                      maxLength={6}
+                      value={newSupplierForm.pincode}
+                      onChange={(e) => setNewSupplierForm({ ...newSupplierForm, pincode: e.target.value })}
+                      onFocus={() => setSupplierPos({ row: 9, col: 1 })}
+                      placeholder="e.g. 462001"
+                      className={`w-full text-xs font-mono px-3 py-2 bg-white border rounded-xl outline-none transition-all text-slate-900 ${
+                        supplierPos.row === 9 && supplierPos.col === 1
+                          ? 'ring-2 ring-blue-500 border-blue-500 shadow-xs'
+                          : 'border-slate-300'
+                      }`}
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+              {/* Row 10: Action Footer Buttons */}
+              <div className="flex items-center gap-3 pt-4 border-t border-slate-100 flex-shrink-0">
                 <button
+                  ref={(el) => (supplierRefs.current['cancelBtn'] = el)}
                   type="button"
                   onClick={() => setShowAddSupplierModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                  onFocus={() => setSupplierPos({ row: 10, col: 0 })}
+                  className={`px-4 py-2.5 rounded-xl border font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs ${
+                    supplierPos.row === 10 && supplierPos.col === 0
+                      ? 'ring-2 ring-slate-600 bg-slate-100 text-slate-900 border-slate-400'
+                      : 'border-slate-200 text-slate-700'
+                  }`}
                 >
                   Cancel (Esc)
                 </button>
                 <button
+                  ref={(el) => (supplierRefs.current['saveBtn'] = el)}
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  onFocus={() => setSupplierPos({ row: 10, col: 1 })}
+                  className={`px-4 py-2.5 rounded-xl font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5 ${
+                    supplierPos.row === 10 && supplierPos.col === 1
+                      ? 'ring-2 ring-blue-800 bg-blue-700 text-white'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>Register Supplier</span>
+                  <span>Register Supplier (Enter / F8)</span>
                 </button>
               </div>
             </form>

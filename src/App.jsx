@@ -45,7 +45,7 @@ export const KeyboardListener = ({ children }) => {
           case '9': e.preventDefault(); navigate('/maintenance'); return;
           case '0': e.preventDefault(); navigate('/payments'); return;
           case 'p':
-          case 'P': e.preventDefault(); navigate('/purchase'); return;
+          case 'P': e.preventDefault(); navigate('/suppliers'); return;
           case 'e':
           case 'E': e.preventDefault(); navigate('/expenses'); return;
           case 'r':
@@ -67,9 +67,21 @@ export const KeyboardListener = ({ children }) => {
         // Prevent default browser behavior (e.g. F1 help, F5 refresh, F11 fullscreen, F12 devtools)
         e.preventDefault();
 
-        // If on specialized workstation modules (e.g. Dashboard workstation), allow active module's listener to handle its dedicated operational hotkeys
-        const isDashboardHome = location.pathname === '/' || location.pathname === '/dashboard';
-        if (isDashboardHome) {
+        // Allow Escape to propagate so page-level modals (like in Inventory, Reports, POS) can close cleanly
+        if (isEscape) {
+          setActiveModal((prev) => (prev ? null : prev));
+          return;
+        }
+
+        // If on specialized workstation modules, allow active module's listener to handle its dedicated operational hotkeys
+        const isSpecializedModule =
+          location.pathname === '/' ||
+          location.pathname === '/dashboard' ||
+          location.pathname === '/inventory' ||
+          location.pathname.startsWith('/inventory') ||
+          location.pathname === '/restaurant-pos';
+
+        if (isSpecializedModule) {
           return;
         }
 

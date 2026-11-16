@@ -1,6 +1,6 @@
 import MobileHeroSection from '../../Common/MobileHeroSection';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import {
   Package,
@@ -30,7 +30,9 @@ import {
   Wrench,
   CreditCard,
   Percent,
-  Truck
+  Truck,
+  Edit2,
+  Trash2
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 
@@ -245,6 +247,82 @@ const INITIAL_ITEMS = [
     gstSlab: '0% (Nil / Exempted)',
     hsnCode: '1905',
     image: ITEM_PHOTOS.bread
+  },
+  {
+    id: 11,
+    sku: 'TOI001',
+    name: 'Luxury Toiletries Kit (5-in-1)',
+    department: 'Housekeeping & Linen',
+    category: 'Guest Toiletries',
+    unit: 'Boxes',
+    currentStock: 14.0,
+    minStock: 50.0,
+    optimalStock: 100.0,
+    cost: 45,
+    status: 'Low Stock',
+    lastPurchase: '12 Sep 2026',
+    supplier: 'Kavita Hospitality Supplies',
+    location: 'Housekeeping Linen Closet',
+    gstSlab: '18% (Standard / Toiletries / Chemicals)',
+    hsnCode: '3307',
+    image: ITEM_PHOTOS.towel
+  },
+  {
+    id: 12,
+    sku: 'LIN001',
+    name: 'King Size Cotton Bedsheets (White)',
+    department: 'Housekeeping & Linen',
+    category: 'Bed Linen',
+    unit: 'Pieces / Nos',
+    currentStock: 18.0,
+    minStock: 40.0,
+    optimalStock: 80.0,
+    cost: 420,
+    status: 'Low Stock',
+    lastPurchase: '10 Sep 2026',
+    supplier: 'Bombay Dyeing Hotelier',
+    location: 'Housekeeping Linen Closet',
+    gstSlab: '12% (Prepared Food / Dairy / Processed)',
+    hsnCode: '6302',
+    image: ITEM_PHOTOS.linen
+  },
+  {
+    id: 13,
+    sku: 'BEV001',
+    name: 'Arabica Coffee Pods (Box of 100)',
+    department: 'Kitchen / F&B',
+    category: 'Beverages & Syrups',
+    unit: 'Boxes',
+    currentStock: 3.0,
+    minStock: 10.0,
+    optimalStock: 25.0,
+    cost: 750,
+    status: 'Low Stock',
+    lastPurchase: '14 Sep 2026',
+    supplier: 'General Wholesale Store',
+    location: 'Dry Pantry Shelf',
+    gstSlab: '5% (Basic Food / Fresh Produce)',
+    hsnCode: '0901',
+    image: ITEM_PHOTOS.oil
+  },
+  {
+    id: 14,
+    sku: 'STA001',
+    name: 'Keycard RFID Envelopes',
+    department: 'Front Office / Stationeries',
+    category: 'Key Cards & Wallets',
+    unit: 'Pieces / Nos',
+    currentStock: 65.0,
+    minStock: 200.0,
+    optimalStock: 500.0,
+    cost: 2.5,
+    status: 'Low Stock',
+    lastPurchase: '08 Sep 2026',
+    supplier: 'General Wholesale Store',
+    location: 'Front Desk Storage',
+    gstSlab: '18% (Standard / Toiletries / Chemicals)',
+    hsnCode: '4817',
+    image: ITEM_PHOTOS.towel
   }
 ];
 
@@ -387,18 +465,108 @@ const PAYMENT_MODES = [
 
 export const StockInventoryModule = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { notify } = useHotelContext();
 
   // Registry Master Items State with localStorage sync (moliaan_inventory_items)
   const [items, setItems] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingSkus = new Set(parsed.map((i) => (i.sku || '').toLowerCase()));
+          const missing = INITIAL_ITEMS.filter((it) => !existingSkus.has(it.sku.toLowerCase()));
+          return missing.length > 0 ? [...parsed, ...missing] : parsed;
+        }
+      }
     } catch (e) {
       console.error(e);
     }
     return INITIAL_ITEMS;
   });
+
+  // Dynamic Categories from Settings
+  const [settingsCategories, setSettingsCategories] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_inventory_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.stockCategories && Array.isArray(parsed.stockCategories)) {
+          return parsed.stockCategories.map((c) => c.name).filter(Boolean);
+        }
+      }
+    } catch (e) {}
+    return [];
+  });
+
+  // Real-time synchronization across browser tabs and other ERP modules
+  useEffect(() => {
+    const handleStorageChange = () => {
+      try {
+        const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+        if (saved) setItems(JSON.parse(saved));
+        const sSettings = localStorage.getItem('moliaan_inventory_settings');
+        if (sSettings) {
+          const parsed = JSON.parse(sSettings);
+          if (parsed.stockCategories && Array.isArray(parsed.stockCategories)) {
+            setSettingsCategories(parsed.stockCategories.map((c) => c.name).filter(Boolean));
+          }
+        }
+      } catch (e) {}
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  // Compute all available categories dynamically
+  const allCategories = useMemo(() => {
+    const set = new Set();
+    [
+      'Vegetables',
+      'Dairy',
+      'Oil & Ghee',
+      'Grains',
+      'Spices',
+      'Non-Veg',
+      'Bakery',
+      'Bed Linen',
+      'Bath Towels & Robes',
+      'Guest Toiletries',
+      'Cleaning Chemicals',
+      'Spirits & Liquor',
+      'Electrical Spares',
+      'Key Cards & Wallets'
+    ].forEach((c) => set.add(c));
+
+    settingsCategories.forEach((c) => set.add(c));
+    items.forEach((it) => {
+      if (it.category) set.add(it.category);
+    });
+    return Array.from(set);
+  }, [items, settingsCategories]);
+
+  const categoriesFilterList = useMemo(() => {
+    return ['All Categories', ...allCategories];
+  }, [allCategories]);
+
+  // Compute all available suppliers dynamically
+  const allSuppliers = useMemo(() => {
+    const set = new Set(SUPPLIERS_LIST);
+    try {
+      const saved = localStorage.getItem('moliaan_erp_suppliers');
+      if (saved) {
+        const list = JSON.parse(saved);
+        if (Array.isArray(list)) {
+          list.forEach((s) => {
+            if (s.name) set.add(s.name);
+          });
+        }
+      }
+    } catch (e) {}
+    return Array.from(set);
+  }, []);
 
   // Track Purchases MTD & Kitchen Consumption with localStorage persistence
   const [purchasesMTD, setPurchasesMTD] = useState(() => {
@@ -432,10 +600,12 @@ export const StockInventoryModule = () => {
   // Modals & Bottom Sheets State
   const [showStockInModal, setShowStockInModal] = useState(false);
   const [showStockOutModal, setShowStockOutModal] = useState(false);
-  const [showAuditModal, setShowAuditModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editModalTab, setEditModalTab] = useState('details'); // 'details' | 'audit'
   const [showAddItemModal, setShowAddItemModal] = useState(false);
 
   // Stock In Form State (F2)
+  const [stockInItemId, setStockInItemId] = useState(null);
   const [stockInSku, setStockInSku] = useState('');
   const [stockInQty, setStockInQty] = useState('');
   const [stockInRate, setStockInRate] = useState('');
@@ -443,14 +613,42 @@ export const StockInventoryModule = () => {
   const [stockInInvoiceNo, setStockInInvoiceNo] = useState('');
   const [stockInPaymentMode, setStockInPaymentMode] = useState('Vendor Credit (AP)');
   const [stockInTotalCost, setStockInTotalCost] = useState('');
+  const [stockInBatchNo, setStockInBatchNo] = useState('');
+  const [stockInExpiryDate, setStockInExpiryDate] = useState('');
 
   // Stock Out Form State (F3)
+  const [stockOutItemId, setStockOutItemId] = useState(null);
   const [stockOutSku, setStockOutSku] = useState('');
   const [stockOutQty, setStockOutQty] = useState('');
   const [stockOutDepartment, setStockOutDepartment] = useState('Main Kitchen');
   const [stockOutStaffName, setStockOutStaffName] = useState('Chef Suresh');
 
-  // Audit / Adjust Form State (F4)
+  // Edit / Audit Form State (F4 & Row Edit)
+  const [editForm, setEditForm] = useState({
+    id: null,
+    sku: '',
+    name: '',
+    brand: '',
+    department: 'Kitchen / F&B',
+    category: 'Vegetables',
+    customCategory: '',
+    isCustomCategory: false,
+    unit: 'Kg',
+    cost: '0',
+    sellingPrice: '0',
+    gstSlab: '5% (Basic Food / Fresh Produce)',
+    hsnCode: '',
+    currentStock: '0',
+    minStock: '5',
+    optimalStock: '20',
+    suggestedReorder: '10',
+    location: STORAGE_AREAS[0],
+    supplier: SUPPLIERS_LIST[0],
+    barcode: '',
+    isPerishable: false,
+    shelfLifeDays: '7',
+    expiryBufferDays: '3'
+  });
   const [auditSku, setAuditSku] = useState('');
   const [auditPhysicalCount, setAuditPhysicalCount] = useState('');
   const [auditReason, setAuditReason] = useState('Physical Count Discrepancy');
@@ -460,12 +658,14 @@ export const StockInventoryModule = () => {
   const [newItemForm, setNewItemForm] = useState({
     name: '',
     department: 'Kitchen / F&B',
-    category: 'Dairy',
+    category: 'Vegetables',
+    customCategory: '',
+    isCustomCategory: false,
     sku: 'SKU-KTCH-1802',
     unit: 'Kg',
-    cost: '320',
+    cost: '50',
     gstSlab: '5% (Basic Food / Fresh Produce)',
-    hsnCode: '0406',
+    hsnCode: '',
     currentStock: '0.0',
     minStock: '5.0',
     optimalStock: '50.0',
@@ -491,6 +691,23 @@ export const StockInventoryModule = () => {
     }
   }, [showAddItemModal]);
 
+  // Support ?tab=stock-in or ?action=stock-in URL parameter
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'stock-in' || params.get('action') === 'stock-in') {
+        const itemToUse = items[0];
+        if (itemToUse) {
+          setStockInItemId(itemToUse.id);
+          setStockInSku(itemToUse.sku);
+          setStockInRate(String(itemToUse.cost || ''));
+          setStockInSupplier(itemToUse.supplier || SUPPLIERS_LIST[0]);
+        }
+        setShowStockInModal(true);
+      }
+    } catch (e) {}
+  }, [items]);
+
   // Selected item object reference
   const selectedItem = useMemo(() => {
     return items.find((it) => it.id === selectedItemId) || items[0];
@@ -498,21 +715,162 @@ export const StockInventoryModule = () => {
 
   // Current selected item for Stock In modal
   const currentStockInItem = useMemo(() => {
-    if (!stockInSku) return null;
-    return items.find((it) => it.sku === stockInSku) || null;
-  }, [items, stockInSku]);
+    if (stockInItemId) {
+      return items.find((it) => it.id === stockInItemId) || null;
+    }
+    if (stockInSku) {
+      return items.find((it) => it.sku === stockInSku) || null;
+    }
+    return items[0] || null;
+  }, [items, stockInItemId, stockInSku]);
+
+  // Ref & 2D Grid Keyboard Navigation for Stock In Modal
+  const stockInFormRef = useRef(null);
+
+  const handleCloseStockInModal = useCallback(() => {
+    setShowStockInModal(false);
+    try {
+      if (searchParams.get('action') || searchParams.get('tab') || searchParams.get('highlight')) {
+        setSearchParams({}, { replace: true });
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    } catch (e) {}
+  }, [searchParams, setSearchParams]);
+
+  // Auto-focus first field or quantity in Stock In Modal when opened
+  useEffect(() => {
+    if (showStockInModal) {
+      const timer = setTimeout(() => {
+        if (!stockInFormRef.current) return;
+        const target = currentStockInItem
+          ? stockInFormRef.current.querySelector('[data-row="1"][data-col="0"]')
+          : stockInFormRef.current.querySelector('[data-row="0"][data-col="0"]');
+        if (target) {
+          target.focus();
+          if (target.tagName === 'INPUT' && typeof target.select === 'function') {
+            target.select();
+          }
+        }
+      }, 70);
+      return () => clearTimeout(timer);
+    }
+  }, [showStockInModal, currentStockInItem]);
+
+  // 2D Arrow Keys & Enter Key Grid Navigation for Stock In Modal
+  const handleStockInFormKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      handleCloseStockInModal();
+      return;
+    }
+
+    const target = e.target;
+    // Don't intercept dropdown when open
+    if (target.getAttribute('aria-expanded') === 'true') return;
+
+    const activeEl = target.closest('[data-row]');
+    if (!activeEl) return;
+
+    const row = parseInt(activeEl.getAttribute('data-row'), 10);
+    const col = parseInt(activeEl.getAttribute('data-col'), 10);
+
+    const rowConfigs = [
+      1, // row 0: item (1 col)
+      2, // row 1: qty, rate (2 cols)
+      2, // row 2: supplier, invoice (2 cols)
+      2, // row 3: payment, cost (2 cols)
+      2, // row 4: batch, expiry (2 cols)
+      2  // row 5: cancel, submit (2 cols)
+    ];
+
+    const focusNavTarget = (targetRow, targetCol) => {
+      if (!stockInFormRef.current) return;
+      const el = stockInFormRef.current.querySelector(`[data-row="${targetRow}"][data-col="${targetCol}"]`);
+      if (el) {
+        el.focus();
+        if (el.tagName === 'INPUT' && el.type !== 'date' && typeof el.select === 'function') {
+          el.select();
+        }
+      }
+    };
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextRow = Math.min(rowConfigs.length - 1, row + 1);
+      const nextCol = Math.min(rowConfigs[nextRow] - 1, col);
+      focusNavTarget(nextRow, nextCol);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevRow = Math.max(0, row - 1);
+      const prevCol = Math.min(rowConfigs[prevRow] - 1, col);
+      focusNavTarget(prevRow, prevCol);
+    } else if (e.key === 'ArrowRight') {
+      if (
+        target.tagName === 'INPUT' &&
+        target.type === 'text' &&
+        target.selectionStart !== null &&
+        target.selectionStart !== target.value.length
+      ) {
+        return;
+      }
+      if (col < rowConfigs[row] - 1) {
+        e.preventDefault();
+        focusNavTarget(row, col + 1);
+      } else if (row < rowConfigs.length - 1) {
+        e.preventDefault();
+        focusNavTarget(row + 1, 0);
+      }
+    } else if (e.key === 'ArrowLeft') {
+      if (
+        target.tagName === 'INPUT' &&
+        target.type === 'text' &&
+        target.selectionStart !== null &&
+        target.selectionStart !== 0
+      ) {
+        return;
+      }
+      if (col > 0) {
+        e.preventDefault();
+        focusNavTarget(row, col - 1);
+      } else if (row > 0) {
+        e.preventDefault();
+        focusNavTarget(row - 1, rowConfigs[row - 1] - 1);
+      }
+    } else if (e.key === 'Enter') {
+      if (target.tagName === 'BUTTON' || (row === 5 && col === 1)) {
+        return;
+      }
+      e.preventDefault();
+      if (col < rowConfigs[row] - 1) {
+        focusNavTarget(row, col + 1);
+      } else if (row < rowConfigs.length - 1) {
+        focusNavTarget(row + 1, 0);
+      }
+    }
+  };
 
   // Current selected item for Stock Out modal
   const currentStockOutItem = useMemo(() => {
-    if (!stockOutSku) return null;
-    return items.find((it) => it.sku === stockOutSku) || null;
-  }, [items, stockOutSku]);
+    if (stockOutItemId) {
+      return items.find((it) => it.id === stockOutItemId) || null;
+    }
+    if (stockOutSku) {
+      return items.find((it) => it.sku === stockOutSku) || null;
+    }
+    return items[0] || null;
+  }, [items, stockOutItemId, stockOutSku]);
 
-  // Current selected item for Audit modal
+  // Current selected item for Audit / Edit modal
   const currentAuditItem = useMemo(() => {
-    if (!auditSku) return null;
-    return items.find((it) => it.sku === auditSku) || null;
-  }, [items, auditSku]);
+    if (editForm.id) {
+      return items.find((it) => it.id === editForm.id) || null;
+    }
+    if (auditSku) {
+      return items.find((it) => it.sku === auditSku) || null;
+    }
+    return items[0] || null;
+  }, [items, editForm.id, auditSku]);
 
   // Dynamic KPI Metrics Calculation
   const metrics = useMemo(() => {
@@ -576,6 +934,7 @@ export const StockInventoryModule = () => {
       localStorage.setItem('moliaan_inventory_stock', JSON.stringify(newItems));
       try {
         window.dispatchEvent(new Event('storage'));
+        window.dispatchEvent(new CustomEvent('moliaan_inventory_updated'));
       } catch (err) {}
     } catch (e) {
       console.error('Error saving inventory to localStorage:', e);
@@ -602,11 +961,12 @@ export const StockInventoryModule = () => {
     }
   };
 
-  // Sync rate and supplier when Stock In SKU changes
-  const handleSelectStockInItem = (sku) => {
-    setStockInSku(sku);
-    const target = items.find((i) => i.sku === sku);
+  // Sync rate and supplier when Stock In Item changes
+  const handleSelectStockInItem = (skuOrId) => {
+    const target = items.find((i) => String(i.id) === String(skuOrId) || i.sku === skuOrId);
     if (target) {
+      setStockInItemId(target.id);
+      setStockInSku(target.sku);
       setStockInRate(String(target.cost || ''));
       setStockInSupplier(target.supplier || SUPPLIERS_LIST[0]);
       if (stockInQty && parseFloat(stockInQty) > 0) {
@@ -630,9 +990,13 @@ export const StockInventoryModule = () => {
     setStockInTotalCost(String(Math.round(q * r)));
   };
 
-  // Sync when Stock Out SKU changes
-  const handleSelectStockOutItem = (sku) => {
-    setStockOutSku(sku);
+  // Sync when Stock Out Item changes
+  const handleSelectStockOutItem = (skuOrId) => {
+    const target = items.find((i) => String(i.id) === String(skuOrId) || i.sku === skuOrId);
+    if (target) {
+      setStockOutItemId(target.id);
+      setStockOutSku(target.sku);
+    }
     setStockOutQty('');
   };
 
@@ -652,30 +1016,93 @@ export const StockInventoryModule = () => {
   };
 
   // Open Stock In Modal / Sheet (F2)
-  const handleOpenStockInModal = (targetItem = null) => {
-    const itemToUse = targetItem || (filteredItems[tableRowIdx] ? filteredItems[tableRowIdx] : selectedItem);
+  const handleOpenStockInModal = (targetItem = null, customQty = '') => {
+    const itemToUse = targetItem || (filteredItems[tableRowIdx] ? filteredItems[tableRowIdx] : selectedItem) || items[0];
     if (itemToUse) {
+      setStockInItemId(itemToUse.id);
       setStockInSku(itemToUse.sku);
       setStockInRate(String(itemToUse.cost || ''));
       setStockInSupplier(itemToUse.supplier || SUPPLIERS_LIST[0]);
+      if (customQty) {
+        setStockInQty(String(customQty));
+        setStockInTotalCost(String(Math.round(Number(customQty) * (itemToUse.cost || 0))));
+      } else {
+        setStockInQty('');
+        setStockInTotalCost('');
+      }
     } else {
+      setStockInItemId(null);
       setStockInSku('');
       setStockInRate('');
       setStockInSupplier('');
+      setStockInQty('');
+      setStockInTotalCost('');
     }
-    setStockInQty('');
-    setStockInTotalCost('');
     setStockInInvoiceNo(`INV-${Math.floor(1000 + Math.random() * 9000)}`);
     setStockInPaymentMode('Vendor Credit (AP)');
+    setStockInBatchNo(`BAT-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`);
+    setStockInExpiryDate('');
     setShowStockInModal(true);
   };
 
+  // Handle deep-link highlighting and auto-refill from Notifications or external modules
+  const processedDeepLinkRef = useRef('');
+
+  useEffect(() => {
+    const highlightSku = searchParams.get('highlight') || location.state?.highlightSku;
+    const action = searchParams.get('action') || (location.state?.autoStockIn ? 'stock-in' : null);
+    const suggestedQty = location.state?.suggestedQty;
+
+    if (!highlightSku || items.length === 0) return;
+
+    const query = String(highlightSku).toLowerCase().trim();
+    const deepLinkKey = `${query}_${action}`;
+    if (processedDeepLinkRef.current === deepLinkKey) return;
+
+    const found = items.find(
+      (it) =>
+        it.sku.toLowerCase() === query ||
+        String(it.id) === query ||
+        it.name.toLowerCase().includes(query) ||
+        query.includes(it.name.toLowerCase())
+    );
+
+    if (found) {
+      processedDeepLinkRef.current = deepLinkKey;
+      setSelectedItemId(found.id);
+      setCategoryFilter('All Categories');
+      setStatusFilter('All Status');
+      setSearchQuery(found.name);
+
+      const targetIdx = items.findIndex((it) => it.id === found.id);
+      if (targetIdx >= 0) setTableRowIdx(targetIdx);
+
+      // ONLY open stock-in modal if the item is ACTUALLY below minimum threshold!
+      if (action === 'stock-in' && found.currentStock <= found.minStock) {
+        const needed = suggestedQty || Math.max(1, (found.optimalStock || (found.minStock * 2)) - found.currentStock);
+        handleOpenStockInModal(found, needed);
+        notify?.(
+          `📦 Low Stock: ${found.name} (${found.currentStock} ${found.unit} remaining vs ${found.minStock} ${found.unit} min limit). Refill quantity pre-filled to +${needed} ${found.unit}.`,
+          'warning'
+        );
+      }
+
+      // Cleanly clear search params and history state so it never re-triggers on subsequent updates
+      setSearchParams({}, { replace: true });
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } catch (e) {}
+    }
+  }, [searchParams, location.state, items, setSearchParams]);
+
   // Open Stock Out Modal / Sheet (F3)
   const handleOpenStockOutModal = (targetItem = null) => {
-    const itemToUse = targetItem || (filteredItems[tableRowIdx] ? filteredItems[tableRowIdx] : selectedItem);
+    const itemToUse = targetItem || (filteredItems[tableRowIdx] ? filteredItems[tableRowIdx] : selectedItem) || items[0];
     if (itemToUse) {
+      setStockOutItemId(itemToUse.id);
       setStockOutSku(itemToUse.sku);
     } else {
+      setStockOutItemId(null);
       setStockOutSku('');
     }
     setStockOutQty('');
@@ -684,19 +1111,41 @@ export const StockInventoryModule = () => {
     setShowStockOutModal(true);
   };
 
-  // Open Audit / Adjust Modal / Sheet (F4)
-  const handleOpenAuditModal = (targetItem = null) => {
-    const itemToUse = targetItem || (filteredItems[tableRowIdx] ? filteredItems[tableRowIdx] : selectedItem);
-    if (itemToUse) {
-      setAuditSku(itemToUse.sku);
-      setAuditPhysicalCount(String(itemToUse.currentStock ?? ''));
-    } else {
-      setAuditSku('');
-      setAuditPhysicalCount('');
-    }
+  // Open Edit & Physical Audit Modal (F4 or Row Wrench / Edit button)
+  const handleOpenEditItemModal = (targetItem = null, defaultTab = 'details') => {
+    const itemToUse = targetItem || (filteredItems[tableRowIdx] ? filteredItems[tableRowIdx] : selectedItem) || items[0];
+    if (!itemToUse) return;
+    setEditForm({
+      id: itemToUse.id,
+      sku: itemToUse.sku || '',
+      name: itemToUse.name || '',
+      brand: itemToUse.brand || '',
+      department: itemToUse.department || 'Kitchen / F&B',
+      category: itemToUse.category || 'Vegetables',
+      customCategory: '',
+      isCustomCategory: false,
+      unit: itemToUse.unit || 'Kg',
+      cost: String(itemToUse.cost ?? '0'),
+      sellingPrice: String(itemToUse.sellingPrice ?? Math.round((itemToUse.cost || 0) * 1.5)),
+      gstSlab: itemToUse.gstSlab || '5% (Basic Food / Fresh Produce)',
+      hsnCode: itemToUse.hsnCode || '',
+      currentStock: String(itemToUse.currentStock ?? '0'),
+      minStock: String(itemToUse.minStock ?? '5'),
+      optimalStock: String(itemToUse.optimalStock ?? '20'),
+      suggestedReorder: String(itemToUse.suggestedReorder ?? ((itemToUse.minStock || 5) * 2)),
+      location: itemToUse.location || STORAGE_AREAS[0],
+      supplier: itemToUse.supplier || SUPPLIERS_LIST[0],
+      barcode: itemToUse.barcode || itemToUse.sku || '',
+      isPerishable: Boolean(itemToUse.isPerishable),
+      shelfLifeDays: String(itemToUse.shelfLifeDays ?? '7'),
+      expiryBufferDays: String(itemToUse.expiryBufferDays ?? '3')
+    });
+    setAuditSku(itemToUse.sku);
+    setAuditPhysicalCount(String(itemToUse.currentStock ?? ''));
     setAuditReason('Physical Count Discrepancy');
     setAuditNotes('');
-    setShowAuditModal(true);
+    setEditModalTab(defaultTab);
+    setShowEditModal(true);
   };
 
   // Dynamic Department change handler updating categories & SKU prefix
@@ -715,12 +1164,14 @@ export const StockInventoryModule = () => {
   // Open Add New Item Modal
   const handleOpenAddItemModal = () => {
     const defaultDept = 'Kitchen / F&B';
-    const cats = DEPARTMENT_CATEGORIES[defaultDept];
+    const cats = DEPARTMENT_CATEGORIES[defaultDept] || ['Vegetables'];
     const generatedSku = `SKU-KTCH-${Math.floor(1000 + Math.random() * 9000)}`;
     setNewItemForm({
       name: '',
       department: defaultDept,
-      category: cats[0],
+      category: allCategories[0] || cats[0],
+      customCategory: '',
+      isCustomCategory: false,
       sku: generatedSku,
       unit: 'Kg',
       cost: '50',
@@ -763,21 +1214,57 @@ export const StockInventoryModule = () => {
     const newStatus = newStock > currentStockInItem.minStock ? 'In Stock' : newStock > 0 ? 'Low Stock' : 'Out of Stock';
 
     const updated = items.map((it) => {
-      if (it.sku === stockInSku) {
+      if (it.id === currentStockInItem.id || it.sku === currentStockInItem.sku) {
         return {
           ...it,
           currentStock: newStock,
           cost: rate,
           status: newStatus,
           lastPurchase: todayStr,
-          supplier: stockInSupplier || it.supplier
+          supplier: stockInSupplier || it.supplier,
+          batchNo: stockInBatchNo || it.batchNo,
+          expiryDate: stockInExpiryDate || it.expiryDate
         };
       }
       return it;
     });
 
+    // Record in ledger
+    try {
+      const ledgerKey = 'moliaan_inventory_ledger';
+      const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
+      const ledgerEntry = {
+        id: `TXN-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        dateStr: todayStr,
+        type: 'Stock In (Purchase)',
+        sku: currentStockInItem.sku,
+        name: currentStockInItem.name,
+        qty: qty,
+        unit: currentStockInItem.unit,
+        rate: rate,
+        totalAmount: totalCost,
+        invoiceNo: stockInInvoiceNo || `INV-${Date.now().toString().slice(-4)}`,
+        supplier: stockInSupplier || currentStockInItem.supplier,
+        paymentMode: stockInPaymentMode,
+        batchNo: stockInBatchNo || 'N/A',
+        expiryDate: stockInExpiryDate || null,
+        previousStock: currentStockInItem.currentStock,
+        newStock: newStock,
+        performedBy: 'Store Manager'
+      };
+      localStorage.setItem(ledgerKey, JSON.stringify([ledgerEntry, ...existingLedger]));
+    } catch (err) {
+      console.error('Ledger write error:', err);
+    }
+
     persistItems(updated);
     persistPurchases(purchasesMTD + totalCost);
+    setSelectedItemId(currentStockInItem.id);
+
+    const targetIdx = filteredItems.findIndex((it) => it.id === currentStockInItem.id);
+    if (targetIdx >= 0) setTableRowIdx(targetIdx);
+
     notify?.(`Stock In Saved: +${qty} ${currentStockInItem.unit} added to ${currentStockInItem.name} (New Stock: ${newStock} ${currentStockInItem.unit}).`, 'success');
     setShowStockInModal(false);
   };
@@ -799,12 +1286,18 @@ export const StockInventoryModule = () => {
       return;
     }
 
+    const todayStr = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+
     const newStock = Math.max(0, Math.round((currentStockOutItem.currentStock - qty) * 10) / 10);
     const newStatus = newStock === 0 ? 'Out of Stock' : newStock <= currentStockOutItem.minStock ? 'Low Stock' : 'In Stock';
     const consumedValue = Math.round(qty * currentStockOutItem.cost);
 
     const updated = items.map((it) => {
-      if (it.sku === stockOutSku) {
+      if (it.id === currentStockOutItem.id || it.sku === currentStockOutItem.sku) {
         return {
           ...it,
           currentStock: newStock,
@@ -814,14 +1307,128 @@ export const StockInventoryModule = () => {
       return it;
     });
 
+    // Record in ledger
+    try {
+      const ledgerKey = 'moliaan_inventory_ledger';
+      const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
+      const ledgerEntry = {
+        id: `TXN-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        dateStr: todayStr,
+        type: 'Stock Out (Issued)',
+        sku: currentStockOutItem.sku,
+        name: currentStockOutItem.name,
+        qty: qty,
+        unit: currentStockOutItem.unit,
+        rate: currentStockOutItem.cost,
+        totalAmount: consumedValue,
+        department: stockOutDepartment,
+        staffName: stockOutStaffName,
+        previousStock: currentStockOutItem.currentStock,
+        newStock: newStock,
+        performedBy: stockOutStaffName || 'Kitchen Steward'
+      };
+      localStorage.setItem(ledgerKey, JSON.stringify([ledgerEntry, ...existingLedger]));
+    } catch (err) {
+      console.error('Ledger write error:', err);
+    }
+
     persistItems(updated);
     persistConsumption(kitchenConsumption + consumedValue);
-    notify?.(`Stock Out Recorded: -${qty} ${currentStockOutItem.unit} of ${currentStockOutItem.name} issued to ${stockOutDepartment}.`, 'success');
+    setSelectedItemId(currentStockOutItem.id);
+
+    const targetIdx = filteredItems.findIndex((it) => it.id === currentStockOutItem.id);
+    if (targetIdx >= 0) setTableRowIdx(targetIdx);
+
+    if (newStatus === 'Out of Stock') {
+      notify?.(`🚨 OUT OF STOCK ALERT: ${currentStockOutItem.name} reached 0 ${currentStockOutItem.unit}! Reorder immediately for kitchen.`, 'error');
+    } else if (newStatus === 'Low Stock') {
+      notify?.(`⚠️ LOW STOCK WARNING: ${currentStockOutItem.name} dropped to ${newStock} ${currentStockOutItem.unit} (Below min alert threshold of ${currentStockOutItem.minStock} ${currentStockOutItem.unit})!`, 'warning');
+    } else {
+      notify?.(`Stock Out Recorded: -${qty} ${currentStockOutItem.unit} of ${currentStockOutItem.name} issued to ${stockOutDepartment}.`, 'success');
+    }
     setShowStockOutModal(false);
   };
 
+  // Confirm Save Item Edit (Enterprise 4-Section Schema)
+  const handleSaveItemEdit = (e) => {
+    if (e) e.preventDefault();
+    if (!editForm.name.trim()) {
+      notify?.('Please enter an item name.', 'warning');
+      return;
+    }
+    const cost = parseFloat(editForm.cost) || 0;
+    const sellingPrice = parseFloat(editForm.sellingPrice) || 0;
+    const minStock = parseFloat(editForm.minStock) || 1;
+    const optimalStock = parseFloat(editForm.optimalStock) || (minStock * 4);
+    const suggestedReorder = parseFloat(editForm.suggestedReorder) || (minStock * 2);
+    const currentStock = parseFloat(editForm.currentStock) || 0;
+    const chosenCategory = (editForm.isCustomCategory && editForm.customCategory.trim())
+      ? editForm.customCategory.trim()
+      : (editForm.customCategory.trim() || editForm.category);
+
+    const newStatus = currentStock === 0 ? 'Out of Stock' : currentStock <= minStock ? 'Low Stock' : 'In Stock';
+
+    const updated = items.map((it) => {
+      if (it.id === editForm.id) {
+        return {
+          ...it,
+          sku: editForm.sku.trim() || it.sku,
+          name: editForm.name.trim(),
+          brand: editForm.brand.trim(),
+          category: chosenCategory,
+          unit: editForm.unit,
+          cost: cost,
+          sellingPrice: sellingPrice,
+          gstSlab: editForm.gstSlab,
+          hsnCode: editForm.hsnCode.trim(),
+          currentStock: currentStock,
+          minStock: minStock,
+          optimalStock: optimalStock,
+          suggestedReorder: suggestedReorder,
+          location: editForm.location,
+          supplier: editForm.supplier,
+          department: editForm.department,
+          barcode: editForm.barcode.trim(),
+          isPerishable: editForm.isPerishable,
+          shelfLifeDays: editForm.shelfLifeDays,
+          expiryBufferDays: editForm.expiryBufferDays,
+          status: newStatus
+        };
+      }
+      return it;
+    });
+
+    persistItems(updated);
+
+    if (newStatus === 'Out of Stock') {
+      notify?.(`Item "${editForm.name}" updated! 🚨 Alert: Current stock is 0 (OUT OF STOCK)! Please reorder immediately.`, 'error');
+    } else if (newStatus === 'Low Stock') {
+      notify?.(`Item "${editForm.name}" updated! ⚠️ Warning: Current stock (${currentStock} ${editForm.unit}) is below minimum alert threshold (${minStock} ${editForm.unit})!`, 'warning');
+    } else {
+      notify?.(`Item "${editForm.name}" specifications updated successfully!`, 'success');
+    }
+    setShowEditModal(false);
+  };
+
+  // Delete SKU action
+  const handleDeleteItem = (itemId) => {
+    const target = items.find((it) => it.id === itemId);
+    if (!target) return;
+    if (window.confirm(`Are you sure you want to delete SKU "${target.name}" (${target.sku})? This cannot be undone.`)) {
+      const updated = items.filter((it) => it.id !== itemId);
+      persistItems(updated);
+      notify?.(`Item "${target.name}" deleted from inventory.`, 'info');
+      setShowEditModal(false);
+      if (selectedItemId === itemId && updated.length > 0) {
+        setSelectedItemId(updated[0].id);
+        setTableRowIdx(0);
+      }
+    }
+  };
+
   // Confirm Audit Adjustment Action
-  const handleConfirmAudit = (e) => {
+  const handleConfirmAuditAdjustment = (e) => {
     if (e) e.preventDefault();
     if (!currentAuditItem) {
       notify?.('Please select an item to adjust.', 'warning');
@@ -836,7 +1443,7 @@ export const StockInventoryModule = () => {
     const newStatus = physical === 0 ? 'Out of Stock' : physical <= currentAuditItem.minStock ? 'Low Stock' : 'In Stock';
 
     const updated = items.map((it) => {
-      if (it.sku === auditSku) {
+      if (it.id === currentAuditItem.id || it.sku === auditSku) {
         return {
           ...it,
           currentStock: physical,
@@ -846,9 +1453,37 @@ export const StockInventoryModule = () => {
       return it;
     });
 
+    // Record in ledger
+    try {
+      const ledgerKey = 'moliaan_inventory_ledger';
+      const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
+      const entry = {
+        id: `AUDIT-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        dateStr: new Date().toLocaleDateString('en-GB'),
+        type: 'Audit Reconciliation',
+        sku: currentAuditItem.sku,
+        name: currentAuditItem.name,
+        previousStock: currentAuditItem.currentStock,
+        physicalCount: physical,
+        varianceQty: diff,
+        unit: currentAuditItem.unit,
+        reason: auditReason,
+        notes: auditNotes || 'Physical count adjustment',
+        performedBy: 'Store Auditor'
+      };
+      localStorage.setItem(ledgerKey, JSON.stringify([entry, ...existingLedger]));
+    } catch (err) {}
+
     persistItems(updated);
-    notify?.(`Stock Audit Saved: ${currentAuditItem.name} adjusted to ${physical} ${currentAuditItem.unit} (${diff >= 0 ? '+' : ''}${diff} ${currentAuditItem.unit} variance).`, 'info');
-    setShowAuditModal(false);
+    if (newStatus === 'Out of Stock') {
+      notify?.(`🚨 AUDIT ALERT: ${currentAuditItem.name} physical count is 0 ${currentAuditItem.unit} (OUT OF STOCK)!`, 'error');
+    } else if (newStatus === 'Low Stock') {
+      notify?.(`⚠️ LOW STOCK WARNING: ${currentAuditItem.name} physical count is ${physical} ${currentAuditItem.unit} (Below minimum alert threshold of ${currentAuditItem.minStock} ${currentAuditItem.unit})!`, 'warning');
+    } else {
+      notify?.(`Stock Audit Saved: ${currentAuditItem.name} adjusted to ${physical} ${currentAuditItem.unit} (${diff >= 0 ? '+' : ''}${diff} ${currentAuditItem.unit} variance).`, 'info');
+    }
+    setShowEditModal(false);
   };
 
   // Confirm Add New Item Action (Enterprise 4-Section Schema)
@@ -858,6 +1493,10 @@ export const StockInventoryModule = () => {
       notify?.('Please enter an item name.', 'warning');
       return;
     }
+
+    const chosenCat = (newItemForm.isCustomCategory && newItemForm.customCategory.trim())
+      ? newItemForm.customCategory.trim()
+      : newItemForm.category;
 
     const skuCode = newItemForm.sku.trim() || `SKU-KTCH-${Math.floor(1000 + Math.random() * 9000)}`;
     const cost = parseFloat(newItemForm.cost) || 50;
@@ -885,7 +1524,7 @@ export const StockInventoryModule = () => {
       sku: skuCode,
       name: newItemForm.name.trim(),
       department: newItemForm.department,
-      category: newItemForm.category,
+      category: chosenCat,
       unit: newItemForm.unit || 'Kg',
       currentStock,
       minStock,
@@ -912,13 +1551,14 @@ export const StockInventoryModule = () => {
         const entry = {
           id: `LEDG-${Date.now()}`,
           timestamp: new Date().toISOString(),
+          dateStr: new Date().toLocaleDateString('en-GB'),
           type: 'Opening Stock Inward',
           sku: newItem.sku,
           name: newItem.name,
           qty: currentStock,
           unit: newItem.unit,
           rate: cost,
-          total: currentStock * cost,
+          totalAmount: currentStock * cost,
           performedBy: 'System Admin'
         };
         localStorage.setItem(ledgerKey, JSON.stringify([entry, ...existingLedger]));
@@ -967,22 +1607,22 @@ export const StockInventoryModule = () => {
       // F4: Open Audit Modal
       if (e.key === 'F4') {
         e.preventDefault();
-        handleOpenAuditModal();
+        handleOpenEditItemModal(filteredItems[tableRowIdx] || selectedItem, 'audit');
         return;
       }
 
       // Esc: Close any open modal or clear search
       if (e.key === 'Escape') {
         if (showStockInModal) {
-          setShowStockInModal(false);
+          handleCloseStockInModal();
           return;
         }
         if (showStockOutModal) {
           setShowStockOutModal(false);
           return;
         }
-        if (showAuditModal) {
-          setShowAuditModal(false);
+        if (showEditModal) {
+          setShowEditModal(false);
           return;
         }
         if (showAddItemModal) {
@@ -1036,7 +1676,7 @@ export const StockInventoryModule = () => {
   }, [
     showStockInModal,
     showStockOutModal,
-    showAuditModal,
+    showEditModal,
     showAddItemModal,
     filteredItems,
     tableRowIdx,
@@ -1106,7 +1746,7 @@ export const StockInventoryModule = () => {
             {/* Clean Sparkles Icon + Label: Physical Audit (F4) */}
             <button
               type="button"
-              onClick={() => handleOpenAuditModal()}
+              onClick={() => handleOpenEditItemModal(filteredItems[tableRowIdx] || selectedItem, 'audit')}
               className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -1219,7 +1859,7 @@ export const StockInventoryModule = () => {
                 <MoliaanSelect
                   value={categoryFilter}
                   onChange={(val) => setCategoryFilter(val)}
-                  options={CATEGORIES_FILTER_LIST}
+                  options={categoriesFilterList}
                   size="sm"
                   className="w-44"
                 />
@@ -1416,9 +2056,9 @@ export const StockInventoryModule = () => {
 
                               <button
                                 type="button"
-                                onClick={() => handleOpenAuditModal(item)}
+                                onClick={() => handleOpenEditItemModal(item, 'details')}
                                 className="h-7 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs active:scale-95"
-                                title={`Audit / Edit ${item.name} (F4)`}
+                                title={`Edit / Audit ${item.name} (F4)`}
                               >
                                 <Wrench className="w-3 h-3" />
                               </button>
@@ -1584,7 +2224,7 @@ export const StockInventoryModule = () => {
 
           {/* Category Horizontal Switcher */}
           <div className="overflow-x-auto no-scrollbar flex items-center gap-1.5 py-1">
-            {CATEGORIES_FILTER_LIST.map((cat) => (
+            {categoriesFilterList.map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -1663,11 +2303,11 @@ export const StockInventoryModule = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleOpenAuditModal(item)}
+                    onClick={() => handleOpenEditItemModal(item, 'details')}
                     className="py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-lg text-xs flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Wrench className="w-3 h-3" />
-                    <span>Audit</span>
+                    <span>Edit / Audit</span>
                   </button>
                 </div>
               </div>
@@ -1766,16 +2406,36 @@ export const StockInventoryModule = () => {
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">
-                      Category <span className="text-rose-500">*</span>
-                    </label>
-                    <MoliaanSelect
-                      value={newItemForm.category}
-                      onChange={(val) => setNewItemForm({ ...newItemForm, category: val })}
-                      options={DEPARTMENT_CATEGORIES[newItemForm.department] || DEPARTMENT_CATEGORIES['Kitchen / F&B']}
-                      size="md"
-                      className="w-full"
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="font-bold text-slate-800">
+                        Category <span className="text-rose-500">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setNewItemForm((prev) => ({ ...prev, isCustomCategory: !prev.isCustomCategory }))}
+                        className="text-[10px] text-blue-600 hover:text-blue-800 font-bold cursor-pointer"
+                      >
+                        {newItemForm.isCustomCategory ? 'Choose Existing' : '+ New Category'}
+                      </button>
+                    </div>
+                    {newItemForm.isCustomCategory ? (
+                      <input
+                        type="text"
+                        placeholder="Type new category..."
+                        value={newItemForm.customCategory}
+                        onChange={(e) => setNewItemForm({ ...newItemForm, customCategory: e.target.value })}
+                        className="w-full text-xs font-semibold px-3 py-2 bg-white border border-blue-400 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-slate-900 shadow-2xs"
+                        autoFocus
+                      />
+                    ) : (
+                      <MoliaanSelect
+                        value={newItemForm.category}
+                        onChange={(val) => setNewItemForm({ ...newItemForm, category: val })}
+                        options={allCategories}
+                        size="md"
+                        className="w-full"
+                      />
+                    )}
                   </div>
 
                   <div>
@@ -1829,9 +2489,10 @@ export const StockInventoryModule = () => {
                         min="0"
                         required
                         value={newItemForm.cost}
+                        onWheel={(e) => e.currentTarget.blur()}
                         onChange={(e) => setNewItemForm({ ...newItemForm, cost: e.target.value })}
                         placeholder="e.g. 320"
-                        className="w-full text-xs font-bold font-mono pl-6 pr-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 shadow-2xs"
+                        className="w-full text-xs font-bold font-mono pl-6 pr-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
                     </div>
                   </div>
@@ -1888,9 +2549,10 @@ export const StockInventoryModule = () => {
                       step="0.1"
                       min="0"
                       value={newItemForm.currentStock}
+                      onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => setNewItemForm({ ...newItemForm, currentStock: e.target.value })}
                       placeholder="0.0"
-                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs"
+                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
 
@@ -1909,9 +2571,10 @@ export const StockInventoryModule = () => {
                       min="0.5"
                       required
                       value={newItemForm.minStock}
+                      onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => setNewItemForm({ ...newItemForm, minStock: e.target.value })}
                       placeholder="5.0"
-                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs"
+                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
 
@@ -1929,9 +2592,10 @@ export const StockInventoryModule = () => {
                       step="1"
                       min="1"
                       value={newItemForm.optimalStock}
+                      onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => setNewItemForm({ ...newItemForm, optimalStock: e.target.value })}
                       placeholder="50.0"
-                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs"
+                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
                 </div>
@@ -1976,7 +2640,7 @@ export const StockInventoryModule = () => {
                     <MoliaanSelect
                       value={newItemForm.supplier}
                       onChange={(val) => setNewItemForm({ ...newItemForm, supplier: val })}
-                      options={SUPPLIERS_LIST}
+                      options={allSuppliers}
                       size="md"
                       className="w-full"
                     />
@@ -1993,9 +2657,10 @@ export const StockInventoryModule = () => {
                         type="number"
                         min="1"
                         value={newItemForm.shelfLifeDays}
+                        onWheel={(e) => e.currentTarget.blur()}
                         onChange={(e) => setNewItemForm({ ...newItemForm, shelfLifeDays: e.target.value })}
                         placeholder="e.g. 7"
-                        className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs"
+                        className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
                     </div>
 
@@ -2007,9 +2672,10 @@ export const StockInventoryModule = () => {
                         type="number"
                         min="1"
                         value={newItemForm.expiryBufferDays}
+                        onWheel={(e) => e.currentTarget.blur()}
                         onChange={(e) => setNewItemForm({ ...newItemForm, expiryBufferDays: e.target.value })}
                         placeholder="e.g. 3"
-                        className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs"
+                        className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
                     </div>
                   </div>
@@ -2080,8 +2746,11 @@ export const StockInventoryModule = () => {
       {showStockInModal && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseStockInModal();
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setShowStockInModal(false);
+            if (e.key === 'Escape') handleCloseStockInModal();
           }}
         >
           <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
@@ -2110,7 +2779,7 @@ export const StockInventoryModule = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setShowStockInModal(false)}
+                onClick={handleCloseStockInModal}
                 className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2118,7 +2787,12 @@ export const StockInventoryModule = () => {
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleConfirmStockIn} className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
+            <form
+              ref={stockInFormRef}
+              onKeyDown={handleStockInFormKeyDown}
+              onSubmit={handleConfirmStockIn}
+              className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1"
+            >
               <div>
                 <label className="font-bold text-slate-800 block mb-1">
                   Select Item <span className="text-rose-500">*</span>
@@ -2133,6 +2807,9 @@ export const StockInventoryModule = () => {
                   }))}
                   size="md"
                   className="w-full"
+                  data-row="0"
+                  data-col="0"
+                  tabIndex={1}
                 />
               </div>
 
@@ -2147,11 +2824,14 @@ export const StockInventoryModule = () => {
                       step="0.1"
                       min="0.1"
                       required
-                      autoFocus
                       value={stockInQty}
+                      onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => handleStockInQtyChange(e.target.value)}
                       placeholder="e.g. 10.0"
-                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 pr-12"
+                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 pr-12 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      data-row="1"
+                      data-col="0"
+                      tabIndex={2}
                     />
                     <span className="absolute right-3 top-2 text-[11px] font-bold text-slate-400 pointer-events-none">
                       {currentStockInItem?.unit || 'Unit'}
@@ -2173,9 +2853,13 @@ export const StockInventoryModule = () => {
                       min="0"
                       required
                       value={stockInRate}
+                      onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => handleStockInRateChange(e.target.value)}
                       placeholder="e.g. 24"
-                      className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900"
+                      className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      data-row="1"
+                      data-col="1"
+                      tabIndex={3}
                     />
                   </div>
                 </div>
@@ -2190,9 +2874,12 @@ export const StockInventoryModule = () => {
                     value={stockInSupplier}
                     onChange={(val) => setStockInSupplier(val)}
                     placeholder="-- Select Vendor --"
-                    options={SUPPLIERS_LIST}
+                    options={allSuppliers}
                     size="md"
                     className="w-full"
+                    data-row="2"
+                    data-col="0"
+                    tabIndex={4}
                   />
                 </div>
 
@@ -2206,6 +2893,9 @@ export const StockInventoryModule = () => {
                     onChange={(e) => setStockInInvoiceNo(e.target.value)}
                     placeholder="e.g. INV-8891"
                     className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 font-mono"
+                    data-row="2"
+                    data-col="1"
+                    tabIndex={5}
                   />
                 </div>
               </div>
@@ -2221,6 +2911,9 @@ export const StockInventoryModule = () => {
                     options={PAYMENT_MODES}
                     size="md"
                     className="w-full"
+                    data-row="3"
+                    data-col="0"
+                    tabIndex={6}
                   />
                 </div>
 
@@ -2235,11 +2928,48 @@ export const StockInventoryModule = () => {
                     <input
                       type="number"
                       value={stockInTotalCost}
+                      onWheel={(e) => e.currentTarget.blur()}
                       onChange={(e) => setStockInTotalCost(e.target.value)}
                       placeholder="Calculated automatically"
-                      className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900"
+                      className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      data-row="3"
+                      data-col="1"
+                      tabIndex={7}
                     />
                   </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Batch / Lot No.
+                  </label>
+                  <input
+                    type="text"
+                    value={stockInBatchNo}
+                    onChange={(e) => setStockInBatchNo(e.target.value)}
+                    placeholder="e.g. BAT-20261114"
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 font-mono"
+                    data-row="4"
+                    data-col="0"
+                    tabIndex={8}
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Expiry Date
+                  </label>
+                  <input
+                    type="date"
+                    value={stockInExpiryDate}
+                    onChange={(e) => setStockInExpiryDate(e.target.value)}
+                    className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800"
+                    data-row="4"
+                    data-col="1"
+                    tabIndex={9}
+                  />
                 </div>
               </div>
 
@@ -2272,8 +3002,11 @@ export const StockInventoryModule = () => {
               <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowStockInModal(false)}
+                  onClick={handleCloseStockInModal}
                   className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                  data-row="5"
+                  data-col="0"
+                  tabIndex={10}
                 >
                   Cancel (Esc)
                 </button>
@@ -2281,6 +3014,9 @@ export const StockInventoryModule = () => {
                   type="submit"
                   disabled={!currentStockInItem || !parseFloat(stockInQty) || parseFloat(stockInQty) <= 0}
                   className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  data-row="5"
+                  data-col="1"
+                  tabIndex={11}
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                   <span>Save Stock In (Enter)</span>
@@ -2369,11 +3105,11 @@ export const StockInventoryModule = () => {
                     min="0.1"
                     max={currentStockOutItem ? currentStockOutItem.currentStock : undefined}
                     required
-                    autoFocus
                     value={stockOutQty}
+                    onWheel={(e) => e.currentTarget.blur()}
                     onChange={(e) => setStockOutQty(e.target.value)}
                     placeholder={currentStockOutItem ? `e.g. 2.5 (Max ${currentStockOutItem.currentStock})` : 'Enter quantity'}
-                    className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 pr-12"
+                    className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 pr-12 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                   <span className="absolute right-3 top-2 text-[11px] font-bold text-slate-400 pointer-events-none">
                     {currentStockOutItem?.unit || 'Unit'}
@@ -2470,170 +3206,605 @@ export const StockInventoryModule = () => {
       )}
 
       {/* =========================================================================
-       * MODAL 4: 92VH SLIDE-UP BOTTOM SHEET / DIALOG: PHYSICAL AUDIT & RECONCILIATION (F4)
+       * MODAL 4: EDIT SKU SPECIFICATIONS & PHYSICAL AUDIT DIALOG (F4 / WRENCH)
        * ========================================================================= */}
-      {showAuditModal && (
+      {showEditModal && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setShowAuditModal(false);
+            if (e.key === 'Escape') setShowEditModal(false);
           }}
         >
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full flex flex-col overflow-hidden max-h-[92vh] animate-in slide-in-from-bottom duration-200">
             {/* Top Drag Handle for mobile */}
             <div className="sm:hidden w-12 h-1.5 bg-slate-300 rounded-full mx-auto my-2.5 shrink-0" />
 
+            {/* Header */}
             <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold flex-shrink-0">
-                  <ClipboardCheck className="w-5 h-5 stroke-[2.5]" />
+                  <Wrench className="w-5 h-5 stroke-[2.5]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                      Physical Audit &amp; Reconciliation
+                      {editModalTab === 'details' ? 'Edit SKU Specifications' : 'Physical Stock Audit'}
                     </h3>
-                    <kbd className="px-1.5 py-0.5 rounded bg-indigo-900/80 border border-indigo-500/50 text-[10px] font-mono font-bold text-indigo-300">
-                      F4
-                    </kbd>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-bold">
+                      {currentAuditItem?.sku || editForm.sku || 'SKU'}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Compare physical warehouse count vs system count &amp; post variance adjustments
+                    {editModalTab === 'details'
+                      ? 'Update item name, brand, GST tax slab, pricing & safety thresholds'
+                      : 'Compare warehouse physical count vs recorded balance & post variance'}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowAuditModal(false)}
+                onClick={() => setShowEditModal(false)}
                 className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleConfirmAudit} className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Select Item to Audit <span className="text-rose-500">*</span>
-                </label>
-                <MoliaanSelect
-                  value={auditSku}
-                  onChange={(val) => {
-                    setAuditSku(val);
-                    const it = items.find((i) => i.sku === val);
-                    if (it) setAuditPhysicalCount(String(it.currentStock));
-                  }}
-                  placeholder="-- Choose Item to Audit --"
-                  options={items.map((it) => ({
-                    value: it.sku,
-                    label: `${it.name} (${it.sku}) • System Count: ${it.currentStock} ${it.unit}`
-                  }))}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
+            {/* 2 Crisp Tabs Navigation */}
+            <div className="flex items-center border-b border-slate-200 bg-slate-50 px-5 pt-2 shrink-0 gap-2">
+              <button
+                type="button"
+                onClick={() => setEditModalTab('details')}
+                className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                  editModalTab === 'details'
+                    ? 'border-indigo-600 text-indigo-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>1. Edit Item Details</span>
+              </button>
 
-              {currentAuditItem && (
-                <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">System Recorded Stock</span>
-                    <p className="text-sm font-bold font-mono text-slate-800 mt-0.5">
-                      {currentAuditItem.currentStock} {currentAuditItem.unit}
-                    </p>
+              <button
+                type="button"
+                onClick={() => setEditModalTab('audit')}
+                className={`pb-2.5 px-3 text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                  editModalTab === 'audit'
+                    ? 'border-indigo-600 text-indigo-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>2. Physical Stock Count (F4)</span>
+              </button>
+            </div>
+
+            {/* Tab 1: Edit Item Details */}
+            {editModalTab === 'details' && (
+              <form onSubmit={handleSaveItemEdit} className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
+                {/* SECTION 1: Item Identification & Classification */}
+                <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                  <div className="pb-1.5 border-b border-slate-200 flex items-center justify-between">
+                    <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                      1. Item Identification &amp; Classification
+                    </span>
+                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      {editForm.sku || 'SKU'}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Storage Location</span>
-                    <p className="text-xs font-bold text-slate-700 mt-0.5 truncate">
-                      {currentAuditItem.location}
-                    </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Item Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editForm.name}
+                        onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                        placeholder="e.g. Tomato, Paneer, Basmati Rice"
+                        className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 shadow-2xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Brand / Make / Variety
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.brand}
+                        onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
+                        placeholder="e.g. Amul, Fortune, India Gate, Local Mandi"
+                        className="w-full text-xs font-semibold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 shadow-2xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Department
+                      </label>
+                      <MoliaanSelect
+                        value={editForm.department}
+                        onChange={(val) => setEditForm({ ...editForm, department: val })}
+                        options={Object.keys(DEPARTMENT_CATEGORIES)}
+                        size="md"
+                        className="w-full"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="font-bold text-slate-800">
+                          Category
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setEditForm({ ...editForm, isCustomCategory: !editForm.isCustomCategory })}
+                          className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                        >
+                          {editForm.isCustomCategory ? 'Choose Existing' : '+ Custom'}
+                        </button>
+                      </div>
+                      {editForm.isCustomCategory ? (
+                        <input
+                          type="text"
+                          placeholder="Type custom category..."
+                          value={editForm.customCategory}
+                          onChange={(e) => setEditForm({ ...editForm, customCategory: e.target.value })}
+                          className="w-full text-xs font-semibold px-3 py-2 bg-white border border-indigo-400 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 shadow-2xs"
+                        />
+                      ) : (
+                        <MoliaanSelect
+                          value={editForm.category}
+                          onChange={(val) => setEditForm({ ...editForm, category: val })}
+                          options={allCategories}
+                          size="md"
+                          className="w-full"
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Barcode / EAN-13 (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.barcode}
+                        onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
+                        placeholder="Scan or type barcode..."
+                        className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800 shadow-2xs"
+                      />
+                    </div>
                   </div>
                 </div>
-              )}
 
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Actual Physical Count {currentAuditItem ? `(${currentAuditItem.unit})` : ''} <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  required
-                  autoFocus
-                  value={auditPhysicalCount}
-                  onChange={(e) => setAuditPhysicalCount(e.target.value)}
-                  placeholder="Enter physical counted quantity"
-                  className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900"
-                />
-              </div>
+                {/* SECTION 2: Measurement & Pricing Compliance (GST & HSN) */}
+                <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                  <div className="pb-1.5 border-b border-slate-200">
+                    <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                      2. Measurement &amp; Pricing Compliance (GST &amp; HSN)
+                    </span>
+                  </div>
 
-              {currentAuditItem && !isNaN(parseFloat(auditPhysicalCount)) && (
-                <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex items-center justify-between text-xs">
-                  <span className="font-semibold text-indigo-900">Count Variance / Discrepancy:</span>
-                  <span
-                    className={`font-mono font-bold px-2.5 py-0.5 rounded-lg ${
-                      parseFloat(auditPhysicalCount) - currentAuditItem.currentStock === 0
-                        ? 'bg-slate-100 text-slate-700'
-                        : parseFloat(auditPhysicalCount) - currentAuditItem.currentStock > 0
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Unit <span className="text-rose-500">*</span>
+                      </label>
+                      <MoliaanSelect
+                        value={editForm.unit}
+                        onChange={(val) => setEditForm({ ...editForm, unit: val })}
+                        options={MEASUREMENT_UNITS}
+                        size="md"
+                        className="w-full"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Buy Price (₹) <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-2 font-bold text-slate-400">₹</span>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          value={editForm.cost}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onChange={(e) => setEditForm({ ...editForm, cost: e.target.value })}
+                          className="w-full text-xs font-bold font-mono pl-6 pr-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Selling MRP (₹)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-2 font-bold text-slate-400">₹</span>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          value={editForm.sellingPrice}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onChange={(e) => setEditForm({ ...editForm, sellingPrice: e.target.value })}
+                          placeholder="Optional"
+                          className="w-full text-xs font-bold font-mono pl-6 pr-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        GST Slab
+                      </label>
+                      <MoliaanSelect
+                        value={editForm.gstSlab}
+                        onChange={(val) => setEditForm({ ...editForm, gstSlab: val })}
+                        options={GST_SLABS}
+                        size="md"
+                        className="w-full"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        HSN / SAC Code
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.hsnCode}
+                        onChange={(e) => setEditForm({ ...editForm, hsnCode: e.target.value })}
+                        placeholder="e.g. 0702"
+                        className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800 shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 3: Stock Control & Safety Thresholds */}
+                <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                  <div className="pb-1.5 border-b border-slate-200">
+                    <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-600" />
+                      3. Stock Control &amp; Safety Thresholds
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="font-bold text-slate-800">
+                          Current Stock
+                        </label>
+                        <span className="text-[10px] font-mono text-slate-500 font-semibold">
+                          {editForm.unit}
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={editForm.currentStock}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onChange={(e) => setEditForm({ ...editForm, currentStock: e.target.value })}
+                        className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="font-bold text-slate-800">
+                          Min Alert Threshold <span className="text-rose-500">*</span>
+                        </label>
+                        <span className="text-[10px] font-mono text-amber-700 font-bold">
+                          Low Alert
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        value={editForm.minStock}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onChange={(e) => setEditForm({ ...editForm, minStock: e.target.value })}
+                        className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="font-bold text-slate-800">
+                          Optimal Capacity
+                        </label>
+                        <span className="text-[10px] font-mono text-slate-500 font-semibold">
+                          Max
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={editForm.optimalStock}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onChange={(e) => setEditForm({ ...editForm, optimalStock: e.target.value })}
+                        className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between items-center mb-1">
+                        <label className="font-bold text-slate-800">
+                          Suggested Reorder
+                        </label>
+                        <span className="text-[10px] font-mono text-emerald-700 font-bold">
+                          PO Qty
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={editForm.suggestedReorder}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        onChange={(e) => setEditForm({ ...editForm, suggestedReorder: e.target.value })}
+                        className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* SECTION 4: Storage, Supply Chain & Perishability */}
+                <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
+                  <div className="pb-1.5 border-b border-slate-200 flex items-center justify-between">
+                    <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-purple-600" />
+                      4. Storage, Supply Chain &amp; Perishability
+                    </span>
+                    <label className="flex items-center gap-2 cursor-pointer bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
+                      <span className="text-[11px] font-bold text-slate-700">Perishable Item?</span>
+                      <input
+                        type="checkbox"
+                        checked={editForm.isPerishable}
+                        onChange={(e) => setEditForm({ ...editForm, isPerishable: e.target.checked })}
+                        className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Storage Area
+                      </label>
+                      <MoliaanSelect
+                        value={editForm.location}
+                        onChange={(val) => setEditForm({ ...editForm, location: val })}
+                        options={STORAGE_AREAS}
+                        size="md"
+                        className="w-full"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-800 block mb-1">
+                        Preferred Supplier
+                      </label>
+                      <MoliaanSelect
+                        value={editForm.supplier}
+                        onChange={(val) => setEditForm({ ...editForm, supplier: val })}
+                        options={allSuppliers}
+                        size="md"
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+
+                  {editForm.isPerishable && (
+                    <div className="grid grid-cols-2 gap-3 p-2.5 bg-purple-50/70 border border-purple-200 rounded-xl animate-in fade-in">
+                      <div>
+                        <label className="font-bold text-purple-900 block mb-1">
+                          Shelf Life (Days)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={editForm.shelfLifeDays}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onChange={(e) => setEditForm({ ...editForm, shelfLifeDays: e.target.value })}
+                          className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-purple-900 block mb-1">
+                          Expiry Alert Buffer (Days)
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={editForm.expiryBufferDays}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onChange={(e) => setEditForm({ ...editForm, expiryBufferDays: e.target.value })}
+                          className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Buttons */}
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100 flex-shrink-0 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteItem(editForm.id)}
+                    className="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 font-bold transition-all text-xs flex items-center gap-1.5 cursor-pointer"
+                    title="Delete this SKU from inventory"
                   >
-                    {parseFloat(auditPhysicalCount) - currentAuditItem.currentStock >= 0 ? '+' : ''}
-                    {(parseFloat(auditPhysicalCount) - currentAuditItem.currentStock).toFixed(1)} {currentAuditItem.unit}
-                  </span>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete SKU</span>
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowEditModal(false)}
+                      className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 cursor-pointer transition-all text-xs"
+                    >
+                      Cancel (Esc)
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!editForm.name.trim()}
+                      className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center gap-1.5"
+                    >
+                      <Check className="w-4 h-4 stroke-[2.5]" />
+                      <span>Save Changes</span>
+                    </button>
+                  </div>
                 </div>
-              )}
+              </form>
+            )}
 
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Adjustment Reason <span className="text-rose-500">*</span>
-                </label>
-                <MoliaanSelect
-                  value={auditReason}
-                  onChange={(val) => setAuditReason(val)}
-                  options={[
-                    'Physical Count Discrepancy',
-                    'Damaged / Spoilage Wastage',
-                    'Found Unrecorded Stock',
-                    'Measurement Unit Correction'
-                  ]}
-                  size="md"
-                  className="w-full"
-                />
-              </div>
+            {/* Tab 2: Physical Stock Audit */}
+            {editModalTab === 'audit' && (
+              <form onSubmit={handleConfirmAuditAdjustment} className="p-5 space-y-3.5 text-xs overflow-y-auto flex-1">
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Select Item to Audit <span className="text-rose-500">*</span>
+                  </label>
+                  <MoliaanSelect
+                    value={auditSku}
+                    onChange={(val) => {
+                      setAuditSku(val);
+                      const it = items.find((i) => i.sku === val);
+                      if (it) {
+                        setEditForm((prev) => ({ ...prev, id: it.id }));
+                        setAuditPhysicalCount(String(it.currentStock));
+                      }
+                    }}
+                    placeholder="-- Choose Item to Audit --"
+                    options={items.map((it) => ({
+                      value: it.sku,
+                      label: `${it.name} (${it.sku}) • System Count: ${it.currentStock} ${it.unit}`
+                    }))}
+                    size="md"
+                    className="w-full"
+                  />
+                </div>
 
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Audit Notes / Remarks
-                </label>
-                <input
-                  type="text"
-                  value={auditNotes}
-                  onChange={(e) => setAuditNotes(e.target.value)}
-                  placeholder="e.g. Verified by Store Manager & Head Chef"
-                  className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800"
-                />
-              </div>
+                {currentAuditItem && (
+                  <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">System Recorded Stock</span>
+                      <p className="text-sm font-bold font-mono text-slate-800 mt-0.5">
+                        {currentAuditItem.currentStock} {currentAuditItem.unit}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Storage Location</span>
+                      <p className="text-xs font-bold text-slate-700 mt-0.5 truncate">
+                        {currentAuditItem.location}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
-              <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowAuditModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
-                >
-                  Cancel (Esc)
-                </button>
-                <button
-                  type="submit"
-                  disabled={!currentAuditItem || auditPhysicalCount === ''}
-                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
-                >
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                  <span>Post Adjustment</span>
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Actual Physical Count {currentAuditItem ? `(${currentAuditItem.unit})` : ''} <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    required
+                    onWheel={(e) => e.currentTarget.blur()}
+                    value={auditPhysicalCount}
+                    onChange={(e) => setAuditPhysicalCount(e.target.value)}
+                    placeholder="Enter physical counted quantity"
+                    className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  />
+                </div>
+
+                {currentAuditItem && !isNaN(parseFloat(auditPhysicalCount)) && (
+                  <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl flex items-center justify-between text-xs">
+                    <span className="font-semibold text-indigo-900">Count Variance / Discrepancy:</span>
+                    <span
+                      className={`font-mono font-bold px-2.5 py-0.5 rounded-lg ${
+                        parseFloat(auditPhysicalCount) - currentAuditItem.currentStock === 0
+                          ? 'bg-slate-100 text-slate-700'
+                          : parseFloat(auditPhysicalCount) - currentAuditItem.currentStock > 0
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
+                      {parseFloat(auditPhysicalCount) - currentAuditItem.currentStock >= 0 ? '+' : ''}
+                      {(parseFloat(auditPhysicalCount) - currentAuditItem.currentStock).toFixed(1)} {currentAuditItem.unit}
+                    </span>
+                  </div>
+                )}
+
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Adjustment Reason <span className="text-rose-500">*</span>
+                  </label>
+                  <MoliaanSelect
+                    value={auditReason}
+                    onChange={(val) => setAuditReason(val)}
+                    options={[
+                      'Physical Count Discrepancy',
+                      'Damaged / Spoilage Wastage',
+                      'Found Unrecorded Stock',
+                      'Measurement Unit Correction'
+                    ]}
+                    size="md"
+                    className="w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Audit Notes / Remarks
+                  </label>
+                  <input
+                    type="text"
+                    value={auditNotes}
+                    onChange={(e) => setAuditNotes(e.target.value)}
+                    placeholder="e.g. Verified by Store Manager & Head Chef"
+                    className="w-full text-xs px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800"
+                  />
+                </div>
+
+                <div className="flex items-center gap-3 pt-3 border-t border-slate-100 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowEditModal(false)}
+                    className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 flex-1 cursor-pointer transition-all text-xs"
+                  >
+                    Cancel (Esc)
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!currentAuditItem || auditPhysicalCount === ''}
+                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                    <span>Post Adjustment</span>
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

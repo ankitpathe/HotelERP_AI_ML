@@ -84,7 +84,7 @@ const OMNI_SEARCH_INDEX = [
   { type: 'Navigation', label: 'Restaurant POS & Table Billing', sub: 'Dine-in tables, KOT generation and settle', target: '/restaurant-pos', action: 'NAV' },
   { type: 'Navigation', label: 'Kitchen Display System (KDS)', sub: 'Live kitchen order tickets and preparation', target: '/kitchen-kot', action: 'NAV' },
   { type: 'Navigation', label: 'Stock Items & Inventory', sub: 'Stock-in, stock-out and material audit', target: '/inventory', action: 'NAV' },
-  { type: 'Navigation', label: 'Suppliers & Purchase Ledger', sub: 'Vendors, purchase bills and payment ledger', target: '/purchase', action: 'NAV' },
+  { type: 'Navigation', label: 'Suppliers & Purchase Ledger', sub: 'Vendors, purchase bills and payment ledger', target: '/suppliers', action: 'NAV' },
   { type: 'Navigation', label: 'Room Cleaning & Housekeeping', sub: 'Room turnaround KDS and inspection status', target: '/housekeeping', action: 'NAV' },
   { type: 'Navigation', label: 'Repairs & Asset Maintenance', sub: 'Maintenance tickets, assets and AMC tracker', target: '/maintenance', action: 'NAV' },
   { type: 'Navigation', label: 'Cash Register & Shift Handover', sub: 'Denominations, petty payouts and close slip', target: '/payments', action: 'NAV' },
@@ -239,6 +239,19 @@ export default function TopHeader({
   const [notificationCategory, setNotificationCategory] = useState('All'); // 'All' | 'Urgent' | 'Stock' | 'Maintenance'
   const notificationContainerRef = useRef(null);
   const notificationPopoverRef = useRef(null);
+  const [inventoryTick, setInventoryTick] = useState(0);
+
+  useEffect(() => {
+    const handleInventoryChange = () => {
+      setInventoryTick((v) => v + 1);
+    };
+    window.addEventListener('storage', handleInventoryChange);
+    window.addEventListener('moliaan_inventory_updated', handleInventoryChange);
+    return () => {
+      window.removeEventListener('storage', handleInventoryChange);
+      window.removeEventListener('moliaan_inventory_updated', handleInventoryChange);
+    };
+  }, []);
 
   const [clearedNotificationIds, setClearedNotificationIds] = useState(() => {
     try {
@@ -292,31 +305,60 @@ export default function TopHeader({
       });
     }
 
-    // B. Low Stock Alerts from HotelContext or inventory
-    if (lowStockAlerts && lowStockAlerts.length > 0) {
-      lowStockAlerts.slice(0, 2).forEach(stk => {
-        items.push({
-          id: `stock-${stk.id}`,
-          title: `Low Stock: ${stk.item || stk.name}`,
-          desc: `Current stock ${stk.currentStock || stk.current || 14} ${stk.unit || stk.uom || 'units'} is below ${stk.reorderLevel || stk.reorder || 50} par`,
-          time: '25m ago',
-          category: 'Stock',
-          urgent: stk.severity === 'Critical',
-          target: '/inventory',
-          actionLabel: 'Create PO →'
+    // B. Low Stock Alerts dynamically generated from live inventory or context
+    try {
+      let liveItems = null;
+      const savedItems = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      if (savedItems) {
+        try {
+          const parsed = JSON.parse(savedItems);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            liveItems = parsed;
+          }
+        } catch (e) {}
+      }
+
+      // If live inventory exists, STRICTLY derive low stock alerts from it
+      if (liveItems && liveItems.length > 0) {
+        const lowItems = liveItems.filter(it => it.currentStock <= it.minStock);
+        lowItems.slice(0, 4).forEach(it => {
+          const needed = Math.max(1, (it.optimalStock || (it.minStock * 2)) - it.currentStock);
+          items.push({
+            id: `stock-${it.sku || it.id}`,
+            itemSku: it.sku,
+            itemName: it.name,
+            neededQty: needed,
+            title: `Low Stock: ${it.name}`,
+            desc: `Current stock ${it.currentStock} ${it.unit} is below ${it.minStock} ${it.unit} min limit. Need to refill +${needed} ${it.unit}.`,
+            time: 'Live',
+            category: 'Stock',
+            urgent: it.currentStock === 0,
+            target: `/inventory?highlight=${encodeURIComponent(it.sku)}&action=stock-in`,
+            actionLabel: `Refill +${needed} ${it.unit} (F2) →`
+          });
         });
-      });
-    } else {
-      items.push({
-        id: 'stock-default-1',
-        title: 'Low Stock: Amul Butter & Milk',
-        desc: 'Central kitchen pantry is below 10% par level',
-        time: '25m ago',
-        category: 'Stock',
-        urgent: true,
-        target: '/inventory',
-        actionLabel: 'Create PO →'
-      });
+      } else if (lowStockAlerts && lowStockAlerts.length > 0) {
+        // Fallback only when inventory has not yet been initialized
+        lowStockAlerts.slice(0, 3).forEach(stk => {
+          const needed = Math.max(1, (stk.reorderLevel || 50) - (stk.currentStock || 0));
+          const skuCode = stk.id === 'STK-01' ? 'TOI001' : stk.id === 'STK-02' ? 'LIN001' : stk.id === 'STK-03' ? 'BEV001' : stk.id === 'STK-04' ? 'STA001' : stk.id;
+          items.push({
+            id: `stock-${stk.id}`,
+            itemSku: skuCode,
+            itemName: stk.item || stk.name,
+            neededQty: needed,
+            title: `Low Stock: ${stk.item || stk.name}`,
+            desc: `Current stock ${stk.currentStock || 14} ${stk.unit || 'units'} is below ${stk.reorderLevel || 50} par. Need +${needed} ${stk.unit || 'units'}.`,
+            time: '25m ago',
+            category: 'Stock',
+            urgent: stk.severity === 'Critical' || stk.currentStock === 0,
+            target: `/inventory?highlight=${encodeURIComponent(skuCode)}&action=stock-in`,
+            actionLabel: `Refill +${needed} ${stk.unit || 'units'} →`
+          });
+        });
+      }
+    } catch (e) {
+      console.warn('Failed to parse low stock alerts in TopHeader', e);
     }
 
     // C. VIP Front Desk Arrival
@@ -346,7 +388,7 @@ export default function TopHeader({
     }
 
     return items;
-  }, [lowStockAlerts, arrivals]);
+  }, [lowStockAlerts, arrivals, inventoryTick]);
 
   // Active un-cleared alerts
   const activeAlerts = useMemo(() => {
@@ -800,7 +842,16 @@ export default function TopHeader({
                           key={n.id}
                           onClick={() => {
                             setIsNotificationOpen(false);
-                            if (n.target) navigate(n.target);
+                            if (n.target) {
+                              navigate(n.target, {
+                                state: {
+                                  highlightSku: n.itemSku || n.id,
+                                  autoStockIn: n.category === 'Stock',
+                                  suggestedQty: n.neededQty,
+                                  itemName: n.itemName
+                                }
+                              });
+                            }
                           }}
                           className="p-3 bg-white hover:bg-slate-50/80 transition-colors cursor-pointer flex items-start gap-3 group"
                         >

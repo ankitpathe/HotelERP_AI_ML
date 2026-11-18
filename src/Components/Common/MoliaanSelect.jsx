@@ -18,6 +18,7 @@ export const MoliaanSelect = forwardRef(({
   name,
   onFocus,
   onBlur,
+  nextFocusId,
   tabIndex = 0,
   ...rest
 }, ref) => {
@@ -54,7 +55,52 @@ export const MoliaanSelect = forwardRef(({
     }
   }, [isOpen, value, options]);
 
-  const handleSelect = (selected) => {
+  const advanceFocus = () => {
+    setTimeout(() => {
+      if (nextFocusId) {
+        const nextEl = document.getElementById(nextFocusId);
+        if (nextEl) {
+          nextEl.focus();
+          if (nextEl.type !== 'date' && typeof nextEl.select === 'function') {
+            try { nextEl.select(); } catch (_) {}
+          }
+          return;
+        }
+      }
+      if (containerRef.current) {
+        const btn = containerRef.current.querySelector('button[data-moliaan-select="true"]');
+        if (btn) {
+          const form =
+            btn.closest('form') ||
+            btn.closest('[data-form-container="true"]') ||
+            btn.closest('.form-container') ||
+            btn.closest('[role="dialog"]') ||
+            document;
+          const focusableSelector =
+            'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), [data-moliaan-select="true"]:not([disabled]), button[type="submit"], [data-submit-btn="true"]';
+          const focusable = Array.from(form.querySelectorAll(focusableSelector)).filter((el) => {
+            return (
+              (el.offsetParent !== null || el.getClientRects().length > 0) &&
+              !el.hasAttribute('disabled') &&
+              el.getAttribute('aria-hidden') !== 'true' &&
+              window.getComputedStyle(el).display !== 'none' &&
+              window.getComputedStyle(el).visibility !== 'hidden'
+            );
+          });
+          const idx = focusable.indexOf(btn);
+          if (idx >= 0 && idx < focusable.length - 1) {
+            const nextEl = focusable[idx + 1];
+            nextEl.focus();
+            if (nextEl.type !== 'date' && typeof nextEl.select === 'function') {
+              try { nextEl.select(); } catch (_) {}
+            }
+          }
+        }
+      }
+    }, 40);
+  };
+
+  const handleSelect = (selected, shouldAdvance = false) => {
     if (disabled) return;
     const optVal =
       selected && typeof selected === 'object' && selected.value !== undefined
@@ -80,6 +126,9 @@ export const MoliaanSelect = forwardRef(({
       }
     }
     setIsOpen(false);
+    if (shouldAdvance) {
+      advanceFocus();
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -94,11 +143,20 @@ export const MoliaanSelect = forwardRef(({
         e.preventDefault();
         e.stopPropagation();
         setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : options.length - 1));
-      } else if (e.key === 'Enter' || e.key === ' ') {
+      } else if (e.key === 'Enter') {
         e.preventDefault();
         e.stopPropagation();
         if (highlightedIndex >= 0 && options[highlightedIndex] !== undefined) {
-          handleSelect(options[highlightedIndex]);
+          handleSelect(options[highlightedIndex], true);
+        } else {
+          setIsOpen(false);
+          advanceFocus();
+        }
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (highlightedIndex >= 0 && options[highlightedIndex] !== undefined) {
+          handleSelect(options[highlightedIndex], false);
         } else {
           setIsOpen(false);
         }
@@ -111,11 +169,16 @@ export const MoliaanSelect = forwardRef(({
         setIsOpen(false);
       }
     } else {
-      // When dropdown is closed: Enter, Space, or Alt+ArrowDown opens it.
-      if (e.key === 'Enter' || e.key === ' ' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) {
+      // When dropdown is closed: Space, ArrowDown, or Alt+ArrowDown opens it.
+      if (e.key === ' ' || e.key === 'ArrowDown' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) {
         e.preventDefault();
         e.stopPropagation();
         setIsOpen(true);
+      } else if (e.key === 'Enter') {
+        // When closed, Enter advances to next field (standard POS form navigation)
+        e.preventDefault();
+        e.stopPropagation();
+        advanceFocus();
       }
     }
   };

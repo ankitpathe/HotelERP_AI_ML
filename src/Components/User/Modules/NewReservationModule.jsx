@@ -1391,8 +1391,8 @@ export const NewReservationModule = () => {
         const el = document.getElementById('step1-checkin-date');
         if (el) el.focus();
       } else if (currentStep === 2) {
-        const el = document.getElementById('step2-nightly-rate') || document.getElementById('step2-meal-plan') || document.getElementById('step2-continue-btn');
-        if (el) { el.focus(); try { if (el.type !== 'date') el.select(); } catch (_) {} }
+        const el = document.getElementById(stayType === 'DAY_USE' ? 'step2-stay-dayuse' : 'step2-stay-standard') || document.getElementById('step2-stay-standard') || document.getElementById('step2-nightly-rate');
+        if (el) el.focus();
       } else if (currentStep === 3) {
         const el = document.getElementById('guest-mobile-input');
         if (el) { el.focus(); try { el.select(); } catch (_) {} }
@@ -1648,6 +1648,7 @@ export const NewReservationModule = () => {
 
       // Enter inside any form input moves to the next input or action button
       if (isInput && e.key === 'Enter') {
+        if (activeEl.tagName === 'TEXTAREA' && e.shiftKey) return;
         if (currentStep === 1) {
           const stayInputIds = ['step1-checkin-date', 'step1-checkin-time', 'step1-checkout-date', 'step1-checkout-time'];
           const currentId = activeEl.id;
@@ -1681,8 +1682,17 @@ export const NewReservationModule = () => {
         }
 
         if (currentStep === 2) {
-          const step2Ids = ['step2-nightly-rate', 'step2-extra-bed', 'step2-meal-plan', 'step2-room-remarks', 'step2-continue-btn'];
           const currentId = activeEl?.id;
+          if (currentId === 'step2-stay-standard' || currentId === 'step2-stay-dayuse') {
+            e.preventDefault();
+            const rateInput = document.getElementById('step2-nightly-rate');
+            if (rateInput) {
+              rateInput.focus();
+              try { rateInput.select(); } catch (_) {}
+            }
+            return;
+          }
+          const step2Ids = ['step2-nightly-rate', 'step2-extra-bed', 'step2-meal-plan', 'step2-room-remarks', 'step2-continue-btn'];
           const idx = step2Ids.indexOf(currentId);
           if (idx >= 0 && idx < step2Ids.length - 1) {
             e.preventDefault();
@@ -1706,11 +1716,15 @@ export const NewReservationModule = () => {
           const guestInputIds = [
             'guest-mobile-input',
             'guest-email-input',
+            'guest-title-select',
             'guest-firstname-input',
             'guest-lastname-input',
+            'guest-idtype-select',
             'guest-idnumber-input',
             'guest-address-input',
+            'guest-nationality-select',
             'guest-dob-input',
+            'guest-gender-select',
             'step3-continue-btn'
           ];
           const currentId = activeEl.id;
@@ -1720,10 +1734,12 @@ export const NewReservationModule = () => {
             const nextEl = document.getElementById(guestInputIds[idx + 1]);
             if (nextEl) {
               nextEl.focus();
-              if (typeof nextEl.select === 'function') nextEl.select();
+              if (nextEl.type !== 'date' && typeof nextEl.select === 'function') {
+                try { nextEl.select(); } catch (_) {}
+              }
             }
             return;
-          } else if (idx === guestInputIds.length - 1) {
+          } else if (idx === guestInputIds.length - 1 || currentId === 'step3-continue-btn') {
             e.preventDefault();
             handleProceedFromStep3();
             return;
@@ -2623,11 +2639,35 @@ export const NewReservationModule = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+                <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs" role="radiogroup" aria-label="Hotel Stay and Check-in Policy">
                   <button
                     type="button"
+                    id="step2-stay-standard"
+                    tabIndex={0}
+                    role="radio"
+                    aria-checked={stayType === 'STANDARD'}
                     onClick={() => handleSetStayType('STANDARD')}
-                    className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        const other = document.getElementById('step2-stay-dayuse');
+                        if (other) {
+                          other.focus();
+                          handleSetStayType('DAY_USE');
+                        }
+                      } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        const rateInput = document.getElementById('step2-nightly-rate');
+                        if (rateInput) {
+                          rateInput.focus();
+                          try { rateInput.select(); } catch (_) {}
+                        }
+                      } else if (e.key === ' ' || e.code === 'Space') {
+                        e.preventDefault();
+                        handleSetStayType('STANDARD');
+                      }
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 ${
                       stayType === 'STANDARD'
                         ? 'bg-blue-600 text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -2637,8 +2677,32 @@ export const NewReservationModule = () => {
                   </button>
                   <button
                     type="button"
+                    id="step2-stay-dayuse"
+                    tabIndex={0}
+                    role="radio"
+                    aria-checked={stayType === 'DAY_USE'}
                     onClick={() => handleSetStayType('DAY_USE')}
-                    className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        const other = document.getElementById('step2-stay-standard');
+                        if (other) {
+                          other.focus();
+                          handleSetStayType('STANDARD');
+                        }
+                      } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        const rateInput = document.getElementById('step2-nightly-rate');
+                        if (rateInput) {
+                          rateInput.focus();
+                          try { rateInput.select(); } catch (_) {}
+                        }
+                      } else if (e.key === ' ' || e.code === 'Space') {
+                        e.preventDefault();
+                        handleSetStayType('DAY_USE');
+                      }
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 ${
                       stayType === 'DAY_USE'
                         ? 'bg-blue-600 text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -2669,9 +2733,8 @@ export const NewReservationModule = () => {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-slate-500">Rate Plan:</span>
-                  <span className="font-bold text-blue-700 bg-white border border-blue-200 px-2.5 py-0.5 rounded-lg shadow-2xs">
-                    {currentRatePlan.name} ({currentRatePlan.tag})
+                  <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-lg shadow-2xs text-[11px]">
+                    Front Desk Direct Tariff
                   </span>
                 </div>
               </div>
@@ -2711,6 +2774,13 @@ export const NewReservationModule = () => {
                           setCustomNightlyRate(val);
                         }}
                         onWheel={(e) => e.currentTarget.blur()}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            const policyBtn = document.getElementById(stayType === 'DAY_USE' ? 'step2-stay-dayuse' : 'step2-stay-standard');
+                            if (policyBtn) policyBtn.focus();
+                          }
+                        }}
                         placeholder={standardNightlyRate.toString()}
                         className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none text-sm transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       />
@@ -2970,6 +3040,7 @@ export const NewReservationModule = () => {
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
                         <MoliaanSelect
                           id="guest-title-select"
+                          nextFocusId="guest-firstname-input"
                           value={primaryGuest.title}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, title: val })}
                           options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
@@ -3010,6 +3081,7 @@ export const NewReservationModule = () => {
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Govt ID Proof Type *</label>
                         <MoliaanSelect
                           id="guest-idtype-select"
+                          nextFocusId="guest-idnumber-input"
                           value={primaryGuest.idProofType}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, idProofType: val })}
                           options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
@@ -3061,6 +3133,7 @@ export const NewReservationModule = () => {
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Nationality</label>
                         <MoliaanSelect
                           id="guest-nationality-select"
+                          nextFocusId="guest-dob-input"
                           value={primaryGuest.nationality}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, nationality: val })}
                           options={['Indian', 'American', 'British', 'Other']}
@@ -3086,6 +3159,7 @@ export const NewReservationModule = () => {
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Gender</label>
                         <MoliaanSelect
                           id="guest-gender-select"
+                          nextFocusId="step3-continue-btn"
                           value={primaryGuest.gender}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, gender: val })}
                           options={['Male', 'Female', 'Other']}

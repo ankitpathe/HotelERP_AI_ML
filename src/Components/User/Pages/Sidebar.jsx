@@ -41,7 +41,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
     { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant Billing', icon: UtensilsCrossed, shortcut: 'Alt+5' },
     { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen Orders', icon: ChefHat, shortcut: 'Alt+6', badge: 'Live' },
     { id: 'inventory', path: '/inventory', label: 'Stock & Items', icon: Package, shortcut: 'Alt+7' },
-    { id: 'suppliers', path: '/suppliers', label: 'Suppliers / Vendors', icon: Truck, shortcut: 'Alt+P' },
+    { id: 'suppliers', path: '/suppliers', label: 'Suppliers', icon: Truck, shortcut: 'Alt+P' },
     { id: 'housekeeping', path: '/housekeeping', label: 'Room Cleaning', icon: Sparkles, shortcut: 'Alt+8' },
     { id: 'maintenance', path: '/maintenance', label: 'Repairs & Fixes', icon: Wrench, shortcut: 'Alt+9' },
     { id: 'payments', path: '/payments', label: 'Cash Register', icon: CreditCard, shortcut: 'Alt+0' },
@@ -166,6 +166,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
             (item.path === '/dashboard' && location.pathname === '/') ||
             (item.id === 'reservations' &&
               (location.pathname === '/bookings' ||
+                location.pathname === '/bookings/new' ||
                 location.pathname === '/reservations' ||
                 location.pathname === '/new-reservation' ||
                 location.pathname === '/corporate-booking' ||

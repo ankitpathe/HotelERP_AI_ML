@@ -102,15 +102,17 @@ export const MoliaanSelect = forwardRef(({
         } else {
           setIsOpen(false);
         }
-      } else if (e.key === 'Escape' || e.key === 'Tab') {
+      } else if (e.key === 'Tab') {
+        setIsOpen(false);
+        // Allow Tab to move focus naturally to next element
+      } else if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         setIsOpen(false);
       }
     } else {
-      // When dropdown is closed: Enter opens it; Alt+ArrowDown or Space opens it.
-      // Pure Arrow keys bubble up to the 2D spatial navigation engine!
-      if (e.key === 'Enter' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) {
+      // When dropdown is closed: Enter, Space, or Alt+ArrowDown opens it.
+      if (e.key === 'Enter' || e.key === ' ' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) {
         e.preventDefault();
         e.stopPropagation();
         setIsOpen(true);
@@ -140,17 +142,18 @@ export const MoliaanSelect = forwardRef(({
         tabIndex={tabIndex}
         aria-expanded={isOpen}
         disabled={disabled}
+        data-moliaan-select="true"
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}
         onFocus={onFocus}
         onBlur={onBlur}
         {...rest}
-        className={`w-full bg-white border font-medium flex items-center justify-between gap-1.5 transition-all shadow-2xs outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${sizeClasses} ${
+        className={`w-full bg-white border font-medium flex items-center justify-between gap-1.5 transition-all shadow-2xs outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 focus:ring-offset-1 ${sizeClasses} ${
           error
             ? 'border-rose-400 ring-2 ring-rose-100'
             : isOpen
             ? 'border-blue-600 ring-2 ring-blue-100'
-            : 'border-slate-200 hover:border-slate-300'
+            : 'border-slate-300 hover:border-slate-400'
         } ${disabled ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : 'text-slate-800 cursor-pointer'} ${buttonClassName}`}
       >
         <div className="flex items-center gap-1.5 truncate">

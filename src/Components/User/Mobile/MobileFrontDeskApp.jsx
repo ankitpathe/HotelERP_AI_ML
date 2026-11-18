@@ -461,7 +461,7 @@ export const MobileFrontDeskApp = ({
     if (vacantRoom) {
       setActiveRoom(vacantRoom);
     } else {
-      navigate('/new-reservation');
+      navigate('/bookings/new');
     }
   };
 

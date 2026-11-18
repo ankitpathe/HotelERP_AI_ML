@@ -36,6 +36,7 @@ import {
   Minus,
   RotateCcw,
   AlertCircle,
+  AlertTriangle,
   Clock,
   Cake,
   Shirt,
@@ -72,7 +73,7 @@ import ReservationWizardHero from './ReservationWizardHero';
  * ========================================================================= */
 const STEP_DEFINITIONS = [
   { id: 1, label: 'Stay & Rooms', sublabel: 'Dates & Room Selection' },
-  { id: 2, label: 'Preferences & Meals', sublabel: 'Bed & Meal Plan' },
+  { id: 2, label: 'Tariff & Preferences', sublabel: 'Rate & Meal Plan' },
   { id: 3, label: 'Guest Details', sublabel: 'Contact & ID Proof' },
   { id: 4, label: 'Extra Services', sublabel: 'Add-ons & Amenities' },
   { id: 5, label: 'Payment & Advance', sublabel: 'Advance & Guarantee' },
@@ -147,10 +148,17 @@ const INITIAL_ROOMS = [
 const RATE_PLANS = [
   {
     id: 'bar',
-    name: 'Standard Daily Tariff',
-    tag: 'Standard Tariff',
+    name: 'Standard Daily / 24-Hr Tariff',
+    tag: 'Standard (24h Stay)',
     discount: 0,
-    desc: 'Regular daily rack rate with free cancellation up to 24 hrs prior to arrival.'
+    desc: 'Regular daily rack rate for full 24-hour / overnight stay with standard cancellation.'
+  },
+  {
+    id: 'dayuse',
+    name: 'Day-Use / Short Stay (10-12 Hrs)',
+    tag: 'Transit (50% Off)',
+    discount: 50,
+    desc: 'Special short-stay concession for day guests & transit travelers staying up to 10-12 hours.'
   },
   {
     id: 'walkin',
@@ -484,6 +492,39 @@ export const NewReservationModule = () => {
     return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${days[d.getDay()]}`;
   };
 
+  const toIsoDate = (formatted) => {
+    if (!formatted) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+    const clean = formatted.split(' ')[0];
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+      if (parts[0].length === 2 && parts[2].length === 4) {
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+      }
+      if (parts[0].length === 4 && parts[2].length === 2) {
+        return `${parts[0]}-${parts[1]}-${parts[2]}`;
+      }
+    }
+    return '';
+  };
+
+  const fromIsoDate = (iso) => {
+    if (!iso) return '';
+    const parts = iso.split('-');
+    if (parts.length === 3) {
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      const dateObj = new Date(y, m - 1, d);
+      if (!isNaN(dateObj.getTime())) {
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d)}-${pad(m)}-${y} ${days[dateObj.getDay()]}`;
+      }
+    }
+    return iso;
+  };
+
   // Wizard active step (1 to 6)
   const [currentStep, setCurrentStep] = useState(1);
   const [isBookingSuccess, setIsBookingSuccess] = useState(false);
@@ -557,8 +598,63 @@ export const NewReservationModule = () => {
     return 'bar';
   });
   const [bedConfig, setBedConfig] = useState('King Size Bed');
-  const [mealPlanChoice, setMealPlanChoice] = useState('EP - Room Only');
+  const [mealPlanChoice, setMealPlanChoice] = useState('EP - Room Only (European Plan)');
+  const [customNightlyRate, setCustomNightlyRate] = useState('');
+  const [extraBedCount, setExtraBedCount] = useState(0);
+  const [roomRemarks, setRoomRemarks] = useState('');
+  const [stayType, setStayType] = useState('STANDARD'); // 'STANDARD' (24-Hour/Overnight) | 'DAY_USE' (10-12 Hrs Transit)
   const [floorPreference, setFloorPreference] = useState('Any Available Floor');
+
+  const handleSetStayType = useCallback((newType) => {
+    setStayType(newType);
+    if (newType === 'DAY_USE') {
+      setCheckOutDate(checkInDate);
+      setCheckOutTime('08:00 PM');
+      setSelectedRatePlanId('dayuse');
+      setCustomNightlyRate('');
+    } else {
+      setCheckOutDate(getTomorrowFormatted(1));
+      setCheckOutTime(checkInTime || '11:00 AM');
+      setSelectedRatePlanId('bar');
+      setCustomNightlyRate('');
+    }
+  }, [checkInDate, checkInTime]);
+
+  const handleCheckInDateChange = useCallback((newIso) => {
+    if (!newIso) return;
+    const formattedIn = fromIsoDate(newIso);
+    setCheckInDate(formattedIn);
+
+    if (stayType === 'DAY_USE') {
+      setCheckOutDate(formattedIn);
+    } else {
+      const [y, m, d] = newIso.split('-').map(Number);
+      const outDateObj = new Date(y, m - 1, d + (nights || 1));
+      if (!isNaN(outDateObj.getTime())) {
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const pad = (n) => String(n).padStart(2, '0');
+        const formattedOut = `${pad(outDateObj.getDate())}-${pad(outDateObj.getMonth() + 1)}-${outDateObj.getFullYear()} ${days[outDateObj.getDay()]}`;
+        setCheckOutDate(formattedOut);
+      }
+    }
+  }, [stayType, nights]);
+
+  const handleCheckOutDateChange = useCallback((newIso) => {
+    if (!newIso) return;
+    const formattedOut = fromIsoDate(newIso);
+    setCheckOutDate(formattedOut);
+
+    const inIso = toIsoDate(checkInDate);
+    if (inIso) {
+      const inD = new Date(inIso);
+      const outD = new Date(newIso);
+      const diffMs = outD.getTime() - inD.getTime();
+      const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+      if (diffDays > 0) {
+        setNights(diffDays);
+      }
+    }
+  }, [checkInDate]);
 
   // -------------------------------------------------------------------------
   // CORPORATE BOOKING STATE (Flow B)
@@ -832,13 +928,28 @@ export const NewReservationModule = () => {
   const currentRatePlan = RATE_PLANS.find((p) => p.id === selectedRatePlanId) || RATE_PLANS[0];
   const rateMultiplier = (100 - currentRatePlan.discount) / 100;
 
+  const standardNightlyRate = useMemo(() => {
+    if (selectedRooms.length === 0) return 0;
+    const factor = stayType === 'DAY_USE' && selectedRatePlanId !== 'dayuse' ? 0.5 : rateMultiplier;
+    return selectedRooms.reduce((acc, r) => acc + Math.round(r.rate * factor), 0);
+  }, [selectedRooms, rateMultiplier, stayType, selectedRatePlanId]);
+
+  const effectiveNightlyRate = useMemo(() => {
+    if (customNightlyRate !== '' && !isNaN(Number(customNightlyRate)) && Number(customNightlyRate) >= 0) {
+      return Number(customNightlyRate);
+    }
+    return standardNightlyRate;
+  }, [customNightlyRate, standardNightlyRate]);
+
+  const effectiveStayUnits = useMemo(() => {
+    return stayType === 'DAY_USE' ? 1 : nights;
+  }, [stayType, nights]);
+
   const roomCharges = useMemo(() => {
     if (selectedRooms.length === 0) return 0;
-    return selectedRooms.reduce((acc, r) => {
-      const discountedNightly = Math.round(r.rate * rateMultiplier);
-      return acc + discountedNightly * nights;
-    }, 0);
-  }, [selectedRooms, rateMultiplier, nights]);
+    const extraBedCharge = extraBedCount * 500 * effectiveStayUnits;
+    return effectiveNightlyRate * effectiveStayUnits + extraBedCharge;
+  }, [selectedRooms, effectiveNightlyRate, effectiveStayUnits, extraBedCount]);
 
   const roomTaxes = useMemo(() => {
     return Math.round(roomCharges * 0.12); // 12% GST
@@ -1063,7 +1174,8 @@ export const NewReservationModule = () => {
       checkOutTime: checkOutTime,
       checkIn: `${checkInDate} (${checkInTime})`,
       checkOut: `${checkOutDate} (${checkOutTime})`,
-      nights,
+      nights: stayType === 'DAY_USE' ? 1 : nights,
+      stayType: stayType === 'DAY_USE' ? 'Day-Use / Short Stay (10-12 Hrs)' : '24-Hour / Full Stay',
       adults,
       children: childrenCount,
       ratePlan: currentRatePlan.name,
@@ -1074,7 +1186,9 @@ export const NewReservationModule = () => {
           : paymentTab.toUpperCase(),
       transactionId: paymentTab === 'cash' ? `CASH-${Date.now().toString().slice(-4)}` : (upiUtr || `TXN-${Date.now().toString().slice(-6)}`),
       paymentDate: nowTimestamp,
-      remarks: primaryGuest.specialRequests || 'Front desk reservation',
+      mealPlan: mealPlanChoice,
+      extraBed: extraBedCount > 0,
+      remarks: [primaryGuest.specialRequests, roomRemarks].filter(Boolean).join(' | ') || 'Front desk reservation',
       roomCharges: roomCharges.toLocaleString('en-IN'),
       addonsTotal: totalAddonsAmount.toLocaleString('en-IN'),
       subtotal: (roomCharges + addonsSubtotal).toLocaleString('en-IN'),
@@ -1126,7 +1240,8 @@ export const NewReservationModule = () => {
         checkInTime,
         checkOutDate,
         checkOutTime,
-        nights,
+        nights: stayType === 'DAY_USE' ? 1 : nights,
+      stayType: stayType === 'DAY_USE' ? 'Day-Use / Short Stay (10-12 Hrs)' : '24-Hour / Full Stay',
         adults,
         children: childrenCount,
         totalAmount: grandTotal,
@@ -1229,7 +1344,7 @@ export const NewReservationModule = () => {
     }
     setRoomValidationError(false);
     setCurrentStep(2);
-    notify?.('Step 2: Room Preferences & Meal Plan', 'info');
+    notify?.('Step 2: Room Tariff & Preferences', 'info');
     return true;
   }, [notify]);
 
@@ -1245,8 +1360,62 @@ export const NewReservationModule = () => {
     notify?.(`Navigated to Step ${stepNum} to modify reservation`, 'info');
   }, [notify]);
 
-  // Spatial Navigation Hook disabled on form steps to allow natural caret and input arrow keys
-  useSpatialNavigation(containerRef, false);
+  const handleProceedFromStep2 = useCallback(() => {
+    setCurrentStep(3);
+    notify?.('Step 3: Guest Details & Information', 'info');
+    return true;
+  }, [notify]);
+
+  const handleProceedFromStep3 = useCallback(() => {
+    if (!primaryGuest.firstName.trim()) {
+      notify?.('⚠️ Please enter Guest First Name', 'warning');
+      const el = document.getElementById('guest-firstname-input');
+      if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+      return false;
+    }
+    if (!primaryGuest.mobile.trim()) {
+      notify?.('⚠️ Please enter Guest Mobile Number', 'warning');
+      const el = document.getElementById('guest-mobile-input');
+      if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+      return false;
+    }
+    setCurrentStep(4);
+    notify?.('Step 4: Add-on Services & Amenities', 'info');
+    return true;
+  }, [primaryGuest, notify]);
+
+  // Automatic Smooth Focus on Step Transition & Initial Mount for 100% Mouse-Free Front Desk
+  useEffect(() => {
+    const focusCurrentStepInput = () => {
+      if (currentStep === 1) {
+        const el = document.getElementById('step1-checkin-date');
+        if (el) el.focus();
+      } else if (currentStep === 2) {
+        const el = document.getElementById('step2-nightly-rate') || document.getElementById('step2-meal-plan') || document.getElementById('step2-continue-btn');
+        if (el) { el.focus(); try { if (el.type !== 'date') el.select(); } catch (_) {} }
+      } else if (currentStep === 3) {
+        const el = document.getElementById('guest-mobile-input');
+        if (el) { el.focus(); try { el.select(); } catch (_) {} }
+      } else if (currentStep === 4) {
+        const el = serviceCardRefs.current[0] || document.querySelector('#step-4-container [data-service-card="true"]');
+        if (el) el.focus();
+      } else if (currentStep === 5) {
+        const el = document.getElementById('payment-advance-amount') || document.querySelector('#step-5-container input') || document.querySelector('#step-5-container button');
+        if (el) { el.focus(); try { el.select(); } catch (_) {} }
+      } else if (currentStep === 6) {
+        const el = document.getElementById('btn-confirm-reservation');
+        if (el) el.focus();
+      }
+    };
+
+    focusCurrentStepInput();
+    const timer1 = setTimeout(focusCurrentStepInput, 50);
+    const timer2 = setTimeout(focusCurrentStepInput, 150);
+    return () => {
+      clearTimeout(timer1);
+      clearTimeout(timer2);
+    };
+  }, [currentStep]);
 
   // Form Enter-to-Next Navigation is managed uniformly in handleKeyDown
   // to prevent duplicate keydown triggers across nested containers
@@ -1260,7 +1429,12 @@ export const NewReservationModule = () => {
       if (currentStep === 6 || isBookingSuccess) return;
 
       const activeEl = document.activeElement;
-      const isInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT' || activeEl.tagName === 'TEXTAREA');
+      const isInput =
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.getAttribute('data-moliaan-select') === 'true');
 
       // Modal Trap Handling
       if (showSearchGuestModal || showAddGuestModal) {
@@ -1322,8 +1496,7 @@ export const NewReservationModule = () => {
         }
         if (e.key === 'F4') {
           e.preventDefault();
-          setCurrentStep(4);
-          notify('Step 4: Add-on Services & Food/Beverage', 'info');
+          handleProceedFromStep3();
           return;
         }
         if (e.key === 'F5') {
@@ -1351,8 +1524,7 @@ export const NewReservationModule = () => {
         }
         if (e.key === 'F4') {
           e.preventDefault();
-          setCurrentStep(3);
-          notify?.('Step 3: Guest Details', 'info');
+          handleProceedFromStep2();
           return;
         }
       }
@@ -1485,21 +1657,102 @@ export const NewReservationModule = () => {
             const nextEl = document.getElementById(stayInputIds[idx + 1]);
             if (nextEl) {
               nextEl.focus();
-              if (typeof nextEl.select === 'function') nextEl.select();
+              if (nextEl.type !== 'date' && typeof nextEl.select === 'function') {
+                try { nextEl.select(); } catch (_) {}
+              }
             }
             return;
           } else if (idx === stayInputIds.length - 1) {
             e.preventDefault();
-            const tableSection = document.getElementById('available-rooms-section');
-            if (tableSection) tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            const firstRoomRow = document.querySelector('[data-room-row="true"]');
-            if (firstRoomRow) firstRoomRow.focus();
+            const nightsEl = document.getElementById('step1-nights-control');
+            if (nightsEl) {
+              nightsEl.focus();
+            } else {
+              const tableSection = document.getElementById('available-rooms-section');
+              if (tableSection) tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const firstRoomRow = document.querySelector('[data-room-row="true"]');
+              if (firstRoomRow) firstRoomRow.focus();
+            }
             return;
           }
           e.preventDefault();
           handleProceedFromStep1();
           return;
         }
+
+        if (currentStep === 2) {
+          const step2Ids = ['step2-nightly-rate', 'step2-extra-bed', 'step2-meal-plan', 'step2-room-remarks', 'step2-continue-btn'];
+          const currentId = activeEl?.id;
+          const idx = step2Ids.indexOf(currentId);
+          if (idx >= 0 && idx < step2Ids.length - 1) {
+            e.preventDefault();
+            const nextEl = document.getElementById(step2Ids[idx + 1]);
+            if (nextEl) {
+              nextEl.focus();
+              if (typeof nextEl.select === 'function') nextEl.select();
+            }
+            return;
+          } else if (idx === step2Ids.length - 1 || currentId === 'step2-continue-btn') {
+            e.preventDefault();
+            handleProceedFromStep2();
+            return;
+          }
+          e.preventDefault();
+          handleProceedFromStep2();
+          return;
+        }
+
+        if (currentStep === 3) {
+          const guestInputIds = [
+            'guest-mobile-input',
+            'guest-email-input',
+            'guest-firstname-input',
+            'guest-lastname-input',
+            'guest-idnumber-input',
+            'guest-address-input',
+            'guest-dob-input',
+            'step3-continue-btn'
+          ];
+          const currentId = activeEl.id;
+          const idx = guestInputIds.indexOf(currentId);
+          if (idx >= 0 && idx < guestInputIds.length - 1) {
+            e.preventDefault();
+            const nextEl = document.getElementById(guestInputIds[idx + 1]);
+            if (nextEl) {
+              nextEl.focus();
+              if (typeof nextEl.select === 'function') nextEl.select();
+            }
+            return;
+          } else if (idx === guestInputIds.length - 1) {
+            e.preventDefault();
+            handleProceedFromStep3();
+            return;
+          }
+          e.preventDefault();
+          handleProceedFromStep3();
+          return;
+        }
+
+        if (currentStep === 4) {
+          e.preventDefault();
+          setCurrentStep(5);
+          notify?.('Step 5: Payment & Settlement', 'info');
+          return;
+        }
+
+        if (currentStep === 5) {
+          if (activeEl?.id === 'payment-advance-amount') {
+            e.preventDefault();
+            const nextBtn = document.getElementById('step5-continue-btn');
+            if (nextBtn) nextBtn.focus();
+            return;
+          }
+          e.preventDefault();
+          setCurrentStep(6);
+          notify?.('Step 6: Review Folio & Confirm Booking', 'info');
+          return;
+        }
+
         handleFormKeyDown(e);
         return;
       }
@@ -1511,23 +1764,22 @@ export const NewReservationModule = () => {
 
       // Continue on Enter if outside inputs
       if (e.key === 'Enter' && !isInput) {
+        if (activeEl?.tagName === 'BUTTON' || activeEl?.hasAttribute('data-room-row') || activeEl?.hasAttribute('data-service-card')) {
+          return;
+        }
         e.preventDefault();
         if (currentStep === 1) {
-          const roomRow = activeEl?.closest?.('[data-room-row="true"]');
-          if (roomRow) {
-            // Handled by room row onKeyDown
-            return;
-          }
           handleProceedFromStep1();
         } else if (currentStep === 2) {
-          setCurrentStep(3);
+          handleProceedFromStep2();
         } else if (currentStep === 3) {
-          setCurrentStep(4);
+          handleProceedFromStep3();
         } else if (currentStep === 4) {
           setCurrentStep(5);
           notify?.('Step 5: Payment & Settlement', 'info');
         } else if (currentStep === 5) {
           setCurrentStep(6);
+          notify?.('Step 6: Review Folio & Confirm Booking', 'info');
         } else if (currentStep === 6) {
           handleConfirmReservation();
         }
@@ -1551,6 +1803,8 @@ export const NewReservationModule = () => {
     paymentTab,
     scrollElementIntoSafeView,
     handleProceedFromStep1,
+    handleProceedFromStep2,
+    handleProceedFromStep3,
     selectedRooms
   ]);
 
@@ -1828,77 +2082,103 @@ export const NewReservationModule = () => {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3 items-end">
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-in Date &amp; Time</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label htmlFor="step1-checkin-date" className="block text-[11px] font-bold text-slate-700 uppercase">
+                        Check-in Date &amp; Time
+                      </label>
+                      <span className="text-[10px] font-bold font-mono text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                        {(checkInDate || '').split(' ')[1] || 'Today'}
+                      </span>
+                    </div>
                     <div className="flex gap-1.5">
-                      <input
-                        id="step1-checkin-date"
-                        type="text"
-                        value={checkInDate}
-                        onChange={(e) => setCheckInDate(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkin-time');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
-                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkin-time');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
-                          }
-                        }}
-                        className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
-                      />
+                      <div className="relative flex-1 min-w-0 rounded-xl border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600 focus-within:bg-blue-50/20 transition-all shadow-2xs">
+                        <input
+                          id="step1-checkin-date"
+                          type="date"
+                          value={toIsoDate(checkInDate)}
+                          onClick={(e) => {
+                            if (typeof e.target.showPicker === 'function') {
+                              try { e.target.showPicker(); } catch (_) {}
+                            }
+                          }}
+                          onChange={(e) => handleCheckInDateChange(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'ArrowRight') {
+                              e.preventDefault();
+                              const el = document.getElementById('step1-checkin-time');
+                              if (el) { el.focus(); try { el.select(); } catch (_) {} }
+                            }
+                          }}
+                          className="w-full p-2.5 rounded-xl font-semibold text-slate-900 text-xs bg-transparent cursor-pointer outline-none focus:outline-none"
+                          title="Click to open calendar view"
+                        />
+                      </div>
                       <input
                         id="step1-checkin-time"
                         type="text"
                         value={checkInTime}
-                        onChange={(e) => setCheckInTime(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCheckInTime(val);
+                          if (stayType === 'STANDARD') {
+                            setCheckOutTime(val);
+                          }
+                        }}
                         placeholder="12:00 PM"
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
+                          if (e.key === 'Enter' || e.key === 'ArrowRight') {
                             e.preventDefault();
                             const el = document.getElementById('step1-checkout-date');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                            if (el) el.focus();
                           } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
                             e.preventDefault();
                             const el = document.getElementById('step1-checkin-date');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
-                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkout-date');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+                            if (el) el.focus();
                           }
                         }}
-                        className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center"
+                        className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 focus:bg-blue-50/20 transition-all"
                         title="Check-In Time (e.g. 12:00 PM)"
                       />
                     </div>
                   </div>
+
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Check-out Date &amp; Time</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label htmlFor="step1-checkout-date" className="block text-[11px] font-bold text-slate-700 uppercase">
+                        Check-out Date &amp; Time
+                      </label>
+                      <span className="text-[10px] font-bold font-mono text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
+                        {(checkOutDate || '').split(' ')[1] || ''}
+                      </span>
+                    </div>
                     <div className="flex gap-1.5">
-                      <input
-                        id="step1-checkout-date"
-                        type="text"
-                        value={checkOutDate}
-                        onChange={(e) => setCheckOutDate(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkout-time');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
-                          } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkin-time');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
-                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkout-time');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
-                          }
-                        }}
-                        className="flex-1 min-w-0 p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs"
-                      />
+                      <div className="relative flex-1 min-w-0 rounded-xl border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-600 focus-within:border-blue-600 focus-within:bg-blue-50/20 transition-all shadow-2xs">
+                        <input
+                          id="step1-checkout-date"
+                          type="date"
+                          min={toIsoDate(checkInDate)}
+                          value={toIsoDate(checkOutDate)}
+                          onClick={(e) => {
+                            if (typeof e.target.showPicker === 'function') {
+                              try { e.target.showPicker(); } catch (_) {}
+                            }
+                          }}
+                          onChange={(e) => handleCheckOutDateChange(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'ArrowRight') {
+                              e.preventDefault();
+                              const el = document.getElementById('step1-checkout-time');
+                              if (el) { el.focus(); try { el.select(); } catch (_) {} }
+                            } else if (e.key === 'ArrowLeft') {
+                              e.preventDefault();
+                              const el = document.getElementById('step1-checkin-time');
+                              if (el) { el.focus(); try { el.select(); } catch (_) {} }
+                            }
+                          }}
+                          className="w-full p-2.5 rounded-xl font-semibold text-slate-900 text-xs bg-transparent cursor-pointer outline-none focus:outline-none"
+                          title="Click to open calendar view"
+                        />
+                      </div>
                       <input
                         id="step1-checkout-time"
                         type="text"
@@ -1906,69 +2186,213 @@ export const NewReservationModule = () => {
                         onChange={(e) => setCheckOutTime(e.target.value)}
                         placeholder="11:00 AM"
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-nights-control');
+                            if (el) {
+                              el.focus();
+                            } else {
+                              const firstRoomRow = document.querySelector('[data-room-row="true"]');
+                              if (firstRoomRow) firstRoomRow.focus();
+                            }
+                          } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-checkout-date');
+                            if (el) el.focus();
+                          } else if (e.key === 'ArrowRight' && (e.target.selectionStart === e.target.value.length || e.altKey)) {
+                            e.preventDefault();
+                            const el = document.getElementById('step1-nights-control');
+                            if (el) el.focus();
+                          } else if (e.key === 'ArrowDown') {
                             e.preventDefault();
                             const tableSection = document.getElementById('available-rooms-section');
                             if (tableSection) tableSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
                             const firstRoomRow = document.querySelector('[data-room-row="true"]');
                             if (firstRoomRow) firstRoomRow.focus();
-                          } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || e.altKey)) {
-                            e.preventDefault();
-                            const el = document.getElementById('step1-checkout-date');
-                            if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
                           }
                         }}
-                        className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center"
+                        className="w-24 p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs text-center outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 focus:bg-blue-50/20 transition-all"
                         title="Check-Out Time (e.g. 11:00 AM)"
                       />
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Nights</label>
-                    <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-center font-bold text-xs text-slate-900">
-                      {nights}N
+                    <div
+                      id="step1-nights-control"
+                      tabIndex={0}
+                      role="spinbutton"
+                      aria-label="Nights"
+                      aria-valuenow={nights}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowRight') {
+                          e.preventDefault();
+                          document.getElementById('step1-adults-control')?.focus();
+                        } else if (e.key === 'ArrowLeft') {
+                          e.preventDefault();
+                          document.getElementById('step1-checkout-time')?.focus();
+                        } else if (e.key === 'ArrowUp' || e.key === '+') {
+                          e.preventDefault();
+                          setNights((prev) => prev + 1);
+                        } else if (e.key === 'ArrowDown' || e.key === '-') {
+                          e.preventDefault();
+                          setNights((prev) => Math.max(1, prev - 1));
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          document.getElementById('step1-adults-control')?.focus();
+                        }
+                      }}
+                      className="p-1.5 rounded-xl border border-slate-300 bg-white flex items-center justify-between outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all cursor-pointer"
+                      title="Nights (Arrow keys to change / switch)"
+                    >
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setNights((prev) => Math.max(1, prev - 1)); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >-</button>
+                      <span className="text-xs font-bold text-slate-900 font-mono">{nights}N</span>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setNights((prev) => prev + 1); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >+</button>
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Adults</label>
-                    <div className="flex items-center justify-between p-1.5 rounded-xl border border-slate-300 bg-white">
-                      <button type="button" onClick={() => setAdults(Math.max(1, adults - 1))} className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold">-</button>
-                      <span className="text-xs font-bold text-slate-900">{adults}</span>
-                      <button type="button" onClick={() => setAdults(adults + 1)} className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold">+</button>
+                    <div
+                      id="step1-adults-control"
+                      tabIndex={0}
+                      role="spinbutton"
+                      aria-label="Adults"
+                      aria-valuenow={adults}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowRight') {
+                          e.preventDefault();
+                          document.getElementById('step1-kids-control')?.focus();
+                        } else if (e.key === 'ArrowLeft') {
+                          e.preventDefault();
+                          document.getElementById('step1-nights-control')?.focus();
+                        } else if (e.key === 'ArrowUp' || e.key === '+') {
+                          e.preventDefault();
+                          setAdults((prev) => prev + 1);
+                        } else if (e.key === 'ArrowDown' || e.key === '-') {
+                          e.preventDefault();
+                          setAdults((prev) => Math.max(1, prev - 1));
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          document.getElementById('step1-kids-control')?.focus();
+                        }
+                      }}
+                      className="p-1.5 rounded-xl border border-slate-300 bg-white flex items-center justify-between outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all cursor-pointer"
+                      title="Adults (Arrow keys to change / switch)"
+                    >
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setAdults((prev) => Math.max(1, prev - 1)); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >-</button>
+                      <span className="text-xs font-bold text-slate-900 font-mono">{adults}</span>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setAdults((prev) => prev + 1); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >+</button>
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Kids</label>
-                    <div className="flex items-center justify-between p-1.5 rounded-xl border border-slate-300 bg-white">
-                      <button type="button" onClick={() => setChildrenCount(Math.max(0, childrenCount - 1))} className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold">-</button>
-                      <span className="text-xs font-bold text-slate-900">{childrenCount}</span>
-                      <button type="button" onClick={() => setChildrenCount(childrenCount + 1)} className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold">+</button>
+                    <div
+                      id="step1-kids-control"
+                      tabIndex={0}
+                      role="spinbutton"
+                      aria-label="Kids"
+                      aria-valuenow={childrenCount}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowRight') {
+                          e.preventDefault();
+                          document.getElementById('step1-rooms-control')?.focus();
+                        } else if (e.key === 'ArrowLeft') {
+                          e.preventDefault();
+                          document.getElementById('step1-adults-control')?.focus();
+                        } else if (e.key === 'ArrowUp' || e.key === '+') {
+                          e.preventDefault();
+                          setChildrenCount((prev) => prev + 1);
+                        } else if (e.key === 'ArrowDown' || e.key === '-') {
+                          e.preventDefault();
+                          setChildrenCount((prev) => Math.max(0, prev - 1));
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          document.getElementById('step1-rooms-control')?.focus();
+                        }
+                      }}
+                      className="p-1.5 rounded-xl border border-slate-300 bg-white flex items-center justify-between outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all cursor-pointer"
+                      title="Kids (Arrow keys to change / switch)"
+                    >
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setChildrenCount((prev) => Math.max(0, prev - 1)); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >-</button>
+                      <span className="text-xs font-bold text-slate-900 font-mono">{childrenCount}</span>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setChildrenCount((prev) => prev + 1); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >+</button>
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Rooms</label>
-                    <div className="flex items-center justify-between p-1.5 rounded-xl border border-slate-300 bg-white">
-                      <button type="button" onClick={() => setRoomCount(Math.max(1, roomCount - 1))} className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold">-</button>
-                      <span className="text-xs font-bold text-slate-900">{roomCount}</span>
-                      <button type="button" onClick={() => setRoomCount(roomCount + 1)} className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold">+</button>
+                    <div
+                      id="step1-rooms-control"
+                      tabIndex={0}
+                      role="spinbutton"
+                      aria-label="Rooms"
+                      aria-valuenow={roomCount}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowLeft') {
+                          e.preventDefault();
+                          document.getElementById('step1-kids-control')?.focus();
+                        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'Enter') {
+                          e.preventDefault();
+                          const firstRoomRow = document.querySelector('[data-room-row="true"]');
+                          if (firstRoomRow) {
+                            firstRoomRow.focus();
+                            firstRoomRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }
+                        } else if (e.key === 'ArrowUp' || e.key === '+') {
+                          e.preventDefault();
+                          setRoomCount((prev) => prev + 1);
+                        } else if (e.key === 'ArrowDown' || e.key === '-') {
+                          e.preventDefault();
+                          setRoomCount((prev) => Math.max(1, prev - 1));
+                        }
+                      }}
+                      className="p-1.5 rounded-xl border border-slate-300 bg-white flex items-center justify-between outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition-all cursor-pointer"
+                      title="Rooms (Arrow keys to change / switch)"
+                    >
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setRoomCount((prev) => Math.max(1, prev - 1)); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >-</button>
+                      <span className="text-xs font-bold text-slate-900 font-mono">{roomCount}</span>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); setRoomCount((prev) => prev + 1); }}
+                        className="w-6 h-6 rounded hover:bg-slate-100 text-slate-600 font-bold"
+                      >+</button>
                     </div>
                   </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold text-slate-500 uppercase mr-1">Quick Filters:</span>
-                  {QUICK_FILTER_KEYS.map((pillKey) => (
-                    <button
-                      key={pillKey}
-                      type="button"
-                      onClick={() => setActivePills((prev) => ({ ...prev, [pillKey]: !prev[pillKey] }))}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                        activePills[pillKey] ? 'bg-blue-600 text-white border-blue-700 font-semibold' : 'bg-slate-50 text-slate-700 border-slate-300/80 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span>{pillKey}</span>
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -1997,7 +2421,7 @@ export const NewReservationModule = () => {
                     <BedDouble className="w-4 h-4 text-blue-600" />
                     Available Rooms ({filteredRooms.length} Found)
                   </h3>
-                  <span className="text-xs text-slate-500 font-mono">Select room(s) to continue</span>
+                  <span className="text-xs text-slate-500 font-mono">Press Space to select multiple, or Enter to continue immediately</span>
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -2034,29 +2458,31 @@ export const NewReservationModule = () => {
                                 e.stopPropagation();
                                 const isCurSelected = (selectedRoomsRef.current || selectedRooms || []).some((r) => r.number === room.number);
                                 if (!isCurSelected) {
-                                  handleToggleRoom(room);
-                                } else {
-                                  handleProceedFromStep1();
+                                  const nextSelected = [...selectedRooms, room];
+                                  setSelectedRooms(nextSelected);
+                                  selectedRoomsRef.current = nextSelected;
                                 }
+                                handleProceedFromStep1();
                               } else if (e.key === 'ArrowDown') {
                                 e.preventDefault();
                                 const nextRow = e.currentTarget.nextElementSibling;
-                                if (nextRow) nextRow.focus();
+                                if (nextRow) {
+                                  nextRow.focus();
+                                } else {
+                                  document.getElementById('step1-continue-btn')?.focus();
+                                }
                               } else if (e.key === 'ArrowUp') {
                                 e.preventDefault();
                                 const prevRow = e.currentTarget.previousElementSibling;
                                 if (prevRow) {
                                   prevRow.focus();
                                 } else {
-                                  const timeInput = document.getElementById('step1-checkout-time');
-                                  if (timeInput) {
-                                    timeInput.focus();
-                                    if (typeof timeInput.select === 'function') timeInput.select();
-                                  }
+                                  const timeInput = document.getElementById('step1-rooms-control') || document.getElementById('step1-checkout-time');
+                                  if (timeInput) timeInput.focus();
                                 }
                               }
                             }}
-                            className={`cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-500 focus:bg-blue-50/80 ${
+                            className={`cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-600 focus:bg-blue-50/80 ${
                               isSelected ? 'bg-blue-50/60 font-semibold' : 'hover:bg-slate-50/80'
                             }`}
                           >
@@ -2082,79 +2508,62 @@ export const NewReservationModule = () => {
                 </div>
               </div>
 
-              {/* Rate Plan & Selected Rooms */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-100">
-                    <Sparkles className="w-4 h-4 text-amber-500" />
-                    Select Rate Plan
-                  </h3>
-                  <div className="space-y-2.5">
-                    {RATE_PLANS.map((plan) => (
-                      <div
-                        key={plan.id}
-                        onClick={() => setSelectedRatePlanId(plan.id)}
-                        className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                          selectedRatePlanId === plan.id ? 'bg-blue-50/70 border-blue-500 shadow-2xs' : 'bg-white hover:bg-slate-50 border-slate-200'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <input type="radio" checked={selectedRatePlanId === plan.id} readOnly className="w-4 h-4 text-blue-600" />
-                            <span className="text-xs font-bold text-slate-900">{plan.name}</span>
-                          </div>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">{plan.tag}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 mt-1 pl-6">{plan.desc}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              {/* Selected Room(s) Panel */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
                       Selected Room(s) ({selectedRooms.length})
                     </h3>
-                    {selectedRooms.length === 0 && (
-                      <span className="text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
-                        Required
-                      </span>
-                    )}
                   </div>
                   {selectedRooms.length === 0 ? (
-                    <div className="p-4 rounded-xl border border-dashed border-slate-300 text-center text-slate-400 text-xs py-6">
-                      <BedDouble className="w-6 h-6 mx-auto mb-1 text-slate-300" />
-                      <p className="font-semibold text-slate-600">No room selected yet</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Please click or press Space on a room above</p>
-                    </div>
+                    <span className="text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                      Required
+                    </span>
                   ) : (
-                    selectedRooms.map((room) => (
-                      <div key={room.number} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
+                    <span className="text-[11px] font-bold font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                      Total: ₹{(selectedRooms.reduce((sum, r) => sum + Math.round(r.rate * rateMultiplier), 0) * nights).toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </div>
+                {selectedRooms.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-300 text-center text-slate-400 text-xs py-5">
+                    <BedDouble className="w-6 h-6 mx-auto mb-1 text-slate-300" />
+                    <p className="font-semibold text-slate-600">No room selected yet</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Click or press Space on any room above to select, or press Enter to advance directly</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {selectedRooms.map((room) => (
+                      <div key={room.number} className="p-3 rounded-xl border border-blue-200 bg-blue-50/40 flex items-center justify-between gap-3 shadow-2xs">
                         <div>
                           <div className="text-xs font-bold text-slate-900">Room {room.number} – {room.type}</div>
-                          <div className="text-[11px] text-slate-500 font-mono mt-0.5">{nights} Nights • ₹{(Math.round(room.rate * rateMultiplier) * nights).toLocaleString('en-IN')}</div>
+                          <div className="text-[11px] text-slate-600 font-mono mt-0.5">
+                            {nights} {nights === 1 ? 'Night' : 'Nights'} • ₹{(Math.round(room.rate * rateMultiplier) * nights).toLocaleString('en-IN')}
+                          </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => setSelectedRooms((prev) => prev.filter((r) => r.number !== room.number))}
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
+                          title={`Remove Room ${room.number}`}
                         >
                           <X className="w-4 h-4" />
                         </button>
                       </div>
-                    ))
-                  )}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Step 1 Navigation Action Bar */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-200">
                 <button
                   type="button"
+                  id="step1-cancel-btn"
                   onClick={() => navigate('/bookings')}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-500" />
                   <span>Cancel / Back</span>
@@ -2163,15 +2572,16 @@ export const NewReservationModule = () => {
 
                 <button
                   type="button"
+                  id="step1-continue-btn"
                   data-submit-btn="true"
                   onClick={handleProceedFromStep1}
-                  className={`font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer ${
+                  className={`font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 ${
                     selectedRooms.length > 0
                       ? 'bg-blue-600 hover:bg-blue-700 text-white active:scale-95'
                       : 'bg-blue-600/80 hover:bg-blue-600 text-white'
                   }`}
                 >
-                  <span>Continue to Preferences &amp; Meals</span>
+                  <span>Continue to Rate &amp; Preferences</span>
                   <ShortcutBadge variant="primary" size="xs">F4 / Enter</ShortcutBadge>
                   <ArrowRight className="w-4 h-4 ml-0.5" />
                 </button>
@@ -2180,53 +2590,242 @@ export const NewReservationModule = () => {
           )}
 
           {/* -----------------------------------------------------------------
-           * STEP 2: Room & Rate Preferences
+           * STEP 2: Room Tariff & Preferences
            * ----------------------------------------------------------------- */}
           {currentStep === 2 && (
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Room Preferences &amp; Meal Plan</h3>
-                <p className="text-xs text-slate-500">Customize bed preferences and dining meal inclusive plan</p>
+            <div id="step-2-container" data-form-container="true" className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-blue-600" />
+                    Room Tariff &amp; Preferences
+                  </h3>
+                  <p className="text-xs text-slate-500">Configure 24-hr overnight or short-stay transit tariff and meal inclusions</p>
+                </div>
+                <span className="text-xs font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1 rounded-full">
+                  Step 2 of 6
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Bed Configuration</label>
-                  <MoliaanSelect
-                    value={bedConfig}
-                    onChange={(val) => setBedConfig(val)}
-                    options={[
-                      'King Size Bed (Default)',
-                      'Twin Single Beds',
-                      'Queen Bed with Daybed',
-                      'Extra Bed / Mattress (+₹500)',
-                    ]}
-                    size="md"
-                  />
+              {/* Hotel Stay Policy Selector (24-Hour vs Day-Use Transit) */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-slate-900 block text-xs">Hotel Stay &amp; Check-in Policy</span>
+                    <span className="text-slate-500 text-[11px]">
+                      {stayType === 'DAY_USE'
+                        ? 'Day-use short transit stay (up to 10-12 hours on same day)'
+                        : 'Standard 24-hour cycle / overnight stay'}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Meal Plan Option</label>
-                  <MoliaanSelect
-                    value={mealPlanChoice}
-                    onChange={(val) => setMealPlanChoice(val)}
-                    options={[
-                      'EP - Room Only (European Plan)',
-                      'CP - Room with Breakfast (Continental Plan)',
-                      'MAP - Breakfast + Dinner (Modified Plan)',
-                      'AP - All Meals Included (American Plan)'
-                    ]}
-                    size="md"
-                  />
+
+                <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => handleSetStayType('STANDARD')}
+                    className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 ${
+                      stayType === 'STANDARD'
+                        ? 'bg-blue-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    24-Hour / Full Stay
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSetStayType('DAY_USE')}
+                    className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 ${
+                      stayType === 'DAY_USE'
+                        ? 'bg-blue-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    Day-Use / Short Stay (10-12 Hrs)
+                  </button>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-                <span className="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Included Amenities:</span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-slate-600">
-                  <div className="flex items-center gap-1.5"><Wind className="w-4 h-4 text-blue-500" /> High-speed AC</div>
-                  <div className="flex items-center gap-1.5"><Wifi className="w-4 h-4 text-blue-500" /> 100 Mbps Wi-Fi</div>
-                  <div className="flex items-center gap-1.5"><Tv className="w-4 h-4 text-blue-500" /> Smart 43" 4K TV</div>
-                  <div className="flex items-center gap-1.5"><Coffee className="w-4 h-4 text-blue-500" /> Electric Kettle &amp; Tea</div>
+              {/* Selected Rooms Summary Row */}
+              <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <BedDouble className="w-4 h-4 text-slate-600" />
+                    <span className="font-bold text-slate-900">
+                      {selectedRooms.map((r) => `Room ${r.number} (${r.type})`).join(', ') || 'No room selected'}
+                    </span>
+                  </div>
+                  <div className="text-slate-500 font-mono text-[11px]">
+                    {checkInDate} ({checkInTime}) → {checkOutDate} ({checkOutTime}) •{' '}
+                    <strong className="text-slate-700">
+                      {stayType === 'DAY_USE'
+                        ? 'Day-Use Transit (10-12 Hrs)'
+                        : `${nights} ${nights === 1 ? 'Stay Cycle (24 Hrs)' : 'Nights'}`}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">Rate Plan:</span>
+                  <span className="font-bold text-blue-700 bg-white border border-blue-200 px-2.5 py-0.5 rounded-lg shadow-2xs">
+                    {currentRatePlan.name} ({currentRatePlan.tag})
+                  </span>
+                </div>
+              </div>
+
+              {/* Primary Tariff & Preferences Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+                {/* Column 1: Front Desk Tariff Adjustment */}
+                <div className="space-y-4">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label htmlFor="step2-nightly-rate" className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <Banknote className="w-4 h-4 text-emerald-600" />
+                        Room Tariff (₹ / Stay Rate)
+                      </label>
+                      {customNightlyRate !== '' && Number(customNightlyRate) !== standardNightlyRate && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomNightlyRate('')}
+                          className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Reset to Default (₹{standardNightlyRate.toLocaleString('en-IN')})
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-sm">₹</span>
+                      <input
+                        id="step2-nightly-rate"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        value={customNightlyRate !== '' ? customNightlyRate : standardNightlyRate}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/[^0-9]/g, '');
+                          setCustomNightlyRate(val);
+                        }}
+                        onWheel={(e) => e.currentTarget.blur()}
+                        placeholder={standardNightlyRate.toString()}
+                        className="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none text-sm transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {stayType === 'DAY_USE'
+                        ? `Day-use transit rate (up to 12 hrs): `
+                        : `Standard rack/discounted rate: `}
+                      <span className="font-mono font-semibold text-slate-700">₹{standardNightlyRate.toLocaleString('en-IN')}</span>. You can override with a negotiated rate.
+                    </p>
+                  </div>
+
+                  {/* Extra Bed / Rollaway Mattress */}
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <Bed className="w-4 h-4 text-blue-600" />
+                        Extra Bed / Rollaway Mattress
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">+₹500 per stay for extra guest comfort</p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        id="step2-extra-bed"
+                        onClick={() => setExtraBedCount((prev) => (prev > 0 ? 0 : 1))}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 ${
+                          extraBedCount > 0
+                            ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {extraBedCount > 0 ? '✓ Extra Bed Added (+₹500/N)' : '+ Add Extra Bed'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Column 2: Meal Plan & Room Remarks */}
+                <div className="space-y-4">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+                    <label htmlFor="step2-meal-plan" className="block font-bold text-slate-800 flex items-center gap-1.5">
+                      <UtensilsCrossed className="w-4 h-4 text-amber-600" />
+                      Meal Plan Option
+                    </label>
+                    <MoliaanSelect
+                      id="step2-meal-plan"
+                      value={mealPlanChoice}
+                      onChange={(val) => setMealPlanChoice(val)}
+                      options={[
+                        'EP - Room Only (European Plan)',
+                        'CP - Room with Breakfast (Continental Plan)',
+                        'MAP - Breakfast + Dinner (Modified Plan)',
+                        'AP - All Meals Included (American Plan)'
+                      ]}
+                      size="md"
+                    />
+                    <p className="text-[11px] text-slate-500">Standard hospitality meal inclusion plan for daily dining.</p>
+                  </div>
+
+                  {/* Special Room Preferences / Remarks */}
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                    <label htmlFor="step2-room-remarks" className="block font-bold text-slate-800 flex items-center gap-1.5">
+                      <FileText className="w-4 h-4 text-slate-600" />
+                      Room Remarks / Guest Preference (Optional)
+                    </label>
+                    <input
+                      id="step2-room-remarks"
+                      type="text"
+                      value={roomRemarks}
+                      onChange={(e) => setRoomRemarks(e.target.value)}
+                      placeholder="e.g. Quiet room, High floor, Near elevator, Early check-in"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-800 focus:ring-2 focus:ring-blue-600 focus:outline-none transition-all"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Room Tariff Calculation Summary */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 text-xs">
+                <div className="flex items-center gap-6">
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Room Tariff</span>
+                    <span className="font-mono font-bold text-slate-900 text-sm">
+                      ₹{effectiveNightlyRate.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Duration / Policy</span>
+                    <span className="font-mono font-bold text-slate-900 text-sm">
+                      {stayType === 'DAY_USE' ? 'Day-Use (10-12 Hrs)' : `${nights} ${nights === 1 ? 'Night' : 'Nights'}`}
+                    </span>
+                  </div>
+                  {extraBedCount > 0 && (
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Extra Bed</span>
+                      <span className="font-mono font-bold text-blue-700 text-sm">
+                        +₹{(extraBedCount * 500 * effectiveStayUnits).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Est. GST (12%)</span>
+                    <span className="font-mono font-bold text-slate-600 text-sm">
+                      ₹{roomTaxes.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-slate-500 block text-[11px] uppercase tracking-wider font-semibold">Total Room Rent</span>
+                  <span className="font-mono font-bold text-blue-700 text-base">
+                    ₹{(roomCharges + roomTaxes).toLocaleString('en-IN')}
+                  </span>
                 </div>
               </div>
 
@@ -2234,8 +2833,9 @@ export const NewReservationModule = () => {
               <div className="flex items-center justify-between pt-4 border-t border-slate-200">
                 <button
                   type="button"
+                  id="step2-prev-btn"
                   onClick={() => setCurrentStep(1)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-all cursor-pointer outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-500" />
                   <span>Previous</span>
@@ -2244,9 +2844,10 @@ export const NewReservationModule = () => {
 
                 <button
                   type="button"
+                  id="step2-continue-btn"
                   data-submit-btn="true"
-                  onClick={() => setCurrentStep(3)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95"
+                  onClick={handleProceedFromStep2}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95 outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <span>Continue to Guest Details</span>
                   <ShortcutBadge variant="primary" size="xs">F4 / Enter</ShortcutBadge>
@@ -2275,19 +2876,20 @@ export const NewReservationModule = () => {
                         </div>
                         <div>
                           <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                            Walk-In Guest Quick Registration
+                            Walk-In Guest Information &amp; Details
                             <span className="text-emerald-700 font-mono text-[10px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-bold">
-                              EXPRESS DESK CHECK-IN
+                              EXPRESS DESK FOLIO
                             </span>
                           </h2>
-                          <p className="text-xs text-slate-500">Fast-track front desk guest check-in &amp; instant ID verification</p>
+                          <p className="text-xs text-slate-500">Front desk guest information &amp; instant ID verification</p>
                         </div>
                       </div>
 
                       <button
                         type="button"
+                        id="guest-crm-search-btn"
                         onClick={() => setShowSearchGuestModal(true)}
-                        className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                        className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
                       >
                         <Search className="w-3.5 h-3.5" />
                         <span>Search CRM Profile</span>
@@ -2312,6 +2914,7 @@ export const NewReservationModule = () => {
                         </div>
                         <div className="flex items-center gap-2">
                           <MoliaanSelect
+                            id="guest-mobile-code"
                             value={primaryGuest.mobileCode}
                             onChange={(val) => setPrimaryGuest({ ...primaryGuest, mobileCode: val })}
                             options={['+91', '+1', '+44', '+971']}
@@ -2319,6 +2922,7 @@ export const NewReservationModule = () => {
                             className="w-24 shrink-0"
                           />
                           <input
+                            id="guest-mobile-input"
                             type="tel"
                             required
                             placeholder="98231 44510"
@@ -2342,7 +2946,7 @@ export const NewReservationModule = () => {
                                 notify?.(`CRM Profile loaded for ${match.firstName} ${match.lastName}`, 'success');
                               }
                             }}
-                            className="flex-1 p-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            className="flex-1 p-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                           />
                         </div>
                       </div>
@@ -2350,11 +2954,12 @@ export const NewReservationModule = () => {
                       <div>
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Email ID</label>
                         <input
+                          id="guest-email-input"
                           type="email"
                           placeholder="guest@example.com"
                           value={primaryGuest.email}
                           onChange={(e) => setPrimaryGuest({ ...primaryGuest, email: e.target.value })}
-                          className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 font-medium text-xs outline-none focus:border-blue-500"
+                          className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 font-medium text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                         />
                       </div>
                     </div>
@@ -2364,6 +2969,7 @@ export const NewReservationModule = () => {
                       <div className="sm:col-span-2">
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
                         <MoliaanSelect
+                          id="guest-title-select"
                           value={primaryGuest.title}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, title: val })}
                           options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
@@ -2374,24 +2980,26 @@ export const NewReservationModule = () => {
                       <div className="sm:col-span-5">
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">First Name *</label>
                         <input
+                          id="guest-firstname-input"
                           type="text"
                           required
                           placeholder="e.g. Ramesh"
                           value={primaryGuest.firstName}
                           onChange={(e) => setPrimaryGuest({ ...primaryGuest, firstName: e.target.value })}
-                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                         />
                       </div>
 
                       <div className="sm:col-span-5">
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Last Name *</label>
                         <input
+                          id="guest-lastname-input"
                           type="text"
                           required
                           placeholder="e.g. Verma"
                           value={primaryGuest.lastName}
                           onChange={(e) => setPrimaryGuest({ ...primaryGuest, lastName: e.target.value })}
-                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-500"
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-semibold text-slate-900 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                         />
                       </div>
                     </div>
@@ -2401,6 +3009,7 @@ export const NewReservationModule = () => {
                       <div className="md:col-span-4">
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Govt ID Proof Type *</label>
                         <MoliaanSelect
+                          id="guest-idtype-select"
                           value={primaryGuest.idProofType}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, idProofType: val })}
                           options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
@@ -2411,19 +3020,21 @@ export const NewReservationModule = () => {
                       <div className="md:col-span-4">
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">ID Proof Number *</label>
                         <input
+                          id="guest-idnumber-input"
                           type="text"
                           placeholder="e.g. 4821 9920 1142"
                           value={primaryGuest.idProofNumber}
                           onChange={(e) => setPrimaryGuest({ ...primaryGuest, idProofNumber: e.target.value })}
-                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-blue-500"
+                          className="w-full p-2.5 rounded-xl border border-slate-300 font-mono font-bold text-slate-900 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                         />
                       </div>
 
                       <div className="md:col-span-4">
                         <button
                           type="button"
+                          id="guest-camera-btn"
                           onClick={() => notify('Document camera scanner & uploader activated (Max 2MB)', 'info')}
-                          className="w-full p-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+                          className="w-full p-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-1"
                         >
                           <Camera className="w-4 h-4 text-emerald-700" />
                           <span>Photo / ID Camera Scan</span>
@@ -2435,11 +3046,12 @@ export const NewReservationModule = () => {
                     <div className="text-xs">
                       <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Residential Address</label>
                       <textarea
+                        id="guest-address-input"
                         rows={2}
                         value={primaryGuest.address}
                         onChange={(e) => setPrimaryGuest({ ...primaryGuest, address: e.target.value })}
                         placeholder="Street address, City, State & PIN code..."
-                        className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 font-medium text-xs resize-none outline-none focus:border-blue-500"
+                        className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 font-medium text-xs resize-none outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
 
@@ -2448,6 +3060,7 @@ export const NewReservationModule = () => {
                       <div>
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Nationality</label>
                         <MoliaanSelect
+                          id="guest-nationality-select"
                           value={primaryGuest.nationality}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, nationality: val })}
                           options={['Indian', 'American', 'British', 'Other']}
@@ -2457,9 +3070,10 @@ export const NewReservationModule = () => {
 
                       <div>
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Date of Birth</label>
-                        <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 bg-white">
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-600">
                           <Calendar className="w-4 h-4 text-slate-400" />
                           <input
+                            id="guest-dob-input"
                             type="date"
                             value={primaryGuest.dob}
                             onChange={(e) => setPrimaryGuest({ ...primaryGuest, dob: e.target.value })}
@@ -2471,6 +3085,7 @@ export const NewReservationModule = () => {
                       <div>
                         <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Gender</label>
                         <MoliaanSelect
+                          id="guest-gender-select"
                           value={primaryGuest.gender}
                           onChange={(val) => setPrimaryGuest({ ...primaryGuest, gender: val })}
                           options={['Male', 'Female', 'Other']}
@@ -3243,12 +3858,13 @@ export const NewReservationModule = () => {
                   <span className="text-[10px] font-mono text-slate-400">{primaryGuest.specialRequests.length}/500</span>
                 </div>
                 <textarea
+                  id="guest-special-requests-input"
                   rows={3}
                   maxLength={500}
                   value={primaryGuest.specialRequests}
                   onChange={(e) => setPrimaryGuest({ ...primaryGuest, specialRequests: e.target.value })}
                   placeholder="e.g. Quiet room away from elevator, extra towels, early check-in preference, corporate billing note..."
-                  className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 resize-none outline-none focus:border-blue-500 text-xs"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-800 resize-none outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 text-xs"
                 />
               </div>
 
@@ -3256,8 +3872,9 @@ export const NewReservationModule = () => {
               <div className="flex items-center justify-between pt-2">
                 <button
                   type="button"
+                  id="step3-previous-btn"
                   onClick={() => setCurrentStep(2)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-500" />
                   <span>Previous</span>
@@ -3266,12 +3883,13 @@ export const NewReservationModule = () => {
 
                 <button
                   type="button"
+                  id="step3-continue-btn"
                   data-submit-btn="true"
-                  onClick={() => setCurrentStep(4)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all"
+                  onClick={handleProceedFromStep3}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95 outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
                 >
                   <span>Continue to Add-ons</span>
-                  <ShortcutBadge variant="primary" size="xs">F4</ShortcutBadge>
+                  <ShortcutBadge variant="primary" size="xs">F4 / Enter</ShortcutBadge>
                   <ArrowRight className="w-4 h-4 ml-0.5" />
                 </button>
               </div>
@@ -3346,9 +3964,35 @@ export const NewReservationModule = () => {
                     return (
                       <div
                         key={item.id}
+                        id={`addon-card-${item.id}`}
+                        data-service-card="true"
                         tabIndex={0}
                         ref={(el) => (serviceCardRefs.current[idx] = el)}
-                        onClick={() => handleToggleSelect(item.id)}
+                        onClick={(e) => {
+                          if (e.detail !== 0) {
+                            handleToggleSelect(item.id);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === ' ') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleToggleSelect(item.id);
+                          } else if (e.key === '+' || e.key === '=') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleUpdateAddonQty(item.id, 1);
+                          } else if (e.key === '-' || e.key === '_') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleUpdateAddonQty(item.id, -1);
+                          } else if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setCurrentStep(5);
+                            notify?.('Step 5: Payment & Settlement', 'info');
+                          }
+                        }}
                         onFocus={() => setFocusedServiceCardIndex(idx)}
                         className={`bg-white border rounded-xl p-3.5 hover:border-blue-400 transition-all flex flex-col justify-between min-h-[160px] cursor-pointer relative group ${
                           isSelected
@@ -3356,7 +4000,7 @@ export const NewReservationModule = () => {
                             : 'border-slate-200/90 shadow-2xs hover:shadow-xs'
                         } ${
                           isFocused
-                            ? 'ring-2 ring-blue-500 ring-offset-1 border-blue-500 outline-none'
+                            ? 'ring-2 ring-blue-600 ring-offset-2 border-blue-600 outline-none'
                             : 'outline-none'
                         }`}
                       >
@@ -3495,22 +4139,27 @@ export const NewReservationModule = () => {
               <div className="flex items-center justify-between pt-2">
                 <button
                   type="button"
+                  id="step4-previous-btn"
                   onClick={() => setCurrentStep(3)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-500" />
                   <span>Previous</span>
-                  <ShortcutBadge variant="default" size="xs">F3</ShortcutBadge>
+                  <ShortcutBadge variant="default" size="xs">F3 / Esc</ShortcutBadge>
                 </button>
 
                 <button
                   type="button"
+                  id="step4-continue-btn"
                   data-submit-btn="true"
-                  onClick={() => setCurrentStep(5)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                  onClick={() => {
+                    setCurrentStep(5);
+                    notify?.('Step 5: Payment & Settlement', 'info');
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95 outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
                 >
                   <span>Continue to Payment</span>
-                  <ShortcutBadge variant="primary" size="xs">F5</ShortcutBadge>
+                  <ShortcutBadge variant="primary" size="xs">F4 / Enter</ShortcutBadge>
                   <ArrowRight className="w-4 h-4 ml-0.5" />
                 </button>
               </div>
@@ -3563,9 +4212,10 @@ export const NewReservationModule = () => {
                     return (
                       <button
                         key={tab.id}
+                        id={`payment-tab-${tab.id}`}
                         type="button"
                         onClick={() => setPaymentTab(tab.id)}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[78px] relative ${
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between min-h-[78px] relative outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 ${
                           isActive
                             ? 'bg-blue-50/90 border-2 border-blue-600 text-blue-900 shadow-xs ring-2 ring-blue-500/20'
                             : 'bg-white border-slate-200/90 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
@@ -4086,6 +4736,7 @@ export const NewReservationModule = () => {
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-bold text-slate-400">₹</span>
                         <input
+                          id="payment-advance-amount"
                           type="number"
                           value={customAdvanceAmount}
                           onClick={(e) => {
@@ -4096,8 +4747,15 @@ export const NewReservationModule = () => {
                             setCustomAdvanceAmount(e.target.value);
                             setGuaranteeStrategy('partial');
                           }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const nextBtn = document.getElementById('step5-continue-btn');
+                              if (nextBtn) nextBtn.focus();
+                            }
+                          }}
                           placeholder={Math.round(grandTotal / 2).toString()}
-                          className="w-32 py-1 px-2 rounded-lg border border-slate-300 font-mono text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-32 py-1 px-2 rounded-lg border border-slate-300 font-mono text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                         />
                       </div>
                       <p className="text-[11px] text-slate-500 font-normal mt-0.5">
@@ -4246,8 +4904,9 @@ export const NewReservationModule = () => {
               <div className="flex items-center justify-between pt-2">
                 <button
                   type="button"
+                  id="step5-previous-btn"
                   onClick={() => setCurrentStep(4)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
                 >
                   <ArrowLeft className="w-4 h-4 text-slate-500" />
                   <span>Previous: Add-ons</span>
@@ -4256,9 +4915,13 @@ export const NewReservationModule = () => {
 
                 <button
                   type="button"
+                  id="step5-continue-btn"
                   data-submit-btn="true"
-                  onClick={() => setCurrentStep(6)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                  onClick={() => {
+                    setCurrentStep(6);
+                    notify?.('Step 6: Review Folio & Confirm Booking', 'info');
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer active:scale-95 outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2"
                 >
                   <span>Review Booking Bill</span>
                   <ShortcutBadge variant="primary" size="xs">F7 / Enter</ShortcutBadge>

@@ -1102,7 +1102,7 @@ export const FrontDeskPage = ({
       // 2. Direct Hotkeys Matrix
       if (e.key === 'F2') {
         e.preventDefault();
-        navigate('/new-reservation');
+        navigate('/bookings/new');
         return;
       }
 
@@ -2822,7 +2822,7 @@ export const FrontDeskPage = ({
                 type="button"
                 onClick={() => {
                   closeAllModals();
-                  navigate('/new-reservation');
+                  navigate('/bookings/new');
                 }}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
               >

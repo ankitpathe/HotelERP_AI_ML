@@ -482,7 +482,7 @@ export const Dashboard = () => {
         return;
       } else if (e.key === 'F2') {
         e.preventDefault();
-        setShowNewBookingModal(true);
+        navigate('/bookings/new');
         return;
       } else if (e.key === 'F4') {
         e.preventDefault();

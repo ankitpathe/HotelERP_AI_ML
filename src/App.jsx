@@ -80,7 +80,8 @@ export const KeyboardListener = ({ children }) => {
           location.pathname === '/inventory' ||
           location.pathname.startsWith('/inventory') ||
           location.pathname === '/restaurant-pos' ||
-          location.pathname.startsWith('/new-reservation');
+          location.pathname.startsWith('/new-reservation') ||
+          location.pathname.startsWith('/bookings/new');
 
         if (isSpecializedModule) {
           return;
@@ -94,7 +95,7 @@ export const KeyboardListener = ({ children }) => {
             break;
 
           case 'F2':
-            setActiveModal((prev) => (prev === 'NEW_BOOKING' ? null : 'NEW_BOOKING'));
+            navigate('/bookings/new');
             break;
 
           case 'F3':

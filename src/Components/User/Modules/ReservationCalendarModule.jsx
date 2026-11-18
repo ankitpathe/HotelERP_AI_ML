@@ -5103,7 +5103,7 @@ export default function ReservationCalendarModule() {
                 type="button"
                 onClick={() => {
                   setShowBookingTypeModal(false);
-                  navigate('/new-reservation', { state: { bookingCategory: 'CORPORATE' } });
+                  navigate('/bookings/new', { state: { bookingCategory: 'CORPORATE' } });
                 }}
                 className="group relative text-left p-4 rounded-xl border-2 border-blue-200 hover:border-blue-500 bg-blue-50/30 hover:bg-blue-50/70 transition-all cursor-pointer flex flex-col justify-between h-full hover:shadow-md"
               >
@@ -5134,7 +5134,7 @@ export default function ReservationCalendarModule() {
                 type="button"
                 onClick={() => {
                   setShowBookingTypeModal(false);
-                  navigate('/new-reservation', { state: { bookingCategory: 'GROUP' } });
+                  navigate('/bookings/new', { state: { bookingCategory: 'GROUP' } });
                 }}
                 className="group relative text-left p-4 rounded-xl border-2 border-amber-200 hover:border-amber-500 bg-amber-50/30 hover:bg-amber-50/70 transition-all cursor-pointer flex flex-col justify-between h-full hover:shadow-md"
               >

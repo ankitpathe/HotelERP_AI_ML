@@ -71,7 +71,8 @@ export const useHotkeys = () => {
           location.pathname === '/staff' ||
           location.pathname.startsWith('/reports') ||
           location.pathname.startsWith('/business-reports') ||
-          location.pathname.startsWith('/new-reservation');
+          location.pathname.startsWith('/new-reservation') ||
+          location.pathname.startsWith('/bookings/new');
         if (isSpecializedWorkstation) {
           return;
         }
@@ -87,7 +88,7 @@ export const useHotkeys = () => {
             break;
 
           case 'F2':
-            setActiveModal(prev => (prev === 'NEW_BOOKING' ? null : 'NEW_BOOKING'));
+            navigate('/bookings/new');
             break;
 
           case 'F3':

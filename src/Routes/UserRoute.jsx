@@ -408,17 +408,18 @@ export const UserRoute = [
 
     {/* TIER 2: New Reservation Entry */}
     <Route
-      path="new-reservation"
+      path="bookings/new"
       element={
         <ProtectedRoute
-          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
           fallback="/bookings"
         >
           <RouteWrapper Component={NewReservationModule} fallbackBack="/bookings" />
         </ProtectedRoute>
       }
     />
-    <Route path="new-booking" element={<Navigate to="/new-reservation" replace />} />
+    <Route path="new-reservation" element={<Navigate to="/bookings/new" replace />} />
+    <Route path="new-booking" element={<Navigate to="/bookings/new" replace />} />
 
     {/* TIER 2: Corporate Booking */}
     <Route

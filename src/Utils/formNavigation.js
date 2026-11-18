@@ -42,7 +42,9 @@ export const handleFormKeyDown = (e) => {
   if (e.target.tagName === 'TEXTAREA' && !e.ctrlKey) return; // Allow normal Enter in textareas unless Ctrl+Enter
 
   const activeEl = e.target;
-  const isInput = ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl?.tagName);
+  const isInput =
+    ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl?.tagName) ||
+    activeEl?.getAttribute('data-moliaan-select') === 'true';
   if (!isInput) return;
 
   const form =
@@ -54,9 +56,9 @@ export const handleFormKeyDown = (e) => {
 
   if (!form) return;
 
-  // Find all focusable inputs and primary action buttons in visual sequence
+  // Find all focusable inputs, selects, custom dropdowns, and primary action buttons in visual sequence
   const focusableSelector =
-    'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), button[type="submit"], [data-submit-btn="true"]';
+    'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), [data-moliaan-select="true"]:not([disabled]), button[type="submit"], [data-submit-btn="true"]';
 
   const focusable = Array.from(form.querySelectorAll(focusableSelector)).filter((el) => {
     return (

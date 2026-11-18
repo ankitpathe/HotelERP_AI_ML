@@ -125,12 +125,13 @@ export default function TopHeader({
         return;
       }
 
-      // 3. F2: Toggle Quick Action Menu
+      // 3. F2: Launch New Booking Wizard (/bookings/new)
       if (e.key === 'F2') {
         e.preventDefault();
-        setIsQuickActionOpen((prev) => !prev);
+        setIsQuickActionOpen(false);
         setIsProfileOpen(false);
         setIsNotificationOpen(false);
+        nav('/bookings/new');
         return;
       }
 
@@ -237,22 +238,19 @@ export default function TopHeader({
           <kbd className="text-[9px] font-mono font-bold text-slate-400 bg-white border border-slate-200 px-1 py-0.2 rounded shadow-2xs">F12</kbd>
         </div>
 
-        {/* 2. Redesigned Corporate Executive Quick Action CTA */}
-        <div className="relative">
+        {/* 2. New Booking Primary CTA (F2) */}
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              setIsQuickActionOpen(!isQuickActionOpen);
-              setIsProfileOpen(false);
-              setIsNotificationOpen(false);
-            }}
+            onClick={() => nav('/bookings/new')}
             className="h-9 px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs flex items-center gap-2 shadow-xs border border-blue-500 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            title="Create New Reservation Wizard (F2)"
           >
             <Plus className="w-3.5 h-3.5"/>
-            <span>Quick Action</span>
+            <span>New Booking</span>
             <kbd className="bg-blue-700/80 border border-blue-400/50 text-[10px] font-mono font-bold text-white px-1.5 py-0.2 rounded shadow-2xs">F2</kbd>
-            <ChevronDown className="w-3.5 h-3.5 text-blue-200"/>
           </button>
+        </div>
 
           {isQuickActionOpen && (
             <>
@@ -273,7 +271,7 @@ export default function TopHeader({
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setIsQuickActionOpen(false); nav('/new-reservation'); }}
+                  onClick={() => { setIsQuickActionOpen(false); nav('/bookings/new'); }}
                   className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-between cursor-pointer"
                 >
                   <span className="flex items-center gap-2 font-medium">

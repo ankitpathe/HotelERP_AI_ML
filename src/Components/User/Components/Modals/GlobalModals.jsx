@@ -221,7 +221,7 @@ export const GlobalModals = () => {
                   type="button"
                   onClick={() => {
                     setActiveModal(null);
-                    navigate('/new-reservation');
+                    navigate('/bookings/new');
                   }}
                   className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg shadow-2xs flex items-center gap-1.5 transition-all flex-shrink-0"
                 >

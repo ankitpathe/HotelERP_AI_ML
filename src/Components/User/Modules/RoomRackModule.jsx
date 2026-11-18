@@ -1428,16 +1428,16 @@ export const RoomRackModule = () => {
   };
 
   const handleOpenNewBooking = () => {
-    navigate('/new-reservation');
+    navigate('/bookings/new');
   };
 
   const handleWalkIn = () => {
-    navigate('/new-reservation');
+    navigate('/bookings/new');
     notify('Walk-in booking flow activated', 'info');
   };
 
   const handleGroupBooking = () => {
-    navigate('/new-reservation');
+    navigate('/bookings/new');
     notify('Group block allocation opened', 'info');
   };
 
@@ -1700,7 +1700,7 @@ export const RoomRackModule = () => {
       setSelectedRoom(targetRoom);
       notify?.(`Express Check-In opened for Room ${targetRoom.roomNumber || targetRoom.id}`, 'info');
     } else {
-      navigate('/new-reservation');
+      navigate('/bookings/new');
     }
   };
 
@@ -2466,7 +2466,7 @@ export const RoomRackModule = () => {
     } else if (actionType === 'NEW_BOOKING') {
       notify(`Opening reservation wizard for Room ${room.id} (${room.type})...`, 'info');
       setSelectedRoom(null);
-      navigate('/new-reservation', { state: { preselectedRoomType: room.type, preselectedRoomId: room.id } });
+      navigate('/bookings/new', { state: { preselectedRoomType: room.type, preselectedRoomId: room.id } });
     } else if (actionType === 'MARK_CLEAN') {
       handleUpdateRoomStatus(room.id, 'Available', { notes: 'Cleaned, sanitized, and inspected ready for arrival.' });
       notify(`Room ${room.id} marked as Available & Ready for Check-In.`, 'success');
@@ -2699,7 +2699,7 @@ export const RoomRackModule = () => {
       // F2 -> New Booking
       if (e.key === 'F2') {
         e.preventDefault();
-        navigate('/new-reservation');
+        navigate('/bookings/new');
         return;
       }
 

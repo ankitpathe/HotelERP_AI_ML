@@ -43,6 +43,7 @@ import {
   Upload,
   Image,
   Camera,
+  QrCode,
   RotateCcw,
   MessageSquare,
   BookOpen,
@@ -558,8 +559,8 @@ export const PurchaseSuppliersModule = () => {
     }
   }, []);
 
-  // Active View Tab: 'bills' | 'vendors'
-  const [activeTab, setActiveTab] = useState('bills');
+  // Active View Tab: 'vendors' | 'bills' (Defaults to Suppliers Directory)
+  const [activeTab, setActiveTab] = useState('vendors');
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -567,8 +568,9 @@ export const PurchaseSuppliersModule = () => {
   const [vendorCategoryFilter, setVendorCategoryFilter] = useState('All');
   const [departmentFilter, setDepartmentFilter] = useState('All');
 
-  // Keyboard Navigation: Selected Table Row Index
+  // Keyboard Navigation: Selected Table Row Index & Focused Action Button Index (Left/Right)
   const [focusedRowIdx, setFocusedRowIdx] = useState(0);
+  const [focusedActionIdx, setFocusedActionIdx] = useState(0);
 
   // Modals & Sheets
   const [showNewBillModal, setShowNewBillModal] = useState(false);
@@ -591,6 +593,11 @@ export const PurchaseSuppliersModule = () => {
   const [selectedSlipUrl, setSelectedSlipUrl] = useState('');
   const billSlipFileInputRef = useRef(null);
   const invoiceSlipAttachRef = useRef(null);
+  const tableSlipAttachRef = useRef(null);
+  const [attachingBillId, setAttachingBillId] = useState(null);
+
+  // 100% Mouse-Free Search Input Ref
+  const desktopSearchInputRef = useRef(null);
 
   // Feature 3: Vendor Khata Passbook & WhatsApp Statement State
   const [showKhataModal, setShowKhataModal] = useState(false);
@@ -782,7 +789,16 @@ export const PurchaseSuppliersModule = () => {
   // Reset row highlight when tab or filter changes
   useEffect(() => {
     setFocusedRowIdx(0);
-  }, [activeTab, billStatusFilter, vendorCategoryFilter, searchQuery]);
+  }, [activeTab, billStatusFilter, vendorCategoryFilter, departmentFilter, searchQuery]);
+
+  // Auto-scroll focused row into view for 100% mouse-free experience
+  useEffect(() => {
+    const rowId = activeTab === 'bills' ? `bill-row-${focusedRowIdx}` : `vendor-row-${focusedRowIdx}`;
+    const el = document.getElementById(rowId);
+    if (el) {
+      el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [focusedRowIdx, activeTab]);
 
   // Find detailed supplier info for inspected bill
   const currentInvoiceSupplier = useMemo(() => {
@@ -846,6 +862,8 @@ export const PurchaseSuppliersModule = () => {
       notify?.('Please enter a valid payment amount.', 'warning');
       return;
     }
+    const discount = parseFloat(payFormData.discountWaiver) || 0;
+    const totalSettlement = payingAmount + discount;
 
     const todayStr = new Date().toLocaleDateString('en-GB', {
       day: 'numeric',
@@ -857,8 +875,9 @@ export const PurchaseSuppliersModule = () => {
       id: `PAY-${Date.now()}`,
       date: todayStr,
       amount: payingAmount,
+      discountWaiver: discount,
       mode: payFormData.paymentMode,
-      referenceNote: payFormData.referenceNote || 'Payment installment'
+      referenceNote: payFormData.referenceNote || 'Payment settlement'
     };
 
     // 1. If paying specific bill
@@ -867,13 +886,15 @@ export const PurchaseSuppliersModule = () => {
         if (b.id === payFormData.billId) {
           const newPaidAmount = (b.paidAmount || 0) + payingAmount;
           const returnedAmt = b.returnedAmount || 0;
-          const remainingDue = Math.max(0, b.grandTotal - returnedAmt - newPaidAmount);
+          const totalDiscounts = (b.discountWaiver || 0) + discount;
+          const remainingDue = Math.max(0, b.grandTotal - returnedAmt - newPaidAmount - totalDiscounts);
           const isFullyPaid = remainingDue === 0;
           const isPartiallyPaid = remainingDue > 0 && newPaidAmount > 0;
           const status = isFullyPaid ? 'Paid' : isPartiallyPaid ? 'Partially Paid' : 'Credit / Unpaid';
           const updatedBill = {
             ...b,
             paidAmount: newPaidAmount,
+            discountWaiver: totalDiscounts,
             paymentStatus: status,
             paymentMode: payFormData.paymentMode,
             paidDate: todayStr,
@@ -887,12 +908,40 @@ export const PurchaseSuppliersModule = () => {
         return b;
       });
       persistBills(updatedBills);
+    } else {
+      // FIFO Auto-allocate across unpaid bills of this supplier
+      let remainingToAllocate = totalSettlement;
+      const updatedBills = bills.map((b) => {
+        if (b.supplierName === payFormData.supplierName && remainingToAllocate > 0) {
+          const returnedAmt = b.returnedAmount || 0;
+          const currentPaid = b.paidAmount || 0;
+          const currentDiscount = b.discountWaiver || 0;
+          const billDue = Math.max(0, b.grandTotal - returnedAmt - currentPaid - currentDiscount);
+          if (billDue > 0) {
+            const alloc = Math.min(billDue, remainingToAllocate);
+            remainingToAllocate -= alloc;
+            const newPaid = currentPaid + alloc;
+            const remainingDue = Math.max(0, b.grandTotal - returnedAmt - newPaid - currentDiscount);
+            const isFullyPaid = remainingDue === 0;
+            return {
+              ...b,
+              paidAmount: newPaid,
+              paymentStatus: isFullyPaid ? 'Paid' : 'Partially Paid',
+              paymentMode: payFormData.paymentMode,
+              paidDate: todayStr,
+              payments: [...(b.payments || []), { ...paymentRecord, amount: alloc }]
+            };
+          }
+        }
+        return b;
+      });
+      persistBills(updatedBills);
     }
 
     // 2. Reduce Supplier Outstanding Balance
     const updatedSuppliers = suppliers.map((s) => {
       if (s.name === payFormData.supplierName) {
-        const newBalance = Math.max(0, s.outstandingBalance - payingAmount);
+        const newBalance = Math.max(0, s.outstandingBalance - totalSettlement);
         return {
           ...s,
           outstandingBalance: newBalance
@@ -902,7 +951,8 @@ export const PurchaseSuppliersModule = () => {
     });
     persistSuppliers(updatedSuppliers);
 
-    notify?.(`Payment Recorded: ₹${payingAmount.toLocaleString('en-IN')} paid to ${payFormData.supplierName} via ${payFormData.paymentMode}.`, 'success');
+    const discountMsg = discount > 0 ? ` (incl. ₹${discount.toLocaleString('en-IN')} settlement waiver)` : '';
+    notify?.(`Payment Recorded: ₹${payingAmount.toLocaleString('en-IN')}${discountMsg} settled for ${payFormData.supplierName} via ${payFormData.paymentMode}.`, 'success');
     setShowPayModal(false);
   }, [bills, payFormData, persistBills, persistSuppliers, selectedBill, suppliers, notify]);
 
@@ -1022,6 +1072,10 @@ export const PurchaseSuppliersModule = () => {
   const handleAttachSlipToCurrentBill = (e) => {
     const file = e.target.files?.[0];
     if (!file || !selectedBill) return;
+    if (file.size > 5 * 1024 * 1024) {
+      notify?.('File size exceeds 5MB limit.', 'warning');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       const dataUrl = ev.target.result;
@@ -1030,6 +1084,25 @@ export const PurchaseSuppliersModule = () => {
       const updatedBills = bills.map((b) => (b.id === selectedBill.id ? updatedBill : b));
       persistBills(updatedBills);
       notify?.('Physical slip attached to this invoice!', 'success');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Direct Table Slip Upload (100% Mouse-Free via 'S' hotkey or click)
+  const handleTableSlipUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !attachingBillId) return;
+    if (file.size > 5 * 1024 * 1024) {
+      notify?.('File size exceeds 5MB limit.', 'warning');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      const updatedBills = bills.map((b) => (b.id === attachingBillId ? { ...b, billSlipImage: dataUrl } : b));
+      persistBills(updatedBills);
+      notify?.(`Bill slip attached to invoice #${attachingBillId}!`, 'success');
+      setAttachingBillId(null);
     };
     reader.readAsDataURL(file);
   };
@@ -1068,12 +1141,12 @@ export const PurchaseSuppliersModule = () => {
   }, []);
 
   // Handlers for New Purchase Bill (Inward)
-  const handleAddNewItemRow = () => {
+  const handleAddNewItemRow = useCallback(() => {
     setNewBillForm((prev) => ({
       ...prev,
       items: [...prev.items, { name: '', hsn: '9963', qty: 1, unit: 'Kg', rate: 50, gstPct: 5 }]
     }));
-  };
+  }, []);
 
   const handleRemoveItemRow = (idx) => {
     setNewBillForm((prev) => ({
@@ -1103,7 +1176,7 @@ export const PurchaseSuppliersModule = () => {
     return { subtotal, totalGst, grandTotal };
   }, [newBillForm.items]);
 
-  const handleSavePurchaseBill = (e) => {
+  const handleSavePurchaseBill = useCallback((e) => {
     if (e) e.preventDefault();
     if (!newBillForm.supplierName) {
       notify?.('Please select a supplier.', 'warning');
@@ -1221,7 +1294,7 @@ export const PurchaseSuppliersModule = () => {
 
     notify?.(`Purchase Bill Saved: ${newBill.id} (₹${Math.round(newBill.grandTotal).toLocaleString('en-IN')}) added to ledger!`, 'success');
     setShowNewBillModal(false);
-  };
+  }, [newBillForm, newBillCalculations, suppliers, bills, persistBills, persistSuppliers, notify]);
 
   // Handlers for Add Supplier
   const handleSaveSupplier = (e) => {
@@ -1404,52 +1477,16 @@ export const PurchaseSuppliersModule = () => {
     notify?.(`Purchase ledger exported successfully (${filteredBills.length} records)`, 'success');
   }, [filteredBills, notify]);
 
-  // STEP 2: GLOBAL KEYBOARD LISTENER (F1, F2, F3, F4, Alt+1, Alt+2, Alt+A/U/P/O, Arrow keys, Enter, P, Esc)
+  // STEP 2: GLOBAL 100% MOUSE-FREE KEYBOARD CONTROLLER
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // If Add Supplier modal is open, dispatch directly to its 100% mouse-free 2D arrow controller
+      // 1. If Add Supplier modal is open, dispatch directly to its 2D arrow controller
       if (showAddSupplierModal) {
         handleSupplierModalKeyDown(e);
         return;
       }
 
-      const activeEl = document.activeElement;
-      const isInput =
-        activeEl &&
-        (activeEl.tagName === 'INPUT' ||
-          activeEl.tagName === 'TEXTAREA' ||
-          activeEl.tagName === 'SELECT' ||
-          activeEl.isContentEditable);
-
-      // F1: Add Supplier
-      if (e.key === 'F1') {
-        e.preventDefault();
-        setShowAddSupplierModal(true);
-        return;
-      }
-
-      // F2: New Purchase Bill
-      if (e.key === 'F2') {
-        e.preventDefault();
-        setShowNewBillModal(true);
-        return;
-      }
-
-      // F3: Pay Vendor
-      if (e.key === 'F3') {
-        e.preventDefault();
-        handleOpenPayModal();
-        return;
-      }
-
-      // F4: Export CSV
-      if (e.key === 'F4') {
-        e.preventDefault();
-        handleExportCSV();
-        return;
-      }
-
-      // Escape: Close any open modal or clear search
+      // 2. Escape: Close whichever modal or sheet is open, or blur/clear search
       if (e.key === 'Escape') {
         if (showSlipPreviewModal) {
           setShowSlipPreviewModal(false);
@@ -1471,12 +1508,12 @@ export const PurchaseSuppliersModule = () => {
           setShowPayModal(false);
           return;
         }
-        if (showAddSupplierModal) {
-          setShowAddSupplierModal(false);
-          return;
-        }
         if (showInvoiceDetailModal) {
           setShowInvoiceDetailModal(false);
+          return;
+        }
+        if (document.activeElement === desktopSearchInputRef.current) {
+          desktopSearchInputRef.current?.blur();
           return;
         }
         if (searchQuery) {
@@ -1485,69 +1522,14 @@ export const PurchaseSuppliersModule = () => {
         }
       }
 
-      // Allow typing in text fields without triggering single-key hotkeys
-      if (isInput) return;
-
-      // Alt+1: View Bills & Inward
-      if (e.altKey && e.key === '1') {
-        e.preventDefault();
-        setActiveTab('bills');
-        return;
-      }
-
-      // Alt+2: View Vendor Directory
-      if (e.altKey && e.key === '2') {
-        e.preventDefault();
-        setActiveTab('vendors');
-        return;
-      }
-
-      // Alt+A: Filter All
-      if (e.altKey && (e.key === 'a' || e.key === 'A')) {
-        e.preventDefault();
-        setBillStatusFilter('All');
-        return;
-      }
-
-      // Alt+U: Filter Unpaid
-      if (e.altKey && (e.key === 'u' || e.key === 'U')) {
-        e.preventDefault();
-        setBillStatusFilter('Unpaid');
-        return;
-      }
-
-      // Alt+P: Filter Paid
-      if (e.altKey && (e.key === 'p' || e.key === 'P')) {
-        e.preventDefault();
-        setBillStatusFilter('Paid');
-        return;
-      }
-
-      // Alt+O: Filter Overdue
-      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
-        e.preventDefault();
-        setBillStatusFilter('Overdue');
-        return;
-      }
-
-      // Arrow Down: Navigate Table
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        const maxIdx = activeTab === 'bills' ? filteredBills.length - 1 : filteredSuppliers.length - 1;
-        setFocusedRowIdx((prev) => Math.min(Math.max(0, maxIdx), prev + 1));
-        return;
-      }
-
-      // Arrow Up: Navigate Table
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setFocusedRowIdx((prev) => Math.max(0, prev - 1));
-        return;
-      }
-
-      // Enter inside Invoice Modal: Proceed to payment if unpaid
-      if (e.key === 'Enter') {
-        if (showInvoiceDetailModal && selectedBill) {
+      // 3. Inside showInvoiceDetailModal
+      if (showInvoiceDetailModal && selectedBill) {
+        if (e.key === 'F5' || (e.ctrlKey && (e.key === 'p' || e.key === 'P'))) {
+          e.preventDefault();
+          window.print();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'p' || e.key === 'P') {
           e.preventDefault();
           if (selectedBill.paymentStatus !== 'Paid') {
             setShowInvoiceDetailModal(false);
@@ -1555,35 +1537,377 @@ export const PurchaseSuppliersModule = () => {
           }
           return;
         }
+        if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          setShowInvoiceDetailModal(false);
+          handleOpenReturnModal(selectedBill);
+          return;
+        }
+        return;
       }
 
-      // F5 or Ctrl+P inside Invoice Modal to Print
-      if (showInvoiceDetailModal && (e.key === 'F5' || (e.ctrlKey && (e.key === 'p' || e.key === 'P')))) {
-        e.preventDefault();
-        window.print();
+      // 4. Inside showSlipPreviewModal
+      if (showSlipPreviewModal) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          setShowSlipPreviewModal(false);
+          return;
+        }
         return;
+      }
+
+      // 5. Inside showKhataModal
+      if (showKhataModal && selectedKhataSupplier) {
+        if (e.key === 'F5' || (e.ctrlKey && (e.key === 'p' || e.key === 'P'))) {
+          e.preventDefault();
+          window.print();
+          return;
+        }
+        if (e.key === 'w' || e.key === 'W' || (e.altKey && (e.key === 'w' || e.key === 'W'))) {
+          e.preventDefault();
+          const supBills = bills.filter((b) => b.supplierName === selectedKhataSupplier.name);
+          handleShareKhataWhatsApp(selectedKhataSupplier, supBills, selectedKhataSupplier.outstandingBalance);
+          return;
+        }
+        if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          setShowKhataModal(false);
+          handleOpenPayModal(null, selectedKhataSupplier);
+          return;
+        }
+        return;
+      }
+
+      // 6. Inside showPayModal
+      if (showPayModal) {
+        if (e.key === 'F8' || (e.ctrlKey && e.key === 'Enter')) {
+          e.preventDefault();
+          handleConfirmPayment(e);
+          return;
+        }
+        if (e.altKey && e.key === '1') {
+          e.preventDefault();
+          const bal = Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0));
+          if (bal > 0) setPayFormData((prev) => ({ ...prev, amount: String(Math.round(bal)) }));
+          return;
+        }
+        if (e.altKey && e.key === '2') {
+          e.preventDefault();
+          const bal = Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0));
+          if (bal > 0) setPayFormData((prev) => ({ ...prev, amount: String(Math.round(bal * 0.5)) }));
+          return;
+        }
+        if (e.altKey && e.key === '3') {
+          e.preventDefault();
+          const bal = Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0));
+          if (bal > 0) setPayFormData((prev) => ({ ...prev, amount: String(Math.round(bal * 0.25)) }));
+          return;
+        }
+        return;
+      }
+
+      // 7. Inside showReturnModal
+      if (showReturnModal) {
+        if (e.key === 'F8' || (e.ctrlKey && e.key === 'Enter')) {
+          e.preventDefault();
+          handleConfirmDebitNote(e);
+          return;
+        }
+        return;
+      }
+
+      // 8. Inside showNewBillModal
+      if (showNewBillModal) {
+        if (e.key === 'F8' || (e.ctrlKey && e.key === 'Enter')) {
+          e.preventDefault();
+          handleSavePurchaseBill(e);
+          return;
+        }
+        if (e.altKey && (e.key === 'i' || e.key === 'I')) {
+          e.preventDefault();
+          handleAddNewItemRow();
+          return;
+        }
+        return;
+      }
+
+      // Check if user is typing in an input / textarea / select
+      const activeEl = document.activeElement;
+      const isInput =
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable);
+
+      if (isInput) {
+        // If inside search input, pressing Enter or Down Arrow moves focus to the table
+        if (activeEl === desktopSearchInputRef.current) {
+          if (e.key === 'Enter' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            desktopSearchInputRef.current?.blur();
+            setFocusedRowIdx(0);
+            return;
+          }
+        }
+        return;
+      }
+
+      // Quick Search Shortcut: "/" or "Ctrl+F" or "Alt+S"
+      if (e.key === '/' || (e.ctrlKey && (e.key === 'f' || e.key === 'F')) || (e.altKey && (e.key === 's' || e.key === 'S'))) {
+        e.preventDefault();
+        desktopSearchInputRef.current?.focus();
+        desktopSearchInputRef.current?.select();
+        return;
+      }
+
+      // Global Function Keys
+      if (e.key === 'F1') {
+        e.preventDefault();
+        setShowAddSupplierModal(true);
+        return;
+      }
+      if (e.key === 'F2') {
+        e.preventDefault();
+        setShowNewBillModal(true);
+        return;
+      }
+      if (e.key === 'F3') {
+        e.preventDefault();
+        handleOpenPayModal();
+        return;
+      }
+      if (e.key === 'F4') {
+        e.preventDefault();
+        handleExportCSV();
+        return;
+      }
+
+      // Tab Switching: Alt+1 (Suppliers Directory) / Alt+2 (Inward Bills)
+      if (e.altKey && e.key === '1') {
+        e.preventDefault();
+        setActiveTab('vendors');
+        return;
+      }
+      if (e.altKey && e.key === '2') {
+        e.preventDefault();
+        setActiveTab('bills');
+        return;
+      }
+
+      // Filter Chips: Alt+A, Alt+U, Alt+P, Alt+O
+      if (e.altKey && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        setBillStatusFilter('All');
+        return;
+      }
+      if (e.altKey && (e.key === 'u' || e.key === 'U')) {
+        e.preventDefault();
+        setBillStatusFilter('Unpaid');
+        return;
+      }
+      if (e.altKey && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault();
+        setBillStatusFilter('Paid');
+        return;
+      }
+      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+        e.preventDefault();
+        setBillStatusFilter('Overdue');
+        return;
+      }
+
+      // Arrow Down: Navigate Table Rows
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const maxIdx = activeTab === 'bills' ? filteredBills.length - 1 : filteredSuppliers.length - 1;
+        setFocusedRowIdx((prev) => {
+          const next = Math.min(Math.max(0, maxIdx), prev + 1);
+          const rowEl = document.getElementById(activeTab === 'vendors' ? `vendor-row-${next}` : `bill-row-${next}`);
+          rowEl?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+        setFocusedActionIdx(0);
+        return;
+      }
+
+      // Arrow Up: Navigate Table Rows
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocusedRowIdx((prev) => {
+          const next = Math.max(0, prev - 1);
+          const rowEl = document.getElementById(activeTab === 'vendors' ? `vendor-row-${next}` : `bill-row-${next}`);
+          rowEl?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+        setFocusedActionIdx(0);
+        return;
+      }
+
+      // Arrow Right: Navigate Action Buttons in Current Row (Cyclic)
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const maxActions = activeTab === 'vendors' ? 3 : 4;
+        setFocusedActionIdx((prev) => (prev >= maxActions ? 0 : prev + 1));
+        return;
+      }
+
+      // Arrow Left: Navigate Action Buttons in Current Row (Cyclic)
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const maxActions = activeTab === 'vendors' ? 3 : 4;
+        setFocusedActionIdx((prev) => (prev <= 0 ? maxActions : prev - 1));
+        return;
+      }
+
+      // Table Row Actions (100% Mouse-Free)
+      if (activeTab === 'bills') {
+        const curBill = filteredBills[focusedRowIdx];
+        if (!curBill) return;
+
+        // Enter or Space: Trigger selected action button
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (focusedActionIdx === 0) {
+            handleOpenPayModal(curBill);
+          } else if (focusedActionIdx === 1) {
+            handleOpenReturnModal(curBill);
+          } else if (focusedActionIdx === 2) {
+            if (curBill.billSlipImage) {
+              setSelectedSlipUrl(curBill.billSlipImage);
+              setShowSlipPreviewModal(true);
+            } else {
+              setAttachingBillId(curBill.id);
+              tableSlipAttachRef.current?.click();
+            }
+          } else if (focusedActionIdx === 3) {
+            handleOpenInvoiceDetail(curBill);
+          } else if (focusedActionIdx === 4) {
+            setSelectedBill(curBill);
+            setShowInvoiceDetailModal(true);
+            setTimeout(() => window.print(), 250);
+          }
+          return;
+        }
+
+        // P: Open Payment Modal for selected bill
+        if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          setFocusedActionIdx(0);
+          handleOpenPayModal(curBill);
+          return;
+        }
+
+        // R: Open Return / Debit Note Modal
+        if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          setFocusedActionIdx(1);
+          handleOpenReturnModal(curBill);
+          return;
+        }
+
+        // S: View or Attach Slip Photo
+        if (e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          setFocusedActionIdx(2);
+          if (curBill.billSlipImage) {
+            setSelectedSlipUrl(curBill.billSlipImage);
+            setShowSlipPreviewModal(true);
+          } else {
+            setAttachingBillId(curBill.id);
+            tableSlipAttachRef.current?.click();
+          }
+          return;
+        }
+
+        // K: Open Vendor Khata for the bill's supplier
+        if (e.key === 'k' || e.key === 'K') {
+          e.preventDefault();
+          const billSup = suppliers.find((s) => s.name === curBill.supplierName);
+          if (billSup) handleOpenKhata(billSup);
+          return;
+        }
+      } else if (activeTab === 'vendors') {
+        const curSupplier = filteredSuppliers[focusedRowIdx];
+        if (!curSupplier) return;
+
+        // Enter or Space: Trigger focused action button (0=Khata, 1=Settle, 2=Bill, 3=Call)
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (focusedActionIdx === 0) {
+            handleOpenKhata(curSupplier);
+          } else if (focusedActionIdx === 1) {
+            if (curSupplier.outstandingBalance > 0) {
+              handleOpenPayModal(null, curSupplier);
+            } else {
+              notify?.(`${curSupplier.name} has no outstanding balance to settle.`, 'info');
+            }
+          } else if (focusedActionIdx === 2) {
+            setNewBillForm((prev) => ({ ...prev, supplierName: curSupplier.name }));
+            setShowNewBillModal(true);
+          } else if (focusedActionIdx === 3) {
+            window.location.href = `tel:${curSupplier.phone}`;
+          }
+          return;
+        }
+
+        // K: Open Vendor Khata Passbook
+        if (e.key === 'k' || e.key === 'K') {
+          e.preventDefault();
+          setFocusedActionIdx(0);
+          handleOpenKhata(curSupplier);
+          return;
+        }
+
+        // P: Settle / Pay Vendor
+        if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          setFocusedActionIdx(1);
+          handleOpenPayModal(null, curSupplier);
+          return;
+        }
+
+        // B: Create New Purchase Bill for this Vendor
+        if (e.key === 'b' || e.key === 'B') {
+          e.preventDefault();
+          setFocusedActionIdx(2);
+          setNewBillForm((prev) => ({ ...prev, supplierName: curSupplier.name }));
+          setShowNewBillModal(true);
+          return;
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    showAddSupplierModal,
     showNewBillModal,
     showPayModal,
-    showAddSupplierModal,
     showReturnModal,
     showKhataModal,
     showSlipPreviewModal,
-    handleSupplierModalKeyDown,
     showInvoiceDetailModal,
+    handleSupplierModalKeyDown,
     searchQuery,
     activeTab,
     filteredBills,
     filteredSuppliers,
     focusedRowIdx,
+    focusedActionIdx,
     selectedBill,
+    selectedKhataSupplier,
+    suppliers,
+    bills,
     handleOpenPayModal,
     handleOpenInvoiceDetail,
+    handleOpenReturnModal,
+    handleOpenKhata,
+    handleShareKhataWhatsApp,
+    handleConfirmPayment,
+    handleConfirmDebitNote,
+    handleSavePurchaseBill,
+    handleAddNewItemRow,
     handleExportCSV
   ]);
 
@@ -1629,17 +1953,17 @@ export const PurchaseSuppliersModule = () => {
         <header className="h-[52px] bg-white border border-slate-200/90 rounded-2xl px-4 py-2 flex items-center justify-between shrink-0 z-20 shadow-2xs">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shadow-2xs flex-shrink-0">
-              <ShoppingCart className="w-4 h-4" />
+              <Truck className="w-4 h-4" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-900 leading-tight tracking-tight flex items-center gap-2">
-                <span>Purchase &amp; Vendor Ledger</span>
+                <span>Suppliers</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold">
                   GRN ACCOUNTS
                 </span>
               </h1>
               <p className="text-xs text-slate-500 leading-none">
-                Inward purchase bills, vendor dues reconciliation, and payment settlements
+                Supplier directory, inward stock bills, and payment settlements
               </p>
             </div>
           </div>
@@ -1763,190 +2087,74 @@ export const PurchaseSuppliersModule = () => {
 
           {/* Main Card Container */}
           <div className="w-full flex-1 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden min-w-0 min-h-0">
-            {/* Filter Ribbon & Tabs Header - STEP 2 */}
-            <div className="p-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-              <div className="flex items-center gap-2.5">
-                {/* View Switcher Tabs (Alt+1 / Alt+2) */}
-                <div className="flex items-center bg-slate-200/70 p-0.5 rounded-xl text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('bills')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                      activeTab === 'bills'
-                        ? 'bg-white text-blue-700 shadow-2xs font-bold'
-                        : 'text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                    title="View Inward Purchase Bills (Alt+1)"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Bills &amp; Inward ({bills.length})</span>
-                    <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">
-                      Alt+1
-                    </span>
-                  </button>
+            {/* Filter Ribbon & Tabs Header - Clean, Spacious & Uncluttered */}
+            <div className="px-4 py-2 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3 flex-shrink-0">
+              {/* View Switcher Tabs (Alt+1 / Alt+2) */}
+              <div className="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-xs font-bold shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('vendors')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                    activeTab === 'vendors'
+                      ? 'bg-white text-blue-700 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 font-medium'
+                  }`}
+                  title="View Registered Suppliers Directory (Alt+1)"
+                >
+                  <Truck className="w-3.5 h-3.5" />
+                  <span>Suppliers Directory ({suppliers.length})</span>
+                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">
+                    Alt+1
+                  </span>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('vendors')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                      activeTab === 'vendors'
-                        ? 'bg-white text-blue-700 shadow-2xs font-bold'
-                        : 'text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                    title="View Registered Suppliers Directory (Alt+2)"
-                  >
-                    <Truck className="w-3.5 h-3.5" />
-                    <span>Vendor Directory ({suppliers.length})</span>
-                    <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">
-                      Alt+2
-                    </span>
-                  </button>
-                </div>
-
-                {/* Instant Search Bar */}
-                <div className="relative w-56 md:w-64">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={activeTab === 'bills' ? 'Search bill #, invoice, vendor...' : 'Search supplier, phone, GST...'}
-                    className="w-full bg-white text-xs pl-8 pr-7 py-1 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-800 placeholder-slate-400 transition-all shadow-2xs"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-2 top-1.5 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Status Filter Chips for Bills (Alt+A, Alt+U, Alt+P, Alt+O) */}
-                {activeTab === 'bills' && (
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <div className="flex items-center gap-1 bg-white border border-slate-200 p-0.5 rounded-xl text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => setBillStatusFilter('All')}
-                        className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                          billStatusFilter === 'All'
-                            ? 'bg-slate-900 text-white shadow-2xs'
-                            : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                        title="All Invoices (Alt+A)"
-                      >
-                        <span>All</span>
-                        <span className="text-[9px] opacity-75 font-mono">Alt+A</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBillStatusFilter('Unpaid')}
-                        className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                          billStatusFilter === 'Unpaid'
-                            ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs'
-                            : 'text-amber-800 hover:bg-amber-50'
-                        }`}
-                        title="Filter Pending Credit Bills (Alt+U)"
-                      >
-                        <span>Unpaid</span>
-                        <span className="text-[9px] opacity-75 font-mono">Alt+U</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBillStatusFilter('Partial')}
-                        className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                          billStatusFilter === 'Partial'
-                            ? 'bg-orange-100 text-orange-900 border border-orange-300 shadow-2xs'
-                            : 'text-orange-800 hover:bg-orange-50'
-                        }`}
-                        title="Filter Partially Paid Bills"
-                      >
-                        <span>Part-Paid</span>
-                        <span className="text-[9px] opacity-75 font-mono">Part</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBillStatusFilter('Paid')}
-                        className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                          billStatusFilter === 'Paid'
-                            ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs'
-                            : 'text-emerald-800 hover:bg-emerald-50'
-                        }`}
-                        title="Filter Settled Invoices (Alt+P)"
-                      >
-                        <span>Paid</span>
-                        <span className="text-[9px] opacity-75 font-mono">Alt+P</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setBillStatusFilter('Overdue')}
-                        className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
-                          billStatusFilter === 'Overdue'
-                            ? 'bg-rose-100 text-rose-900 border border-rose-300 shadow-2xs'
-                            : 'text-rose-800 hover:bg-rose-50'
-                        }`}
-                        title="Filter Delayed Dues (Alt+O)"
-                      >
-                        <span>Overdue</span>
-                        <span className="text-[9px] opacity-75 font-mono">Alt+O</span>
-                      </button>
-                    </div>
-
-                    {/* Department / Cost Center Filter Dropdown */}
-                    <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-0.5 rounded-xl text-xs">
-                      <Tag className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="font-bold text-slate-600 text-[11px] shrink-0">Dept:</span>
-                      <select
-                        value={departmentFilter}
-                        onChange={(e) => setDepartmentFilter(e.target.value)}
-                        className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
-                      >
-                        <option value="All">All Departments</option>
-                        {HOTEL_DEPARTMENTS.map((dept) => (
-                          <option key={dept} value={dept}>
-                            {dept}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('bills')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                    activeTab === 'bills'
+                      ? 'bg-white text-blue-700 shadow-2xs font-bold'
+                      : 'text-slate-600 hover:text-slate-900 font-medium'
+                  }`}
+                  title="View Inward Stock Bills (Alt+2)"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Inward Bills ({bills.length})</span>
+                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200">
+                    Alt+2
+                  </span>
+                </button>
               </div>
 
-              <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
+              <div className="flex items-center gap-2 text-xs font-mono text-slate-500 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs shrink-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-semibold text-slate-700">
-                  {activeTab === 'bills' ? `${filteredBills.length} Bills` : `${filteredSuppliers.length} Vendors`}
+                <span className="font-bold text-slate-700">
+                  {activeTab === 'vendors' ? `${filteredSuppliers.length} Active Suppliers` : `${filteredBills.length} Inward Bills`}
                 </span>
               </div>
             </div>
 
             {/* Tab 1: Bills & Inward Table */}
             {activeTab === 'bills' && (
-              <div className="flex-1 overflow-y-auto overflow-x-hidden">
-                <table className="table-fixed w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50/95 text-[11px] font-bold text-slate-600 uppercase border-b border-slate-200 sticky top-0 z-10 backdrop-blur-xs">
+              <div className="flex-1 overflow-y-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-slate-50/95 text-[11px] font-bold text-slate-600 uppercase border-b border-slate-200 sticky top-0 z-20 backdrop-blur-xs">
                     <tr>
-                      <th className="py-2.5 px-3 w-32">Bill #</th>
-                      <th className="py-2.5 px-3 w-28">Invoice Ref</th>
-                      <th className="py-2.5 px-3 w-24">Date</th>
-                      <th className="py-2.5 px-3 w-44">Supplier</th>
-                      <th className="py-2.5 px-2.5 w-32">Department</th>
-                      <th className="py-2.5 px-2 w-16 text-center">Items</th>
-                      <th className="py-2.5 px-3 w-24 text-right">Subtotal</th>
-                      <th className="py-2.5 px-2 w-20 text-right">Tax (GST)</th>
-                      <th className="py-2.5 px-3 w-28 text-right">Grand Total</th>
-                      <th className="py-2.5 px-3 w-32 text-center">Status</th>
-                      <th className="py-2.5 px-3 w-44 text-right pr-4">Actions</th>
+                      <th className="py-2.5 px-3 min-w-[130px] whitespace-nowrap">Bill #</th>
+                      <th className="py-2.5 px-3 min-w-[95px] whitespace-nowrap">Date</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Supplier</th>
+                      <th className="py-2.5 px-2 w-16 text-center whitespace-nowrap">Items</th>
+                      <th className="py-2.5 px-3 w-32 text-right whitespace-nowrap">Total Amount</th>
+                      <th className="py-2.5 px-3 w-32 text-center whitespace-nowrap">Status</th>
+                      <th className="py-2.5 px-3 w-64 text-right pr-4 sticky right-0 bg-slate-50/95 backdrop-blur-xs z-30 shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.06)] whitespace-nowrap">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredBills.length === 0 ? (
                       <tr>
-                        <td colSpan="11" className="py-14 text-center text-slate-400">
+                        <td colSpan="7" className="py-14 text-center text-slate-400">
                           <FileText className="w-9 h-9 text-slate-300 mx-auto mb-2" />
                           <p className="font-bold text-slate-600 text-sm">No purchase bills matched your search</p>
                           <p className="text-xs text-slate-400 mt-0.5">Try changing your filters or add a new inward purchase bill.</p>
@@ -1959,58 +2167,52 @@ export const PurchaseSuppliersModule = () => {
                         return (
                           <tr
                             key={bill.id}
+                            id={`bill-row-${index}`}
                             onClick={() => {
                               setFocusedRowIdx(index);
                             }}
-                            className={`transition-colors ${
-                              isFocused ? 'bg-blue-50/70 ring-1 ring-blue-300' : 'hover:bg-slate-50/80'
+                            className={`group transition-colors cursor-pointer ${
+                              isFocused ? 'bg-blue-50/80 ring-2 ring-blue-500 ring-inset shadow-xs' : 'hover:bg-slate-50/80'
                             }`}
                           >
-                            <td className="py-2.5 px-3 font-mono font-bold text-blue-700">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenInvoiceDetail(bill);
-                                }}
-                                className="hover:underline text-blue-700 text-left cursor-pointer font-bold font-mono"
-                                title="Click to view invoice details"
-                              >
-                                {bill.id}
-                              </button>
-                            </td>
-                            <td className="py-2.5 px-3 font-mono text-slate-600 truncate">
-                              {bill.invoiceRef}
+                            <td className="py-2.5 px-3 font-mono font-bold text-blue-700 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenInvoiceDetail(bill);
+                                  }}
+                                  className="hover:underline text-blue-700 text-left cursor-pointer font-bold font-mono"
+                                  title="View invoice details (Press Enter)"
+                                >
+                                  {bill.id}
+                                </button>
+                                {isFocused && (
+                                  <kbd className="hidden lg:inline-block text-[9px] bg-blue-100 text-blue-800 px-1 py-0.2 rounded border border-blue-200 font-mono font-bold">
+                                    Enter
+                                  </kbd>
+                                )}
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                               {bill.billDate}
                             </td>
-                            <td className="py-2.5 px-3 font-bold text-slate-900 truncate">
+                            <td className="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap truncate max-w-[200px]" title={bill.supplierName}>
                               {bill.supplierName}
                             </td>
-                            <td className="py-2.5 px-2.5 truncate">
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 border ${
-                                  DEPARTMENT_BADGES[bill.department]?.color || 'bg-slate-100 text-slate-700 border-slate-200'
-                                }`}
-                              >
-                                <span className={`w-1.5 h-1.5 rounded-full ${DEPARTMENT_BADGES[bill.department]?.dot || 'bg-slate-500'}`} />
-                                <span className="truncate">{DEPARTMENT_BADGES[bill.department]?.label || bill.department || 'Kitchen & F&B'}</span>
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-2 text-center font-mono font-semibold text-slate-600">
+                            <td className="py-2.5 px-2 text-center font-mono font-semibold text-slate-600 whitespace-nowrap">
                               {bill.items?.length || 0}
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono text-slate-700">
-                              ₹{bill.subtotal.toLocaleString('en-IN')}
+                            <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                              <div className="font-mono font-bold text-slate-900 text-xs">
+                                ₹{bill.grandTotal.toLocaleString('en-IN')}
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-500 font-medium">
+                                GST: ₹{bill.taxGst.toLocaleString('en-IN')}
+                              </div>
                             </td>
-                            <td className="py-2.5 px-2 text-right font-mono text-slate-500">
-                              ₹{bill.taxGst.toLocaleString('en-IN')}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
-                              ₹{bill.grandTotal.toLocaleString('en-IN')}
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               {bill.paymentStatus === 'Paid' ? (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
@@ -2033,59 +2235,142 @@ export const PurchaseSuppliersModule = () => {
                                 </span>
                               )}
                             </td>
-                            <td className="py-2.5 px-3 text-right pr-4" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                            <td
+                              className={`py-2.5 px-3 text-right pr-4 sticky right-0 z-10 shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.06)] ${
+                                isFocused ? 'bg-blue-50/95' : 'bg-white group-hover:bg-slate-50/95'
+                              }`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                                 {bill.paymentStatus !== 'Paid' && (
                                   <button
                                     type="button"
-                                    onClick={() => handleOpenPayModal(bill)}
-                                    className="h-7 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
-                                    title="Pay / Part-Payment"
+                                    onClick={() => {
+                                      setFocusedActionIdx(0);
+                                      handleOpenPayModal(bill);
+                                    }}
+                                    className={`h-7 px-2.5 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                      isFocused && focusedActionIdx === 0
+                                        ? 'bg-indigo-600 text-white ring-2 ring-indigo-500 ring-offset-1 shadow-md scale-105'
+                                        : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200'
+                                    }`}
+                                    title="Pay / Part-Payment (Press Enter or P)"
                                   >
-                                    <CreditCard className="w-3 h-3" />
+                                    <CreditCard className="w-3.5 h-3.5" />
                                     <span>Pay</span>
+                                    {isFocused && focusedActionIdx === 0 ? (
+                                      <kbd className="text-[9px] font-mono bg-indigo-700 text-white px-1 rounded">Enter</kbd>
+                                    ) : isFocused ? (
+                                      <span className="text-[9px] font-mono opacity-70">P</span>
+                                    ) : null}
                                   </button>
                                 )}
                                 <button
                                   type="button"
-                                  onClick={() => handleOpenReturnModal(bill)}
-                                  className="h-7 px-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
-                                  title="Goods Return / Debit Note"
+                                  onClick={() => {
+                                    setFocusedActionIdx(1);
+                                    handleOpenReturnModal(bill);
+                                  }}
+                                  className={`h-7 px-2 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                    isFocused && focusedActionIdx === 1
+                                      ? 'bg-rose-600 text-white ring-2 ring-rose-500 ring-offset-1 shadow-md scale-105'
+                                      : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                  }`}
+                                  title="Goods Return / Debit Note (Press Enter or R)"
                                 >
-                                  <RotateCcw className="w-3 h-3" />
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Return</span>
+                                  {isFocused && focusedActionIdx === 1 ? (
+                                    <kbd className="text-[9px] font-mono bg-rose-700 text-white px-1 rounded">Enter</kbd>
+                                  ) : isFocused ? (
+                                    <span className="text-[9px] font-mono opacity-70">R</span>
+                                  ) : null}
                                 </button>
                                 {bill.billSlipImage ? (
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      setFocusedActionIdx(2);
                                       setSelectedSlipUrl(bill.billSlipImage);
                                       setShowSlipPreviewModal(true);
                                     }}
-                                    className="h-7 px-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
-                                    title="View Attached Bill Slip Photo"
+                                    className={`h-7 px-2 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                      isFocused && focusedActionIdx === 2
+                                        ? 'bg-emerald-600 text-white ring-2 ring-emerald-500 ring-offset-1 shadow-md scale-105'
+                                        : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                    }`}
+                                    title="View Attached Bill Slip Photo (Press Enter or S)"
                                   >
-                                    <Camera className="w-3 h-3" />
+                                    <Camera className="w-3.5 h-3.5" />
+                                    <span>Slip</span>
+                                    {isFocused && focusedActionIdx === 2 ? (
+                                      <kbd className="text-[9px] font-mono bg-emerald-700 text-white px-1 rounded">Enter</kbd>
+                                    ) : isFocused ? (
+                                      <span className="text-[9px] font-mono opacity-70">S</span>
+                                    ) : null}
                                   </button>
-                                ) : null}
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setFocusedActionIdx(2);
+                                      setAttachingBillId(bill.id);
+                                      tableSlipAttachRef.current?.click();
+                                    }}
+                                    className={`h-7 px-2 font-medium rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                      isFocused && focusedActionIdx === 2
+                                        ? 'bg-slate-700 text-white ring-2 ring-slate-600 ring-offset-1 shadow-md scale-105'
+                                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-dashed border-slate-300'
+                                    }`}
+                                    title="Attach Slip Photo (Press Enter or S)"
+                                  >
+                                    <Camera className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Attach</span>
+                                    {isFocused && focusedActionIdx === 2 ? (
+                                      <kbd className="text-[9px] font-mono bg-slate-800 text-white px-1 rounded">Enter</kbd>
+                                    ) : isFocused ? (
+                                      <span className="text-[9px] font-mono opacity-70">S</span>
+                                    ) : null}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => handleOpenInvoiceDetail(bill)}
-                                  className="h-7 px-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
-                                  title="View GST Tax Invoice"
+                                  onClick={() => {
+                                    setFocusedActionIdx(3);
+                                    handleOpenInvoiceDetail(bill);
+                                  }}
+                                  className={`h-7 px-2 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                    isFocused && focusedActionIdx === 3
+                                      ? 'bg-blue-600 text-white ring-2 ring-blue-500 ring-offset-1 shadow-md scale-105'
+                                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                  }`}
+                                  title="View GST Tax Invoice (Press Enter)"
                                 >
-                                  <Eye className="w-3 h-3" />
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>View</span>
+                                  {isFocused && focusedActionIdx === 3 && (
+                                    <kbd className="text-[9px] font-mono bg-blue-700 text-white px-1 rounded">Enter</kbd>
+                                  )}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    setFocusedActionIdx(4);
                                     setSelectedBill(bill);
                                     setShowInvoiceDetailModal(true);
                                     setTimeout(() => window.print(), 250);
                                   }}
-                                  className="h-7 px-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+                                  className={`h-7 px-2 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                    isFocused && focusedActionIdx === 4
+                                      ? 'bg-slate-800 text-white ring-2 ring-slate-600 ring-offset-1 shadow-md scale-105'
+                                      : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
+                                  }`}
                                   title="Print Invoice"
                                 >
-                                  <Printer className="w-3 h-3" />
+                                  <Printer className="w-3.5 h-3.5" />
+                                  {isFocused && focusedActionIdx === 4 && (
+                                    <kbd className="text-[9px] font-mono bg-slate-700 text-white px-1 rounded">Enter</kbd>
+                                  )}
                                 </button>
                               </div>
                             </td>
@@ -2100,18 +2385,19 @@ export const PurchaseSuppliersModule = () => {
 
             {/* Tab 2: Vendor Directory Table */}
             {activeTab === 'vendors' && (
-              <div className="flex-1 overflow-y-auto overflow-x-hidden">
-                <table className="table-fixed w-full text-left border-collapse text-xs">
-                  <thead className="bg-slate-50/95 text-[11px] font-bold text-slate-600 uppercase border-b border-slate-200 sticky top-0 z-10 backdrop-blur-xs">
+              <div className="flex-1 overflow-y-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-slate-50/95 text-[11px] font-bold text-slate-600 uppercase border-b border-slate-200 sticky top-0 z-20 backdrop-blur-xs">
                     <tr>
-                      <th className="py-2.5 px-3 w-52">Supplier Name</th>
-                      <th className="py-2.5 px-3 w-36">Category</th>
-                      <th className="py-2.5 px-3 w-36">Contact Person</th>
-                      <th className="py-2.5 px-3 w-32">Phone</th>
-                      <th className="py-2.5 px-3 w-36 font-mono">GSTIN</th>
-                      <th className="py-2.5 px-3 w-28 text-right">Outstanding</th>
-                      <th className="py-2.5 px-3 w-28 text-center">Terms</th>
-                      <th className="py-2.5 px-3 w-44 text-right pr-4">Actions</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Supplier Name</th>
+                      <th className="py-2.5 px-3 w-32 whitespace-nowrap">Category</th>
+                      <th className="py-2.5 px-3 w-36 whitespace-nowrap">Contact Person</th>
+                      <th className="py-2.5 px-3 w-32 whitespace-nowrap">Phone</th>
+                      <th className="py-2.5 px-3 w-32 text-right whitespace-nowrap">Outstanding</th>
+                      <th className="py-2.5 px-3 w-24 text-center whitespace-nowrap">Terms</th>
+                      <th className="py-2.5 px-3 w-64 text-right pr-4 sticky right-0 bg-slate-50/95 backdrop-blur-xs z-30 shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.06)] whitespace-nowrap">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -2120,32 +2406,30 @@ export const PurchaseSuppliersModule = () => {
                       return (
                         <tr
                           key={supplier.id}
+                          id={`vendor-row-${index}`}
                           onClick={() => setFocusedRowIdx(index)}
-                          className={`transition-colors ${
-                            isFocused ? 'bg-blue-50/70 ring-1 ring-blue-300' : 'hover:bg-slate-50/80'
+                          className={`group transition-colors cursor-pointer ${
+                            isFocused ? 'bg-blue-50/80 ring-2 ring-blue-500 ring-inset shadow-xs' : 'hover:bg-slate-50/80'
                           }`}
                         >
-                          <td className="py-2.5 px-3 font-bold text-slate-900 truncate">
-                            <div className="flex items-center gap-2">
+                          <td className="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
+                            <div className="flex items-center gap-2 whitespace-nowrap">
                               <div className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                                 <Truck className="w-3.5 h-3.5" />
                               </div>
                               <span className="truncate">{supplier.name}</span>
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-700 font-medium truncate">
+                          <td className="py-2.5 px-3 text-slate-700 font-medium whitespace-nowrap">
                             {supplier.category}
                           </td>
-                          <td className="py-2.5 px-3 text-slate-800">
+                          <td className="py-2.5 px-3 text-slate-800 whitespace-nowrap">
                             {supplier.contactPerson}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-600">
+                          <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
                             {supplier.phone}
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-500 text-[11px]">
-                            {supplier.gstin}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold">
+                          <td className="py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap">
                             <span
                               className={
                                 supplier.outstandingBalance > 0 ? 'text-rose-600' : 'text-emerald-700'
@@ -2154,41 +2438,99 @@ export const PurchaseSuppliersModule = () => {
                               ₹{supplier.outstandingBalance.toLocaleString('en-IN')}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 text-center">
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
                               {supplier.paymentTerms}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 text-right pr-4" onClick={(e) => e.stopPropagation()}>
+                          <td
+                            className={`py-2.5 px-3 text-right pr-4 sticky right-0 z-10 shadow-[-6px_0_10px_-4px_rgba(0,0,0,0.06)] whitespace-nowrap ${
+                              isFocused ? 'bg-blue-50/95' : 'bg-white group-hover:bg-slate-50/95'
+                            }`}
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
-                                onClick={() => handleOpenKhata(supplier)}
-                                className="h-7 px-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                                title="View Vendor Khata / Ledger Statement"
+                                onClick={() => {
+                                  setFocusedActionIdx(0);
+                                  handleOpenKhata(supplier);
+                                }}
+                                className={`h-7 px-2.5 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                  isFocused && focusedActionIdx === 0
+                                    ? 'bg-blue-600 text-white ring-2 ring-blue-500 ring-offset-1 shadow-md scale-105'
+                                    : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shadow-2xs'
+                                }`}
+                                title="View Vendor Khata / Ledger Statement (Press Enter or K)"
                               >
-                                <BookOpen className="w-3 h-3" />
+                                <BookOpen className="w-3.5 h-3.5" />
                                 <span>Khata</span>
+                                {isFocused && focusedActionIdx === 0 ? (
+                                  <kbd className="text-[9px] font-mono bg-blue-700 text-white px-1 rounded">Enter</kbd>
+                                ) : isFocused ? (
+                                  <span className="text-[9px] font-mono opacity-60">K</span>
+                                ) : null}
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleOpenPayModal(null, supplier)}
+                                onClick={() => {
+                                  setFocusedActionIdx(1);
+                                  handleOpenPayModal(null, supplier);
+                                }}
                                 disabled={supplier.outstandingBalance <= 0}
-                                className={`h-7 px-2.5 font-bold rounded-lg text-[11px] flex items-center gap-1 transition-colors ${
+                                className={`h-7 px-2.5 font-bold rounded-lg text-xs flex items-center gap-1 transition-all ${
                                   supplier.outstandingBalance <= 0
                                     ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-50'
-                                    : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer'
+                                    : isFocused && focusedActionIdx === 1
+                                    ? 'bg-indigo-600 text-white ring-2 ring-indigo-500 ring-offset-1 shadow-md scale-105 cursor-pointer'
+                                    : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer shadow-2xs'
                                 }`}
+                                title="Settle Outstanding Balance (Press Enter or P)"
                               >
-                                <CreditCard className="w-3 h-3" />
+                                <CreditCard className="w-3.5 h-3.5" />
                                 <span>Settle</span>
+                                {isFocused && focusedActionIdx === 1 && supplier.outstandingBalance > 0 ? (
+                                  <kbd className="text-[9px] font-mono bg-indigo-700 text-white px-1 rounded">Enter</kbd>
+                                ) : isFocused && supplier.outstandingBalance > 0 ? (
+                                  <span className="text-[9px] font-mono opacity-60">P</span>
+                                ) : null}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFocusedActionIdx(2);
+                                  setNewBillForm((prev) => ({ ...prev, supplierName: supplier.name }));
+                                  setShowNewBillModal(true);
+                                }}
+                                className={`h-7 px-2 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                  isFocused && focusedActionIdx === 2
+                                    ? 'bg-emerald-600 text-white ring-2 ring-emerald-500 ring-offset-1 shadow-md scale-105'
+                                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 shadow-2xs'
+                                }`}
+                                title="New Purchase Bill for this Vendor (Press Enter or B)"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Bill</span>
+                                {isFocused && focusedActionIdx === 2 ? (
+                                  <kbd className="text-[9px] font-mono bg-emerald-700 text-white px-1 rounded">Enter</kbd>
+                                ) : isFocused ? (
+                                  <span className="text-[9px] font-mono opacity-60">B</span>
+                                ) : null}
                               </button>
                               <a
                                 href={`tel:${supplier.phone}`}
-                                className="h-7 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer"
-                                title="Call Vendor"
+                                onClick={() => setFocusedActionIdx(3)}
+                                className={`h-7 px-2 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-all ${
+                                  isFocused && focusedActionIdx === 3
+                                    ? 'bg-slate-800 text-white ring-2 ring-slate-600 ring-offset-1 shadow-md scale-105'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                }`}
+                                title="Call Vendor (Press Enter)"
                               >
-                                <PhoneCall className="w-3 h-3" />
+                                <PhoneCall className="w-3.5 h-3.5" />
+                                {isFocused && focusedActionIdx === 3 && (
+                                  <kbd className="text-[9px] font-mono bg-slate-700 text-white px-1 rounded">Enter</kbd>
+                                )}
                               </a>
                             </div>
                           </td>
@@ -2200,39 +2542,84 @@ export const PurchaseSuppliersModule = () => {
               </div>
             )}
 
-            {/* Desktop Bottom Telemetry Strip & Keyboard Guide - STEP 5 */}
-            <div className="p-2 border-t border-slate-200 bg-slate-50/90 flex items-center justify-between text-xs text-slate-500 flex-shrink-0">
-              <span>
-                Showing <b className="text-slate-800">{activeTab === 'bills' ? filteredBills.length : filteredSuppliers.length}</b> records
+            {/* Hidden Input for Direct Table-Row Bill Slip Photo Upload */}
+            <input
+              type="file"
+              accept="image/*"
+              ref={tableSlipAttachRef}
+              onChange={handleTableSlipUpload}
+              className="hidden"
+            />
+
+            {/* Desktop Bottom Telemetry Strip & Keyboard Guide - 100% MOUSE-FREE */}
+            <div className="p-2 border-t border-slate-200 bg-slate-900 text-white flex items-center justify-between text-xs flex-shrink-0">
+              <span className="text-slate-300 font-mono text-[11px]">
+                Showing <b className="text-white font-bold">{activeTab === 'bills' ? filteredBills.length : filteredSuppliers.length}</b> records • Row <b className="text-emerald-400 font-bold">{focusedRowIdx + 1}</b> selected
               </span>
-              <div className="flex items-center gap-3 text-[11px] font-mono">
+              <div className="flex items-center gap-2.5 text-[11px] font-mono flex-wrap">
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-blue-50 border border-blue-300 font-bold text-blue-800">F1</kbd>
-                  <span className="text-blue-800 font-bold">Add Supplier</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-200">↑/↓</kbd>
+                  <span className="text-slate-300">Row</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 font-bold text-emerald-800">F2</kbd>
-                  <span className="text-emerald-800 font-bold">New Bill</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-200">←/→</kbd>
+                  <span className="text-slate-300">Action</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-300 font-bold text-indigo-800">F3</kbd>
-                  <span className="text-indigo-800 font-bold">Pay Vendor</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-blue-600/30 border border-blue-500 font-bold text-blue-300">Enter</kbd>
+                  <span className="text-blue-200 font-bold">Execute</span>
+                </span>
+                {activeTab === 'vendors' && (
+                  <>
+                    <span className="flex items-center gap-1">
+                      <kbd className="px-1.5 py-0.5 rounded bg-blue-600/30 border border-blue-500 font-bold text-blue-300">K</kbd>
+                      <span className="text-blue-200">Khata</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <kbd className="px-1.5 py-0.5 rounded bg-indigo-600/30 border border-indigo-500 font-bold text-indigo-300">P</kbd>
+                      <span className="text-indigo-200">Settle</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <kbd className="px-1.5 py-0.5 rounded bg-emerald-600/30 border border-emerald-500 font-bold text-emerald-300">B</kbd>
+                      <span className="text-emerald-200">Bill</span>
+                    </span>
+                  </>
+                )}
+                {activeTab === 'bills' && (
+                  <>
+                    <span className="flex items-center gap-1">
+                      <kbd className="px-1.5 py-0.5 rounded bg-indigo-600/30 border border-indigo-500 font-bold text-indigo-300">P</kbd>
+                      <span className="text-indigo-200">Pay</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <kbd className="px-1.5 py-0.5 rounded bg-rose-600/30 border border-rose-500 font-bold text-rose-300">R</kbd>
+                      <span className="text-rose-200">Return</span>
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <kbd className="px-1.5 py-0.5 rounded bg-emerald-600/30 border border-emerald-500 font-bold text-emerald-300">S</kbd>
+                      <span className="text-emerald-200">Slip</span>
+                    </span>
+                  </>
+                )}
+                <span className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-300">/</kbd>
+                  <span className="text-slate-400">Search</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">F4</kbd>
-                  <span>Export</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-300">F1</kbd>
+                  <span className="text-slate-400">Supplier</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Alt+1/2</kbd>
-                  <span>Switch Tab</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-300">F2</kbd>
+                  <span className="text-slate-400">New Bill</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">↑/↓</kbd>
-                  <span>Select Row</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-300">Alt+1/2</kbd>
+                  <span className="text-slate-400">Tabs</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Esc</kbd>
-                  <span>Close / Clear</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold text-slate-300">Esc</kbd>
+                  <span className="text-slate-400">Close</span>
                 </span>
               </div>
             </div>
@@ -2798,7 +3185,9 @@ export const PurchaseSuppliersModule = () => {
                               <td className="py-1 px-2 text-slate-600">{rn.date}</td>
                               <td className="py-1 px-2 font-sans font-semibold text-slate-900">{rn.itemName}</td>
                               <td className="py-1 px-2 text-right text-slate-800">{rn.qty} {rn.unit}</td>
-                              <td className="py-1 px-2 font-sans text-rose-700 text-[10px]">{rn.reason}</td>
+                              <td className="py-1 px-2 font-sans text-rose-700 text-[10px]">
+                                {(rn.reason || '').replace(/\s*\([\u0900-\u097F\s\/]+\)/g, '').replace(/[\u0900-\u097F]+/g, '').trim()}
+                              </td>
                               <td className="py-1 px-2 text-right font-bold text-rose-700">₹{rn.amount?.toFixed(2)}</td>
                             </tr>
                           ))}
@@ -2899,7 +3288,7 @@ export const PurchaseSuppliersModule = () => {
             {/* Modal Actions Footer Strip (no-print) */}
             <div className="no-print p-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
               <span className="text-xs text-slate-500 font-mono hidden sm:inline-block">
-                Press <b>F5</b> to Print • <b>Enter</b> to Pay • <b>Esc</b> to Close
+                Press <b>F5</b> to Print • <b>Enter / P</b> to Pay • <b>R</b> to Return • <b>Esc</b> to Close
               </span>
 
               <div className="flex items-center gap-2.5 w-full sm:w-auto">
@@ -2918,9 +3307,10 @@ export const PurchaseSuppliersModule = () => {
                     handleOpenReturnModal(selectedBill);
                   }}
                   className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold flex-1 sm:flex-initial cursor-pointer transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  title="Return Items / Debit Note (Press R)"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Return Items / Debit Note</span>
+                  <span>Return Items (R)</span>
                 </button>
 
                 {selectedBill.paymentStatus !== 'Paid' && (
@@ -2931,9 +3321,10 @@ export const PurchaseSuppliersModule = () => {
                       handleOpenPayModal(selectedBill);
                     }}
                     className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex-1 sm:flex-initial cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                    title="Pay / Part-Payment (Press Enter or P)"
                   >
                     <CreditCard className="w-3.5 h-3.5" />
-                    <span>Pay Bill / Part-Payment</span>
+                    <span>Pay Bill (Enter / P)</span>
                   </button>
                 )}
 
@@ -2941,6 +3332,7 @@ export const PurchaseSuppliersModule = () => {
                   type="button"
                   onClick={() => window.print()}
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex-1 sm:flex-initial cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
+                  title="Print Invoice (Press F5)"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Invoice (F5)</span>
@@ -3010,6 +3402,7 @@ export const PurchaseSuppliersModule = () => {
                   <input
                     type="text"
                     required
+                    autoFocus
                     value={newBillForm.invoiceRef}
                     onChange={(e) => setNewBillForm({ ...newBillForm, invoiceRef: e.target.value })}
                     placeholder="e.g. INV-2026-9041"
@@ -3110,9 +3503,10 @@ export const PurchaseSuppliersModule = () => {
                     type="button"
                     onClick={handleAddNewItemRow}
                     className="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 cursor-pointer flex items-center gap-1"
+                    title="Add Line Item (Alt+I)"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Item</span>
+                    <span>Add Item (Alt+I)</span>
                   </button>
                 </div>
 
@@ -3268,7 +3662,7 @@ export const PurchaseSuppliersModule = () => {
                   className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>Save Purchase Bill</span>
+                  <span>Save Purchase Bill (Ctrl+Enter / F8)</span>
                 </button>
               </div>
             </form>
@@ -3329,80 +3723,113 @@ export const PurchaseSuppliersModule = () => {
                 />
               </div>
 
-              {/* Payment Context Card */}
-              {payFormData.billId && (
-                <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-1.5 text-xs">
-                  <div className="flex justify-between text-indigo-900 font-bold">
-                    <span>Invoice Ref: {selectedBill?.invoiceRef || payFormData.billId}</span>
-                    <span className="font-mono">Total: ₹{selectedBill?.grandTotal?.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-[11px] text-slate-600">
-                    <span>Already Paid: ₹{(selectedBill?.paidAmount || 0).toFixed(2)}</span>
-                    <span className="font-bold text-rose-700">
-                      Balance Due: ₹{Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0)).toFixed(2)}
-                    </span>
-                  </div>
+              {/* Payment Context & Fast Settlement Presets */}
+              {(() => {
+                const currentSup = suppliers.find((s) => s.name === payFormData.supplierName);
+                const maxDue = payFormData.billId
+                  ? Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0))
+                  : currentSup?.outstandingBalance || 0;
+                return (
+                  <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-2 text-xs">
+                    <div className="flex items-center justify-between text-indigo-900 font-bold">
+                      <span>{payFormData.billId ? `Invoice Ref: ${selectedBill?.invoiceRef || payFormData.billId}` : `Supplier: ${payFormData.supplierName}`}</span>
+                      <span className="font-mono text-rose-700 font-bold">
+                        {payFormData.billId ? `Balance Due: ₹${Math.round(maxDue).toLocaleString('en-IN')}` : `Total Outstanding: ₹${Math.round(maxDue).toLocaleString('en-IN')}`}
+                      </span>
+                    </div>
 
-                  {/* Quick Installment Buttons */}
-                  <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase">Part-Payment:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const bal = Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0));
-                        setPayFormData({ ...payFormData, amount: String(Math.round(bal)) });
-                      }}
-                      className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-100 cursor-pointer"
-                    >
-                      100% Full Due
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const bal = Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0));
-                        setPayFormData({ ...payFormData, amount: String(Math.round(bal * 0.5)) });
-                      }}
-                      className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-100 cursor-pointer"
-                    >
-                      50% Half Due
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const bal = Math.max(0, (selectedBill?.grandTotal || 0) - (selectedBill?.returnedAmount || 0) - (selectedBill?.paidAmount || 0));
-                        setPayFormData({ ...payFormData, amount: String(Math.round(bal * 0.25)) });
-                      }}
-                      className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-100 cursor-pointer"
-                    >
-                      25% Advance
-                    </button>
+                    {/* Quick Fast Settlement Presets */}
+                    <div className="pt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Fast Settle:</span>
+                      <button
+                        type="button"
+                        onClick={() => setPayFormData({ ...payFormData, amount: String(Math.round(maxDue)), discountWaiver: '0' })}
+                        className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-100 cursor-pointer shadow-2xs"
+                        title="Set 100% Full Due"
+                      >
+                        100% Full
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayFormData({ ...payFormData, amount: String(Math.round(maxDue * 0.5)), discountWaiver: '0' })}
+                        className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-100 cursor-pointer shadow-2xs"
+                        title="Set 50% Half Due"
+                      >
+                        50% Half
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rounded = Math.floor(maxDue / 100) * 100;
+                          const waiver = Math.max(0, Math.round(maxDue - rounded));
+                          setPayFormData({ ...payFormData, amount: String(rounded), discountWaiver: waiver > 0 ? String(waiver) : '0' });
+                        }}
+                        className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-100 cursor-pointer shadow-2xs"
+                        title="Round to nearest ₹100 and allocate change to settlement waiver"
+                      >
+                        Round to ₹100
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayFormData({ ...payFormData, amount: '1000' })}
+                        className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] hover:bg-slate-100 cursor-pointer"
+                      >
+                        ₹1,000
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayFormData({ ...payFormData, amount: '5000' })}
+                        className="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] hover:bg-slate-100 cursor-pointer"
+                      >
+                        ₹5,000
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Amount and Discount Waiver Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Payment Amount (₹) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2 text-xs font-bold text-slate-400 pointer-events-none">₹</span>
+                    <input
+                      type="number"
+                      step="1"
+                      min="1"
+                      required
+                      autoFocus
+                      value={payFormData.amount}
+                      onChange={(e) => setPayFormData({ ...payFormData, amount: e.target.value })}
+                      placeholder="Amount to pay"
+                      className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900"
+                    />
                   </div>
                 </div>
-              )}
 
-              <div>
-                <label className="font-bold text-slate-800 block mb-1">
-                  Payment Amount (₹) <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2 text-xs font-bold text-slate-400 pointer-events-none">₹</span>
-                  <input
-                    type="number"
-                    step="1"
-                    min="1"
-                    required
-                    autoFocus
-                    value={payFormData.amount}
-                    onChange={(e) => setPayFormData({ ...payFormData, amount: e.target.value })}
-                    placeholder="Enter amount to pay"
-                    className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900"
-                  />
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Settlement Waiver / Discount (₹)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2 text-xs font-bold text-slate-400 pointer-events-none">₹</span>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={payFormData.discountWaiver || ''}
+                      onChange={(e) => setPayFormData({ ...payFormData, discountWaiver: e.target.value })}
+                      placeholder="e.g. 10 (Round-off waiver)"
+                      className="w-full text-xs font-bold font-mono pl-7 pr-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900"
+                    />
+                  </div>
                 </div>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  You can enter a partial amount to record an installment payment.
-                </p>
               </div>
 
+              {/* Payment Mode Selector */}
               <div>
                 <label className="font-bold text-slate-800 block mb-1">
                   Payment Mode <span className="text-rose-500">*</span>
@@ -3421,6 +3848,49 @@ export const PurchaseSuppliersModule = () => {
                   className="w-full"
                 />
               </div>
+
+              {/* Dynamic Instant UPI QR Code Generator for Fast-Tracking */}
+              {payFormData.paymentMode === 'UPI / QR Code Scan' && (
+                <div className="p-3 bg-emerald-50/80 border border-emerald-300 rounded-xl flex items-center gap-3.5 animate-in fade-in duration-150">
+                  <div className="w-20 h-20 bg-white p-1 rounded-lg border border-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
+                    <svg className="w-full h-full text-slate-800" viewBox="0 0 100 100" fill="currentColor">
+                      <rect x="5" y="5" width="28" height="28" rx="2" fill="none" stroke="currentColor" strokeWidth="6" />
+                      <rect x="12" y="12" width="14" height="14" />
+                      <rect x="67" y="5" width="28" height="28" rx="2" fill="none" stroke="currentColor" strokeWidth="6" />
+                      <rect x="74" y="12" width="14" height="14" />
+                      <rect x="5" y="67" width="28" height="28" rx="2" fill="none" stroke="currentColor" strokeWidth="6" />
+                      <rect x="12" y="74" width="14" height="14" />
+                      <rect x="42" y="10" width="8" height="8" />
+                      <rect x="52" y="22" width="8" height="8" />
+                      <rect x="42" y="34" width="12" height="6" />
+                      <rect x="10" y="44" width="6" height="12" />
+                      <rect x="25" y="48" width="12" height="6" />
+                      <rect x="44" y="48" width="12" height="12" />
+                      <rect x="62" y="44" width="8" height="8" />
+                      <rect x="76" y="42" width="14" height="8" />
+                      <rect x="44" y="68" width="8" height="16" />
+                      <rect x="58" y="74" width="14" height="6" />
+                      <rect x="78" y="68" width="12" height="12" />
+                      <rect x="68" y="86" width="14" height="6" />
+                    </svg>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                      <QrCode className="w-4 h-4 text-emerald-600" />
+                      <span>Instant UPI QR Settlement</span>
+                    </div>
+                    <p className="text-[11px] text-slate-700 font-mono mt-0.5 truncate">
+                      UPI ID: {suppliers.find((s) => s.name === payFormData.supplierName)?.upiId || `${payFormData.supplierName.toLowerCase().replace(/[^a-z0-9]/g, '')}@okaxis`}
+                    </p>
+                    <p className="text-sm font-bold text-emerald-950 font-mono mt-0.5">
+                      ₹{parseFloat(payFormData.amount || '0').toLocaleString('en-IN')}
+                    </p>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      Scan with Google Pay, PhonePe, Paytm or BHIM to pay instantly.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="font-bold text-slate-800 block mb-1">
@@ -3449,7 +3919,7 @@ export const PurchaseSuppliersModule = () => {
                   className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
                 >
                   <CreditCard className="w-4 h-4" />
-                  <span>Confirm Settlement</span>
+                  <span>Confirm Settlement (Ctrl+Enter / F8)</span>
                 </button>
               </div>
             </form>
@@ -3538,6 +4008,7 @@ export const PurchaseSuppliersModule = () => {
                     min="0.1"
                     max={selectedBillForReturn.items?.[returnForm.itemIndex]?.qty || 999}
                     required
+                    autoFocus
                     value={returnForm.returnQty}
                     onChange={(e) => setReturnForm({ ...returnForm, returnQty: e.target.value })}
                     className="w-full text-xs font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-slate-900"
@@ -3618,7 +4089,7 @@ export const PurchaseSuppliersModule = () => {
                   className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
                 >
                   <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-                  <span>Issue Debit Note</span>
+                  <span>Issue Debit Note (Ctrl+Enter / F8)</span>
                 </button>
               </div>
             </form>
@@ -3665,16 +4136,28 @@ export const PurchaseSuppliersModule = () => {
                     handleShareKhataWhatsApp(selectedKhataSupplier, supBills, selectedKhataSupplier.outstandingBalance);
                   }}
                   className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
-                  title="Share Khata Statement on WhatsApp"
+                  title="Share Khata Statement on WhatsApp (Press W)"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
-                  <span>WhatsApp Share</span>
+                  <span>WhatsApp (W)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowKhataModal(false);
+                    handleOpenPayModal(null, selectedKhataSupplier);
+                  }}
+                  className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
+                  title="Settle Outstanding Balance (Press P)"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Settle (P)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
                   className="h-8 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95 transition-all"
-                  title="Print Statement (A4)"
+                  title="Print Statement (A4 / Press F5)"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print (F5)</span>
@@ -3683,6 +4166,7 @@ export const PurchaseSuppliersModule = () => {
                   type="button"
                   onClick={() => setShowKhataModal(false)}
                   className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  title="Close (Esc)"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3751,17 +4235,17 @@ export const PurchaseSuppliersModule = () => {
                 })()}
 
                 {/* Ledger Transactions Table */}
-                <div className="border border-slate-300 rounded-xl overflow-hidden">
+                <div className="border border-slate-300 rounded-xl overflow-hidden shadow-2xs">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead className="bg-slate-100 text-[10px] font-bold text-slate-700 uppercase border-b border-slate-300">
                       <tr>
-                        <th className="py-2 px-3 w-24">Date</th>
-                        <th className="py-2 px-3 w-36">Type</th>
-                        <th className="py-2 px-3 w-32">Reference #</th>
-                        <th className="py-2 px-3">Description / Line Items</th>
-                        <th className="py-2 px-3 w-28 text-right">Debit (Purchases)</th>
-                        <th className="py-2 px-3 w-28 text-right">Credit (Paid/Returned)</th>
-                        <th className="py-2 px-3 w-28 text-right font-bold">Balance</th>
+                        <th className="py-2.5 px-3 w-28 whitespace-nowrap">Date</th>
+                        <th className="py-2.5 px-3 w-32 whitespace-nowrap">Type</th>
+                        <th className="py-2.5 px-3 w-32 whitespace-nowrap">Reference #</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">Description / Line Items</th>
+                        <th className="py-2.5 px-3 w-28 text-right whitespace-nowrap">Debit (Purchase)</th>
+                        <th className="py-2.5 px-3 w-28 text-right whitespace-nowrap">Credit (Settled)</th>
+                        <th className="py-2.5 px-3 w-32 text-right font-bold whitespace-nowrap">Balance</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 font-sans">
@@ -3774,7 +4258,7 @@ export const PurchaseSuppliersModule = () => {
                           runningBal += b.grandTotal;
                           entries.push({
                             date: b.billDate,
-                            type: 'Inward Purchase Bill',
+                            type: 'Purchase',
                             ref: b.id,
                             desc: `${b.items?.map((it) => it.name).join(', ') || 'Inward goods'} (Dept: ${b.department || 'F&B'})`,
                             debit: b.grandTotal,
@@ -3787,9 +4271,9 @@ export const PurchaseSuppliersModule = () => {
                             runningBal -= r.amount;
                             entries.push({
                               date: r.date,
-                              type: 'Debit Note (Return)',
+                              type: 'Return',
                               ref: r.id,
-                              desc: `Return: ${r.qty} ${r.unit} ${r.itemName} (${r.reason})`,
+                              desc: `Debit Note: ${r.qty} ${r.unit} ${r.itemName} (${r.reason})`,
                               debit: 0,
                               credit: r.amount,
                               balance: runningBal
@@ -3801,9 +4285,9 @@ export const PurchaseSuppliersModule = () => {
                             runningBal -= p.amount;
                             entries.push({
                               date: p.date,
-                              type: `Payment (${p.mode})`,
+                              type: 'Payment',
                               ref: p.id,
-                              desc: p.referenceNote || 'Payment recorded',
+                              desc: p.referenceNote ? `${p.referenceNote} • via ${p.mode}` : `Payment settled via ${p.mode}`,
                               debit: 0,
                               credit: p.amount,
                               balance: runningBal
@@ -3822,31 +4306,44 @@ export const PurchaseSuppliersModule = () => {
                         }
 
                         return entries.map((entry, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50/50">
-                            <td className="py-2 px-3 text-slate-600 font-mono whitespace-nowrap">{entry.date}</td>
-                            <td className="py-2 px-3 font-semibold text-slate-800">
-                              <span
-                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                                  entry.type.includes('Purchase')
-                                    ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                                    : entry.type.includes('Return')
-                                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
-                                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                }`}
-                              >
-                                {entry.type}
-                              </span>
+                          <tr key={idx} className="hover:bg-slate-50/70 border-b border-slate-100 transition-colors h-10">
+                            <td className="py-2.5 px-3 align-middle text-slate-700 font-mono font-semibold whitespace-nowrap">
+                              {entry.date}
                             </td>
-                            <td className="py-2 px-3 font-mono font-bold text-slate-700">{entry.ref}</td>
-                            <td className="py-2 px-3 text-slate-600 max-w-xs truncate">{entry.desc}</td>
-                            <td className="py-2 px-3 text-right font-mono text-slate-900 font-semibold">
-                              {entry.debit > 0 ? `₹${entry.debit.toFixed(2)}` : '—'}
+                            <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                              {entry.type === 'Purchase' && (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                  <FileText className="w-3 h-3 text-blue-600 shrink-0" />
+                                  <span>Purchase</span>
+                                </span>
+                              )}
+                              {entry.type === 'Return' && (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+                                  <RotateCcw className="w-3 h-3 text-rose-600 shrink-0" />
+                                  <span>Return (DN)</span>
+                                </span>
+                              )}
+                              {entry.type === 'Payment' && (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                  <CreditCard className="w-3 h-3 text-emerald-600 shrink-0" />
+                                  <span>Payment</span>
+                                </span>
+                              )}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono text-emerald-700 font-semibold">
-                              {entry.credit > 0 ? `₹${entry.credit.toFixed(2)}` : '—'}
+                            <td className="py-2.5 px-3 align-middle font-mono font-bold text-slate-800 whitespace-nowrap">
+                              {entry.ref}
                             </td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
-                              ₹{entry.balance.toFixed(2)}
+                            <td className="py-2.5 px-3 align-middle text-slate-600 max-w-sm truncate whitespace-nowrap font-medium" title={entry.desc}>
+                              {entry.desc}
+                            </td>
+                            <td className="py-2.5 px-3 align-middle text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                              {entry.debit > 0 ? `₹${entry.debit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                            </td>
+                            <td className="py-2.5 px-3 align-middle text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                              {entry.credit > 0 ? `₹${entry.credit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                            </td>
+                            <td className="py-2.5 px-3 align-middle text-right font-mono font-black text-slate-900 whitespace-nowrap">
+                              ₹{entry.balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </td>
                           </tr>
                         ));

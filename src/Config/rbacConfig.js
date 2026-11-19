@@ -17,6 +17,7 @@ export const ROUTE_ACCESS_MAP = [
   { path: '/front-desk', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/restaurant-pos', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/kitchen-kot', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
+  { path: '/recipes', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/housekeeping', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/maintenance', roles: [USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
 

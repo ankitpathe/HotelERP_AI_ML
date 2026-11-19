@@ -28,6 +28,7 @@ import {
   NewReservationModule,
   CorporateBookingModule,
   RestaurantPosModule,
+  RecipeManagementModule,
   KitchenKOTModule,
   KotKitchenModule,
   InventoryModule,
@@ -141,7 +142,7 @@ export const DashboardLayout = () => {
   return (
     <div className="flex h-screen w-full max-w-full overflow-hidden bg-[#f8fafc] text-[#0f172a]">
       {/* 1. Desktop Persistent Sidebar (>= 1024px) */}
-      <div className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-60"} shrink-0 flex-col h-screen sticky top-0 bg-white border-r border-slate-200 shadow-xs transition-all duration-300`}>
+      <div className={`hidden lg:flex ${isSidebarCollapsed ? "w-16" : "w-64"} shrink-0 flex-col h-screen sticky top-0 bg-white border-r border-slate-200 shadow-xs transition-all duration-300`}>
         <Sidebar
           isCollapsed={isSidebarCollapsed}
           setIsCollapsed={setIsSidebarCollapsed}
@@ -485,6 +486,23 @@ export const UserRoute = [
     />
     <Route path="kot-kitchen" element={<Navigate to="/kitchen-kot" replace />} />
     <Route path="kitchen-orders" element={<Navigate to="/kitchen-kot" replace />} />
+
+
+    {/* TIER 1: Recipe Management & Kitchen Costing (Chef, Staff, Manager, Owner) */}
+    <Route
+      path="recipes"
+      element={
+        <ProtectedRoute
+          allowedRoles={[USER_ROLES.STAFF, USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/front-desk"
+        >
+          <RouteWrapper Component={RecipeManagementModule} fallbackBack="/front-desk" title={null} />
+        </ProtectedRoute>
+      }
+    />
+    <Route path="recipe" element={<Navigate to="/recipes" replace />} />
+    <Route path="recipes/builder" element={<Navigate to="/recipes" replace />} />
+    <Route path="inventory/recipes" element={<Navigate to="/recipes" replace />} />
 
     {/* TIER 2: Stock & Inventory */}
     <Route

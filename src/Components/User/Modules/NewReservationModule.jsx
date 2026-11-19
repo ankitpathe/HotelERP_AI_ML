@@ -345,125 +345,113 @@ const MOCK_GUEST_DATABASE = [
 
 // Add-ons & Services Catalog
 const ADDONS_CATALOG = [
-  // -------------------------------------------------------------------------
-  // 9 DISTINCT OTHER SERVICES CARDS (1:1 Reference Design Specification)
-  // -------------------------------------------------------------------------
+  // Food & Beverage
   {
-    id: 'srv-extrabed',
-    category: 'Other Services',
-    name: 'Extra Bed / Mattress',
-    description: 'Extra comfortable rollaway bed with pillow and fresh linen',
-    rate: 500,
-    unit: 'night',
-    badgeType: 'vector',
-    icon: Bed
-  },
-  {
-    id: 'srv-laundry',
-    category: 'Other Services',
-    name: 'Laundry & Ironing',
-    description: 'Same-day washing, ironing, and steam pressing',
-    rate: 150,
-    unit: 'kg',
-    badgeType: 'image',
-    image: 'https://images.unsplash.com/photo-1545173168-9f1947eebb7f?w=300&auto=format&fit=crop&q=80',
-    icon: Shirt
-  },
-  {
-    id: 'srv-earlycheckin',
-    category: 'Other Services',
-    name: 'Early Check-in (9 AM)',
-    description: 'Early room access from 9:00 AM onwards (subject to availability)',
-    rate: 500,
-    unit: 'stay',
-    badgeType: 'vector',
-    icon: Clock
-  },
-  {
-    id: 'srv-latecheckout',
-    category: 'Other Services',
-    name: 'Late Check-out (2 PM)',
-    description: 'Extended room access up to 2:00 PM on departure day',
-    rate: 500,
-    unit: 'stay',
-    badgeType: 'vector',
-    icon: Clock
-  },
-  {
-    id: 'srv-station-pickup',
-    category: 'Other Services',
-    name: 'Station / Airport Pickup',
-    description: 'AC cab pickup or drop from Railway Station or Airport',
-    rate: 800,
-    unit: 'trip',
-    badgeType: 'image',
-    image: 'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?w=300&auto=format&fit=crop&q=80',
-    icon: Car
-  },
-  {
-    id: 'srv-breakfast-pack',
-    category: 'Other Services',
+    id: 'srv-breakfast',
+    category: 'Food & Beverage',
     name: 'Buffet Breakfast',
-    description: 'Unlimited hot breakfast buffet with live eggs and beverage counters',
-    rate: 250,
+    description: 'Fresh morning breakfast buffet with hot live counters and beverages',
+    rate: 350,
     unit: 'person',
     badgeType: 'vector',
     icon: UtensilsCrossed
   },
   {
-    id: 'srv-water-pack',
-    category: 'Other Services',
-    name: 'Mineral Water & Drinks',
-    description: 'Packaged 1L mineral water bottles and cold beverages',
-    rate: 50,
-    unit: 'bottle',
+    id: 'srv-executive-thali',
+    category: 'Food & Beverage',
+    name: 'Executive Meal Platter',
+    description: 'Fresh lunch or dinner thali with 2 curries, dal, breads, rice & sweet',
+    rate: 450,
+    unit: 'meal',
+    badgeType: 'vector',
+    icon: UtensilsCrossed
+  },
+  {
+    id: 'srv-cake',
+    category: 'Food & Beverage',
+    name: 'Celebration Cake (500g)',
+    description: 'Fresh chocolate truffle or butterscotch cake for special occasions',
+    rate: 650,
+    unit: 'cake',
+    badgeType: 'vector',
+    icon: Cake
+  },
+  {
+    id: 'srv-tea-snacks',
+    category: 'Food & Beverage',
+    name: 'Hot Tea / Coffee & Snacks',
+    description: 'Cardamom masala tea or freshly brewed filter coffee with cookies',
+    rate: 60,
+    unit: 'order',
     badgeType: 'vector',
     icon: Coffee
   },
+
+  // Room Services
   {
-    id: 'srv-city-cab',
-    category: 'Other Services',
-    name: 'Local City Taxi on Call',
-    description: 'Full day AC sedan cab for local city business & sightseeing',
+    id: 'srv-extrabed',
+    category: 'Room Services',
+    name: 'Extra Bed / Rollaway Mattress',
+    description: 'Plush extra rollaway bed with fresh linen and pillows',
+    rate: 500,
+    unit: 'night',
+    badgeType: 'vector',
+    icon: BedDouble
+  },
+  {
+    id: 'srv-laundry',
+    category: 'Room Services',
+    name: 'Laundry & Steam Ironing',
+    description: 'Same-day hotel laundry, steam pressing, and dry cleaning',
+    rate: 150,
+    unit: 'kg',
+    badgeType: 'vector',
+    icon: Shirt
+  },
+  {
+    id: 'srv-room-decor',
+    category: 'Room Services',
+    name: 'Room Floral Decoration',
+    description: 'Fresh rose petals, fragrance diffusers, and luxury room styling',
     rate: 1200,
+    unit: 'room',
+    badgeType: 'vector',
+    icon: Sparkles
+  },
+
+  // Transport
+  {
+    id: 'srv-airport-cab',
+    category: 'Transport',
+    name: 'Airport / Railway Station Pickup',
+    description: 'Comfortable AC cab pickup or drop from airport or railway terminal',
+    rate: 800,
+    unit: 'trip',
+    badgeType: 'vector',
+    icon: Car
+  },
+  {
+    id: 'srv-city-taxi',
+    category: 'Transport',
+    name: 'Local City Taxi (8 Hrs / 80 Km)',
+    description: 'Dedicated air-conditioned sedan cab for local city errands & visits',
+    rate: 1500,
     unit: 'day',
-    badgeType: 'image',
-    image: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=300&auto=format&fit=crop&q=80',
+    badgeType: 'vector',
     icon: MapPin
   },
+
+  // Other Services / Complimentary
   {
     id: 'srv-wakeup',
     category: 'Other Services',
-    name: 'Morning Tea & Wake-up Call',
-    description: 'Morning wake-up telephone call with fresh hot tea (Complimentary)',
+    name: 'Morning Wake-up Call & Hot Tea',
+    description: 'Scheduled front desk wake-up telephone call with morning tea',
     rate: 0,
     unit: 'free',
     badgeType: 'vector',
     icon: Bell
-  },
-
-  // -------------------------------------------------------------------------
-  // Food & Beverage Items
-  // -------------------------------------------------------------------------
-  { id: 'srv-fb-1', category: 'Food & Beverage', name: 'Buffet Breakfast', description: 'Lavish multi-cuisine buffet served from 07:00 to 10:30 AM', rate: 500, unit: 'person', badgeType: 'vector', icon: UtensilsCrossed },
-  { id: 'srv-fb-2', category: 'Food & Beverage', name: 'Buffet Lunch', description: 'Executive buffet spread with desserts and live chaat counters', rate: 600, unit: 'person', badgeType: 'vector', icon: UtensilsCrossed },
-  { id: 'srv-fb-3', category: 'Food & Beverage', name: 'Dinner Buffet', description: 'Grand dinner spread featuring chef special kebabs and curries', rate: 700, unit: 'person', badgeType: 'vector', icon: UtensilsCrossed },
-  { id: 'srv-fb-4', category: 'Food & Beverage', name: 'Celebration Cake (500g)', description: 'Dutch chocolate truffle or Dutch butterscotch cake', rate: 750, unit: 'item', badgeType: 'vector', icon: Cake },
-  { id: 'srv-fb-5', category: 'Food & Beverage', name: 'Royal Veg Thali', description: 'Complete platter with 2 subzis, dal tadka, 4 phulkas, jeera rice', rate: 250, unit: 'thali', badgeType: 'vector', icon: UtensilsCrossed },
-  { id: 'srv-fb-6', category: 'Food & Beverage', name: 'Paneer Butter Masala', description: 'Cottage cheese simmered in rich creamy tomato cashew gravy', rate: 280, unit: 'portion', badgeType: 'vector', icon: UtensilsCrossed },
-  { id: 'srv-fb-7', category: 'Food & Beverage', name: 'Masala Cutting Chai / Coffee', description: 'Brewed with cardamom, ginger, and buffalo milk', rate: 40, unit: 'cup', badgeType: 'vector', icon: Coffee },
-
-  // -------------------------------------------------------------------------
-  // Room Services
-  // -------------------------------------------------------------------------
-  { id: 'srv-rs-1', category: 'Room Services', name: 'Room Decoration', description: 'Fresh floral petals, scented candles, and luxury setup', rate: 1500, unit: 'room', badgeType: 'vector', icon: Award },
-  { id: 'srv-rs-2', category: 'Room Services', name: 'Extra Rollaway Bed', description: 'Plush single mattress with luxury linen and pillows', rate: 800, unit: 'night', badgeType: 'vector', icon: BedDouble },
-
-  // -------------------------------------------------------------------------
-  // Transport
-  // -------------------------------------------------------------------------
-  { id: 'srv-tr-1', category: 'Transport', name: 'Airport Pickup & Drop', description: 'Chauffeur driven AC sedan transfer directly from airport terminal', rate: 800, unit: 'trip', badgeType: 'vector', icon: Car },
-  { id: 'srv-tr-2', category: 'Transport', name: 'Local City Cab (8 Hrs / 80 Km)', description: 'Dedicated air-conditioned hatchback or sedan for local transit', rate: 1600, unit: 'day', badgeType: 'vector', icon: Car }
+  }
 ];
 
 export const NewReservationModule = () => {
@@ -1713,6 +1701,19 @@ export const NewReservationModule = () => {
         }
 
         if (currentStep === 3) {
+          const currentId = activeEl?.id;
+          if (currentId === 'guest-mobile-code') {
+            e.preventDefault();
+            const el = document.getElementById('guest-mobile-input');
+            if (el) { el.focus(); try { el.select(); } catch (_) {} }
+            return;
+          }
+          if (currentId === 'guest-mobile-input') {
+            e.preventDefault();
+            const el = document.getElementById('guest-email-input');
+            if (el) { el.focus(); try { el.select(); } catch (_) {} }
+            return;
+          }
           const guestInputIds = [
             'guest-mobile-input',
             'guest-email-input',
@@ -1727,7 +1728,6 @@ export const NewReservationModule = () => {
             'guest-gender-select',
             'step3-continue-btn'
           ];
-          const currentId = activeEl.id;
           const idx = guestInputIds.indexOf(currentId);
           if (idx >= 0 && idx < guestInputIds.length - 1) {
             e.preventDefault();
@@ -2962,12 +2962,12 @@ export const NewReservationModule = () => {
                         className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1"
                       >
                         <Search className="w-3.5 h-3.5" />
-                        <span>Search CRM Profile</span>
+                        <span>Find Past Guest</span>
                         <kbd className="text-[10px] bg-white text-blue-800 px-1.5 py-0.2 rounded border border-blue-200 font-mono font-bold">F5</kbd>
                       </button>
                     </div>
 
-                    {/* Mobile Number with CRM Auto-Lookup */}
+                    {/* Mobile Number with Past Guest Auto-Lookup */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1">
@@ -2977,14 +2977,16 @@ export const NewReservationModule = () => {
                           <span 
                             className="text-[10px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer flex items-center gap-1"
                             onClick={() => setShowSearchGuestModal(true)}
+                            title="Press F5 to find returning guests"
                           >
                             <Sparkles className="w-3 h-3 text-amber-500" />
-                            Auto CRM Lookup [F5]
+                            Auto-fills for repeat guests [F5]
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
                           <MoliaanSelect
                             id="guest-mobile-code"
+                            nextFocusId="guest-mobile-input"
                             value={primaryGuest.mobileCode}
                             onChange={(val) => setPrimaryGuest({ ...primaryGuest, mobileCode: val })}
                             options={['+91', '+1', '+44', '+971']}
@@ -2997,6 +2999,17 @@ export const NewReservationModule = () => {
                             required
                             placeholder="98231 44510"
                             value={primaryGuest.mobile}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const el = document.getElementById('guest-email-input');
+                                if (el) { el.focus(); try { el.select(); } catch (_) {} }
+                              } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || !primaryGuest.mobile)) {
+                                e.preventDefault();
+                                const codeBtn = document.getElementById('guest-mobile-code');
+                                if (codeBtn) codeBtn.focus();
+                              }
+                            }}
                             onChange={(e) => {
                               const val = e.target.value;
                               setPrimaryGuest((prev) => ({ ...prev, mobile: val }));
@@ -3013,7 +3026,7 @@ export const NewReservationModule = () => {
                                   address: match.address,
                                   nationality: match.nationality
                                 }));
-                                notify?.(`CRM Profile loaded for ${match.firstName} ${match.lastName}`, 'success');
+                                notify?.(`Found repeat guest! Auto-filled profile for ${match.firstName} ${match.lastName}`, 'success');
                               }
                             }}
                             className="flex-1 p-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
@@ -3029,6 +3042,17 @@ export const NewReservationModule = () => {
                           placeholder="guest@example.com"
                           value={primaryGuest.email}
                           onChange={(e) => setPrimaryGuest({ ...primaryGuest, email: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const el = document.getElementById('guest-title-select') || document.getElementById('guest-firstname-input');
+                              if (el) el.focus();
+                            } else if (e.key === 'ArrowLeft' && (e.target.selectionStart === 0 || !primaryGuest.email)) {
+                              e.preventDefault();
+                              const el = document.getElementById('guest-mobile-input');
+                              if (el) { el.focus(); try { el.select(); } catch (_) {} }
+                            }
+                          }}
                           className="w-full p-2.5 rounded-xl border border-slate-300 text-slate-900 font-medium text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
                         />
                       </div>
@@ -5334,12 +5358,12 @@ export const NewReservationModule = () => {
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-blue-600" />
-                  Guest History
+                  Returning Guest
                 </h3>
-                <span className="text-[10px] font-mono text-slate-400">CRM Lookup</span>
+                <span className="text-[10px] font-mono text-blue-600 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded font-bold">Past Records</span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Check if guest has stayed with Moliaan before to import profile, preferences, and tax details.
+                Check if guest has stayed here before to auto-fill their contact details, address, and ID proof.
               </p>
               <button
                 type="button"
@@ -5347,7 +5371,7 @@ export const NewReservationModule = () => {
                 className="w-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-2xs"
               >
                 <Search className="w-3.5 h-3.5" />
-                <span>Search Guest – Previous Stays</span>
+                <span>Find Past Guest Record</span>
                 <ShortcutBadge variant="primary" size="xs">F5</ShortcutBadge>
               </button>
             </div>
@@ -5716,7 +5740,7 @@ export const NewReservationModule = () => {
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
                       <div><strong className="text-slate-700 font-semibold">Room Preference:</strong> <span className="text-slate-600">{selectedSearchGuest.roomPreference}</span></div>
                       <div><strong className="text-slate-700 font-semibold">Bed Type:</strong> <span className="text-slate-600">{selectedSearchGuest.bedPreference}</span></div>
-                      <div><strong className="text-slate-700 font-semibold">CRM Notes:</strong> <span className="text-slate-600">{selectedSearchGuest.specialNotes}</span></div>
+                      <div><strong className="text-slate-700 font-semibold">Guest Notes:</strong> <span className="text-slate-600">{selectedSearchGuest.specialNotes}</span></div>
                     </div>
                   </>
                 )}

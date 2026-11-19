@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 
 // High-Contrast Focus Ring Token
-const FOCUS_TOKEN = 'ring-2 ring-blue-500 ring-offset-1 border-blue-500 outline-none transition-all';
+const FOCUS_TOKEN = 'ring-2 ring-blue-500 ring-offset-0 border-blue-500 outline-none transition-all';
 
 export const Step6ReviewConfirm = ({
   checkInDate,
@@ -828,14 +828,14 @@ export const Step6ReviewConfirm = ({
             onClick={handleExecuteConfirm}
             onFocus={() => setFocusedKey('btn-confirm')}
             className={`bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold py-2.5 px-6 rounded-xl text-sm flex items-center gap-2 shadow-sm transition-all cursor-pointer ${
-              focusedKey === 'btn-confirm' ? FOCUS_TOKEN : ''
+              focusedKey === 'btn-confirm' ? 'ring-2 ring-emerald-300 ring-offset-0 outline-none' : 'outline-none'
             }`}
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>✓ Confirm Booking</span>
-            <ShortcutBadge variant="outline" size="xs" className="bg-emerald-700 text-white border-emerald-500">
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-emerald-700 text-emerald-100 border border-emerald-500 shadow-2xs">
               Enter / →
-            </ShortcutBadge>
+            </span>
             <ArrowRight className="w-4 h-4 ml-0.5" />
           </button>
         </div>

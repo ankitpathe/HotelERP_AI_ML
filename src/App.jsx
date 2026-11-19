@@ -122,7 +122,10 @@ export const KeyboardListener = ({ children }) => {
             break;
 
           case 'F7':
-            navigate('/restaurant-pos');
+            // Allow /recipes module to handle F7 for New Recipe Draft
+            if (location.pathname !== '/recipes') {
+              navigate('/restaurant-pos');
+            }
             break;
 
           case 'F8':

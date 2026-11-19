@@ -38,6 +38,7 @@ import HousekeepingSettingsModule from './Settings/HousekeepingSettingsModule';
 import MaintenanceSettingsModule from './Settings/MaintenanceSettingsModule';
 import StaffSecuritySettingsModule from './Settings/StaffSecuritySettingsModule';
 import NotificationSettingsModule from './Settings/NotificationSettingsModule';
+import RecipeManagementModule from './RecipeManagementModule';
 import SystemPreferencesModule from './Settings/SystemPreferencesModule';
 import IntegrationAPIModule from './Settings/IntegrationAPIModule';
 import SuperAdminPlaceholder from './SuperAdminPlaceholder';
@@ -200,7 +201,10 @@ export const StaffModule = (props) => <StaffLoginsModule {...props} />;
 export { LegacySettingsModule, HotelSettingsModule };
 export const SettingsModule = (props) => <HotelSettingsModule {...props} />;
 
-// 17. Dashboard Fallback 404
+// 17. Recipe Management Module
+export { RecipeManagementModule };
+
+// 18. Dashboard Fallback 404
 export const DashNotFound = () => (
   <div className="p-12 bg-white rounded-xl border border-slate-200 text-center space-y-3">
     <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />

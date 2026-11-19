@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useMemo } from 'react';
 import mockApi from './Axios';
 import { INITIAL_ROOMS } from '../Utils/initialRooms';
+import { deductStockForOrder, reverseOrderStockDeduction } from '../Services/stockTransactionService.js';
 
 const HotelContext = createContext(null);
 
@@ -829,7 +830,23 @@ export const HotelProvider = ({ children }) => {
 
   const fireKOTTicket = (newTicket) => {
     setKotOrders(prev => [newTicket, ...prev]);
-    notify(`🔥 KOT #${newTicket.id} dispatched to Kitchen Display!`, 'success');
+    try {
+      const deduction = deductStockForOrder({
+        orderId: newTicket.orderId || newTicket.id,
+        kotId: newTicket.id,
+        orderItems: newTicket.items || [],
+        user: newTicket.server || 'Steward / POS',
+        allowOverride: true,
+        overrideReason: 'Automated POS Order Dispatch'
+      });
+      if (deduction.success && deduction.deductedItems?.length > 0) {
+        notify(`🔥 KOT #${newTicket.id} dispatched • ${deduction.deductedItems.length} recipe ingredients deducted from stock!`, 'success');
+      } else {
+        notify(`🔥 KOT #${newTicket.id} dispatched to Kitchen Display!`, 'success');
+      }
+    } catch (e) {
+      notify(`🔥 KOT #${newTicket.id} dispatched to Kitchen Display!`, 'success');
+    }
   };
 
   const advanceKOTStatus = (kotId) => {
@@ -869,7 +886,13 @@ export const HotelProvider = ({ children }) => {
 
   const cancelKOTTicket = (kotId, reason = 'Cancelled by Kitchen') => {
     setKotOrders(prev => prev.filter(k => k.id !== kotId));
-    notify(`KOT #${kotId} cancelled (${reason})`, 'error');
+    try {
+      reverseOrderStockDeduction({
+        orderId: kotId,
+        user: 'Kitchen Supervisor'
+      });
+    } catch (e) {}
+    notify(`KOT #${kotId} cancelled (${reason}) & recipe stock reversed`, 'error');
   };
 
   const recallLastCompletedKOT = () => {

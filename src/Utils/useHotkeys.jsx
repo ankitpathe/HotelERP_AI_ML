@@ -18,7 +18,9 @@ export const useHotkeys = () => {
           case '3': e.preventDefault(); navigate('/bookings'); return;
           case '4': e.preventDefault(); navigate('/rooms'); return;
           case '5': e.preventDefault(); navigate('/restaurant-pos'); return;
-          case '6': e.preventDefault(); navigate('/kitchen-kot'); return; // Instant switch to Kitchen
+          case '6': e.preventDefault(); navigate('/kitchen-kot'); return;
+          case 'c':
+          case 'C': e.preventDefault(); navigate('/recipes'); return; // Instant switch to Kitchen
           case '7': e.preventDefault(); navigate('/inventory'); return;
           case '8': e.preventDefault(); navigate('/housekeeping'); return;
           case '9': e.preventDefault(); navigate('/maintenance'); return;
@@ -68,7 +70,12 @@ export const useHotkeys = () => {
           location.pathname === '/inventory' ||
           location.pathname.startsWith('/inventory') ||
           location.pathname === '/restaurant-pos' ||
+          location.pathname.startsWith('/restaurant') ||
+          location.pathname === '/recipes' ||
+          location.pathname.startsWith('/recipes') ||
           location.pathname === '/staff' ||
+          location.pathname.startsWith('/staff') ||
+          location.pathname.startsWith('/roles') ||
           location.pathname.startsWith('/reports') ||
           location.pathname.startsWith('/business-reports') ||
           location.pathname.startsWith('/new-reservation') ||
@@ -116,7 +123,10 @@ export const useHotkeys = () => {
             break;
 
           case 'F7':
-            setActiveModal(prev => (prev === 'KOT' ? null : 'KOT'));
+            // Allow /recipes module to handle F7 for New Recipe
+            if (location.pathname !== '/recipes') {
+              setActiveModal(prev => (prev === 'KOT' ? null : 'KOT'));
+            }
             break;
 
           case 'F8':

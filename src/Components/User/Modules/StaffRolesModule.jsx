@@ -941,6 +941,10 @@ export default function StaffRolesModule() {
   // Open User Access Split Panel
   const openUserAccessDrawer = useCallback((staff) => {
     if (!staff) return;
+    if (userAccessDrawerStaffRef.current?.id === staff.id) {
+      setUserAccessDrawerStaff(null);
+      return;
+    }
     const roleKey = staff.role;
     const base = allRolesPermissions[roleKey] || DEFAULT_RBAC_PERMISSIONS[roleKey] || DEFAULT_RBAC_PERMISSIONS.Admin;
     setDrawerPermissions(JSON.parse(JSON.stringify(base)));
@@ -1431,7 +1435,7 @@ export default function StaffRolesModule() {
     const roleColors = getRoleColorStyles(userAccessDrawerStaff.role);
 
     return (
-      <div className="w-[54%] max-w-[720px] shrink-0 bg-white border border-slate-200/90 rounded-2xl shadow-lg flex flex-col overflow-hidden transition-all duration-300 ease-out h-full min-h-0 animate-in slide-in-from-right-4">
+      <div className="w-full xl:w-[54%] max-w-full xl:max-w-[720px] shrink-0 bg-white border border-slate-200/90 rounded-2xl shadow-lg flex flex-col overflow-hidden transition-all duration-300 ease-out h-full min-h-0 animate-in slide-in-from-right-4 z-20">
         {/* Panel Executive Light-Slate Header */}
         <header className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
@@ -1718,9 +1722,9 @@ export default function StaffRolesModule() {
       {/* =========================================================================
        * 2. SMOOTH SPLIT-SCREEN WORKSPACE (ADAPTIVE TABLE & ZERO BACKDROP)
        * ========================================================================= */}
-      <div className="flex-1 flex overflow-hidden p-3 gap-3 min-h-0">
+      <div className="flex-1 flex flex-col xl:flex-row overflow-hidden p-3 gap-3 min-h-0 relative">
         {/* Left Side: Staff Directory Container */}
-        <div className={`flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all duration-300 ease-out h-full min-h-0 ${userAccessDrawerStaff ? 'w-[46%] min-w-[380px]' : 'w-full flex-1'}`}>
+        <div className={`flex flex-col bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden transition-all duration-300 ease-out h-full min-h-0 ${userAccessDrawerStaff ? 'w-full xl:w-[46%] min-w-0 flex-1' : 'w-full flex-1'}`}>
           {/* Table Container with Smooth Scrolling */}
           <div className="flex-1 overflow-auto scroll-smooth min-h-0">
             <table className={`text-left border-collapse text-xs w-full ${!userAccessDrawerStaff ? 'min-w-[1020px]' : ''}`}>

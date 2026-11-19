@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { useAuthContext } from '../../../Context/AuthProvider';
@@ -23,9 +23,11 @@ import {
   Settings,
   Building2,
   ChevronDown,
+  ChevronRight,
   Bell,
   LogOut,
   X,
+  BookOpen,
 } from 'lucide-react';
 
 export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = null, onClose = null, hideHeader = false }) => {
@@ -34,14 +36,35 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   const navigate = useNavigate();
   const location = useLocation();
 
+  const [isStockDropdownOpen, setIsStockDropdownOpen] = useState(() => {
+    return (
+      location.pathname.startsWith('/inventory') ||
+      location.pathname.startsWith('/recipes') ||
+      location.pathname.startsWith('/suppliers') ||
+      location.pathname.startsWith('/vendors') ||
+      location.pathname.startsWith('/purchase')
+    );
+  });
+
   const navItems = [
     { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: Home, shortcut: 'Alt+1' },
     { id: 'front-desk', path: '/front-desk', label: 'Front Desk', icon: UserCheck, shortcut: 'Alt+2' },
     { id: 'reservations', path: '/bookings', label: 'Bookings', icon: CalendarCheck, shortcut: 'Alt+3' },
     { id: 'restaurant-pos', path: '/restaurant-pos', label: 'Restaurant Billing', icon: UtensilsCrossed, shortcut: 'Alt+5' },
     { id: 'kitchen-kot', path: '/kitchen-kot', label: 'Kitchen Orders', icon: ChefHat, shortcut: 'Alt+6', badge: 'Live' },
-    { id: 'inventory', path: '/inventory', label: 'Stock & Items', icon: Package, shortcut: 'Alt+7' },
-    { id: 'suppliers', path: '/suppliers', label: 'Suppliers', icon: Truck, shortcut: 'Alt+P' },
+    {
+      id: 'stock-parent',
+      label: 'Stock & Items',
+      icon: Package,
+      path: '/inventory',
+      shortcut: 'Alt+7',
+      isDropdown: true,
+      subItems: [
+        { id: 'inventory', path: '/inventory', label: 'Stock & Items', icon: Package, shortcut: 'Alt+7' },
+        { id: 'recipes', path: '/recipes', label: 'Recipe & Costing', icon: BookOpen, shortcut: 'Alt+C', badge: 'BOM' },
+        { id: 'suppliers', path: '/suppliers', label: 'Suppliers', icon: Truck, shortcut: 'Alt+P' },
+      ]
+    },
     { id: 'housekeeping', path: '/housekeeping', label: 'Room Cleaning', icon: Sparkles, shortcut: 'Alt+8' },
     { id: 'maintenance', path: '/maintenance', label: 'Repairs & Fixes', icon: Wrench, shortcut: 'Alt+9' },
     { id: 'payments', path: '/payments', label: 'Cash Register', icon: CreditCard, shortcut: 'Alt+0' },
@@ -53,7 +76,13 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
 
   // RBAC Filter: Strictly only render navigation links permitted for the authenticated user's role
   const visibleNavItems = useMemo(() => {
-    return navItems.filter((item) => checkPermission(user?.role, item.path));
+    return navItems.filter((item) => {
+      if (item.isDropdown) {
+        item.allowedSubItems = (item.subItems || []).filter(sub => checkPermission(user?.role, sub.path));
+        return item.allowedSubItems.length > 0;
+      }
+      return checkPermission(user?.role, item.path);
+    });
   }, [user?.role]);
 
   const handleNavClick = (item) => {
@@ -78,7 +107,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
   return (
     <aside
       className={`${
-        isCollapsed ? 'w-16' : 'w-60'
+        isCollapsed ? 'w-16' : 'w-64'
       } bg-white text-slate-700 flex flex-col h-full z-40 border-r border-slate-200 select-none shadow-sm flex-shrink-0 transition-all duration-300 relative ${className}`}
     >
       {/* Brand Header */}
@@ -161,6 +190,99 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
 
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
+
+          if (item.isDropdown) {
+            const isChildActive = (item.allowedSubItems || []).some(sub => 
+              location.pathname === sub.path ||
+              (sub.id === 'inventory' && location.pathname.startsWith('/inventory')) ||
+              (sub.id === 'recipes' && location.pathname.startsWith('/recipes')) ||
+              (sub.id === 'suppliers' && (location.pathname.startsWith('/suppliers') || location.pathname.startsWith('/vendors') || location.pathname.startsWith('/purchase')))
+            );
+
+            if (isCollapsed) {
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.allowedSubItems[0] || item)}
+                  title="Stock & Inventory (Alt+7)"
+                  className={`w-full flex items-center justify-center p-2.5 text-xs transition-all group cursor-pointer active:scale-98 ${
+                    isChildActive
+                      ? 'bg-blue-50 text-blue-700 font-bold border-r-4 border-blue-600 rounded-l-xl rounded-r-none shadow-2xs'
+                      : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50 font-medium rounded-xl'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 transition-colors shrink-0 ${isChildActive ? 'text-blue-600 stroke-[2.2]' : 'text-slate-400 group-hover:text-blue-600 stroke-[1.8]'}`} />
+                </button>
+              );
+            }
+
+            return (
+              <div key={item.id} className="space-y-0.5">
+                <button
+                  onClick={() => setIsStockDropdownOpen(prev => !prev)}
+                  title={`${item.label} (Alt+7)`}
+                  className={`w-full flex items-center gap-3 px-3 py-2 text-xs transition-all group cursor-pointer rounded-xl ${
+                    isChildActive
+                      ? 'text-blue-700 font-bold bg-blue-50/70'
+                      : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50 font-semibold'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 transition-colors shrink-0 ${isChildActive ? 'text-blue-600 stroke-[2.2]' : 'text-slate-500 group-hover:text-blue-600 stroke-[1.8]'}`} />
+                  <span className="flex-1 text-left truncate">{item.label}</span>
+                  <div className="flex items-center gap-1.5 shrink-0 ml-auto pl-1">
+                    <span className="text-[10px] font-mono text-slate-400 font-normal">
+                      Alt+7
+                    </span>
+                    {isStockDropdownOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition" />
+                    )}
+                  </div>
+                </button>
+
+                {isStockDropdownOpen && (
+                  <div className="pl-4 pr-1 py-0.5 space-y-0.5 border-l-2 border-slate-200 ml-5 my-0.5 animate-in fade-in duration-100">
+                    {item.allowedSubItems.map(sub => {
+                      const SubIcon = sub.icon;
+                      const isSubActive =
+                        location.pathname === sub.path ||
+                        (sub.id === 'recipes' && location.pathname.startsWith('/recipes')) ||
+                        (sub.id === 'inventory' && (location.pathname === '/inventory' || location.pathname.startsWith('/inventory/stock-in'))) ||
+                        (sub.id === 'suppliers' && (location.pathname === '/suppliers' || location.pathname === '/vendors' || location.pathname === '/purchase'));
+
+                      return (
+                        <button
+                          key={sub.id}
+                          onClick={() => handleNavClick(sub)}
+                          title={`${sub.label} (${sub.shortcut})`}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-xs transition-all group cursor-pointer rounded-lg ${
+                            isSubActive
+                              ? 'bg-blue-600 text-white font-bold shadow-xs'
+                              : 'text-slate-600 hover:text-blue-600 hover:bg-slate-100 font-medium'
+                          }`}
+                        >
+                          <SubIcon className={`w-3.5 h-3.5 shrink-0 ${isSubActive ? 'text-white' : 'text-slate-400 group-hover:text-blue-600'}`} />
+                          <span className="flex-1 text-left truncate">{sub.label}</span>
+                          {sub.badge && (
+                            <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold uppercase ${isSubActive ? 'bg-blue-800 text-blue-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
+                              {sub.badge}
+                            </span>
+                          )}
+                          {sub.shortcut && (
+                            <span className={`text-[10px] font-mono ${isSubActive ? 'text-blue-100 font-semibold' : 'text-slate-400 font-normal'}`}>
+                              {sub.shortcut}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           const isActive =
             location.pathname === item.path ||
             (item.path === '/dashboard' && location.pathname === '/') ||
@@ -171,18 +293,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                 location.pathname === '/new-reservation' ||
                 location.pathname === '/corporate-booking' ||
                 location.pathname === '/reservation-calendar' ||
-                location.pathname === '/tape-chart')) ||
-            ((item.id === 'suppliers' || item.id === 'purchase') &&
-              (location.pathname === '/purchase' ||
-                location.pathname === '/suppliers' ||
-                location.pathname === '/vendors' ||
-                location.pathname === '/purchase/add-supplier' ||
-                location.pathname === '/add-supplier' ||
-                location.pathname === '/inventory/add-supplier')) ||
-            (item.id === 'inventory' &&
-              (location.pathname === '/inventory' ||
-                location.pathname === '/inventory/stock-in' ||
-                location.pathname === '/stock-in'));
+                location.pathname === '/tape-chart'));
 
           return (
             <button
@@ -219,10 +330,10 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
                     )}
                     {item.shortcut && (
                       <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded transition-colors ${
+                        className={`text-[10px] font-mono transition-colors ${
                           isActive
-                            ? 'bg-blue-100 text-blue-700 border border-blue-200 font-bold'
-                            : 'bg-slate-100 text-slate-500 border border-slate-200 group-hover:border-slate-300'
+                            ? 'text-blue-600 font-bold'
+                            : 'text-slate-400 font-normal'
                         }`}
                       >
                         {item.shortcut}

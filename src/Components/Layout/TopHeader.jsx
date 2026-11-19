@@ -102,6 +102,7 @@ export default function TopHeader({
   const navigate = useNavigate();
   const location = useLocation();
   const isFrontDesk = location.pathname === '/front-desk';
+  const isRestaurantPos = location.pathname.includes('restaurant-pos') || location.pathname === '/restaurant' || location.pathname === '/pos';
   const { notify = () => {}, lowStockAlerts = [], arrivals = [] } = useHotelContext() || {};
   const { user = null, logout = () => {} } = useAuthContext() || {};
 
@@ -197,6 +198,26 @@ export default function TopHeader({
       window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
     }
   }, [isFrontDesk]);
+
+  // Contextual Restaurant POS Search State (/restaurant-pos route)
+  const [posSearchQuery, setPosSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_pos_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const posInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isRestaurantPos && posSearchQuery) {
+      setPosSearchQuery('');
+      try {
+        sessionStorage.removeItem('moliaan_pos_search');
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+    }
+  }, [isRestaurantPos]);
 
   // 3. Quick Cash Drawer Slide-Over State & Live Shift Cash Sync
   const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
@@ -469,6 +490,8 @@ export default function TopHeader({
     const handleOpenOmni = () => {
       if (isFrontDesk) {
         frontDeskInputRef.current?.focus();
+      } else if (isRestaurantPos) {
+        posInputRef.current?.focus();
       } else {
         setIsCommandPaletteOpen(true);
       }
@@ -478,12 +501,23 @@ export default function TopHeader({
     const handleKeyDown = (e) => {
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
 
-      // Press '/' to focus Front Desk contextual search or open command palette
+      // F2: Focus Restaurant POS menu search
+      if (e.key === 'F2' && isRestaurantPos) {
+        e.preventDefault();
+        posInputRef.current?.focus();
+        posInputRef.current?.select?.();
+        return;
+      }
+
+      // Press '/' to focus contextual search or open command palette
       if (e.key === '/' && !isInput) {
         e.preventDefault();
         if (isFrontDesk) {
           frontDeskInputRef.current?.focus();
           frontDeskInputRef.current?.select?.();
+        } else if (isRestaurantPos) {
+          posInputRef.current?.focus();
+          posInputRef.current?.select?.();
         } else if (!isCommandPaletteOpen) {
           setIsCommandPaletteOpen(true);
         }
@@ -496,13 +530,16 @@ export default function TopHeader({
         if (isFrontDesk) {
           frontDeskInputRef.current?.focus();
           frontDeskInputRef.current?.select?.();
+        } else if (isRestaurantPos) {
+          posInputRef.current?.focus();
+          posInputRef.current?.select?.();
         } else {
           setIsCommandPaletteOpen(prev => !prev);
         }
         return;
       }
 
-      // Escape: Close all dropdowns & modals or clear front desk search
+      // Escape: Close all dropdowns & modals or clear search
       if (e.key === 'Escape') {
         if (isFrontDesk && frontDeskSearchQuery) {
           setFrontDeskSearchQuery('');
@@ -510,6 +547,14 @@ export default function TopHeader({
             sessionStorage.removeItem('moliaan_frontdesk_search');
           } catch (err) {}
           window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+          return;
+        }
+        if (isRestaurantPos && posSearchQuery) {
+          setPosSearchQuery('');
+          try {
+            sessionStorage.removeItem('moliaan_pos_search');
+          } catch (err) {}
+          window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
           return;
         }
         if (isCommandPaletteOpen) { setIsCommandPaletteOpen(false); return; }
@@ -649,11 +694,11 @@ export default function TopHeader({
           )}
         </div>
 
-        {/* Center: Omni Search Command Palette Trigger OR Front Desk Direct Contextual Search */}
+        {/* Center: Page-Aware Unified Central Search Bar */}
         <div className="flex-1 max-w-xl mx-4">
           {isFrontDesk ? (
             <div className="relative w-full">
-              <Search className="w-4 h-4 text-emerald-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 ref={frontDeskInputRef}
                 type="text"
@@ -668,8 +713,8 @@ export default function TopHeader({
                   } catch (err) {}
                   window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: val }));
                 }}
-                placeholder="Search room no, guest name on Front Desk... (Press /)"
-                className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
+                placeholder="Search rooms, guests on Front Desk... (Press /)"
+                className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
               />
               {frontDeskSearchQuery ? (
                 <button
@@ -689,9 +734,63 @@ export default function TopHeader({
                 </button>
               ) : null}
               <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
-                <kbd className="bg-slate-200/80 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                <span className="text-slate-400 text-[10px] font-mono">
                   /
-                </kbd>
+                </span>
+              </div>
+            </div>
+          ) : isRestaurantPos ? (
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={posInputRef}
+                type="text"
+                id="top-pos-search-input"
+                data-testid="top-pos-search-input"
+                value={posSearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPosSearchQuery(val);
+                  try {
+                    sessionStorage.setItem('moliaan_pos_search', val);
+                  } catch (err) {}
+                  window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: val }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setPosSearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_pos_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+                    posInputRef.current?.blur();
+                  }
+                }}
+                placeholder="Search menu items, dishes... (Press / or F2)"
+                className="w-full h-9 pl-10 pr-16 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
+              />
+              {posSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPosSearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_pos_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+                    posInputRef.current?.focus();
+                  }}
+                  className="absolute right-12 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
+                  title="Clear search (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+                <span className="text-slate-400 text-[10px] font-mono">
+                  / or F2
+                </span>
               </div>
             </div>
           ) : (
@@ -704,9 +803,9 @@ export default function TopHeader({
                 <span>Search: guest, invoice, room, food, routes...</span>
               </div>
               <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                <kbd className="bg-slate-200/80 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">
+                <span className="text-slate-400 text-[10px] font-mono">
                   /
-                </kbd>
+                </span>
               </div>
             </div>
           )}

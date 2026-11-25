@@ -103,6 +103,7 @@ export default function TopHeader({
   const location = useLocation();
   const isFrontDesk = location.pathname === '/front-desk';
   const isRestaurantPos = location.pathname.includes('restaurant-pos') || location.pathname === '/restaurant' || location.pathname === '/pos';
+  const isKitchenKot = location.pathname.includes('kitchen-kot') || location.pathname === '/kot-kitchen' || location.pathname === '/kitchen-orders';
   const { notify = () => {}, lowStockAlerts = [], arrivals = [] } = useHotelContext() || {};
   const { user = null, logout = () => {} } = useAuthContext() || {};
 
@@ -218,6 +219,26 @@ export default function TopHeader({
       window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
     }
   }, [isRestaurantPos]);
+
+  // Contextual Kitchen KOT Search State (/kitchen-kot route)
+  const [kotSearchQuery, setKotSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_kot_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const kotInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isKitchenKot && kotSearchQuery) {
+      setKotSearchQuery('');
+      try {
+        sessionStorage.removeItem('moliaan_kot_search');
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+    }
+  }, [isKitchenKot]);
 
   // 3. Quick Cash Drawer Slide-Over State & Live Shift Cash Sync
   const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
@@ -492,6 +513,8 @@ export default function TopHeader({
         frontDeskInputRef.current?.focus();
       } else if (isRestaurantPos) {
         posInputRef.current?.focus();
+      } else if (isKitchenKot) {
+        kotInputRef.current?.focus();
       } else {
         setIsCommandPaletteOpen(true);
       }
@@ -518,6 +541,9 @@ export default function TopHeader({
         } else if (isRestaurantPos) {
           posInputRef.current?.focus();
           posInputRef.current?.select?.();
+        } else if (isKitchenKot) {
+          kotInputRef.current?.focus();
+          kotInputRef.current?.select?.();
         } else if (!isCommandPaletteOpen) {
           setIsCommandPaletteOpen(true);
         }
@@ -533,6 +559,9 @@ export default function TopHeader({
         } else if (isRestaurantPos) {
           posInputRef.current?.focus();
           posInputRef.current?.select?.();
+        } else if (isKitchenKot) {
+          kotInputRef.current?.focus();
+          kotInputRef.current?.select?.();
         } else {
           setIsCommandPaletteOpen(prev => !prev);
         }
@@ -555,6 +584,14 @@ export default function TopHeader({
             sessionStorage.removeItem('moliaan_pos_search');
           } catch (err) {}
           window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+          return;
+        }
+        if (isKitchenKot && kotSearchQuery) {
+          setKotSearchQuery('');
+          try {
+            sessionStorage.removeItem('moliaan_kot_search');
+          } catch (err) {}
+          window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
           return;
         }
         if (isCommandPaletteOpen) { setIsCommandPaletteOpen(false); return; }
@@ -604,6 +641,8 @@ export default function TopHeader({
     isAddPropertyModalOpen,
     filteredOmniResults,
     selectedResultIndex,
+    isKitchenKot,
+    kotSearchQuery,
     navigate
   ]);
 
@@ -713,6 +752,29 @@ export default function TopHeader({
                   } catch (err) {}
                   window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: val }));
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.nativeEvent?.stopPropagation?.();
+                    frontDeskInputRef.current?.blur();
+                    window.dispatchEvent(new CustomEvent('moliaan:frontdesk-focus-room'));
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.nativeEvent?.stopPropagation?.();
+                    if (frontDeskSearchQuery) {
+                      setFrontDeskSearchQuery('');
+                      try {
+                        sessionStorage.setItem('moliaan_frontdesk_search', '');
+                      } catch (err) {}
+                      window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+                    } else {
+                      frontDeskInputRef.current?.blur();
+                      window.dispatchEvent(new CustomEvent('moliaan:frontdesk-focus-room'));
+                    }
+                  }
+                }}
                 placeholder="Search rooms, guests on Front Desk... (Press /)"
                 className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
               />
@@ -790,6 +852,60 @@ export default function TopHeader({
               <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
                 <span className="text-slate-400 text-[10px] font-mono">
                   / or F2
+                </span>
+              </div>
+            </div>
+          ) : isKitchenKot ? (
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={kotInputRef}
+                type="text"
+                id="top-kot-search-input"
+                data-testid="top-kot-search-input"
+                value={kotSearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setKotSearchQuery(val);
+                  try {
+                    sessionStorage.setItem('moliaan_kot_search', val);
+                  } catch (err) {}
+                  window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: val }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setKotSearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_kot_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+                    kotInputRef.current?.blur();
+                  }
+                }}
+                placeholder="Search KOT #, table, room, dish on Kitchen Display... (Press /)"
+                className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
+              />
+              {kotSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKotSearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_kot_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+                    kotInputRef.current?.focus();
+                  }}
+                  className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
+                  title="Clear search (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+                <span className="text-slate-400 text-[10px] font-mono">
+                  /
                 </span>
               </div>
             </div>

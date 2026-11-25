@@ -60,6 +60,7 @@ import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 import { FOCUS_RING_CLASS, FocusBadge } from '../../../Utils/focusTokens';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import MoliaanSelect from '../../Common/MoliaanSelect';
+import GuestIdDocumentPicker, { CoGuestIdsSection, validateCheckInGuestIds } from '../../Common/GuestIdDocumentPicker';
 import MobileFrontDeskApp from '../Mobile/MobileFrontDeskApp';
 
 // Supported Channel Listing for OTA Allotment Engine
@@ -673,16 +674,16 @@ export const RoomRackModule = () => {
   // Sync rooms across other tabs or modules if moliaan_hotel_rooms changes
   useEffect(() => {
     const handleStorageChange = (e) => {
-      if (!e.key || e.key === 'moliaan_hotel_rooms') {
+      if (!e || e.type === 'moliaan:rooms-updated' || !e.key || e.key === 'moliaan_hotel_rooms') {
         try {
-          const raw = (e.key === 'moliaan_hotel_rooms' && e.newValue) ? e.newValue : localStorage.getItem('moliaan_hotel_rooms');
+          const raw = (e && e.key === 'moliaan_hotel_rooms' && e.newValue) ? e.newValue : localStorage.getItem('moliaan_hotel_rooms');
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
               const existingIds = new Set(parsed.map((r) => String(r.roomNumber || r.roomNo || r.id)));
               const missingRooms = INITIAL_ROOMS.filter((r) => !existingIds.has(String(r.roomNumber || r.roomNo || r.id)));
               const fullList = missingRooms.length > 0 ? [...parsed, ...missingRooms] : parsed;
-              setLocalRooms(fullList.map(normalizeRoom));
+              setRooms(fullList.map(normalizeRoom));
             }
           }
         } catch (err) {
@@ -692,7 +693,7 @@ export const RoomRackModule = () => {
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  }, [setRooms]);
 
   // Discreet Bottom-Right Toast Notification State for Housekeeping Dispatches
   const [bottomRightToast, setBottomRightToast] = useState(null);
@@ -713,6 +714,9 @@ export const RoomRackModule = () => {
       const updated = Array.isArray(rawUpdated) ? rawUpdated.map(normalizeRoom) : rawUpdated;
       try {
         localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updated));
+        queueMicrotask(() => {
+          window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+        });
       } catch (e) {
         console.warn('Failed to save rooms to localStorage', e);
       }
@@ -916,6 +920,7 @@ export const RoomRackModule = () => {
   useEffect(() => {
     const handleFrontDeskSearch = (e) => {
       setSearchQuery(e.detail !== undefined ? e.detail : '');
+      setFocusedRoomIndex(0);
     };
     window.addEventListener('moliaan:frontdesk-search', handleFrontDeskSearch);
     return () => {
@@ -1229,6 +1234,9 @@ export const RoomRackModule = () => {
     email: '',
     idProofType: 'Aadhaar Card',
     idNumber: '',
+    idDocumentUrl: '',
+    idDocumentName: '',
+    coGuests: [],
     adults: '1 Adult',
     children: '0 Children',
     checkInDate: new Date().toISOString().split('T')[0],
@@ -1288,6 +1296,17 @@ export const RoomRackModule = () => {
         email: email,
         idProofType: idProof,
         idNumber: idNum,
+        idDocumentUrl: selectedRoom.idDocumentUrl || '',
+        idDocumentName: selectedRoom.idDocumentName || '',
+        coGuests: Array.isArray(selectedRoom.additionalGuests)
+          ? selectedRoom.additionalGuests.map((g) => ({
+              name: `${g.firstName || g.name || ''} ${g.lastName || ''}`.trim(),
+              idProofType: g.idProof || g.idProofType || 'Aadhaar Card',
+              idNumber: g.idNumber || '',
+              idDocumentUrl: g.idDocumentUrl || '',
+              idDocumentName: g.idDocumentName || ''
+            }))
+          : [],
         adults: selectedRoom.adults || (selectedRoom.guestCount ? `${selectedRoom.guestCount} Adults` : '2 Adults'),
         children: selectedRoom.children || '0 Children',
         checkInDate: today,
@@ -1314,6 +1333,9 @@ export const RoomRackModule = () => {
         email: '',
         idProofType: 'Aadhaar Card',
         idNumber: '',
+        idDocumentUrl: '',
+        idDocumentName: '',
+        coGuests: [],
         adults: '1 Adult',
         children: '0 Children',
         checkInDate: today,
@@ -1348,6 +1370,9 @@ export const RoomRackModule = () => {
         email: '',
         idProofType: 'Aadhaar Card',
         idNumber: '',
+        idDocumentUrl: '',
+        idDocumentName: '',
+        coGuests: [],
         nights: 1,
         checkInDate: today,
         checkOutDate: new Date(Date.now() + 86400000).toISOString().split('T')[0],
@@ -1789,8 +1814,50 @@ export const RoomRackModule = () => {
     }));
   };
 
+  // Keep focusedRoomIndex within filteredRooms bounds
+  useEffect(() => {
+    if (filteredRooms.length > 0 && focusedRoomIndex >= filteredRooms.length) {
+      setFocusedRoomIndex(0);
+    }
+  }, [filteredRooms.length, focusedRoomIndex]);
+
+  // Move focus explicitly from search bar to the top matching room card (Enter / ArrowDown)
+  useEffect(() => {
+    const handleFocusFirstRoom = () => {
+      if (filteredRooms.length === 0) return;
+      setFocusedRoomIndex(0);
+      const targetRoom = filteredRooms[0];
+      const el = roomCardRefs.current[targetRoom.id];
+      if (el) {
+        if (typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+        if (typeof el.focus === 'function' && !selectedRoom && !isAddFoodBillModalOpen && !isGuestDetailsModalOpen && !isExtendStayModalOpen) {
+          el.focus({ preventScroll: true });
+        }
+      }
+    };
+    window.addEventListener('moliaan:frontdesk-focus-room', handleFocusFirstRoom);
+    return () => {
+      window.removeEventListener('moliaan:frontdesk-focus-room', handleFocusFirstRoom);
+    };
+  }, [filteredRooms, selectedRoom, isAddFoodBillModalOpen, isGuestDetailsModalOpen, isExtendStayModalOpen]);
+
   // Auto-scroll & programmatic focus for focused room card (single active target)
   useEffect(() => {
+    const activeEl = document.activeElement;
+    const isTypingOrInModal = Boolean(
+      activeEl &&
+      (
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
+        activeEl.isContentEditable ||
+        activeEl.getAttribute?.('data-moliaan-select') === 'true' ||
+        activeEl.id === 'top-omni-search-input' ||
+        activeEl.closest?.('[role="dialog"]')
+      )
+    );
+    if (isTypingOrInModal) return;
+
     if (filteredRooms[focusedRoomIndex]) {
       const roomId = filteredRooms[focusedRoomIndex].id;
       const el = roomCardRefs.current[roomId];
@@ -1918,8 +1985,18 @@ export const RoomRackModule = () => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (!selectedRoom) return;
 
-    if (!instantForm.guestName.trim()) {
-      notify('Please enter the guest full name to complete check-in.', 'warning');
+    const adultCount = parseInt(instantForm.adults) || 1;
+    const childCount = parseInt(instantForm.children) || 0;
+
+    const idCheck = validateCheckInGuestIds({
+      primaryGuestName: instantForm.guestName,
+      primaryIdNumber: instantForm.idNumber,
+      primaryIdDocUrl: instantForm.idDocumentUrl,
+      adultCount,
+      coGuests: instantForm.coGuests
+    });
+    if (!idCheck.valid) {
+      notify(idCheck.message, 'warning');
       return;
     }
 
@@ -1941,16 +2018,41 @@ export const RoomRackModule = () => {
         notify(`Conflict: Room ${roomNumDisplay} was just booked by another terminal.`, 'error');
         return;
       }
-      const freshResRaw = localStorage.getItem('moliaan_hotel_reservations') || localStorage.getItem('moliaan_custom_reservations_v4');
+      const freshResRaw = localStorage.getItem('moliaan_custom_reservations_v4') || localStorage.getItem('moliaan_hotel_reservations');
       if (freshResRaw) {
         const freshRes = JSON.parse(freshResRaw);
-        const inDate = new Date(instantForm.checkInDate || Date.now());
-        const outDate = new Date(instantForm.checkOutDate || (Date.now() + 86400000));
-        const hasOverlap = freshRes.some(res => {
-          if (String(res.roomNo) !== String(roomNumDisplay) && String(res.roomId) !== String(roomNumDisplay)) return false;
-          if (res.status === 'Cancelled' || res.status === 'Checked-out') return false;
-          const rIn = new Date(res.checkInDate || res.checkIn || 0);
-          const rOut = new Date(res.checkOutDate || res.checkOut || 0);
+        const parseCollisionDateMs = (val) => {
+          if (!val) return null;
+          const s = String(val).trim();
+          const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime();
+          const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})/);
+          if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+          const ms = Date.parse(s);
+          if (!Number.isNaN(ms)) {
+            const dt = new Date(ms);
+            return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+          }
+          return null;
+        };
+        const nowMidnight = new Date();
+        nowMidnight.setHours(0, 0, 0, 0);
+        const inDate = parseCollisionDateMs(instantForm.checkInDate) ?? nowMidnight.getTime();
+        const outDate = parseCollisionDateMs(instantForm.checkOutDate) ?? (inDate + 86400000);
+        const targetRoomStr = String(roomNumDisplay).replace(/^room\s+/i, '').trim();
+        const hasOverlap = Array.isArray(freshRes) && freshRes.some(res => {
+          const resRoomIds = [
+            res.roomNo,
+            res.roomNumber,
+            res.roomId,
+            ...(Array.isArray(res.roomsList) ? res.roomsList : [])
+          ].filter(Boolean).map(v => String(v).replace(/^room\s+/i, '').trim());
+          if (!resRoomIds.includes(targetRoomStr)) return false;
+          const resStatus = String(res.status || '').trim().toLowerCase();
+          if (resStatus === 'cancelled' || resStatus === 'canceled' || resStatus === 'checked-out' || resStatus === 'checked out' || resStatus === 'completed') return false;
+          const rIn = parseCollisionDateMs(res.checkInDate || res.checkIn);
+          const rOut = parseCollisionDateMs(res.checkOutDate || res.checkOut);
+          if (rIn === null || rOut === null) return false;
           return inDate < rOut && outDate > rIn;
         });
         if (hasOverlap) {
@@ -1985,9 +2087,6 @@ export const RoomRackModule = () => {
     const formattedCheckOut = `${outDateFormatted}, ${outTime}`;
     const nowTimestamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 
-    const adultCount = parseInt(instantForm.adults) || 1;
-    const childCount = parseInt(instantForm.children) || 0;
-
     const updatedRoomData = {
       ...selectedRoom,
       status: 'Occupied',
@@ -1996,7 +2095,19 @@ export const RoomRackModule = () => {
       phone: instantForm.phone.trim() || '+91 98000 00000',
       email: instantForm.email.trim(),
       idProofType: instantForm.idProofType,
-      idNumber: instantForm.idNumber.trim() || 'Verified',
+      idNumber: instantForm.idNumber.trim() || 'Photo Verified',
+      idDocumentUrl: instantForm.idDocumentUrl || '',
+      idDocumentName: instantForm.idDocumentName || '',
+      extraGuests: (instantForm.coGuests || [])
+        .slice(0, Math.max(0, adultCount - 1))
+        .filter((g) => String(g.name || '').trim())
+        .map((g) => ({
+          name: g.name.trim(),
+          idProofType: g.idProofType || 'Aadhaar Card',
+          idNumber: g.idNumber?.trim() || 'Photo Verified',
+          idDocumentUrl: g.idDocumentUrl || '',
+          idDocumentName: g.idDocumentName || ''
+        })),
       guestCount: adultCount + childCount,
       adults: adultCount,
       children: childCount,
@@ -4234,14 +4345,30 @@ export const RoomRackModule = () => {
 
                     <div>
                       <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                        ID Document Reference / Number
+                        ID Document Reference / Number <span className="text-rose-500">*</span>
                       </label>
                       <input
                         type="text"
                         value={instantForm.idNumber}
                         onChange={(e) => setInstantForm((prev) => ({ ...prev, idNumber: e.target.value }))}
-                        placeholder="e.g. 5482 1928 9021 or Z7892341"
+                        placeholder="Enter ID No. manually (or attach/click photo below)"
                         className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                      <GuestIdDocumentPicker
+                        label="Primary Guest ID Photo / Camera Capture"
+                        documentUrl={instantForm.idDocumentUrl}
+                        documentName={instantForm.idDocumentName}
+                        onChange={({ documentUrl, documentName }) =>
+                          setInstantForm((prev) => ({
+                            ...prev,
+                            idDocumentUrl: documentUrl,
+                            idDocumentName: documentName
+                          }))
+                        }
+                        notify={notify}
                       />
                     </div>
 
@@ -4254,7 +4381,7 @@ export const RoomRackModule = () => {
                         <MoliaanSelect
                           value={instantForm.adults}
                           onChange={(val) => setInstantForm((prev) => ({ ...prev, adults: val }))}
-                          options={['1 Adult', '2 Adults', '3 Adults', '4 Adults']}
+                          options={['1 Adult', '2 Adults', '3 Adults', '4 Adults', '5 Adults', '6 Adults']}
                           size="sm"
                         />
                       </div>
@@ -4310,6 +4437,14 @@ export const RoomRackModule = () => {
                         </div>
                       </div>
                     </div>
+
+                    <CoGuestIdsSection
+                      adultCount={parseInt(instantForm.adults, 10) || 1}
+                      coGuests={instantForm.coGuests}
+                      onChange={(nextCoGuests) => setInstantForm((prev) => ({ ...prev, coGuests: nextCoGuests }))}
+                      idOptions={ID_PROOF_OPTIONS}
+                      notify={notify}
+                    />
 
                     {/* Booking Creation Timestamp Telemetry */}
                     <div className="px-3 py-1.5 bg-blue-50/70 border border-blue-200/80 rounded-lg flex items-center justify-between text-[10px] text-blue-900 font-medium">
@@ -4834,7 +4969,9 @@ export const RoomRackModule = () => {
                               <div className="font-bold text-slate-900">{g.name}</div>
                               <div className="text-[10px] text-slate-500">{g.idProofType}: {g.idNumber}</div>
                             </div>
-                            <span className="font-mono font-bold text-emerald-700">+₹{g.totalSurcharge?.toLocaleString('en-IN')}</span>
+                            <span className="font-mono font-bold text-emerald-700">
+                              {g.totalSurcharge ? `+₹${g.totalSurcharge.toLocaleString('en-IN')}` : g.idDocumentUrl ? 'ID Photo ✓' : 'ID Verified'}
+                            </span>
                           </div>
                         ))}
                       </div>

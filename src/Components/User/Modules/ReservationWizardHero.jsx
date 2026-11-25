@@ -1,25 +1,25 @@
 import React from 'react';
-import { ArrowLeft, UserCheck, Building2, Users } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, Building2, Users } from 'lucide-react';
 
 export default function ReservationWizardHero({
   bookingCategory,
   onSelectCategory,
-  currentStep = 3,
+  currentStep = 1,
   getStepTitle,
   isBookingSuccess = false,
   onBack
 }) {
-  const stepTitle = getStepTitle ? getStepTitle(currentStep) : 'GUEST DETAILS';
+  const stepTitle = getStepTitle ? getStepTitle(currentStep) : 'STAY & ROOMS';
 
   return (
-    <div className="w-full bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-4 shrink-0 shadow-2xs select-none">
+    <div className="w-full bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-4 shrink-0 shadow-2xs select-none">
       
       {/* Left: Sleek Back Button + Divider */}
       <div className="flex items-center gap-3 shrink-0">
         <button
           type="button"
           onClick={onBack}
-          className="h-9 px-3 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-2 transition-all active:scale-95 shadow-2xs cursor-pointer"
+          className="h-8 px-2.5 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-2 transition-all active:scale-95 shadow-2xs cursor-pointer"
           title="Return to Calendar (Esc)"
         >
           <ArrowLeft className="w-3.5 h-3.5 text-slate-600" />
@@ -28,7 +28,7 @@ export default function ReservationWizardHero({
             Esc
           </span>
         </button>
-        <div className="h-6 w-px bg-slate-200" />
+        <div className="h-5 w-px bg-slate-200" />
       </div>
 
       {/* Center: Title & Subtitle */}
@@ -38,10 +38,10 @@ export default function ReservationWizardHero({
             {isBookingSuccess ? 'Reservation Success' : 'New Reservation Wizard'}
           </h1>
           <span className="text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-md uppercase">
-            {isBookingSuccess ? 'BOOKING CONFIRMED' : `STEP ${currentStep} OF 6: ${stepTitle.toUpperCase()}`}
+            {isBookingSuccess ? 'BOOKING CONFIRMED' : `STEP ${currentStep} OF 3: ${stepTitle.toUpperCase()}`}
           </span>
         </div>
-        <p className="text-[11px] text-slate-400 font-medium truncate">
+        <p className="text-[11px] text-slate-400 font-medium truncate leading-tight">
           Live room inventory allocation, dynamic rate plans, and automated guest folio
         </p>
       </div>
@@ -50,16 +50,16 @@ export default function ReservationWizardHero({
       <div className="bg-slate-100 p-1 rounded-xl border border-slate-200/80 flex items-center gap-1 shrink-0">
         <button
           type="button"
-          onClick={() => onSelectCategory('WALK_IN')}
+          onClick={() => onSelectCategory('ADVANCE')}
           className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-            bookingCategory === 'WALK_IN'
+            bookingCategory === 'ADVANCE'
               ? 'bg-emerald-600 text-white shadow-xs'
               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
           }`}
-          title="Walk-In Guest (Desk Special)"
+          title="Advance Booking (Standard Reservation)"
         >
-          <UserCheck className="w-3.5 h-3.5" />
-          <span>Walk-In Guest</span>
+          <CalendarCheck className="w-3.5 h-3.5" />
+          <span>Advance Booking</span>
         </button>
 
         <button

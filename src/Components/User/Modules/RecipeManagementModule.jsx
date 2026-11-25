@@ -51,6 +51,7 @@ import {
 } from '../../../Services/recipeService.js';
 import {
   getStoredInventory,
+  getStoredDeductionLogs,
   deductStockForOrder,
   recordWastageEntry,
   recordProductionBatch,
@@ -60,8 +61,38 @@ import {
   PRODUCTION_LOGS_KEY,
   STOCK_MOVEMENTS_KEY
 } from '../../../Services/stockTransactionService.js';
-import { roundDecimal, convertQuantity } from '../../../Services/unitConversionService.js';
-import { INITIAL_RECIPES } from '../../../data/recipeSeed.js';
+import { roundDecimal, convertQuantity, normalizeUnit } from '../../../Services/unitConversionService.js';
+import { INITIAL_RECIPES, isCulinaryInventoryItem } from '../../../data/recipeSeed.js';
+
+const formatOrderTimestamp = (iso) => {
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso || '');
+    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    return `${time} • ${date}`;
+  } catch {
+    return String(iso || '');
+  }
+};
+
+const formatCulinaryQuantity = (qty, unit) => {
+  const n = Number(qty) || 0;
+  const norm = normalizeUnit(unit);
+  if (norm === 'kg') {
+    if (n > 0 && n < 1) {
+      return { primary: `${roundDecimal(n * 1000, 1)} gm`, secondary: `${roundDecimal(n, 3)} Kg` };
+    }
+    return { primary: `${roundDecimal(n, 3)} Kg`, secondary: null };
+  }
+  if (norm === 'ltr') {
+    if (n > 0 && n < 1) {
+      return { primary: `${roundDecimal(n * 1000, 1)} ml`, secondary: `${roundDecimal(n, 3)} Ltr` };
+    }
+    return { primary: `${roundDecimal(n, 3)} Ltr`, secondary: null };
+  }
+  return { primary: `${roundDecimal(n, 2)} ${unit || ''}`.trim(), secondary: null };
+};
 
 export default function RecipeManagementModule() {
   const navigate = useNavigate();
@@ -74,6 +105,10 @@ export default function RecipeManagementModule() {
   // Master State
   const [recipes, setRecipes] = useState(() => getStoredRecipes(INITIAL_RECIPES));
   const [inventoryItems, setInventoryItems] = useState(() => getStoredInventory());
+  const [deductionLogs, setDeductionLogs] = useState(() => getStoredDeductionLogs());
+  const [deductionViewMode, setDeductionViewMode] = useState('orders'); // 'orders' | 'raw_materials'
+  const [expandedDeductionId, setExpandedDeductionId] = useState(null);
+  const [selectedDeductionRowIdx, setSelectedDeductionRowIdx] = useState(0);
   const [stockMovements, setStockMovements] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STOCK_MOVEMENTS_KEY) || '[]');
@@ -155,10 +190,12 @@ export default function RecipeManagementModule() {
   const categorySelectRef = useRef(null);
   const tableRowRefs = useRef([]);
 
-  // Sync inventory listener
+  // Sync inventory, recipes & live deduction logs listener
   useEffect(() => {
     const handleStorage = () => {
       setInventoryItems(getStoredInventory());
+      setRecipes(getStoredRecipes(INITIAL_RECIPES));
+      setDeductionLogs(getStoredDeductionLogs());
       try {
         setStockMovements(JSON.parse(localStorage.getItem(STOCK_MOVEMENTS_KEY) || '[]'));
         setWastageLogs(JSON.parse(localStorage.getItem(WASTAGE_LOGS_KEY) || '[]'));
@@ -167,9 +204,13 @@ export default function RecipeManagementModule() {
     };
     window.addEventListener('storage', handleStorage);
     window.addEventListener('moliaan_inventory_update', handleStorage);
+    window.addEventListener('moliaan_inventory_updated', handleStorage);
+    window.addEventListener('moliaan:recipe-deducted', handleStorage);
     return () => {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('moliaan_inventory_update', handleStorage);
+      window.removeEventListener('moliaan_inventory_updated', handleStorage);
+      window.removeEventListener('moliaan:recipe-deducted', handleStorage);
     };
   }, []);
 
@@ -220,19 +261,7 @@ export default function RecipeManagementModule() {
 
   // Culinary / Kitchen Only Inventory Items (Filters out Housekeeping, Linen, Front Desk, Toiletries)
   const culinaryInventoryItems = useMemo(() => {
-    const nonCulinaryKeywords = [
-      'bed linen', 'bath towels', 'toiletries', 'chemicals', 'paper & disposables',
-      'amenities', 'key cards', 'vouchers', 'stationeries', 'electrical', 'plumbing',
-      'hvac', 'hardware', 'electronics', 'linen', 'housekeeping', 'clean'
-    ];
-    return inventoryItems.filter(item => {
-      const cat = (item.category || '').toLowerCase().trim();
-      const dept = (item.department || '').toLowerCase().trim();
-      if (dept.includes('housekeeping') || dept.includes('front') || dept.includes('maintenance')) {
-        return false;
-      }
-      return !nonCulinaryKeywords.some(kw => cat.includes(kw));
-    });
+    return inventoryItems.filter(isCulinaryInventoryItem);
   }, [inventoryItems]);
 
   // Low stock spices/ingredients calculation for live alert banner
@@ -740,13 +769,23 @@ export default function RecipeManagementModule() {
     });
   }, [editingRecipe, inventoryItems, recipes, costMethod]);
 
-  // Live Simulation: Simulate order deduction to answer user's question:
-  // "Ye pata kaise chalega mujhe ki 4 logo ki sabji me kitna masala gaya, kitna oil gaya? Masale kam hue ya nahi?"
+  // Live Simulation: Simulate order deduction to test BOM consumption & Live Deductions view
   const handleSimulatePortionDeduction = (recipe, portionCount = 4) => {
     const res = deductStockForOrder({
       orderId: `SIM-ORDER-${Date.now().toString().slice(-4)}`,
       kotId: `KOT-${Date.now().toString().slice(-4)}`,
-      orderItems: [{ code: recipe.linkedMenuItemCode || '101', name: recipe.dishName, qty: portionCount, portion: 'Full' }],
+      target: `Kitchen Simulation (${portionCount} Pax)`,
+      pax: portionCount,
+      orderMode: 'simulation',
+      triggerAction: 'BOM Simulation',
+      orderItems: [{
+        code: recipe.linkedMenuItemCode || '101',
+        recipeId: recipe.id,
+        name: recipe.dishName,
+        qty: portionCount,
+        portion: 'Full',
+        rate: Number(recipe.sellingPrice || 0)
+      }],
       allRecipes: recipes,
       inventoryItems,
       user: 'Head Chef Simulation',
@@ -756,6 +795,7 @@ export default function RecipeManagementModule() {
 
     if (res.success && res.deductedItems?.length > 0) {
       setInventoryItems(getStoredInventory());
+      setDeductionLogs(getStoredDeductionLogs());
       setStockMovements(JSON.parse(localStorage.getItem(STOCK_MOVEMENTS_KEY) || '[]'));
       notify?.(`Order for ${portionCount} people placed! Deducted ${res.deductedItems.length} ingredients/spices from Kitchen Stock!`, 'success');
     }
@@ -816,8 +856,8 @@ export default function RecipeManagementModule() {
 
   // Theoretical vs Actual Report Data
   const varianceReport = useMemo(() => {
-    return calculateTheoreticalVsActual({ inventoryItems });
-  }, [inventoryItems]);
+    return calculateTheoreticalVsActual({ inventoryItems, stockMovements, wastageLogs });
+  }, [inventoryItems, stockMovements, wastageLogs]);
 
   // Reorder suggestions grouped by vendor
   const reorderSuggestions = useMemo(() => {
@@ -884,7 +924,7 @@ export default function RecipeManagementModule() {
           {SUITE_TABS.map((tab, idx) => {
             const isActive = mainTab === tab.id;
             const count = tab.countKey === 'recipes' ? recipes.length
-              : tab.countKey === 'movements' ? stockMovements.length
+              : tab.countKey === 'movements' ? deductionLogs.length
               : tab.countKey === 'production' ? productionLogs.length
               : tab.countKey === 'wastage' ? wastageLogs.length
               : tab.countKey === 'reorders' ? reorderSuggestions.length
@@ -1234,39 +1274,82 @@ export default function RecipeManagementModule() {
                                       </thead>
                                       <tbody className="divide-y divide-slate-100">
                                         {r.ingredients?.map((ing, iIdx) => {
-                                          const inv = inventoryItems.find(it => String(it.id) === String(ing.ingredientId));
                                           const scaleFactor = Number(inspectedPortions) / Math.max(1, Number(r.yield || 1));
                                           const scaledQty = roundDecimal((Number(ing.quantity) || 0) * scaleFactor, 3);
+
+                                          if (ing.isSubRecipe) {
+                                            const subRec = recipes.find(sr => String(sr.id) === String(ing.subRecipeId));
+                                            const subCost = subRec
+                                              ? calculateRecipeCostSummary({ recipe: subRec, inventoryItems, allRecipes: recipes, method: costMethod }).costPerPortion
+                                              : 0;
+                                            const rowCost = roundDecimal(scaledQty * subCost, 2);
+                                            return (
+                                              <tr key={iIdx} className="hover:bg-slate-50/70">
+                                                <td className="py-2 px-3 font-mono text-slate-400">{iIdx + 1}</td>
+                                                <td className="py-2 px-3 font-semibold text-slate-900">
+                                                  {ing.name}
+                                                  <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
+                                                    Sub-Recipe Base
+                                                  </span>
+                                                </td>
+                                                <td className="py-2 px-3 text-slate-600 font-mono">
+                                                  {ing.quantity} {ing.unit}
+                                                </td>
+                                                <td className="py-2 px-3 font-bold text-blue-700 font-mono text-sm">
+                                                  {scaledQty} {ing.unit}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono text-slate-600">
+                                                  ₹{subCost}/portion
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-bold text-slate-900 font-mono">
+                                                  ₹{rowCost}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono text-slate-500">
+                                                  Auto-expanded
+                                                </td>
+                                                <td className="py-2 px-3 text-center">
+                                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    In Stock
+                                                  </span>
+                                                </td>
+                                              </tr>
+                                            );
+                                          }
+
+                                          const inv =
+                                            inventoryItems.find(it => isCulinaryInventoryItem(it) && String(it.id) === String(ing.ingredientId)) ||
+                                            inventoryItems.find(it => isCulinaryInventoryItem(it) && String(it.name || '').toLowerCase() === String(ing.name || '').toLowerCase());
+                                          const invUnit = inv?.unit || ing.unit;
+                                          const convertedQty = convertQuantity(scaledQty, ing.unit, invUnit);
                                           const unitCost = Number(inv?.cost || 0);
-                                          const rowCost = roundDecimal(scaledQty * unitCost, 2);
+                                          const rowCost = roundDecimal(convertedQty * unitCost, 2);
                                           const currentStock = Number(inv?.currentStock || 0);
-                                          const isShortage = currentStock < scaledQty;
+                                          const isShortage = currentStock < convertedQty;
+                                          const formattedScaled = formatCulinaryQuantity(convertedQty, invUnit);
 
                                           return (
                                             <tr key={iIdx} className="hover:bg-slate-50/70">
                                               <td className="py-2 px-3 font-mono text-slate-400">{iIdx + 1}</td>
                                               <td className="py-2 px-3 font-semibold text-slate-900">
-                                                {ing.name}
-                                                {ing.isSubRecipe && (
-                                                  <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-medium">
-                                                    Sub-Recipe Base
-                                                  </span>
-                                                )}
+                                                {inv?.name || ing.name}
                                               </td>
                                               <td className="py-2 px-3 text-slate-600 font-mono">
                                                 {ing.quantity} {ing.unit}
                                               </td>
                                               <td className="py-2 px-3 font-bold text-blue-700 font-mono text-sm">
-                                                {scaledQty} {ing.unit}
+                                                {formattedScaled.primary}
+                                                {formattedScaled.secondary && (
+                                                  <span className="ml-1 text-[10px] font-normal text-slate-500">({formattedScaled.secondary})</span>
+                                                )}
                                               </td>
                                               <td className="py-2 px-3 text-right font-mono text-slate-600">
-                                                ₹{unitCost}/{inv?.unit || ing.unit}
+                                                ₹{unitCost}/{invUnit}
                                               </td>
                                               <td className="py-2 px-3 text-right font-bold text-slate-900 font-mono">
                                                 ₹{rowCost}
                                               </td>
                                               <td className="py-2 px-3 text-right font-mono">
-                                                {currentStock} {inv?.unit || ing.unit}
+                                                {currentStock} {invUnit}
                                               </td>
                                               <td className="py-2 px-3 text-center">
                                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -1313,94 +1396,457 @@ export default function RecipeManagementModule() {
       )}
 
       {/* =========================================================================
-       * TAB 2: LIVE SPICE & STOCK DEDUCTION AUDIT TRAIL
+       * TAB 2: LIVE DEDUCTIONS — ORDER-LEVEL SUMMARY + SPICE & COST BREAKDOWN
        * ========================================================================= */}
       {mainTab === 'consumption_log' && (
         <div className="flex-1 overflow-auto p-4 space-y-4">
+          {/* LIVE KPI SUMMARY STRIP */}
+          {(() => {
+            const activeLogs = deductionLogs.filter(l => l.status !== 'Reversed');
+            const totalSale = roundDecimal(activeLogs.reduce((s, l) => s + Number(l.menuSaleValue || 0), 0), 2);
+            const totalCost = roundDecimal(activeLogs.reduce((s, l) => s + Number(l.totalIngredientCost || 0), 0), 2);
+            const totalMargin = roundDecimal(totalSale - totalCost, 2);
+            const avgMarginPct = totalSale > 0 ? roundDecimal((totalMargin / totalSale) * 100, 1) : 0;
+
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="text-slate-500 font-semibold mb-1">POS Orders Deducted</div>
+                  <div className="text-xl font-bold text-slate-900">{activeLogs.length}</div>
+                  <div className="text-[11px] text-indigo-600 font-medium">
+                    {stockMovements.filter(m => m.referenceType === 'SALE_ORDER' && !m.isReversed).length} spice/stock entries
+                  </div>
+                </div>
+
+                {!isChefOnly && (
+                  <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
+                    <div className="text-slate-500 font-semibold mb-1">Menu Sale Value</div>
+                    <div className="text-xl font-bold text-slate-900">₹{totalSale.toLocaleString('en-IN')}</div>
+                    <div className="text-[11px] text-slate-400">Live POS order revenue</div>
+                  </div>
+                )}
+
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="text-slate-500 font-semibold mb-1">Ingredient & Spice Cost</div>
+                  <div className="text-xl font-bold text-amber-600">₹{totalCost.toLocaleString('en-IN')}</div>
+                  <div className="text-[11px] text-slate-400">Exact BOM consumption budget</div>
+                </div>
+
+                {!isChefOnly && (
+                  <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
+                    <div className="text-slate-500 font-semibold mb-1">Net Kitchen Margin</div>
+                    <div className="text-xl font-bold text-emerald-700">
+                      ₹{totalMargin.toLocaleString('en-IN')} <span className="text-xs font-bold">({avgMarginPct}%)</span>
+                    </div>
+                    <div className="text-[11px] text-emerald-600">After raw material cost</div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+            {/* HEADER + VIEW TOGGLE PILLS + EXPORT */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Activity className="w-4 h-4 text-indigo-600" />
-                  Live Ingredient & Spice Consumption Audit Trail
+                  Live POS Order Deductions & Spice Costing Breakdown
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Every gram of spice, oil, and raw material deducted automatically on POS orders or KOT dispatch
+                  Real-time order-wise raw material deductions, menu sale vs spice cost, and exact kitchen margins
                 </p>
               </div>
 
-              <button
-                onClick={() => {
-                  const headers = ['Movement ID', 'Ref ID / Order', 'Ingredient Name', 'Qty Deducted', 'Prev Stock', 'New Stock', 'Unit', 'User / System', 'Date Time'];
-                  const rows = stockMovements.map(m => [m.id, m.referenceId, m.name, m.quantityDeducted, m.previousStock, m.newStock, m.unit, m.user, m.timestamp]);
-                  handleExportCSV('live-spice-consumption-audit', headers, rows);
-                }}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" /> Export Deduction Audit CSV
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {/* 1-Click View Mode Toggle Pill */}
+                <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setDeductionViewMode('orders')}
+                    className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      deductionViewMode === 'orders'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>Order Summary View</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                      deductionViewMode === 'orders' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {deductionLogs.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeductionViewMode('raw_materials')}
+                    className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      deductionViewMode === 'raw_materials'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>All Raw Material Logs</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                      deductionViewMode === 'raw_materials' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {stockMovements.length}
+                    </span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (deductionViewMode === 'orders') {
+                      const headers = ['Deduction ID', 'Timestamp', 'Order ID', 'Table / Target', 'Dishes Ordered', 'Menu Sale (Rs)', 'Ingredient Cost (Rs)', 'Net Margin (Rs)', 'Margin %', 'Status'];
+                      const rows = deductionLogs.map(l => [
+                        l.id,
+                        formatOrderTimestamp(l.timestamp),
+                        l.orderId,
+                        l.target,
+                        l.dishesSummary,
+                        l.menuSaleValue,
+                        l.totalIngredientCost,
+                        l.netMarginAmount,
+                        `${l.netMarginPercent}%`,
+                        l.status
+                      ]);
+                      handleExportCSV('live-order-deductions', headers, rows);
+                    } else {
+                      const headers = ['Movement ID', 'Ref ID / Order', 'Target', 'Ingredient Name', 'Qty Deducted', 'Unit', 'Cost (Rs)', 'Prev Stock', 'New Stock', 'User / System', 'Date Time'];
+                      const rows = stockMovements.map(m => [m.id, m.referenceId, m.target || '', m.name, m.quantityDeducted, m.unit, m.ingredientCost || 0, m.previousStock, m.newStock, m.user, m.timestamp]);
+                      handleExportCSV('live-spice-consumption-audit', headers, rows);
+                    }
+                  }}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+              </div>
             </div>
 
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
-                  <th className="py-2.5 px-3">Timestamp</th>
-                  <th className="py-2.5 px-3">Order / Reference #</th>
-                  <th className="py-2.5 px-3">Spice / Raw Material</th>
-                  <th className="py-2.5 px-3 text-right">Qty Deducted</th>
-                  <th className="py-2.5 px-3 text-right">Previous Stock</th>
-                  <th className="py-2.5 px-3 text-right font-bold text-slate-900">New Current Stock</th>
-                  <th className="py-2.5 px-3">Station / User</th>
-                  <th className="py-2.5 px-3 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {stockMovements.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
-                      <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      <p className="font-semibold text-slate-600">No stock movements recorded yet</p>
-                      <p className="text-xs text-slate-400">Place an order in Restaurant POS or simulate an order above to see live deductions.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  stockMovements.slice(0, 50).map(m => (
-                    <tr key={m.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 text-slate-500 font-mono text-[11px]">
-                        {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} • {new Date(m.timestamp).toLocaleDateString()}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">
-                        {m.referenceId}
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">
-                        {m.name}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-bold text-rose-600 font-mono">
-                        -{m.quantityDeducted} {m.unit}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-slate-500">
-                        {m.previousStock} {m.unit}
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
-                        {m.newStock} {m.unit}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600">
-                        {m.user}
-                      </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          m.referenceType === 'SALE_REVERSAL'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        }`}>
-                          {m.referenceType === 'SALE_REVERSAL' ? 'Reversed' : 'Deducted'}
-                        </span>
-                      </td>
+            {/* VIEW 1: ORDER-LEVEL SUMMARY TABLE (NEWEST FIRST) */}
+            {deductionViewMode === 'orders' ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                      <th className="py-2.5 px-3">Timestamp</th>
+                      <th className="py-2.5 px-3">Table / Target & Pax</th>
+                      <th className="py-2.5 px-3">Dish & Quantity Ordered</th>
+                      {!isChefOnly && <th className="py-2.5 px-3 text-right">Menu Sale Value</th>}
+                      <th className="py-2.5 px-3 text-right">Ingredient / Spice Cost</th>
+                      {!isChefOnly && <th className="py-2.5 px-3 text-center">Net Kitchen Margin</th>}
+                      <th className="py-2.5 px-3 text-center">Status</th>
+                      <th className="py-2.5 px-3 text-right">Action</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {deductionLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={isChefOnly ? 6 : 8} className="py-12 text-center text-slate-400">
+                          <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                          <p className="font-semibold text-slate-600">No POS order deductions recorded yet</p>
+                          <p className="text-xs text-slate-400">
+                            Place an order in Restaurant POS (e.g. Pasta on Table 6) or simulate an order in Recipes & BOM to inspect spice & cost breakdowns.
+                          </p>
+                        </td>
+                      </tr>
+                    ) : (
+                      deductionLogs.map((log, rowIdx) => {
+                        const isExpanded = expandedDeductionId === log.id;
+                        const isRowSelected = selectedDeductionRowIdx === rowIdx;
+                        const isReversed = log.status === 'Reversed';
+                        const ingCount = Array.isArray(log.ingredients) ? log.ingredients.length : 0;
+
+                        return (
+                          <React.Fragment key={log.id}>
+                            <tr
+                              id={`deduction-order-row-${rowIdx}`}
+                              tabIndex={0}
+                              onClick={() => {
+                                setSelectedDeductionRowIdx(rowIdx);
+                                setExpandedDeductionId(prev => (prev === log.id ? null : log.id));
+                              }}
+                              onFocus={() => setSelectedDeductionRowIdx(rowIdx)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setExpandedDeductionId(prev => (prev === log.id ? null : log.id));
+                                } else if (e.key === 'ArrowDown') {
+                                  e.preventDefault();
+                                  const nextEl = document.getElementById(`deduction-order-row-${Math.min(deductionLogs.length - 1, rowIdx + 1)}`);
+                                  nextEl?.focus();
+                                } else if (e.key === 'ArrowUp') {
+                                  e.preventDefault();
+                                  const prevEl = document.getElementById(`deduction-order-row-${Math.max(0, rowIdx - 1)}`);
+                                  prevEl?.focus();
+                                }
+                              }}
+                              className={`cursor-pointer outline-hidden transition-all ${
+                                isExpanded
+                                  ? 'bg-indigo-50/70 border-l-4 border-l-indigo-600'
+                                  : isRowSelected
+                                  ? 'bg-blue-50/40 hover:bg-slate-50'
+                                  : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <td className="py-3 px-3 whitespace-nowrap">
+                                <div className="font-mono font-semibold text-slate-800 text-[11px]">
+                                  {formatOrderTimestamp(log.timestamp)}
+                                </div>
+                                <div className="font-mono text-[10px] text-slate-400">
+                                  {log.orderId} {log.kotId && log.kotId !== log.orderId ? `• ${log.kotId}` : ''}
+                                </div>
+                              </td>
+
+                              <td className="py-3 px-3">
+                                <div className="font-bold text-slate-900">{log.target || 'POS Order'}</div>
+                                <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                                  <span className="px-1.5 py-0.2 rounded bg-slate-100 border border-slate-200 font-medium text-slate-600">
+                                    {log.triggerAction || 'POS Order'}
+                                  </span>
+                                  <span>• {log.user || 'Captain'}</span>
+                                </div>
+                              </td>
+
+                              <td className="py-3 px-3">
+                                <div className="font-semibold text-slate-900">{log.dishesSummary || 'POS Order Items'}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  {ingCount} kitchen spices & raw materials consumed
+                                </div>
+                              </td>
+
+                              {!isChefOnly && (
+                                <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
+                                  ₹{Number(log.menuSaleValue || 0).toFixed(2)}
+                                </td>
+                              )}
+
+                              <td className="py-3 px-3 text-right font-mono font-bold text-amber-700">
+                                ₹{Number(log.totalIngredientCost || 0).toFixed(2)}
+                              </td>
+
+                              {!isChefOnly && (
+                                <td className="py-3 px-3 text-center">
+                                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold font-mono ${
+                                    Number(log.netMarginPercent || 0) >= 60
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : Number(log.netMarginPercent || 0) >= 40
+                                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  }`}>
+                                    {Number(log.netMarginPercent || 0)}%
+                                    <span className="text-[10px] font-normal opacity-80">
+                                      (₹{Number(log.netMarginAmount || 0).toFixed(0)})
+                                    </span>
+                                  </span>
+                                </td>
+                              )}
+
+                              <td className="py-3 px-3 text-center">
+                                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  isReversed
+                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                }`}>
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  {isReversed ? 'Reversed' : 'Deducted from Stock'}
+                                </span>
+                              </td>
+
+                              <td className="py-3 px-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedDeductionId(prev => (prev === log.id ? null : log.id));
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                                    isExpanded
+                                      ? 'bg-indigo-600 text-white shadow-xs'
+                                      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200'
+                                  }`}
+                                >
+                                  {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                                  <span>{isExpanded ? 'Hide Spices & Cost' : 'View Spices & Cost'}</span>
+                                </button>
+                              </td>
+                            </tr>
+
+                            {/* EXPANDABLE SPICE & INGREDIENT COST BREAKDOWN DRAWER */}
+                            {isExpanded && (
+                              <tr className="bg-slate-50/90 border-b-2 border-indigo-200">
+                                <td colSpan={isChefOnly ? 6 : 8} className="p-4 pl-8">
+                                  <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3 animate-in fade-in duration-150">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                                      <div>
+                                        <h4 className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                                          <Utensils className="w-3.5 h-3.5 text-indigo-600" />
+                                          Spice & Raw Material Breakdown • {log.target}
+                                        </h4>
+                                        <p className="text-[11px] text-slate-500">
+                                          Dishes: <span className="font-semibold text-slate-700">{log.dishesSummary}</span> • Triggered by {log.triggerAction}
+                                        </p>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                        {!isChefOnly && (
+                                          <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                                            Sale Value: <strong className="font-mono text-slate-900">₹{Number(log.menuSaleValue || 0).toFixed(2)}</strong>
+                                          </span>
+                                        )}
+                                        <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                                          Total Ingredient Cost: <strong className="font-mono">₹{Number(log.totalIngredientCost || 0).toFixed(2)}</strong>
+                                        </span>
+                                        {!isChefOnly && (
+                                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                                            Net Kitchen Margin: <strong className="font-mono">₹{Number(log.netMarginAmount || 0).toFixed(2)} ({log.netMarginPercent}%)</strong>
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="overflow-x-auto">
+                                      <table className="w-full text-left text-xs border-collapse">
+                                        <thead>
+                                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                                            <th className="py-2 px-3 w-10">#</th>
+                                            <th className="py-2 px-3">Ingredient Name</th>
+                                            <th className="py-2 px-3 text-right">Qty Deducted</th>
+                                            <th className="py-2 px-3 text-right">Unit Rate</th>
+                                            <th className="py-2 px-3 text-right">Ingredient Cost (₹)</th>
+                                            <th className="py-2 px-3 text-right">Previous Stock → Updated Stock</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                          {(log.ingredients || []).map((ing, iIdx) => {
+                                            const qtyDisplay = formatCulinaryQuantity(ing.quantityDeducted, ing.unit);
+                                            const isZeroStock = Number(ing.updatedStock || 0) <= 0;
+                                            return (
+                                              <tr key={`${log.id}-ing-${iIdx}`} className="hover:bg-slate-50/70">
+                                                <td className="py-2 px-3 font-mono text-slate-400">{iIdx + 1}</td>
+                                                <td className="py-2 px-3">
+                                                  <div className="font-semibold text-slate-900">{ing.name}</div>
+                                                  {(ing.sku || ing.category) && (
+                                                    <div className="text-[10px] text-slate-400 font-mono">
+                                                      {[ing.sku, ing.category].filter(Boolean).join(' • ')}
+                                                    </div>
+                                                  )}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">
+                                                  -{qtyDisplay.primary}
+                                                  {qtyDisplay.secondary && (
+                                                    <span className="ml-1 text-[10px] font-normal text-slate-400">
+                                                      ({qtyDisplay.secondary})
+                                                    </span>
+                                                  )}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono text-slate-500">
+                                                  ₹{Number(ing.unitCost || 0)}/{ing.unit}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                                                  ₹{Number(ing.ingredientCost || 0).toFixed(2)}
+                                                </td>
+                                                <td className="py-2 px-3 text-right font-mono">
+                                                  <span className="text-slate-500">{ing.previousStock} {ing.unit}</span>
+                                                  <span className="mx-1.5 text-slate-400">→</span>
+                                                  <span className={`font-bold ${isZeroStock ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                                    {ing.updatedStock} {ing.unit}
+                                                  </span>
+                                                </td>
+                                              </tr>
+                                            );
+                                          })}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              /* VIEW 2: ALL RAW MATERIAL LOGS (ITEM-WISE AUDIT TRAIL) */
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                      <th className="py-2.5 px-3">Timestamp</th>
+                      <th className="py-2.5 px-3">Order / Reference #</th>
+                      <th className="py-2.5 px-3">Spice / Raw Material</th>
+                      <th className="py-2.5 px-3 text-right">Qty Deducted</th>
+                      <th className="py-2.5 px-3 text-right">Ingredient Cost</th>
+                      <th className="py-2.5 px-3 text-right">Previous Stock</th>
+                      <th className="py-2.5 px-3 text-right font-bold text-slate-900">New Current Stock</th>
+                      <th className="py-2.5 px-3">Station / User</th>
+                      <th className="py-2.5 px-3 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {stockMovements.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-12 text-center text-slate-400">
+                          <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                          <p className="font-semibold text-slate-600">No raw material movements recorded yet</p>
+                          <p className="text-xs text-slate-400">Place an order in Restaurant POS or simulate an order above to see live deductions.</p>
+                        </td>
+                      </tr>
+                    ) : (
+                      stockMovements.slice(0, 100).map(m => {
+                        const qtyFmt = formatCulinaryQuantity(m.quantityDeducted ?? m.quantityAdded, m.unit);
+                        const isReversal = m.referenceType === 'SALE_REVERSAL';
+                        return (
+                          <tr key={m.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 text-slate-500 font-mono text-[11px]">
+                              {formatOrderTimestamp(m.timestamp)}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-mono font-bold text-indigo-700">{m.referenceId}</div>
+                              {m.target && <div className="text-[10px] text-slate-500">{m.target}</div>}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-900">
+                              {m.name}
+                            </td>
+                            <td className={`py-2.5 px-3 text-right font-bold font-mono ${isReversal ? 'text-emerald-600' : 'text-rose-600'}`}>
+                              {isReversal ? `+${qtyFmt.primary}` : `-${qtyFmt.primary}`}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-800">
+                              ₹{Number(m.ingredientCost || 0).toFixed(2)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-500">
+                              {m.previousStock} {m.unit}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                              {m.newStock} {m.unit}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600">
+                              {m.user}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isReversal
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              }`}>
+                                {isReversal ? 'Reversed' : 'Deducted'}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

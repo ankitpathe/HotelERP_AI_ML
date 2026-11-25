@@ -4,11 +4,34 @@
  */
 
 import { convertQuantity, roundDecimal } from './unitConversionService.js';
+import { isCulinaryInventoryItem } from '../data/recipeSeed.js';
 
 export const COST_METHODS = {
   WEIGHTED_AVERAGE: 'WEIGHTED_AVERAGE',
   LAST_PRICE: 'LAST_PRICE',
   FIFO: 'FIFO'
+};
+
+const findCulinaryInventoryItem = (row, inventoryItems = [], itemMap = null) => {
+  const culinary = (inventoryItems || []).filter(isCulinaryInventoryItem);
+  const byId = itemMap ? itemMap.get(String(row.ingredientId || row.id)) : culinary.find(i => String(i.id) === String(row.ingredientId || row.id));
+  if (byId && isCulinaryInventoryItem(byId)) {
+    // Guard against legacy ID shift where id matched a different food item
+    if (!row.name || byId.name?.toLowerCase().includes(String(row.name).toLowerCase().split(' ')[0])) {
+      return byId;
+    }
+  }
+  const rowName = String(row.name || '').toLowerCase().trim();
+  if (rowName) {
+    const exact = culinary.find(i => String(i.name || '').toLowerCase().trim() === rowName);
+    if (exact) return exact;
+    const partial = culinary.find(i => {
+      const n = String(i.name || '').toLowerCase().trim();
+      return n.includes(rowName) || rowName.includes(n);
+    });
+    if (partial) return partial;
+  }
+  return byId && isCulinaryInventoryItem(byId) ? byId : null;
 };
 
 /**
@@ -17,11 +40,12 @@ export const COST_METHODS = {
  */
 export const validateRecipeCostings = (recipeIngredients = [], inventoryItems = []) => {
   const errors = [];
-  const itemMap = new Map(inventoryItems.map(i => [String(i.id || i.sku), i]));
+  const culinaryItems = inventoryItems.filter(isCulinaryInventoryItem);
+  const itemMap = new Map(culinaryItems.map(i => [String(i.id || i.sku), i]));
 
   for (const ring of recipeIngredients) {
     if (ring.isSubRecipe) continue;
-    const invItem = itemMap.get(String(ring.ingredientId || ring.id));
+    const invItem = findCulinaryInventoryItem(ring, culinaryItems, itemMap);
     if (!invItem) {
       errors.push(`Ingredient "${ring.name || ring.ingredientId}" is not found in master stock catalog.`);
       continue;
@@ -106,7 +130,8 @@ export const calculateRecipeCostSummary = ({
   targetFoodCostPercent = 30, // Default 30% F&B food cost
   currentMenuPrice = 0
 }) => {
-  const itemMap = new Map(inventoryItems.map(i => [String(i.id), i]));
+  const culinaryItems = inventoryItems.filter(isCulinaryInventoryItem);
+  const itemMap = new Map(culinaryItems.map(i => [String(i.id), i]));
   const recipeMap = new Map(allRecipes.map(r => [String(r.id), r]));
 
   let totalBatchCost = 0;
@@ -140,7 +165,7 @@ export const calculateRecipeCostSummary = ({
         totalCost: rowCost
       });
     } else {
-      invItem = itemMap.get(String(row.ingredientId));
+      invItem = findCulinaryInventoryItem(row, culinaryItems, itemMap);
       const calc = computeIngredientRowCost(row, invItem, 0, method);
       rowCost = calc.totalCost;
       ingredientBreakdown.push({

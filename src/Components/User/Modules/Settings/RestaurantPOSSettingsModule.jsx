@@ -31,10 +31,14 @@ import {
   Sparkles,
   Receipt,
   BadgePercent,
-  Camera
+  Camera,
+  ExternalLink,
+  Copy,
+  BedDouble
 } from 'lucide-react';
 import MoliaanSelect from '../../../Common/MoliaanSelect';
 import SmartMenuOCRModal from '../../../Common/SmartMenuOCRModal';
+import RoomServiceQRPanel from './RoomServiceQRPanel';
 
 /* =========================================================================
  * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
@@ -214,10 +218,28 @@ export default function RestaurantPOSSettingsModule({ notify }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Tab state (TABLE_SECTIONS | KDS_STATIONS | MENU_CATEGORIES | TAX_CHARGES)
+  // Tab state (TABLE_SECTIONS | KDS_STATIONS | MENU_CATEGORIES | TAX_CHARGES | ROOM_QR | AGGREGATORS)
   const [activeTab, setActiveTab] = useState(() => {
     return location.state?.tab || 'TABLE_SECTIONS';
   });
+
+  const [aggregatorSettings, setAggregatorSettings] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('moliaan_pos_aggregator_settings') || 'null');
+      if (saved && typeof saved === 'object') return saved;
+    } catch (e) {}
+    return {
+      fssaiNumber: '',
+      zomato: { enabled: true, restaurantId: '', commissionPercent: '22', autoAcceptKot: false },
+      swiggy: { enabled: true, restaurantId: '', commissionPercent: '22', autoAcceptKot: false }
+    };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_pos_aggregator_settings', JSON.stringify(aggregatorSettings));
+    } catch (e) {}
+  }, [aggregatorSettings]);
 
   // Master State Load with localStorage fallback
   const [sections, setSections] = useState(() => {
@@ -471,10 +493,10 @@ export default function RestaurantPOSSettingsModule({ notify }) {
         return;
       }
 
-      const tabs = ['TABLE_SECTIONS', 'KDS_STATIONS', 'MENU_CATEGORIES', 'TAX_CHARGES'];
+      const tabs = ['TABLE_SECTIONS', 'KDS_STATIONS', 'MENU_CATEGORIES', 'TAX_CHARGES', 'ROOM_QR'];
 
-      // 4. Alt + 1/2/3/4: Jump to tab
-      if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+      // 4. Alt + 1/2/3/4/5: Jump to tab
+      if (e.altKey && ['1', '2', '3', '4', '5'].includes(e.key)) {
         e.preventDefault();
         setActiveTab(tabs[parseInt(e.key, 10) - 1]);
         return;
@@ -1813,6 +1835,11 @@ export default function RestaurantPOSSettingsModule({ notify }) {
   );
 
   /* =========================================================================
+   * TAB 5: ROOM SERVICE QR CODE GENERATOR
+   * ========================================================================= */
+  const renderRoomQrTab = () => <RoomServiceQRPanel notify={showToast} />;
+
+  /* =========================================================================
    * MAIN LAYOUT RETURN (LOCKED VIEWPORT: Zero Vertical Page Scrolling)
    * ========================================================================= */
   return (
@@ -1965,6 +1992,40 @@ export default function RestaurantPOSSettingsModule({ notify }) {
             <Percent className="w-3.5 h-3.5" />
             <span>4. Taxes & Service Charges</span>
           </button>
+
+          <button
+            type="button"
+            data-nav-group="TABS"
+            data-row={0}
+            data-col={4}
+            tabIndex={0}
+            onClick={() => setActiveTab('ROOM_QR')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer focus:ring-2 focus:ring-blue-500 focus:outline-none ${
+              activeTab === 'ROOM_QR'
+                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>5. Room Service QR</span>
+          </button>
+
+          <button
+            type="button"
+            data-nav-group="TABS"
+            data-row={0}
+            data-col={5}
+            tabIndex={0}
+            onClick={() => setActiveTab('AGGREGATORS')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer focus:ring-2 focus:ring-blue-500 focus:outline-none ${
+              activeTab === 'AGGREGATORS'
+                ? 'bg-rose-50 text-rose-700 border border-rose-200/80 shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <UtensilsCrossed className="w-3.5 h-3.5" />
+            <span>6. Zomato & Swiggy</span>
+          </button>
         </div>
 
         {/* Status Pill */}
@@ -1983,6 +2044,83 @@ export default function RestaurantPOSSettingsModule({ notify }) {
         {activeTab === 'KDS_STATIONS' && renderKdsStationsTab()}
         {activeTab === 'MENU_CATEGORIES' && renderMenuCategoriesTab()}
         {activeTab === 'TAX_CHARGES' && renderTaxesChargesTab()}
+        {activeTab === 'ROOM_QR' && renderRoomQrTab()}
+        {activeTab === 'AGGREGATORS' && (
+          <div className="space-y-4 pb-6">
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Online Delivery Aggregators (Zomato & Swiggy)</h3>
+                  <p className="text-xs text-slate-500">Store your Partner Restaurant IDs, FSSAI license, and commission settings for POS tracking.</p>
+                </div>
+                <div className="w-64">
+                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">FSSAI License Number</label>
+                  <input
+                    type="text"
+                    value={aggregatorSettings.fssaiNumber || ''}
+                    onChange={(e) => setAggregatorSettings(prev => ({ ...prev, fssaiNumber: e.target.value }))}
+                    placeholder="14-digit FSSAI No."
+                    className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                { key: 'zomato', name: 'Zomato Partner', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', portal: 'https://www.zomato.com/partner-with-us' },
+                { key: 'swiggy', name: 'Swiggy Partner', badgeClass: 'bg-orange-50 text-orange-700 border-orange-200', portal: 'https://partner.swiggy.com/' }
+              ].map(agg => {
+                const cfg = aggregatorSettings[agg.key] || {};
+                return (
+                  <div key={agg.key} className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${agg.badgeClass}`}>{agg.name}</span>
+                      <a href={agg.portal} target="_blank" rel="noreferrer" className="text-[11px] font-semibold text-blue-600 hover:underline">
+                        Open Partner Portal →
+                      </a>
+                    </div>
+                    <LuxuryToggle
+                      label={`Enable ${agg.name}`}
+                      description="Show in Restaurant POS Home Delivery channels"
+                      checked={!!cfg.enabled}
+                      onChange={(val) => setAggregatorSettings(prev => ({ ...prev, [agg.key]: { ...prev[agg.key], enabled: val } }))}
+                    />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Restaurant ID</label>
+                        <input
+                          type="text"
+                          value={cfg.restaurantId || ''}
+                          onChange={(e) => setAggregatorSettings(prev => ({ ...prev, [agg.key]: { ...prev[agg.key], restaurantId: e.target.value } }))}
+                          placeholder={`e.g. ${agg.key === 'zomato' ? 'ZOM-19482' : 'SWG-84920'}`}
+                          className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Commission (%)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="50"
+                          value={cfg.commissionPercent || ''}
+                          onChange={(e) => setAggregatorSettings(prev => ({ ...prev, [agg.key]: { ...prev[agg.key], commissionPercent: e.target.value } }))}
+                          className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                        />
+                      </div>
+                    </div>
+                    <LuxuryToggle
+                      label="Auto-Accept Incoming KOT"
+                      description="Automatically send incoming webhook orders to kitchen"
+                      checked={!!cfg.autoAcceptKot}
+                      onChange={(val) => setAggregatorSettings(prev => ({ ...prev, [agg.key]: { ...prev[agg.key], autoAcceptKot: val } }))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 4. PINNED FOOTER ACTION STRIP */}

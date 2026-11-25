@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { safeSetItem, hashPin, verifyPin, obfuscateSecret, deobfuscateSecret } from '../../../Utils/safeStorage';
 import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
+import RoomServiceQRPanel from './Settings/RoomServiceQRPanel';
 import {
   Settings,
   Search,
@@ -351,7 +352,7 @@ const MASTER_TABS = [
   {
     id: 'restaurant',
     label: 'Restaurant, Tables & Menu Master',
-    desc: 'Dining tables, seating capacity & dishes',
+    desc: 'Dining tables, menu, taxes & Room Service QR',
     icon: Utensils,
     badge: 'Master 3'
   },
@@ -1938,112 +1939,107 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 </div>
               </div>
 
-              {/* CARD 2: STATUTORY GSTIN, SAC & FSSAI COMPLIANCE */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3 lg:col-span-2">
+              {/* CARD 2: TAX & GST PROFILE */}
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3.5 lg:col-span-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Indian Statutory GSTIN, SAC & FSSAI Tax Profile</span>
+                    <span>Tax &amp; GST Profile</span>
                   </h3>
-                  <span className="text-[10px] text-slate-500 font-mono">HSN / SAC Chapter 99</span>
+                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    Auto-Applied on Bills
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {/* Main Essential Tax Fields */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      15-Digit GSTIN Number *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        id="input-hotel-gstin"
-                        maxLength={15}
-                        value={config.hotelProperty.gstin}
-                        onChange={(e) => updateConfig('hotelProperty', 'gstin', e.target.value.toUpperCase())}
-                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-900 uppercase tracking-wider"
-                      />
-                    </div>
-                    <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">State: {config.hotelProperty.gstin?.substring(0, 2)} • PAN: {config.hotelProperty.gstin?.substring(2, 12)}</span>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Derived Corporate PAN
+                      GSTIN Number
                     </label>
                     <input
                       type="text"
-                      readOnly
-                      value={config.hotelProperty.gstin?.substring(2, 12) || 'AAAAA0000A'}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-100 font-mono font-bold text-slate-700 cursor-not-allowed uppercase"
+                      id="input-hotel-gstin"
+                      maxLength={15}
+                      value={config.hotelProperty.gstin}
+                      onChange={(e) => updateConfig('hotelProperty', 'gstin', e.target.value.toUpperCase())}
+                      placeholder="e.g. 23AAAAA0000A1Z5"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-900 uppercase tracking-wider"
                     />
-                    <span className="text-[10px] text-emerald-600 font-semibold mt-0.5 block">✓ Verified with Income Tax</span>
+                    <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">
+                      15-digit GST number • PAN: <b className="font-mono text-slate-700">{config.hotelProperty.gstin?.substring(2, 12) || '—'}</b>
+                    </span>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      14-Digit FSSAI Food License #
+                      FSSAI Food License #
                     </label>
                     <input
                       type="text"
                       value={config.hotelProperty.fssaiNumber || '12345678901234'}
                       onChange={(e) => updateConfig('hotelProperty', 'fssaiNumber', e.target.value)}
                       placeholder="e.g. 12345678901234"
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono font-bold text-slate-800"
+                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono font-bold text-slate-800"
                     />
-                    <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">Mandatory on POS F&B Bills</span>
+                    <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">
+                      Printed on restaurant &amp; food bills
+                    </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Accommodation SAC Code</label>
-                    <input
-                      type="text"
-                      value={config.hotelProperty.sacCode}
-                      onChange={(e) => updateConfig('hotelProperty', 'sacCode', e.target.value)}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Restaurant F&B Service SAC Code</label>
-                    <input
-                      type="text"
-                      value={config.hotelProperty.restaurantSacCode}
-                      onChange={(e) => updateConfig('hotelProperty', 'restaurantSacCode', e.target.value)}
-                      className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white font-mono text-slate-800"
-                    />
-                  </div>
-                </div>
-
-                {/* Statutory GST Hospitality Rate Slabs Guide */}
+                {/* Simple GST Rate Summary */}
                 <div className="bg-slate-50/80 p-3 rounded-xl border border-slate-200 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1">
+                    <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
                       <Percent className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Standard Indian Hospitality GST Tariff Matrix</span>
+                      <span>Automatic GST Rates</span>
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                      Standard Dual GST (CGST + SGST)
-                    </span>
+                    <span className="text-[10px] text-slate-500">Split equally into CGST + SGST on invoices</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                      <div className="font-bold text-slate-900">Room Tariff ≤ ₹7,500/night</div>
-                      <div className="text-lg font-bold font-mono text-indigo-600 mt-0.5">12% GST</div>
-                      <div className="text-[10px] text-slate-500 font-mono">6% CGST + 6% SGST</div>
+                    <div className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-slate-600">Rooms ≤ ₹7,500</span>
+                      <span className="text-sm font-bold font-mono text-indigo-600">12%</span>
                     </div>
-                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                      <div className="font-bold text-slate-900">Room Tariff &gt; ₹7,500/night</div>
-                      <div className="text-lg font-bold font-mono text-indigo-600 mt-0.5">18% GST</div>
-                      <div className="text-[10px] text-slate-500 font-mono">9% CGST + 9% SGST</div>
+                    <div className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-slate-600">Rooms &gt; ₹7,500</span>
+                      <span className="text-sm font-bold font-mono text-indigo-600">18%</span>
                     </div>
-                    <div className="bg-white p-2.5 rounded-lg border border-slate-200">
-                      <div className="font-bold text-slate-900">Restaurant F&B Dine-In/POS</div>
-                      <div className="text-lg font-bold font-mono text-emerald-600 mt-0.5">5% GST</div>
-                      <div className="text-[10px] text-slate-500 font-mono">2.5% CGST + 2.5% SGST (No ITC)</div>
+                    <div className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-slate-600">Restaurant / Food</span>
+                      <span className="text-sm font-bold font-mono text-emerald-600">5%</span>
                     </div>
                   </div>
                 </div>
+
+                {/* Collapsible Advanced Tax Codes (SAC) */}
+                <details className="group bg-slate-50/60 rounded-lg border border-slate-200/80 px-3 py-2 text-xs">
+                  <summary className="cursor-pointer list-none flex items-center justify-between text-[11px] font-semibold text-slate-600 hover:text-slate-900 select-none">
+                    <span>Advanced Tax Codes (SAC) — pre-filled for Indian hotels</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 transition-transform group-open:rotate-90" />
+                  </summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 mt-2 border-t border-slate-200/70">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Room SAC Code</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.sacCode}
+                        onChange={(e) => updateConfig('hotelProperty', 'sacCode', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white font-mono text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Restaurant SAC Code</label>
+                      <input
+                        type="text"
+                        value={config.hotelProperty.restaurantSacCode}
+                        onChange={(e) => updateConfig('hotelProperty', 'restaurantSacCode', e.target.value)}
+                        className="w-full h-8 px-2.5 border border-slate-200 rounded-lg bg-white font-mono text-slate-800"
+                      />
+                    </div>
+                  </div>
+                </details>
 
                 {/* Check-In, Check-Out & Operational Grace Standards */}
                 <div className="pt-2 border-t border-slate-100">
@@ -2608,6 +2604,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 </div>
               </div>
             )}
+
+            {/* Sub-Tab 4: Room Service QR Codes */}
+            {subTab === 'room-qr' && <RoomServiceQRPanel notify={notify} />}
           </div>
         )}
 
@@ -2651,6 +2650,27 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   <span>Dining Sections & Service Taxes</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-open-room-qr-suite"
+                  onClick={() => navigate('/settings/restaurant-pos', { state: { tab: 'ROOM_QR' } })}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100"
+                  title="Open 10-Room QR Code Generator & POS Settings Suite"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>Room Service QR & POS Suite ↗</span>
+                </button>
+                <button
+                  type="button"
+                  id="btn-subtab-room-qr"
+                  onClick={() => setSubTab('room-qr')}
+                  className={'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ' + (
+                    subTab === 'room-qr' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                  )}
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>Room Service QR</span>
                 </button>
               </div>
 
@@ -3226,6 +3246,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
                 </div>
               </div>
             )}
+
+            {/* Sub-Tab 4: Room Service QR Codes */}
+            {subTab === 'room-qr' && <RoomServiceQRPanel notify={notify} />}
           </div>
         )}
 

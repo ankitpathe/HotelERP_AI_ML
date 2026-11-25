@@ -831,6 +831,44 @@ export const HotelProvider = ({ children }) => {
   const fireKOTTicket = (newTicket) => {
     setKotOrders(prev => [newTicket, ...prev]);
     try {
+      const raw = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      const existing = raw ? JSON.parse(raw) : [];
+      if (!existing.some(t => t.id === newTicket.id)) {
+        const nowStr = newTicket.orderTime || newTicket.timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const syncedTicket = {
+          id: newTicket.id,
+          orderNo: newTicket.orderNo || `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
+          orderType: newTicket.orderType || 'Dine-in',
+          table: newTicket.table || newTicket.destination || 'POS Order',
+          destination: newTicket.destination || newTicket.table || 'POS Order',
+          orderTime: nowStr,
+          expectedTime: newTicket.expectedTime || new Date(Date.now() + 20 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          createdAt: newTicket.createdAt || Date.now(),
+          status: newTicket.status === 'Pending' ? 'New' : (newTicket.status || 'New'),
+          station: newTicket.station || 'Main Hot Kitchen',
+          outlet: newTicket.outlet || 'Main Kitchen',
+          guestName: newTicket.guestName || '',
+          steward: newTicket.steward || newTicket.server || 'POS',
+          onHold: false,
+          firedAt: nowStr,
+          items: (newTicket.items || []).map((it, idx) => ({
+            id: it.id || `item-${Date.now()}-${idx}`,
+            name: it.name,
+            portion: it.portion || 'Full',
+            qty: Number(it.qty) || 1,
+            isVeg: typeof it.isVeg === 'boolean' ? it.isVeg : !/\b(chicken|mutton|fish|prawn|prawns|egg|eggs|lamb|keema|meat|seafood|omelette|crab|non-veg|non veg)\b/i.test(it.name || ''),
+            status: 'New',
+            done: Boolean(it.done ?? it.completed)
+          })),
+          instructions: newTicket.instructions || newTicket.specialNote || (newTicket.items || []).map(i => i.note).filter(Boolean).join(', ')
+        };
+        localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify([syncedTicket, ...existing]));
+        window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: syncedTicket }));
+      }
+    } catch (e) {
+      console.warn('Failed to sync fired KOT to localStorage', e);
+    }
+    try {
       const deduction = deductStockForOrder({
         orderId: newTicket.orderId || newTicket.id,
         kotId: newTicket.id,

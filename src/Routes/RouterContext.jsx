@@ -5,6 +5,7 @@ import { USER_ROLES } from '../Config/rbacConfig';
 import LoginPage from '../Components/Auth/LoginPage';
 import SignupPage from '../Components/Auth/SignupPage';
 import ForgotPassword from '../Pages/ForgotPassword';
+import RoomMenuPage from '../Pages/RoomMenuPage';
 import NotFound from '../Utils/NotFound';
 import { UserRoute } from './UserRoute';
 
@@ -46,6 +47,10 @@ export const AppRoutes = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
+
+      {/* Public In-Room QR Dining Menu (No Login Required) */}
+      <Route path="/room-menu" element={<RoomMenuPage />} />
+      <Route path="/room-menu/:roomId" element={<RoomMenuPage />} />
 
       {/* Clean Top-Level Hotel Module Routes Mounted at Base Layout */}
       {UserRoute}

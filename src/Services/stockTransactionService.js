@@ -1,16 +1,24 @@
 /**
  * Stock Transaction & Auto-Deduction Service
- * Implements atomic stock deduction for POS/KOT orders, reversals, wastage logs,
- * production batches, and theoretical vs actual variance analytics.
+ * Implements atomic stock deduction for POS/KOT orders, order-level deduction logging,
+ * reversals, wastage logs, production batches, and theoretical vs actual variance analytics.
  */
 
-import { expandRecipeToRawMaterials, getStoredRecipes } from './recipeService.js';
+import { expandRecipeToRawMaterials, findMatchingRecipeForPosItem, getStoredRecipes } from './recipeService.js';
 import { convertQuantity, roundDecimal } from './unitConversionService.js';
-import { INITIAL_RECIPES, MASTER_SPICE_ITEMS } from '../data/recipeSeed.js';
+import { INITIAL_RECIPES, MASTER_SPICE_ITEMS, isCulinaryInventoryItem } from '../data/recipeSeed.js';
 
 export const STOCK_MOVEMENTS_KEY = 'moliaan_stock_movements';
+export const RECIPE_DEDUCTION_LOGS_KEY = 'moliaan_recipe_deduction_logs_v1';
 export const WASTAGE_LOGS_KEY = 'moliaan_wastage_logs';
 export const PRODUCTION_LOGS_KEY = 'moliaan_production_batches';
+
+const LEGACY_SKU_ID_FIX = new Map([
+  ['DAI003', 101],
+  ['DAI004', 102],
+  ['SPI003', 103],
+  ['SPI004', 104]
+]);
 
 export const safeGetItem = (key, fallback = null) => {
   try {
@@ -31,6 +39,78 @@ export const safeSetItem = (key, val) => {
 };
 
 /**
+ * Reconciles inventory catalog against MASTER_SPICE_ITEMS:
+ * - Fixes legacy ID collisions (11-14) for DAI003/DAI004/SPI003/SPI004 -> 101-104
+ * - Deduplicates by SKU so housekeeping items (TOI001/LIN001/BEV001/STA001) never collide with food items
+ * - Merges missing kitchen raw materials & spices while preserving existing stock balances
+ */
+export const reconcileInventoryCatalog = (items = []) => {
+  const seenSkus = new Set();
+  const seenIds = new Set();
+  const cleaned = [];
+  let mutated = false;
+
+  for (const rawItem of Array.isArray(items) ? items : []) {
+    if (!rawItem) continue;
+    let name = rawItem.name || '';
+    if (/[\u0900-\u097F]/.test(name)) {
+      name = name.replace(/\s*\([\u0900-\u097F\s\/\-]+\)/g, '').trim();
+      mutated = true;
+    }
+
+    const skuUpper = String(rawItem.sku || '').trim().toUpperCase();
+    if (skuUpper && seenSkus.has(skuUpper)) {
+      mutated = true;
+      continue;
+    }
+
+    let fixedId = rawItem.id;
+    if (skuUpper && LEGACY_SKU_ID_FIX.has(skuUpper)) {
+      const targetId = LEGACY_SKU_ID_FIX.get(skuUpper);
+      if (Number(fixedId) !== targetId) {
+        fixedId = targetId;
+        mutated = true;
+      }
+    }
+
+    // Ensure unique numeric ID if any non-SKU collision still occurred
+    while (seenIds.has(String(fixedId))) {
+      fixedId = Number(fixedId) ? Number(fixedId) + 1000 : Date.now();
+      mutated = true;
+    }
+
+    if (skuUpper) seenSkus.add(skuUpper);
+    seenIds.add(String(fixedId));
+
+    cleaned.push({
+      ...rawItem,
+      id: fixedId,
+      name
+    });
+  }
+
+  // Merge any missing culinary items from MASTER_SPICE_ITEMS by SKU
+  const missing = [];
+  for (const master of MASTER_SPICE_ITEMS) {
+    const masterSkuUpper = String(master.sku || '').toUpperCase();
+    if (masterSkuUpper && seenSkus.has(masterSkuUpper)) continue;
+    if (!masterSkuUpper && seenIds.has(String(master.id))) continue;
+
+    let nextId = master.id;
+    while (seenIds.has(String(nextId))) {
+      nextId = Number(nextId) + 1000;
+    }
+    seenSkus.add(masterSkuUpper);
+    seenIds.add(String(nextId));
+    missing.push({ ...master, id: nextId });
+  }
+
+  if (missing.length > 0) mutated = true;
+  const merged = missing.length > 0 ? [...cleaned, ...missing] : cleaned;
+  return { items: merged, mutated };
+};
+
+/**
  * Helper to get current inventory items safely from storage
  */
 export const getStoredInventory = () => {
@@ -39,26 +119,12 @@ export const getStoredInventory = () => {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        let hasHindi = false;
-        const cleaned = parsed.map(item => {
-          let name = item.name;
-          if (/[\u0900-\u097F]/.test(name || '')) {
-            name = name.replace(/\s*\([\u0900-\u097F\s\/\-]+\)/g, '').trim();
-            hasHindi = true;
-          }
-          return { ...item, name };
-        });
-
-        // Ensure new kitchen spices are merged into existing catalog
-        const existingIds = new Set(cleaned.map(i => Number(i.id)));
-        const missing = MASTER_SPICE_ITEMS.filter(s => !existingIds.has(Number(s.id)));
-        if (missing.length > 0 || hasHindi) {
-          const merged = missing.length > 0 ? [...cleaned, ...missing] : cleaned;
-          safeSetItem('moliaan_inventory_items', JSON.stringify(merged));
-          safeSetItem('moliaan_inventory_stock', JSON.stringify(merged));
-          return merged;
+        const { items: reconciled, mutated } = reconcileInventoryCatalog(parsed);
+        if (mutated) {
+          safeSetItem('moliaan_inventory_items', JSON.stringify(reconciled));
+          safeSetItem('moliaan_inventory_stock', JSON.stringify(reconciled));
         }
-        return cleaned;
+        return reconciled;
       }
     }
   } catch (e) {}
@@ -77,6 +143,7 @@ export const saveStoredInventory = (items = []) => {
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('storage'));
       window.dispatchEvent(new CustomEvent('moliaan_inventory_update', { detail: items }));
+      window.dispatchEvent(new CustomEvent('moliaan_inventory_updated', { detail: items }));
     }
   } catch (e) {
     console.error('Failed to save inventory:', e);
@@ -84,13 +151,65 @@ export const saveStoredInventory = (items = []) => {
 };
 
 /**
- * Deducts raw materials for an order atomically from inventory.
- * If insufficient stock and allowOverride is false, rejects transaction with detailed shortage breakdown.
+ * Loads order-level deduction logs from moliaan_recipe_deduction_logs_v1 sorted newest-first
+ */
+export const getStoredDeductionLogs = () => {
+  try {
+    const raw = safeGetItem(RECIPE_DEDUCTION_LOGS_KEY, '[]');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [...parsed].sort((a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime());
+  } catch (e) {
+    return [];
+  }
+};
+
+const findCulinaryIndexForRawMaterial = (items = [], rm = {}) => {
+  const rmIdStr = String(rm.ingredientId || '');
+  const rmNameLower = String(rm.name || '').toLowerCase().trim();
+  const rmFirstToken = rmNameLower.split(/[\s/(]+/)[0];
+
+  // 1. Direct ID match ONLY if it is a culinary item and name is consistent
+  const directIdx = items.findIndex(i => String(i.id) === rmIdStr && isCulinaryInventoryItem(i));
+  if (directIdx >= 0) {
+    const cand = items[directIdx];
+    const candName = String(cand.name || '').toLowerCase();
+    if (!rmFirstToken || rmFirstToken.length < 3 || candName.includes(rmFirstToken) || rmNameLower.includes(candName.split(/[\s/(]+/)[0])) {
+      return directIdx;
+    }
+  }
+
+  // 2. Exact culinary name match
+  if (rmNameLower) {
+    const exactNameIdx = items.findIndex(
+      i => isCulinaryInventoryItem(i) && String(i.name || '').toLowerCase().trim() === rmNameLower
+    );
+    if (exactNameIdx >= 0) return exactNameIdx;
+
+    // 3. Partial culinary name match
+    const partialNameIdx = items.findIndex(i => {
+      if (!isCulinaryInventoryItem(i)) return false;
+      const n = String(i.name || '').toLowerCase().trim();
+      return n.length >= 3 && (n.includes(rmNameLower) || rmNameLower.includes(n));
+    });
+    if (partialNameIdx >= 0) return partialNameIdx;
+  }
+
+  return directIdx;
+};
+
+/**
+ * Deducts raw materials for an order atomically from inventory (`moliaan_inventory_items`)
+ * and logs both an order-level record (`moliaan_recipe_deduction_logs_v1`) and raw movements (`moliaan_stock_movements`).
  */
 export const deductStockForOrder = ({
   orderId,
   kotId = null,
-  orderItems = [], // [{ code, name, qty, portion: 'Full' | 'Half' }]
+  target = '',
+  pax = null,
+  orderMode = 'dine-in',
+  triggerAction = 'POS Order',
+  orderItems = [], // [{ code, name, qty, portion: 'Full' | 'Half' | 'Standard', rate, recipeId }]
   allRecipes = [],
   inventoryItems = [],
   updateInventoryCallback, // function(newItems)
@@ -99,65 +218,83 @@ export const deductStockForOrder = ({
   overrideReason = ''
 }) => {
   const activeRecipes = allRecipes.length > 0 ? allRecipes : getStoredRecipes(INITIAL_RECIPES);
-  const currentInv = inventoryItems.length > 0 ? inventoryItems : getStoredInventory();
+  const currentInv = inventoryItems.length > 0 ? reconcileInventoryCatalog(inventoryItems).items : getStoredInventory();
 
   // 1. Expand all ordered items into total raw material requirements
-  const requiredStockMap = new Map(); // itemId -> { name, grossQuantity, unit }
+  const requiredStockMap = new Map(); // invKey -> { ingredientId, name, grossQuantity, unit }
+  const matchedDishes = [];
+  let totalMenuSaleValue = 0;
 
   for (const item of orderItems) {
-    // Portion modifier: Half portion uses 0.55x ingredients, Full uses 1.0x
-    const portionMultiplier = String(item.portion || '').toLowerCase() === 'half' ? 0.55 : 1.0;
-    const effectiveDishes = (Number(item.qty) || 1) * portionMultiplier;
+    // Portion modifier: Half = 0.6x, Full / Standard = 1.0x
+    const portionLower = String(item.portion || 'Full').toLowerCase().trim();
+    const portionMultiplier = portionLower === 'half' ? 0.6 : 1.0;
+    const itemQty = Math.max(0, Number(item.qty) || 1);
+    const effectiveDishes = itemQty * portionMultiplier;
 
-    // Find linked recipe by dish code or dish name (with robust alias & code normalization)
-    const itemCodeNorm = String(item.code || '').replace(/^0+/, '');
-    const itemNameLower = (item.name || '').toLowerCase().trim();
+    const recipe = findMatchingRecipeForPosItem(item, activeRecipes);
 
-    const recipe = activeRecipes.find(r => {
-      const rCodeNorm = String(r.linkedMenuItemCode || '').replace(/^0+/, '');
-      const rNameLower = (r.dishName || '').toLowerCase().trim();
-
-      if (r.linkedMenuItemCode && String(r.linkedMenuItemCode) === String(item.code)) return true;
-      if (itemCodeNorm && rCodeNorm && itemCodeNorm === rCodeNorm) return true;
-      if (rNameLower === itemNameLower) return true;
-      if (Array.isArray(r.aliases) && r.aliases.some(a => a.toLowerCase().trim() === itemNameLower || a === String(item.code))) return true;
-      if (itemNameLower.length >= 4 && (rNameLower.includes(itemNameLower) || itemNameLower.includes(rNameLower))) return true;
-      if (r.id && String(r.id) === String(item.recipeId)) return true;
-      return false;
-    });
+    const itemRate = Number(
+      item.rate ??
+        item.price ??
+        (recipe ? (portionLower === 'half' ? roundDecimal(Number(recipe.sellingPrice || 0) * 0.6, 2) : Number(recipe.sellingPrice || 0)) : 0)
+    );
+    const lineSaleValue = roundDecimal(itemRate * itemQty, 2);
 
     if (!recipe) {
-      // Dish doesn't have an active recipe yet
       continue;
     }
 
+    totalMenuSaleValue += lineSaleValue;
+    matchedDishes.push({
+      code: item.code || recipe.linkedMenuItemCode || '',
+      name: item.name || recipe.dishName,
+      recipeId: recipe.id,
+      recipeName: recipe.dishName,
+      qty: itemQty,
+      portion: item.portion || 'Full',
+      rate: itemRate,
+      saleValue: lineSaleValue
+    });
+
     const rawMaterials = expandRecipeToRawMaterials(recipe.id, effectiveDishes, activeRecipes);
     for (const rm of rawMaterials) {
-      const existing = requiredStockMap.get(String(rm.ingredientId)) || {
-        ingredientId: rm.ingredientId,
-        name: rm.name,
+      const invIdx = findCulinaryIndexForRawMaterial(currentInv, rm);
+      const matchedInv = invIdx >= 0 ? currentInv[invIdx] : null;
+      const mapKey = matchedInv ? `INV:${matchedInv.id}` : `RM:${rm.ingredientId || rm.name}`;
+
+      const existing = requiredStockMap.get(mapKey) || {
+        ingredientId: matchedInv ? matchedInv.id : rm.ingredientId,
+        name: matchedInv ? matchedInv.name : rm.name,
         grossQuantity: 0,
-        unit: rm.unit
+        unit: rm.unit,
+        matchedInvIndex: invIdx
       };
-      existing.grossQuantity += rm.grossQuantity;
-      requiredStockMap.set(String(rm.ingredientId), existing);
+
+      // Normalize into existing unit before summing if same raw material came from different units
+      if (existing.grossQuantity > 0 && existing.unit !== rm.unit) {
+        const converted = convertQuantity(rm.grossQuantity, rm.unit, existing.unit);
+        existing.grossQuantity += converted;
+      } else {
+        existing.grossQuantity += rm.grossQuantity;
+      }
+
+      requiredStockMap.set(mapKey, existing);
     }
   }
 
   // If no recipe raw materials required, return success directly
   if (requiredStockMap.size === 0) {
-    return { success: true, deductedItems: [], shortages: [] };
+    return { success: true, deductedItems: [], shortages: [], orderLog: null };
   }
 
   // 2. Validate current stock vs required quantities
   const shortages = [];
-  const itemMap = new Map(currentInv.map(i => [String(i.id), { ...i }]));
-
-  for (const [ingId, req] of requiredStockMap.entries()) {
-    const inv = itemMap.get(String(ingId));
+  for (const req of requiredStockMap.values()) {
+    const inv = req.matchedInvIndex >= 0 ? currentInv[req.matchedInvIndex] : null;
     if (!inv) {
       shortages.push({
-        ingredientId: ingId,
+        ingredientId: req.ingredientId,
         name: req.name,
         required: req.grossQuantity,
         unit: req.unit,
@@ -167,13 +304,12 @@ export const deductStockForOrder = ({
       continue;
     }
 
-    // Convert required qty into inventory stock unit
     const convertedReq = convertQuantity(req.grossQuantity, req.unit, inv.unit);
     const available = Number(inv.currentStock) || 0;
 
     if (convertedReq > available) {
       shortages.push({
-        ingredientId: ingId,
+        ingredientId: inv.id,
         name: inv.name,
         required: convertedReq,
         unit: inv.unit,
@@ -183,7 +319,6 @@ export const deductStockForOrder = ({
     }
   }
 
-  // If there are shortages and manager override is not granted, block transaction
   if (shortages.length > 0 && !allowOverride) {
     return {
       success: false,
@@ -198,14 +333,20 @@ export const deductStockForOrder = ({
   const deductedRecords = [];
   const movements = [];
   const timestamp = new Date().toISOString();
+  let totalOrderIngredientCost = 0;
 
-  for (const [ingId, req] of requiredStockMap.entries()) {
-    const itemIndex = updatedItems.findIndex(i => String(i.id) === String(ingId));
+  for (const req of requiredStockMap.values()) {
+    const itemIndex = req.matchedInvIndex >= 0 ? req.matchedInvIndex : findCulinaryIndexForRawMaterial(updatedItems, req);
     if (itemIndex >= 0) {
       const current = updatedItems[itemIndex];
+      if (!isCulinaryInventoryItem(current)) continue;
+
       const convertedReq = convertQuantity(req.grossQuantity, req.unit, current.unit);
       const prevStock = Number(current.currentStock) || 0;
       const nextStock = roundDecimal(Math.max(0, prevStock - convertedReq), 3);
+      const unitCost = Number(current.cost || current.averageCost || 0);
+      const ingredientCost = roundDecimal(convertedReq * unitCost, 2);
+      totalOrderIngredientCost += ingredientCost;
 
       updatedItems[itemIndex] = {
         ...current,
@@ -217,12 +358,18 @@ export const deductStockForOrder = ({
         id: `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         referenceType: 'SALE_ORDER',
         referenceId: orderId || kotId || 'POS-ORDER',
+        target: target || 'POS Counter',
         ingredientId: current.id,
+        sku: current.sku,
+        category: current.category,
         name: current.name,
         quantityDeducted: convertedReq,
         previousStock: prevStock,
         newStock: nextStock,
+        updatedStock: nextStock,
         unit: current.unit,
+        unitCost,
+        ingredientCost,
         user,
         timestamp,
         isOverride: shortages.length > 0,
@@ -251,20 +398,81 @@ export const deductStockForOrder = ({
     }
   }
 
-  // Commit updated inventory
-  saveStoredInventory(updatedItems);
-  if (typeof updateInventoryCallback === 'function') {
-    updateInventoryCallback(updatedItems);
-  }
+  totalMenuSaleValue = roundDecimal(totalMenuSaleValue, 2);
+  totalOrderIngredientCost = roundDecimal(totalOrderIngredientCost, 2);
+  const netMarginAmount = roundDecimal(totalMenuSaleValue - totalOrderIngredientCost, 2);
+  const netMarginPercent =
+    totalMenuSaleValue > 0 ? roundDecimal((netMarginAmount / totalMenuSaleValue) * 100, 1) : 0;
 
-  // Save stock movements to audit history
+  const dishesSummary = matchedDishes
+    .map(d => `${d.qty}x ${d.name}${d.portion && d.portion !== 'Standard' ? ` (${d.portion})` : ''}`)
+    .join(', ');
+
+  const orderLogEntry = {
+    id: `DED-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    orderId: orderId || kotId || `POS-${Date.now().toString().slice(-4)}`,
+    kotId: kotId || null,
+    timestamp,
+    target: target || 'POS Counter',
+    pax: pax || null,
+    orderMode: orderMode || 'dine-in',
+    triggerAction: triggerAction || 'POS Order',
+    user,
+    dishes: matchedDishes,
+    dishesSummary,
+    menuSaleValue: totalMenuSaleValue,
+    totalIngredientCost: totalOrderIngredientCost,
+    netMarginAmount,
+    netMarginPercent,
+    status: 'Deducted from Stock',
+    ingredients: deductedRecords.map(m => ({
+      ingredientId: m.ingredientId,
+      sku: m.sku,
+      category: m.category,
+      name: m.name,
+      quantityDeducted: m.quantityDeducted,
+      unit: m.unit,
+      unitCost: m.unitCost,
+      ingredientCost: m.ingredientCost,
+      previousStock: m.previousStock,
+      updatedStock: m.newStock
+    }))
+  };
+
+  // Save order-level deduction log (newest-first) to moliaan_recipe_deduction_logs_v1
+  try {
+    const existingLogs = getStoredDeductionLogs();
+    safeSetItem(RECIPE_DEDUCTION_LOGS_KEY, JSON.stringify([orderLogEntry, ...existingLogs].slice(0, 500)));
+  } catch (e) {}
+
+  // Save raw stock movements to audit history (newest-first)
   try {
     const existingMovs = JSON.parse(safeGetItem(STOCK_MOVEMENTS_KEY, '[]'));
     safeSetItem(STOCK_MOVEMENTS_KEY, JSON.stringify([...movements, ...existingMovs].slice(0, 1000)));
   } catch (e) {}
 
+  // Commit updated inventory & emit storage + inventory events
+  saveStoredInventory(updatedItems);
+  if (typeof updateInventoryCallback === 'function') {
+    updateInventoryCallback(updatedItems);
+  }
+
+  // Emit dedicated recipe deduction event for live React sync across components
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('moliaan:recipe-deducted', {
+        detail: {
+          orderLog: orderLogEntry,
+          deductedItems: deductedRecords,
+          updatedItems
+        }
+      })
+    );
+  }
+
   return {
     success: true,
+    orderLog: orderLogEntry,
     deductedItems: deductedRecords,
     shortages,
     updatedItems,
@@ -281,7 +489,7 @@ export const reverseOrderStockDeduction = ({
   updateInventoryCallback,
   user = 'Manager'
 }) => {
-  const currentInv = inventoryItems.length > 0 ? inventoryItems : getStoredInventory();
+  const currentInv = inventoryItems.length > 0 ? reconcileInventoryCatalog(inventoryItems).items : getStoredInventory();
   const existingMovs = JSON.parse(safeGetItem(STOCK_MOVEMENTS_KEY, '[]'));
   const relatedMovs = existingMovs.filter(m => String(m.referenceId) === String(orderId) && m.referenceType === 'SALE_ORDER' && !m.isReversed);
 
@@ -321,7 +529,6 @@ export const reverseOrderStockDeduction = ({
       };
       reversalMovements.push(revMov);
 
-      // Add reversal record to individual ledger
       try {
         const ledgerKey = `moliaan_inventory_ledger_${current.id}`;
         const existing = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
@@ -341,14 +548,29 @@ export const reverseOrderStockDeduction = ({
     mov.isReversed = true;
   }
 
+  // Mark order deduction log reversed as well
+  try {
+    const existingLogs = getStoredDeductionLogs();
+    const updatedLogs = existingLogs.map(log =>
+      String(log.orderId) === String(orderId) || String(log.kotId) === String(orderId)
+        ? { ...log, status: 'Reversed' }
+        : log
+    );
+    safeSetItem(RECIPE_DEDUCTION_LOGS_KEY, JSON.stringify(updatedLogs));
+  } catch (e) {}
+
+  try {
+    safeSetItem(STOCK_MOVEMENTS_KEY, JSON.stringify([...reversalMovements, ...existingMovs].slice(0, 1000)));
+  } catch (e) {}
+
   saveStoredInventory(updatedItems);
   if (typeof updateInventoryCallback === 'function') {
     updateInventoryCallback(updatedItems);
   }
 
-  try {
-    safeSetItem(STOCK_MOVEMENTS_KEY, JSON.stringify([...reversalMovements, ...existingMovs].slice(0, 1000)));
-  } catch (e) {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('moliaan:recipe-deducted', { detail: { reversedOrderId: orderId, updatedItems } }));
+  }
 
   return { success: true, reversedCount: relatedMovs.length };
 };
@@ -415,7 +637,6 @@ export const recordWastageEntry = ({
 
 /**
  * Records a Production / Prep Batch (e.g. Makhani Gravy Base, 10 portions)
- * Compares standard ingredients consumed vs actual ingredients, calculates variance.
  */
 export const recordProductionBatch = ({
   recipeId,
@@ -433,17 +654,15 @@ export const recordProductionBatch = ({
   const recipe = activeRecipes.find(r => String(r.id) === String(recipeId));
   if (!recipe) return { success: false, message: 'Recipe not found' };
 
-  // Expand standard consumption
   const requiredStock = expandRecipeToRawMaterials(recipe.id, actualYield, activeRecipes);
 
-  // Deduct ingredients used in production batch
   const updatedItems = [...currentInv];
   const movements = [];
   const timestamp = new Date().toISOString();
   let totalBatchCost = 0;
 
   for (const req of requiredStock) {
-    const idx = updatedItems.findIndex(i => String(i.id) === String(req.ingredientId));
+    const idx = findCulinaryIndexForRawMaterial(updatedItems, req);
     if (idx >= 0) {
       const inv = updatedItems[idx];
       const convertedQty = convertQuantity(req.grossQuantity, req.unit, inv.unit);
@@ -517,20 +736,16 @@ export const calculateTheoreticalVsActual = ({
   const wastes = wastageLogs.length > 0 ? wastageLogs : JSON.parse(safeGetItem(WASTAGE_LOGS_KEY, '[]'));
 
   const report = currentInv.map(item => {
-    // Theoretical consumption from sales orders
     const salesDeductions = movs
       .filter(m => String(m.ingredientId) === String(item.id) && m.referenceType === 'SALE_ORDER' && !m.isReversed)
       .reduce((sum, m) => sum + Number(m.quantityDeducted || 0), 0);
 
-    // Wastage logged
     const wasteQuantity = wastes
       .filter(w => String(w.ingredientId) === String(item.id))
       .reduce((sum, w) => sum + Number(w.quantity || 0), 0);
 
     const theoreticalTotalUsage = roundDecimal(salesDeductions + wasteQuantity, 3);
     const costPerUnit = Number(item.cost || 0);
-
-    // Current stock & valuation
     const currentStock = Number(item.currentStock || 0);
     const stockValuation = roundDecimal(currentStock * costPerUnit, 2);
 

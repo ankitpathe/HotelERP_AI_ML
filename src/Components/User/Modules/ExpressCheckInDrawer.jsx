@@ -16,6 +16,7 @@ import {
   Clock
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
+import GuestIdDocumentPicker, { CoGuestIdsSection, validateCheckInGuestIds } from '../../Common/GuestIdDocumentPicker';
 
 export const BOOKING_CHANNELS = [
   { id: 'Walk-In', label: 'Walk-In', icon: '🚶', badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
@@ -60,6 +61,9 @@ export default function ExpressCheckInDrawer({
     email: '',
     idProofType: 'Aadhaar Card',
     idNumber: '',
+    idDocumentUrl: '',
+    idDocumentName: '',
+    coGuests: [],
     adults: '1 Adult',
     children: '0 Children',
     checkInDate: new Date().toISOString().split('T')[0],
@@ -95,8 +99,19 @@ export default function ExpressCheckInDrawer({
         guestName: reservedBooking?.guestName || reservedBooking?.guest || selectedRoom.guest || selectedRoom.guestName || 'Anand Verma',
         phone: reservedBooking?.phone || selectedRoom.phone || '+91 98450 12345',
         email: reservedBooking?.email || selectedRoom.email || 'anand.verma@example.com',
-        idProofType: 'Aadhaar Card',
-        idNumber: '3821 9901 4421',
+        idProofType: reservedBooking?.idProofType || selectedRoom.idProofType || 'Aadhaar Card',
+        idNumber: reservedBooking?.idNumber || selectedRoom.idNumber || '3821 9901 4421',
+        idDocumentUrl: reservedBooking?.idDocumentUrl || selectedRoom.idDocumentUrl || '',
+        idDocumentName: reservedBooking?.idDocumentName || selectedRoom.idDocumentName || '',
+        coGuests: Array.isArray(reservedBooking?.additionalGuests || selectedRoom.additionalGuests)
+          ? (reservedBooking?.additionalGuests || selectedRoom.additionalGuests).map((g) => ({
+              name: `${g.firstName || g.name || ''} ${g.lastName || ''}`.trim(),
+              idProofType: g.idProof || g.idProofType || 'Aadhaar Card',
+              idNumber: g.idNumber || '',
+              idDocumentUrl: g.idDocumentUrl || '',
+              idDocumentName: g.idDocumentName || ''
+            }))
+          : [],
         adults: reservedBooking?.pax?.adults ? `${reservedBooking.pax.adults} Adult${reservedBooking.pax.adults > 1 ? 's' : ''}` : '2 Adults',
         children: reservedBooking?.pax?.children ? `${reservedBooking.pax.children} Child${reservedBooking.pax.children > 1 ? 'ren' : ''}` : '0 Children',
         checkInDate: reservedBooking?.checkInDate || today,
@@ -119,6 +134,9 @@ export default function ExpressCheckInDrawer({
         email: '',
         idProofType: 'Aadhaar Card',
         idNumber: '',
+        idDocumentUrl: '',
+        idDocumentName: '',
+        coGuests: [],
         adults: '1 Adult',
         children: '0 Children',
         checkInDate: today,
@@ -244,6 +262,18 @@ export default function ExpressCheckInDrawer({
     const adultCount = parseInt(instantForm.adults) || 1;
     const childCount = parseInt(instantForm.children) || 0;
 
+    const idCheck = validateCheckInGuestIds({
+      primaryGuestName: instantForm.guestName,
+      primaryIdNumber: instantForm.idNumber,
+      primaryIdDocUrl: instantForm.idDocumentUrl,
+      adultCount,
+      coGuests: instantForm.coGuests
+    });
+    if (!idCheck.valid) {
+      notify(idCheck.message, 'warning');
+      return;
+    }
+
     const formatTime12h = (timeStr) => {
       if (!timeStr) return '12:00 PM';
       if (timeStr.includes('AM') || timeStr.includes('PM')) return timeStr;
@@ -279,7 +309,19 @@ export default function ExpressCheckInDrawer({
       phone: instantForm.phone.trim() || '+91 98000 00000',
       email: instantForm.email.trim() || `${instantForm.guestName.toLowerCase().replace(/\s+/g, '.')}@example.com`,
       idProofType: instantForm.idProofType,
-      idNumber: instantForm.idNumber.trim() || 'Verified',
+      idNumber: instantForm.idNumber.trim() || 'Photo Verified',
+      idDocumentUrl: instantForm.idDocumentUrl || '',
+      idDocumentName: instantForm.idDocumentName || '',
+      extraGuests: (instantForm.coGuests || [])
+        .slice(0, Math.max(0, adultCount - 1))
+        .filter((g) => String(g.name || '').trim())
+        .map((g) => ({
+          name: g.name.trim(),
+          idProofType: g.idProofType || 'Aadhaar Card',
+          idNumber: g.idNumber?.trim() || 'Photo Verified',
+          idDocumentUrl: g.idDocumentUrl || '',
+          idDocumentName: g.idDocumentName || ''
+        })),
       adults: adultCount,
       children: childCount,
       channel: instantForm.source === 'Walk-In' ? 'Walk-In' : instantForm.channelName || 'MakeMyTrip',
@@ -602,14 +644,30 @@ export default function ExpressCheckInDrawer({
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                  ID Document Reference / Number
+                  ID Document Reference / Number <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={instantForm.idNumber}
                   onChange={(e) => setInstantForm((prev) => ({ ...prev, idNumber: e.target.value }))}
-                  placeholder="e.g. 5482 1928 9021 or Z7892341"
+                  placeholder="Enter ID No. manually (or attach/click photo below)"
                   className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-mono uppercase focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                <GuestIdDocumentPicker
+                  label="Primary Guest ID Photo / Camera Capture"
+                  documentUrl={instantForm.idDocumentUrl}
+                  documentName={instantForm.idDocumentName}
+                  onChange={({ documentUrl, documentName }) =>
+                    setInstantForm((prev) => ({
+                      ...prev,
+                      idDocumentUrl: documentUrl,
+                      idDocumentName: documentName
+                    }))
+                  }
+                  notify={notify}
                 />
               </div>
 
@@ -622,7 +680,7 @@ export default function ExpressCheckInDrawer({
                   <MoliaanSelect
                     value={instantForm.adults}
                     onChange={(val) => setInstantForm((prev) => ({ ...prev, adults: val }))}
-                    options={['1 Adult', '2 Adults', '3 Adults', '4 Adults']}
+                    options={['1 Adult', '2 Adults', '3 Adults', '4 Adults', '5 Adults', '6 Adults']}
                     size="sm"
                   />
                 </div>
@@ -678,6 +736,14 @@ export default function ExpressCheckInDrawer({
                   </div>
                 </div>
               </div>
+
+              <CoGuestIdsSection
+                adultCount={parseInt(instantForm.adults, 10) || 1}
+                coGuests={instantForm.coGuests}
+                onChange={(nextCoGuests) => setInstantForm((prev) => ({ ...prev, coGuests: nextCoGuests }))}
+                idOptions={ID_PROOF_OPTIONS}
+                notify={notify}
+              />
 
               {/* System Booking Timestamp Badge */}
               <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[10px]">

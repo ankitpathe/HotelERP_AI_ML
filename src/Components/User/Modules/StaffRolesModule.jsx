@@ -1173,12 +1173,21 @@ export default function StaffRolesModule() {
       return;
     }
 
+    const inferDepartmentFromRole = (roleName = '') => {
+      const r = String(roleName).toLowerCase();
+      if (r.includes('restaurant') || r.includes('pos') || r.includes('waiter') || r.includes('steward') || r.includes('dining')) return 'Restaurant';
+      if (r.includes('kitchen') || r.includes('chef') || r.includes('cook')) return 'Kitchen';
+      if (r.includes('housekeeping') || r.includes('cleaning')) return 'Housekeeping';
+      if (r.includes('admin') || r.includes('manager') || r.includes('account')) return 'Management';
+      return 'Front Desk';
+    };
+
     const newStaff = {
       id: staffMembers.length + 1,
       name: newStaffForm.name.trim(),
       code: 'EMP-' + (300 + staffMembers.length + 1),
       role: newStaffForm.role,
-      department: newStaffForm.department || 'Front Desk',
+      department: inferDepartmentFromRole(newStaffForm.role) || newStaffForm.department || 'Front Desk',
       phone: newStaffForm.phone.trim(),
       email: newStaffForm.email.trim() || (newStaffForm.name.toLowerCase().replace(/\s+/g, '.') + '@moliaanhotel.com'),
       shift: newStaffForm.shift,

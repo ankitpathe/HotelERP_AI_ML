@@ -35,6 +35,7 @@ import {
   Trash2
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
+import { reconcileInventoryCatalog } from '../../../Services/stockTransactionService.js';
 
 /* =========================================================================
  * AUTHENTIC FOOD & INVENTORY ITEM PHOTOS
@@ -477,14 +478,25 @@ export const StockInventoryModule = () => {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const existingSkus = new Set(parsed.map((i) => (i.sku || '').toLowerCase()));
-          const missing = INITIAL_ITEMS.filter((it) => !existingSkus.has(it.sku.toLowerCase()));
-          return missing.length > 0 ? [...parsed, ...missing] : parsed;
+          const missingInitial = INITIAL_ITEMS.filter((it) => !existingSkus.has(it.sku.toLowerCase()));
+          const combined = missingInitial.length > 0 ? [...parsed, ...missingInitial] : parsed;
+          const { items: reconciled, mutated } = reconcileInventoryCatalog(combined);
+          if (mutated || missingInitial.length > 0) {
+            localStorage.setItem('moliaan_inventory_items', JSON.stringify(reconciled));
+            localStorage.setItem('moliaan_inventory_stock', JSON.stringify(reconciled));
+          }
+          return reconciled;
         }
       }
     } catch (e) {
       console.error(e);
     }
-    return INITIAL_ITEMS;
+    const { items: seeded } = reconcileInventoryCatalog(INITIAL_ITEMS);
+    try {
+      localStorage.setItem('moliaan_inventory_items', JSON.stringify(seeded));
+      localStorage.setItem('moliaan_inventory_stock', JSON.stringify(seeded));
+    } catch (e) {}
+    return seeded;
   });
 
   // Dynamic Categories from Settings
@@ -506,7 +518,10 @@ export const StockInventoryModule = () => {
     const handleStorageChange = () => {
       try {
         const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
-        if (saved) setItems(JSON.parse(saved));
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setItems(parsed);
+        }
         const sSettings = localStorage.getItem('moliaan_inventory_settings');
         if (sSettings) {
           const parsed = JSON.parse(sSettings);
@@ -517,7 +532,15 @@ export const StockInventoryModule = () => {
       } catch (e) {}
     };
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('moliaan_inventory_update', handleStorageChange);
+    window.addEventListener('moliaan_inventory_updated', handleStorageChange);
+    window.addEventListener('moliaan:recipe-deducted', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('moliaan_inventory_update', handleStorageChange);
+      window.removeEventListener('moliaan_inventory_updated', handleStorageChange);
+      window.removeEventListener('moliaan:recipe-deducted', handleStorageChange);
+    };
   }, []);
 
   // Compute all available categories dynamically
@@ -934,7 +957,8 @@ export const StockInventoryModule = () => {
       localStorage.setItem('moliaan_inventory_stock', JSON.stringify(newItems));
       try {
         window.dispatchEvent(new Event('storage'));
-        window.dispatchEvent(new CustomEvent('moliaan_inventory_updated'));
+        window.dispatchEvent(new CustomEvent('moliaan_inventory_update', { detail: newItems }));
+        window.dispatchEvent(new CustomEvent('moliaan_inventory_updated', { detail: newItems }));
       } catch (err) {}
     } catch (e) {
       console.error('Error saving inventory to localStorage:', e);

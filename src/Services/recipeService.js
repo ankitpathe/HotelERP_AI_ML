@@ -1,12 +1,135 @@
 /**
  * Recipe Management Core Service
  * Manages recipes, sub-recipes, scaling, circular dependency detection, and version history.
+ * Primary storage key: moliaan_recipe_bom_v1
  */
 
 import { roundDecimal } from './unitConversionService.js';
 
-export const RECIPE_STORAGE_KEY = 'moliaan_recipes';
+export const RECIPE_STORAGE_KEY = 'moliaan_recipe_bom_v1';
+export const LEGACY_RECIPE_STORAGE_KEY = 'moliaan_recipes';
 export const RECIPE_AUDIT_LOG_KEY = 'moliaan_recipe_audit_log';
+
+const LEGACY_ID_REMAP = new Map([
+  ['11:amul butter', 101],
+  ['12:fresh dairy cream', 102],
+  ['13:ginger garlic paste', 103],
+  ['14:kashmiri red chilli powder', 104]
+]);
+
+const NON_FOOD_ING_PATTERNS = [
+  'toiletries',
+  'keycard',
+  'rfid',
+  'bedsheet',
+  'bed linen',
+  'bath towel',
+  'stationeries'
+];
+
+const isNonFoodIngredient = (ing) => {
+  if (!ing) return true;
+  if (ing.isSubRecipe) return false;
+  const name = String(ing.name || '').toLowerCase();
+  return NON_FOOD_ING_PATTERNS.some(pat => name.includes(pat));
+};
+
+const normalizeDishKey = (value = '') =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/[\u0900-\u097F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const stripDishParentheticals = (value = '') =>
+  normalizeDishKey(value)
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Matches a POS order item against standardized recipes using normalized name,
+ * aliases, stripped parenthetical names, menu code, and safe substring fallback.
+ */
+export const findMatchingRecipeForPosItem = (item = {}, allRecipes = []) => {
+  const active = (allRecipes || []).filter(r => r && r.status !== 'archived');
+  if (active.length === 0) return null;
+
+  // Prefer main dish recipes before sub-recipes when matching POS items
+  const ordered = [
+    ...active.filter(r => !r.isSubRecipe),
+    ...active.filter(r => r.isSubRecipe)
+  ];
+
+  // 0. Direct recipeId match (e.g. BOM simulator)
+  if (item.recipeId) {
+    const byId = active.find(r => String(r.id) === String(item.recipeId));
+    if (byId) return byId;
+  }
+
+  const itemName = normalizeDishKey(item.name);
+  const itemNameStripped = stripDishParentheticals(item.name);
+  const itemCode = String(item.code || '').trim();
+  const itemCodeNorm = itemCode.replace(/^0+/, '');
+
+  // 1. Exact dishName or alias match (case-insensitive / normalized)
+  if (itemName) {
+    const exactMatch = ordered.find(r => {
+      if (normalizeDishKey(r.dishName) === itemName) return true;
+      if (Array.isArray(r.aliases) && r.aliases.some(a => normalizeDishKey(a) === itemName)) {
+        return true;
+      }
+      return false;
+    });
+    if (exactMatch) return exactMatch;
+  }
+
+  // 2. Match after stripping parentheticals e.g. "Idli Sambar (2 Pcs)" -> "idli sambar"
+  if (itemNameStripped) {
+    const strippedMatch = ordered.find(r => {
+      if (stripDishParentheticals(r.dishName) === itemNameStripped) return true;
+      if (Array.isArray(r.aliases) && r.aliases.some(a => stripDishParentheticals(a) === itemNameStripped)) {
+        return true;
+      }
+      return false;
+    });
+    if (strippedMatch) return strippedMatch;
+  }
+
+  // 3. Partial / contains match on dish names & aliases (prefer longest match)
+  if (itemNameStripped.length >= 3) {
+    let bestPartial = null;
+    let bestScore = 0;
+    for (const r of ordered) {
+      const candidates = [r.dishName, ...(Array.isArray(r.aliases) ? r.aliases : [])]
+        .map(stripDishParentheticals)
+        .filter(c => c.length >= 3);
+      for (const c of candidates) {
+        if (c.includes(itemNameStripped) || itemNameStripped.includes(c)) {
+          const score = Math.min(c.length, itemNameStripped.length);
+          if (score > bestScore) {
+            bestScore = score;
+            bestPartial = r;
+          }
+        }
+      }
+    }
+    if (bestPartial) return bestPartial;
+  }
+
+  // 4. Fallback to linkedMenuItemCode match
+  if (itemCode) {
+    const byCode = ordered.find(r => {
+      if (!r.linkedMenuItemCode) return false;
+      const rCode = String(r.linkedMenuItemCode).trim();
+      const rCodeNorm = rCode.replace(/^0+/, '');
+      return rCode === itemCode || (itemCodeNorm && rCodeNorm === itemCodeNorm);
+    });
+    if (byCode) return byCode;
+  }
+
+  return null;
+};
 
 /**
  * Checks for circular references when a recipe includes a sub-recipe.
@@ -59,11 +182,10 @@ export const expandRecipeToRawMaterials = (recipeId, portionCount = 1, allRecipe
 
   for (const ing of recipe.ingredients || []) {
     if (ing.isSubRecipe && ing.subRecipeId) {
-      // Recursively expand sub-recipe
       const subPortions = (Number(ing.quantity) || 1) * scaleRatio;
       const subItems = expandRecipeToRawMaterials(ing.subRecipeId, subPortions, allRecipes, nextVisited);
       rawMaterials.push(...subItems);
-    } else {
+    } else if (!isNonFoodIngredient(ing)) {
       const baseQty = Number(ing.quantity) || 0;
       const wastage = Number(ing.wastagePercent) || 0;
       const netQty = baseQty * scaleRatio;
@@ -95,62 +217,101 @@ export const scaleRecipeIngredients = (ingredients = [], baseYield = 1, targetYi
   }));
 };
 
+const sanitizeRecipeList = (list = [], seedMap = new Map()) => {
+  let mutated = false;
+  const sanitized = [];
+
+  for (const r of list) {
+    if (!r) continue;
+    const seedMatch = seedMap.get(String(r.id));
+
+    // Upgrade outdated seed recipes (< v3) or seed recipes referencing legacy IDs 11-14 or non-food items
+    const hasOutdatedSeed =
+      seedMatch &&
+      (Number(r.version || 1) < Number(seedMatch.version || 3) ||
+        (r.ingredients || []).some(
+          ing =>
+            isNonFoodIngredient(ing) ||
+            (!ing.isSubRecipe && [11, 12, 13, 14].includes(Number(ing.ingredientId)))
+        ));
+
+    if (hasOutdatedSeed) {
+      mutated = true;
+      sanitized.push(seedMatch);
+      continue;
+    }
+
+    let dishName = r.dishName || '';
+    if (/[\u0900-\u097F]/.test(dishName)) {
+      dishName = dishName.replace(/\s*\([\u0900-\u097F\s\/\-]+\)/g, '').trim();
+      mutated = true;
+    }
+
+    const cleanedIngredients = [];
+    for (const ing of r.ingredients || []) {
+      if (isNonFoodIngredient(ing)) {
+        mutated = true;
+        continue;
+      }
+      let nextIng = { ...ing };
+      if (/[\u0900-\u097F]/.test(nextIng.name || '')) {
+        nextIng.name = nextIng.name.replace(/\s*\([\u0900-\u097F\s\/\-]+\)/g, '').trim();
+        mutated = true;
+      }
+      if (!nextIng.isSubRecipe) {
+        const remapKey = `${Number(nextIng.ingredientId)}:${String(nextIng.name || '').toLowerCase().trim()}`;
+        if (LEGACY_ID_REMAP.has(remapKey)) {
+          nextIng.ingredientId = LEGACY_ID_REMAP.get(remapKey);
+          mutated = true;
+        }
+      }
+      cleanedIngredients.push(nextIng);
+    }
+
+    sanitized.push({ ...r, dishName, ingredients: cleanedIngredients });
+  }
+
+  return { sanitized, mutated };
+};
+
 /**
- * Load all active recipes from localStorage (with fallback to seed)
+ * Load all active recipes from localStorage (`moliaan_recipe_bom_v1`),
+ * automatically upgrading outdated seed recipes and stripping any non-food items.
  */
 export const getStoredRecipes = (seedRecipes = []) => {
+  const seedMap = new Map((seedRecipes || []).map(r => [String(r.id), r]));
+
   try {
     if (typeof localStorage === 'undefined') return seedRecipes;
-    const raw = localStorage.getItem(RECIPE_STORAGE_KEY);
+
+    const rawBom = localStorage.getItem(RECIPE_STORAGE_KEY);
+    const rawLegacy = !rawBom ? localStorage.getItem(LEGACY_RECIPE_STORAGE_KEY) : null;
+    const raw = rawBom || rawLegacy;
+
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Strip any legacy Hindi characters to keep clean casual English
-        let hasHindi = false;
-        const cleaned = parsed.map(r => {
-          let dishName = r.dishName;
-          if (/[\u0900-\u097F]/.test(dishName)) {
-            dishName = dishName.replace(/\s*\([\u0900-\u097F\s\/\-]+\)/g, '').trim();
-            hasHindi = true;
-          }
-          const ings = (r.ingredients || []).map(ing => {
-            if (/[\u0900-\u097F]/.test(ing.name || '')) {
-              hasHindi = true;
-              return { ...ing, name: ing.name.replace(/\s*\([\u0900-\u097F\s\/\-]+\)/g, '').trim() };
-            }
-            return ing;
-          });
-          return { ...r, dishName, ingredients: ings };
-        });
+        const { sanitized, mutated } = sanitizeRecipeList(parsed, seedMap);
 
-        // If stored recipes are v1 (without comprehensive spices), upgrade to v2 with full spice breakdown
-        const isOutdated = cleaned.some(r => Number(r.version || 1) < 2 || (r.ingredients && r.ingredients.length < 6));
-        if (isOutdated && seedRecipes.length > 0) {
-          localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(seedRecipes));
-          return seedRecipes;
-        }
+        const existingIds = new Set(sanitized.map(r => String(r.id)));
+        const missingFromSeed = (seedRecipes || []).filter(r => !existingIds.has(String(r.id)));
+        const merged = missingFromSeed.length > 0 ? [...sanitized, ...missingFromSeed] : sanitized;
 
-        // Merge any new seed recipes (e.g. Chicken Masala) if missing from stored list
-        const existingIds = new Set(cleaned.map(r => String(r.id)));
-        const missingFromSeed = seedRecipes.filter(r => !existingIds.has(String(r.id)));
-        if (missingFromSeed.length > 0) {
-          const merged = [...cleaned, ...missingFromSeed];
+        if (!rawBom || mutated || missingFromSeed.length > 0) {
           localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(merged));
-          return merged;
+          localStorage.setItem(LEGACY_RECIPE_STORAGE_KEY, JSON.stringify(merged));
         }
-
-        if (hasHindi) {
-          localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(cleaned));
-        }
-        return cleaned;
+        return merged;
       }
     }
   } catch (err) {
     console.error('Failed to load recipes from localStorage:', err);
   }
+
   if (seedRecipes.length > 0) {
     try {
       localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(seedRecipes));
+      localStorage.setItem(LEGACY_RECIPE_STORAGE_KEY, JSON.stringify(seedRecipes));
     } catch (e) {}
     return seedRecipes;
   }
@@ -158,11 +319,15 @@ export const getStoredRecipes = (seedRecipes = []) => {
 };
 
 /**
- * Saves recipes to localStorage and logs audit record
+ * Saves recipes to localStorage (`moliaan_recipe_bom_v1`) and logs audit record
  */
 export const saveStoredRecipes = (recipes = [], user = 'System Admin', action = 'UPDATE') => {
   try {
     localStorage.setItem(RECIPE_STORAGE_KEY, JSON.stringify(recipes));
+    localStorage.setItem(LEGACY_RECIPE_STORAGE_KEY, JSON.stringify(recipes));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('storage'));
+    }
     logRecipeAudit(action, `${action} performed on recipes catalog`, user);
   } catch (err) {
     console.error('Failed to save recipes to localStorage:', err);

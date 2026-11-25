@@ -67,6 +67,23 @@ import MobileRestaurantPOSApp from '../Mobile/MobileRestaurantPOSApp';
 import SmartMenuOCRModal from '../../Common/SmartMenuOCRModal';
 import { deductStockForOrder, reverseOrderStockDeduction } from '../../../Services/stockTransactionService.js';
 
+const POS_DEDUCTED_TRACKER_KEY = 'moliaan_pos_deducted_orders_v1';
+
+const loadDeductedTracker = () => {
+  try {
+    const raw = sessionStorage.getItem(POS_DEDUCTED_TRACKER_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveDeductedTracker = (tracker) => {
+  try {
+    sessionStorage.setItem(POS_DEDUCTED_TRACKER_KEY, JSON.stringify(tracker));
+  } catch {}
+};
+
 // Default Hotel Origin Coordinates (Chhindwara Railway Station / Center)
 const HOTEL_ORIGIN = {
   name: 'ABC Grand Hotel',
@@ -178,14 +195,10 @@ const INITIAL_ROOMS_DATA = [
     status: 'Occupied',
     guest: 'Amit Verma',
     bookingId: 'BKG-20260918-0042',
-    runningBill: 450,
+    runningBill: 0,
     runner: 'Mahesh (Runner)',
-    items: [
-      { code: '006', name: 'Coffee', portion: 'Standard', rate: 40, qty: 2 },
-      { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
-      { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 3 }
-    ],
-    instructions: 'Ring bell, deliver on tray with warm water...'
+    items: [],
+    instructions: ''
   },
   {
     id: '102',
@@ -206,13 +219,10 @@ const INITIAL_ROOMS_DATA = [
     status: 'Occupied',
     guest: 'Priya Sharma',
     bookingId: 'BKG-20260918-0051',
-    runningBill: 120,
+    runningBill: 0,
     runner: 'Deepak (Runner)',
-    items: [
-      { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
-      { code: '003', name: 'Poha', portion: 'Standard', rate: 70, qty: 1 }
-    ],
-    instructions: 'Extra sugar sachets please'
+    items: [],
+    instructions: ''
   },
   {
     id: '104',
@@ -1228,38 +1238,7 @@ export const RestaurantPOSModule = () => {
     notify?.(msg, type);
   }, [notify]);
 
-  // 3-Zone Spatial Architecture State (100% Mouse-Free Engine)
-  const [activeZone, setActiveZone] = useState('ZONE_MENU'); // 'ZONE_TABLES' | 'ZONE_MENU' | 'ZONE_CART'
-  const [focusedTableIndex, setFocusedTableIndex] = useState(0);
-  const [focusedItemIndex, setFocusedItemIndex] = useState(0);
-  const [focusedCartIndex, setFocusedCartIndex] = useState(-1);
-
-  // Dropdown and modal states
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
-  const [activeDrawerTab, setActiveDrawerTab] = useState('HELD'); // 'RUNNING' | 'HELD'
-  const [highlightedOrderIndex, setHighlightedOrderIndex] = useState(0);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isKotModalOpen, setIsKotModalOpen] = useState(false);
-  const [activeOrderMode, setActiveOrderMode] = useState('DINE_IN');
-  const moreMenuRef = useRef(null);
-
-  // Service Mode State: 'DINE_IN' | 'ROOM_SERVICE' | 'TAKEAWAY' | 'DELIVERY'
-  const [serviceMode, setServiceMode] = useState('DINE_IN');
-  const [isServiceChargeEnabled, setIsServiceChargeEnabled] = useState(true);
-  const [roomServiceSurchargePercent, setRoomServiceSurchargePercent] = useState(15);
-  const [takeawayPackagingCharge, setTakeawayPackagingCharge] = useState(30);
-  // Takeaway packaging fee toggle: cashier can enable/disable per bill (default ON)
-  const [isPackagingFeeEnabled, setIsPackagingFeeEnabled] = useState(true);
-
-  // Mode Selection: 'dine-in' | 'room-service' | 'takeaway' | 'delivery' (default: 'dine-in')
-  const [orderMode, setOrderMode] = useState('dine-in');
-  const isDelivery = orderMode === 'delivery';
-  const isTakeaway = orderMode === 'takeaway';
-  const isParcelOrDelivery = isTakeaway || isDelivery;
-
-  // Tables State with localStorage persistence
+  // Tables State with localStorage persistence (initialized first to drive initial Available table focus)
   const [tables, setTables] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_pos_tables');
@@ -1288,31 +1267,206 @@ export const RestaurantPOSModule = () => {
     }
     return INITIAL_TABLES;
   });
-  const [selectedTableId, setSelectedTableId] = useState('T2');
+
+  const firstAvailableIdxOnInit = tables.findIndex(t => t.status === 'Available');
+  const defaultTableIdxOnInit = firstAvailableIdxOnInit >= 0 ? firstAvailableIdxOnInit : 0;
+  const defaultTableOnInit = tables[defaultTableIdxOnInit] || tables[0];
+
+  // 3-Zone Spatial Architecture State (100% Mouse-Free Engine — defaults to first Available table)
+  const [activeZone, setActiveZone] = useState(ZONE_TABLES); // 'ZONE_TABLES' | 'ZONE_MENU' | 'ZONE_CART'
+  const [focusedTableIndex, setFocusedTableIndex] = useState(() => defaultTableIdxOnInit);
+  const [focusedItemIndex, setFocusedItemIndex] = useState(0);
+  const [focusedCartIndex, setFocusedCartIndex] = useState(-1);
+  const initialTableFocusRef = useRef(defaultTableIdxOnInit);
+
+  // Dropdown and modal states
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isOrderModeDropdownOpen, setIsOrderModeDropdownOpen] = useState(false);
+  const [highlightedModeIndex, setHighlightedModeIndex] = useState(0);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isOrdersDrawerOpen, setIsOrdersDrawerOpen] = useState(false);
+  const [activeDrawerTab, setActiveDrawerTab] = useState('HELD'); // 'RUNNING' | 'HELD'
+  const [highlightedOrderIndex, setHighlightedOrderIndex] = useState(0);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isKotModalOpen, setIsKotModalOpen] = useState(false);
+  const [orderMode, setOrderMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('moliaan_pos_order_mode');
+      if (['dine-in', 'room-service', 'takeaway', 'delivery', 'orders'].includes(saved)) return saved;
+    } catch (e) {}
+    return 'dine-in';
+  });
+  const [activeOrderMode, setActiveOrderMode] = useState(() => {
+    if (orderMode === 'room-service') return 'ROOM_SERVICE';
+    if (orderMode === 'takeaway') return 'TAKEAWAY';
+    if (orderMode === 'delivery') return 'DELIVERY';
+    return 'DINE_IN';
+  });
+  const moreMenuRef = useRef(null);
+  const orderModeDropdownRef = useRef(null);
+
+  // Service Mode State: 'DINE_IN' | 'ROOM_SERVICE' | 'TAKEAWAY' | 'DELIVERY'
+  const [serviceMode, setServiceMode] = useState(() => {
+    if (orderMode === 'room-service') return 'ROOM_SERVICE';
+    if (orderMode === 'takeaway') return 'TAKEAWAY';
+    if (orderMode === 'delivery') return 'DELIVERY';
+    return 'DINE_IN';
+  });
+  const [isServiceChargeEnabled, setIsServiceChargeEnabled] = useState(true);
+  const [roomServiceSurchargePercent, setRoomServiceSurchargePercent] = useState(15);
+  const [takeawayPackagingCharge, setTakeawayPackagingCharge] = useState(30);
+  // Takeaway packaging fee toggle: cashier can enable/disable per bill (default ON)
+  const [isPackagingFeeEnabled, setIsPackagingFeeEnabled] = useState(true);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_pos_order_mode', orderMode);
+    } catch (e) {}
+  }, [orderMode]);
+  const isDelivery = orderMode === 'delivery';
+  const isTakeaway = orderMode === 'takeaway';
+  const isParcelOrDelivery = isTakeaway || isDelivery;
+
+  const [selectedTableId, setSelectedTableId] = useState(() => defaultTableOnInit?.id || 'T1');
   const [tableFilter, setTableFilter] = useState('All'); // 'All' | 'Available' | 'Occupied'
-  const [tableNotes, setTableNotes] = useState('Near garden window, requested prompt water refill');
+  const [tableNotes, setTableNotes] = useState(() => (defaultTableOnInit?.status === 'Available' ? '' : (defaultTableOnInit?.notes || '')));
+
+  // Per-table guest details (name + phone) + waiter assignment
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [tableWaiter, setTableWaiter] = useState(() => defaultTableOnInit?.steward || 'Unassigned');
+  const guestNameInputRef = useRef(null);
+  const guestPhoneInputRef = useRef(null);
+
+  // Staff list for waiter dropdown (live sync with Staff Directory localStorage)
+  const [staffSyncTick, setStaffSyncTick] = useState(0);
+  useEffect(() => {
+    const syncStaff = () => setStaffSyncTick(t => t + 1);
+    window.addEventListener('storage', syncStaff);
+    window.addEventListener('focus', syncStaff);
+    return () => {
+      window.removeEventListener('storage', syncStaff);
+      window.removeEventListener('focus', syncStaff);
+    };
+  }, []);
+
+  const posStaffList = useMemo(() => {
+    const hardcoded = ['Unassigned', 'Ramesh', 'Suresh', 'Amit', 'Neha', 'Vikram'];
+    try {
+      const raw = localStorage.getItem('moliaan_staff_directory_v2') || localStorage.getItem('moliaan_staff_directory');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const names = parsed
+            .filter(s => {
+              if (s.isActive === false) return false;
+              const dept = (s.department || '').toLowerCase();
+              const role = (s.role || '').toLowerCase();
+              return !s.department ||
+                dept.includes('restaurant') ||
+                dept.includes('dining') ||
+                dept.includes('f&b') ||
+                role.includes('restaurant') ||
+                role.includes('pos') ||
+                role.includes('waiter') ||
+                role.includes('steward') ||
+                role.includes('captain') ||
+                role.includes('server');
+            })
+            .map(s => s.name)
+            .filter(Boolean);
+          if (names.length > 0) return ['Unassigned', ...Array.from(new Set(names))];
+        }
+      }
+    } catch (e) {}
+    return hardcoded;
+  }, [staffSyncTick]);
 
   // Move Table (Table Transfer) State (Task 2)
   const [isMoveTableModalOpen, setIsMoveTableModalOpen] = useState(false);
   const [targetMoveTableId, setTargetMoveTableId] = useState('');
 
   // Rooms State for In-Room Dining (Room Service)
-  const [roomsList, setRoomsList] = useState(INITIAL_ROOMS_DATA);
-  const [selectedRoomId, setSelectedRoomId] = useState('101');
+  const [roomsList, setRoomsList] = useState(() => {
+    try {
+      const qrOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+      const mapped = INITIAL_ROOMS_DATA.map(r => {
+        const incoming = qrOrders[r.id];
+        if (incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
+          const bill = incoming.items.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+          return {
+            ...r,
+            status: 'Occupied',
+            items: incoming.items,
+            runningBill: bill,
+            instructions: incoming.instructions || r.instructions,
+            guest: incoming.guestName || r.guest || 'QR Guest'
+          };
+        }
+        return r;
+      });
+      const existingIds = new Set(mapped.map(r => r.id));
+      Object.entries(qrOrders).forEach(([rid, incoming]) => {
+        if (!existingIds.has(rid) && incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
+          const bill = incoming.items.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+          mapped.push({
+            id: rid,
+            floor: 'QR Order',
+            type: 'Room',
+            status: 'Occupied',
+            guest: incoming.guestName || 'QR Guest',
+            bookingId: incoming.orderId || `QR-${rid}`,
+            runningBill: bill,
+            runner: 'Mahesh (Runner)',
+            items: incoming.items,
+            instructions: incoming.instructions || ''
+          });
+        }
+      });
+      return mapped;
+    } catch (e) {
+      return INITIAL_ROOMS_DATA;
+    }
+  });
+  const [selectedRoomId, setSelectedRoomId] = useState(() => {
+    try {
+      return localStorage.getItem('moliaan_pos_selected_room') || '101';
+    } catch (e) {
+      return '101';
+    }
+  });
+  useEffect(() => {
+    try {
+      if (selectedRoomId) localStorage.setItem('moliaan_pos_selected_room', selectedRoomId);
+    } catch (e) {}
+  }, [selectedRoomId]);
   const [roomFilter, setRoomFilter] = useState('All'); // 'All' | 'Occupied' | 'Vacant'
   const [selectedRunner, setSelectedRunner] = useState('Mahesh (Runner)');
   const [deliveryInstructions, setDeliveryInstructions] = useState('Ring bell, deliver on tray with warm water...');
 
   // Customer Details for Takeaway Mode
   const [customerType, setCustomerType] = useState('walkin'); // 'walkin' | 'member'
-  const [customerName, setCustomerName] = useState('Rahul Kumar');
-  const [customerPhone, setCustomerPhone] = useState('9876543210');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [isEditingCustomer, setIsEditingCustomer] = useState(false);
   const [takeawayTimer, setTakeawayTimer] = useState(12 * 60 + 35);
   const [takeawayToken, setTakeawayToken] = useState('TK-104');
 
-  // Customer Details & Route for Delivery Mode (Zomato-Style Live Dispatch)
+  // Customer Details & Route for Delivery Mode (Direct, Phone Call, Zomato, Swiggy)
+  const [deliveryChannel, setDeliveryChannel] = useState('DIRECT'); // 'DIRECT' | 'PHONE' | 'ZOMATO' | 'SWIGGY'
+  const [deliveryExternalOrderId, setDeliveryExternalOrderId] = useState('');
+  const [deliveryRider, setDeliveryRider] = useState('Deepak (Rider)');
+  const [savedDeliveryCustomers, setSavedDeliveryCustomers] = useState(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('moliaan_pos_delivery_customers') || '[]');
+      if (Array.isArray(stored) && stored.length > 0) {
+        const seenPhones = new Set(stored.map(c => c.phone));
+        return [...stored, ...SAVED_CUSTOMERS.filter(c => !seenPhones.has(c.phone))];
+      }
+    } catch (e) {}
+    return SAVED_CUSTOMERS;
+  });
   const [deliveryCustomerName, setDeliveryCustomerName] = useState(SAVED_CUSTOMERS[0].name);
   const [deliveryCustomerPhone, setDeliveryCustomerPhone] = useState(SAVED_CUSTOMERS[0].phone);
   const [deliveryAddress, setDeliveryAddress] = useState(SAVED_CUSTOMERS[0].address);
@@ -1441,6 +1595,62 @@ export const RestaurantPOSModule = () => {
     fetchLiveRoute(cust.lat, cust.lon, cust.address);
   }, [fetchLiveRoute, notify]);
 
+  const handleSelectDeliveryChannel = useCallback((channel) => {
+    setDeliveryChannel(channel);
+    if (channel === 'ZOMATO' || channel === 'SWIGGY') {
+      const prefix = channel === 'ZOMATO' ? 'ZOM' : 'SWG';
+      setDeliveryOrderId(prev => (!prev || /^(DEL|CALL|ZOM|SWG)-\d+$/i.test(prev) ? `${prefix}-104` : prev));
+      setDeliveryPaymentStatus('ONLINE_PAID');
+      setDeliveryTxnRef(`${channel}-PREPAID`);
+      setDeliveryCharge(0);
+    } else if (channel === 'PHONE') {
+      setDeliveryOrderId(prev => (!prev || /^(DEL|CALL|ZOM|SWG)-\d+$/i.test(prev) ? 'CALL-104' : prev));
+      setDeliveryCharge(prev => (prev === 0 ? calculateDeliveryChargeByDistance(deliveryDistanceKm) : prev));
+    } else {
+      setDeliveryOrderId(prev => (!prev || /^(DEL|CALL|ZOM|SWG)-\d+$/i.test(prev) ? 'DEL-104' : prev));
+      setDeliveryCharge(prev => (prev === 0 ? calculateDeliveryChargeByDistance(deliveryDistanceKm) : prev));
+    }
+  }, [calculateDeliveryChargeByDistance, deliveryDistanceKm]);
+
+  const handleDeliveryPhoneChange = useCallback((val) => {
+    const cleaned = val.replace(/[^\d+\-\s]/g, '').slice(0, 15);
+    setDeliveryCustomerPhone(cleaned);
+    const digits = cleaned.replace(/\D/g, '');
+    if (digits.length === 10) {
+      const matched = savedDeliveryCustomers.find(c => (c.phone || '').replace(/\D/g, '').slice(-10) === digits);
+      if (matched) {
+        setDeliveryCustomerName(matched.name);
+        setDeliveryAddress(matched.address);
+        setDeliveryLandmark(matched.landmark || '');
+        fetchLiveRoute(matched.lat, matched.lon, matched.address);
+        notify?.(`Caller matched: ${matched.name} (${matched.phone})`, 'success');
+      }
+    }
+  }, [savedDeliveryCustomers, fetchLiveRoute, notify]);
+
+  const saveDeliveryCustomerIfNew = useCallback(() => {
+    if (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') return;
+    const digits = (deliveryCustomerPhone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length < 10 || !deliveryCustomerName?.trim() || !deliveryAddress?.trim()) return;
+    setSavedDeliveryCustomers(prev => {
+      const exists = prev.some(c => (c.phone || '').replace(/\D/g, '').slice(-10) === digits);
+      const entry = {
+        id: `C-${digits.slice(-4)}`,
+        name: deliveryCustomerName.trim(),
+        phone: digits,
+        address: deliveryAddress.trim(),
+        landmark: (deliveryLandmark || '').trim()
+      };
+      const updated = exists
+        ? prev.map(c => ((c.phone || '').replace(/\D/g, '').slice(-10) === digits ? { ...c, ...entry } : c))
+        : [entry, ...prev];
+      try {
+        localStorage.setItem('moliaan_pos_delivery_customers', JSON.stringify(updated));
+      } catch (e) {}
+      return updated;
+    });
+  }, [deliveryChannel, deliveryCustomerPhone, deliveryCustomerName, deliveryAddress, deliveryLandmark]);
+
   const [isEditingDeliveryCharge, setIsEditingDeliveryCharge] = useState(false);
   const [showCustomerSearchModal, setShowCustomerSearchModal] = useState(false);
   const [customerSearchQuery, setCustomerSearchQuery] = useState('');
@@ -1453,6 +1663,32 @@ export const RestaurantPOSModule = () => {
     }, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Listen for incoming Zomato / Swiggy webhook bridge events
+  useEffect(() => {
+    const handleIncomingAggregator = (e) => {
+      const payload = e?.detail;
+      if (!payload) return;
+      const ch = String(payload.channel || '').toUpperCase() === 'SWIGGY' ? 'SWIGGY' : 'ZOMATO';
+      setOrderMode('delivery');
+      setServiceMode('DELIVERY');
+      setActiveOrderMode('DELIVERY');
+      setDeliveryChannel(ch);
+      setDeliveryExternalOrderId(payload.externalOrderId || `${ch === 'ZOMATO' ? 'ZOM' : 'SWG'}-${Math.floor(1000 + Math.random() * 9000)}`);
+      setDeliveryCustomerName(payload.customerName || `${ch === 'ZOMATO' ? 'Zomato' : 'Swiggy'} Guest`);
+      setDeliveryCustomerPhone(payload.customerPhone || '');
+      setDeliveryAddress(payload.address || '');
+      setDeliveryPaymentStatus('ONLINE_PAID');
+      setDeliveryTxnRef(`${ch}-PREPAID`);
+      setDeliveryCharge(0);
+      if (Array.isArray(payload.items) && payload.items.length > 0) {
+        setCartItems(payload.items);
+      }
+      notify?.(`🔔 Incoming ${ch === 'ZOMATO' ? 'Zomato' : 'Swiggy'} Order #${payload.externalOrderId || ''} loaded!`, 'success');
+    };
+    window.addEventListener('moliaan_incoming_aggregator_order', handleIncomingAggregator);
+    return () => window.removeEventListener('moliaan_incoming_aggregator_order', handleIncomingAggregator);
+  }, [notify]);
 
   // Food Catalog Search & Filter (Connected to Page-Aware Central Top Header Search)
   const [activeCategory, setActiveCategory] = useState('All Items');
@@ -1475,35 +1711,42 @@ export const RestaurantPOSModule = () => {
   const [selectedPortions, setSelectedPortions] = useState({}); // { [code]: 'H' | 'F' }
   const [restoredDraftBadge, setRestoredDraftBadge] = useState(false);
 
-  // Active Order Items for Current Table or Room (Restores from sessionStorage drafts if present)
+  // Active Order Items for Current Table or Room (Available tables always initialize with a fresh empty cart)
   const [cartItems, setCartItems] = useState(() => {
+    if (!defaultTableOnInit || defaultTableOnInit.status === 'Available') {
+      return [];
+    }
     try {
       const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
       if (draftsRaw) {
         const drafts = JSON.parse(draftsRaw);
-        if (drafts['T2']?.items && Array.isArray(drafts['T2'].items) && drafts['T2'].items.length > 0) {
-          return drafts['T2'].items;
+        const targetDraft = drafts[defaultTableOnInit.id];
+        if (targetDraft?.items && Array.isArray(targetDraft.items) && targetDraft.items.length > 0) {
+          return targetDraft.items;
         }
       }
-      const savedTables = localStorage.getItem('moliaan_pos_tables');
-      if (savedTables) {
-        const parsed = JSON.parse(savedTables);
-        const t2 = parsed.find(t => t.id === 'T2');
-        if (t2?.items && t2.items.length > 0) return t2.items;
-      }
     } catch (e) {}
-    return [
-      { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
-      { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
-      { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
-      { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
-    ];
+    return Array.isArray(defaultTableOnInit.items) ? defaultTableOnInit.items : [];
   });
   const [specialInstructions, setSpecialInstructions] = useState('e.g. less spicy, no onion, extra chutney...');
   const [discountPercent, setDiscountPercent] = useState(0);
 
-  // FIX 4 (POS): Auto-save uncommitted table cart edits to sessionStorage on every change
+  // Sync DOM focus onto the initial default Available table once on mount
   useEffect(() => {
+    const idx = initialTableFocusRef.current;
+    const attempt = () => {
+      document.getElementById(`pos-table-${idx}`)?.focus?.({ preventScroll: true });
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(attempt);
+    } else {
+      setTimeout(attempt, 0);
+    }
+  }, []);
+
+  // FIX 4 (POS): Auto-save uncommitted Dine-In table cart edits to sessionStorage on every change
+  useEffect(() => {
+    if (orderMode !== 'dine-in') return;
     try {
       const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
       if (cartItems && cartItems.length > 0) {
@@ -1519,7 +1762,18 @@ export const RestaurantPOSModule = () => {
     } catch (e) {
       console.warn('Failed to auto-save POS draft', e);
     }
-  }, [cartItems, tableNotes, selectedTableId]);
+  }, [cartItems, tableNotes, selectedTableId, orderMode]);
+
+  // Persist per-table guest details (name, phone, waiter) to localStorage
+  useEffect(() => {
+    if (!selectedTableId || orderMode !== 'dine-in') return;
+    try {
+      const raw = localStorage.getItem('moliaan_pos_guest_details');
+      const map = raw ? JSON.parse(raw) : {};
+      map[selectedTableId] = { name: guestName, phone: guestPhone, waiter: tableWaiter };
+      localStorage.setItem('moliaan_pos_guest_details', JSON.stringify(map));
+    } catch (e) {}
+  }, [guestName, guestPhone, tableWaiter, selectedTableId, orderMode]);
 
   // FIX 1: Storage event listener for multi-tab synchronization of moliaan_pos_tables & moliaan_pos_menu_master
   useEffect(() => {
@@ -1556,6 +1810,73 @@ export const RestaurantPOSModule = () => {
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, [selectedTableId]);
+
+  // Sync incoming QR Room Service Orders (moliaan_room_service_orders) from local /room-menu/:roomId
+  useEffect(() => {
+    const syncRoomOrders = () => {
+      try {
+        const qrOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+        setRoomsList(prev => {
+          const updated = prev.map(r => {
+            const incoming = qrOrders[r.id];
+            if (incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
+              const bill = incoming.items.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+              return {
+                ...r,
+                status: 'Occupied',
+                items: incoming.items,
+                runningBill: bill,
+                instructions: incoming.instructions || r.instructions,
+                guest: incoming.guestName || r.guest || 'QR Guest'
+              };
+            }
+            return r;
+          });
+          const existingIds = new Set(updated.map(r => r.id));
+          Object.entries(qrOrders).forEach(([rid, incoming]) => {
+            if (!existingIds.has(rid) && incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
+              const bill = incoming.items.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+              updated.push({
+                id: rid,
+                floor: 'QR Order',
+                type: 'Room',
+                status: 'Occupied',
+                guest: incoming.guestName || 'QR Guest',
+                bookingId: incoming.orderId || `QR-${rid}`,
+                runningBill: bill,
+                runner: 'Mahesh (Runner)',
+                items: incoming.items,
+                instructions: incoming.instructions || ''
+              });
+            }
+          });
+          return updated;
+        });
+        const activeIncoming = qrOrders[selectedRoomId];
+        if (orderMode === 'room-service' && activeIncoming && Array.isArray(activeIncoming.items) && activeIncoming.items.length > 0) {
+          setCartItems(activeIncoming.items);
+          if (activeIncoming.instructions) setDeliveryInstructions(activeIncoming.instructions);
+        }
+      } catch (e) {}
+    };
+
+    syncRoomOrders();
+
+    const handleRoomOrderEvent = (e) => {
+      syncRoomOrders();
+      const rid = e?.detail?.roomId;
+      if (rid) notify?.(`📱 New QR Room Service order received for Room ${rid}!`, 'success');
+    };
+
+    window.addEventListener('storage', syncRoomOrders);
+    window.addEventListener('focus', syncRoomOrders);
+    window.addEventListener('moliaan_room_order_created', handleRoomOrderEvent);
+    return () => {
+      window.removeEventListener('storage', syncRoomOrders);
+      window.removeEventListener('focus', syncRoomOrders);
+      window.removeEventListener('moliaan_room_order_created', handleRoomOrderEvent);
+    };
+  }, [selectedRoomId, orderMode, notify]);
 
   // Live Timer for Active Table (00:42:15)
   const [elapsedSeconds, setElapsedSeconds] = useState(42 * 60 + 15);
@@ -1606,7 +1927,18 @@ export const RestaurantPOSModule = () => {
   const [tenderCash, setTenderCash] = useState('');
 
   // Live Orders Management Console State
-  const [ordersList, setOrdersList] = useState(INITIAL_LIVE_ORDERS);
+  const [ordersList, setOrdersList] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('moliaan_pos_live_orders') || 'null');
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+    } catch (e) {}
+    return INITIAL_LIVE_ORDERS;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('moliaan_pos_live_orders', JSON.stringify(ordersList));
+    } catch (e) {}
+  }, [ordersList]);
   const [selectedOrderId, setSelectedOrderId] = useState('ORD-00122');
   const [orderSourceFilter, setOrderSourceFilter] = useState('All'); // 'All' | 'Dine-in' | 'Room Service' | 'Takeaway' | 'Delivery'
   const [orderLifecycleFilter, setOrderLifecycleFilter] = useState('All'); // 'All' | 'New' | 'Preparing' | 'Ready' | 'Served' | 'Out for Delivery' | 'Completed' | 'Cancelled'
@@ -1655,8 +1987,10 @@ export const RestaurantPOSModule = () => {
         const matchesTarget = (order.target || '').toLowerCase().includes(q);
         const matchesCustomer = (order.customer || '').toLowerCase().includes(q);
         const matchesPhone = (order.phone || '').includes(q);
+        const matchesChannel = (order.channel || '').toLowerCase().includes(q);
+        const matchesExtId = (order.externalOrderId || '').toLowerCase().includes(q);
         const matchesItems = (order.items || []).some(it => it.name.toLowerCase().includes(q));
-        if (!matchesId && !matchesTarget && !matchesCustomer && !matchesPhone && !matchesItems) {
+        if (!matchesId && !matchesTarget && !matchesCustomer && !matchesPhone && !matchesChannel && !matchesExtId && !matchesItems) {
           return false;
         }
       }
@@ -1879,52 +2213,40 @@ export const RestaurantPOSModule = () => {
     notify?.(`Successfully imported ${importedItems.length} digital menu items! Available immediately for orders.`, 'success');
   };
 
-  // Filtered Food Catalog (Supporting 14 Takeaway Categories & Subcategories)
+  // Search-First Food Catalog Filtering (Matches Dish Name, Code, Category, or Regional/Culinary Tags)
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    if (!q) return mergedCatalog;
+
     return mergedCatalog.filter(item => {
-      let matchCat = true;
-      if (activeCategory !== 'All Items') {
-        if (activeCategory === '⭐ Popular Items' || activeCategory === 'Popular') {
-          matchCat = item.isPopular || (item.tags && item.tags.includes('Popular'));
-        } else if (activeCategory === '☕ Breakfast' || activeCategory === 'Breakfast') {
-          matchCat = item.category === 'Breakfast';
-        } else if (activeCategory === '🍲 Main Course' || activeCategory === 'Main Course') {
-          matchCat = item.category === 'Main Course';
-        } else if (activeCategory === '🍚 Rice & Biryani' || activeCategory === 'Rice & Biryani') {
-          matchCat = item.name.includes('Rice') || item.name.includes('Biryani') || (item.tags && item.tags.includes('Rice & Biryani'));
-        } else if (activeCategory === '🫓 Rotis & Breads' || activeCategory === 'Rotis & Breads') {
-          matchCat = item.name.includes('Naan') || item.name.includes('Roti') || item.name.includes('Paratha');
-        } else if (activeCategory === '🥘 Dal & Curries' || activeCategory === 'Dal & Curries') {
-          matchCat = item.name.includes('Dal') || item.name.includes('Curry') || item.name.includes('Paneer') || (item.tags && item.tags.includes('Dal & Curries'));
-        } else if (activeCategory === '🥢 Chinese' || activeCategory === 'Chinese') {
-          matchCat = item.category === 'Chinese';
-        } else if (activeCategory === '🍢 Tandoor' || activeCategory === 'Tandoor') {
-          matchCat = item.category === 'Tandoor' || item.name.includes('Tandoori') || item.name.includes('Tikka') || (item.tags && item.tags.includes('Tandoor'));
-        } else if (activeCategory === '🥤 Beverages' || activeCategory === 'Beverages') {
-          matchCat = item.category === 'Beverages';
-        } else if (activeCategory === '🍨 Desserts' || activeCategory === 'Desserts') {
-          matchCat = item.category === 'Desserts';
-        } else if (activeCategory === '🍟 Snacks' || activeCategory === 'Snacks') {
-          matchCat = item.name.includes('Fries') || item.name.includes('Burger') || item.name.includes('Poha') || (item.tags && item.tags.includes('Snacks'));
-        } else if (activeCategory === '🍱 Combos' || activeCategory === 'Combos') {
-          matchCat = item.name.includes('Thali') || item.name.includes('Biryani') || (item.tags && item.tags.includes('Combos'));
-        } else if (activeCategory === '🛍️ Takeaway Special' || activeCategory === 'Takeaway Special') {
-          matchCat = item.hasPortions || (item.tags && item.tags.includes('Takeaway Special'));
-        } else if (activeCategory === '🛵 Delivery Special' || activeCategory === 'Delivery Special') {
-          matchCat = item.hasPortions || (item.tags && item.tags.includes('Delivery')) || (item.tags && item.tags.includes('Takeaway Special')) || item.category === 'Main Course';
-        } else if (activeCategory === 'South Indian') {
-          matchCat = item.name.includes('Dosa') || item.name.includes('Idli');
-        } else if (activeCategory === 'North Indian') {
-          matchCat = item.category === 'Main Course';
-        } else {
-          matchCat = item.category === activeCategory || (item.tags && item.tags.includes(activeCategory));
-        }
+      const name = (item.name || '').toLowerCase();
+      const code = (item.code || '').toLowerCase();
+      const cat = (item.category || '').toLowerCase();
+      const tags = Array.isArray(item.tags) ? item.tags.map(t => String(t).toLowerCase()) : [];
+
+      if (name.includes(q) || code.includes(q) || cat.includes(q) || tags.some(t => t.includes(q))) {
+        return true;
       }
-      const matchQuery = !q || item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
-      return matchCat && matchQuery;
+
+      if (('south indian'.includes(q) || q.includes('south')) && (name.includes('dosa') || name.includes('idli') || name.includes('sambar') || name.includes('coffee'))) {
+        return true;
+      }
+      if (('north indian'.includes(q) || q.includes('north')) && (cat === 'main course' || cat === 'tandoor' || name.includes('paratha') || name.includes('naan') || name.includes('roti'))) {
+        return true;
+      }
+      if (('breads & rice'.includes(q) || 'rotis & breads'.includes(q) || q.includes('bread') || q.includes('roti') || q.includes('rice')) && (name.includes('naan') || name.includes('roti') || name.includes('paratha') || name.includes('rice') || name.includes('biryani'))) {
+        return true;
+      }
+      if (('snacks'.includes(q) || q.includes('snack')) && (name.includes('fries') || name.includes('burger') || name.includes('poha') || name.includes('manchurian') || name.includes('pasta') || name.includes('tikka'))) {
+        return true;
+      }
+      if (('dal & curries'.includes(q) || q.includes('curry') || q.includes('curries')) && (name.includes('dal') || name.includes('curry') || name.includes('paneer') || name.includes('mix veg'))) {
+        return true;
+      }
+
+      return false;
     });
-  }, [activeCategory, searchQuery]);
+  }, [mergedCatalog, searchQuery]);
 
   // Dynamic Billing Calculation Engine (Dine-In 5%, Room Service +15%, Takeaway ₹30, Delivery ₹30 + ₹40)
   const billCalculations = useMemo(() => {
@@ -1960,10 +2282,14 @@ export const RestaurantPOSModule = () => {
         // Toggleable Packaging / Container Charge: Flat ₹30 (cashier can disable per bill)
         packagingCharge = isPackagingFeeEnabled ? Number(takeawayPackagingCharge || 30) : 0;
       } else if (currentMode === 'DELIVERY') {
-        // Packaging Charge: Flat ₹30 + Distance-Based Dynamic Delivery Fee
+        // Packaging Charge: Flat ₹30 + Distance-Based Dynamic Delivery Fee (₹0 for Zomato/Swiggy rider pickup)
         packagingCharge = 30;
-        const autoFee = calculateDeliveryChargeByDistance(deliveryDistanceKm);
-        deliveryFee = typeof deliveryCharge === 'number' ? deliveryCharge : autoFee;
+        if (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') {
+          deliveryFee = 0;
+        } else {
+          const autoFee = calculateDeliveryChargeByDistance(deliveryDistanceKm);
+          deliveryFee = typeof deliveryCharge === 'number' ? deliveryCharge : autoFee;
+        }
       }
     }
 
@@ -2000,12 +2326,64 @@ export const RestaurantPOSModule = () => {
     roomServiceSurchargePercent,
     takeawayPackagingCharge,
     isPackagingFeeEnabled,
+    deliveryChannel,
     deliveryCharge,
     deliveryDistanceKm,
     calculateDeliveryChargeByDistance
   ]);
 
   const calculations = billCalculations;
+
+  const recordDeliveryLiveOrder = useCallback((status = 'New', kotNo = '') => {
+    const channelLabel = deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call' : 'Direct';
+    const activeDelId = (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()
+      ? deliveryExternalOrderId.trim()
+      : (deliveryOrderId || 'DEL-104');
+    const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const orderId = `ORD-${activeDelId}`;
+
+    const entry = {
+      id: orderId,
+      type: 'Delivery',
+      channel: channelLabel,
+      externalOrderId: activeDelId,
+      target: deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY'
+        ? `${channelLabel} #${activeDelId}`
+        : `${channelLabel}${deliveryLandmark ? ` (${deliveryLandmark})` : ''}`,
+      address: deliveryAddress || (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY' ? `${channelLabel} Masked Address` : ''),
+      customer: deliveryCustomerName?.trim() || `${channelLabel} Guest`,
+      phone: deliveryCustomerPhone?.trim() || (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY' ? 'Masked' : ''),
+      status,
+      time: `${nowDate} ${nowTime}`,
+      expectedTime: new Date(Date.now() + (deliveryEstimatedMins || 25) * 60000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+      steward: deliveryChannel === 'ZOMATO' ? 'Zomato Rider' : deliveryChannel === 'SWIGGY' ? 'Swiggy Rider' : (deliveryRider || 'Deepak (Rider)'),
+      kotId: kotNo || `KOT-${Math.floor(1000 + Math.random() * 9000)}`,
+      itemsCount: cartItems.reduce((sum, i) => sum + (Number(i.qty) || 1), 0),
+      notes: specialInstructions !== 'e.g. less spicy, no onion, extra chutney...' ? specialInstructions : '',
+      items: cartItems.map(i => ({ ...i, amount: (Number(i.qty) || 1) * Number(i.rate || 0) })),
+      itemsTotal: calculations.itemsTotal,
+      serviceCharge: 0,
+      deliveryCharge: calculations.deliveryFee,
+      taxes: calculations.gstAmount,
+      grandTotal: calculations.grandTotal,
+      timeline: [
+        { step: `Order via ${channelLabel}`, time: nowTime, desc: `Order #${activeDelId} received`, done: true },
+        { step: 'KOT Fired', time: nowTime, desc: 'Dispatched to Main Kitchen', done: true },
+        { step: status === 'Completed' ? 'Settled & Closed' : 'Kitchen Prep', time: nowTime, desc: status === 'Completed' ? 'Completed' : 'In progress', done: status === 'Completed' }
+      ]
+    };
+
+    setOrdersList(prev => {
+      const idx = prev.findIndex(o => o.id === orderId);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...prev[idx], ...entry };
+        return next;
+      }
+      return [entry, ...prev];
+    });
+  }, [deliveryChannel, deliveryExternalOrderId, deliveryOrderId, deliveryLandmark, deliveryAddress, deliveryCustomerName, deliveryCustomerPhone, deliveryEstimatedMins, deliveryRider, cartItems, specialInstructions, calculations]);
 
   // Centralized Service Validation Engine & Operational Guardrails
   const validateOrderDispatch = useCallback((action = 'KOT') => {
@@ -2046,19 +2424,27 @@ export const RestaurantPOSModule = () => {
 
     // 5. Home Delivery Operational Guard
     if (orderMode === 'delivery') {
-      const phoneDigits = (deliveryCustomerPhone || '').replace(/\D/g, '');
-      if (phoneDigits.length < 10) {
-        notify?.("Operational Guard: Valid 10-digit customer phone number required for delivery dispatch.", 'error');
-        return false;
-      }
-      if (!deliveryAddress?.trim()) {
-        notify?.("Operational Guard: Complete delivery address required for rider navigation.", 'error');
-        return false;
+      if (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') {
+        const extId = (deliveryExternalOrderId || deliveryOrderId || '').trim();
+        if (!extId) {
+          notify?.(`Operational Guard: Enter ${deliveryChannel === 'ZOMATO' ? 'Zomato' : 'Swiggy'} Order ID before dispatching.`, 'error');
+          return false;
+        }
+      } else {
+        const phoneDigits = (deliveryCustomerPhone || '').replace(/\D/g, '');
+        if (phoneDigits.length < 10) {
+          notify?.("Operational Guard: Valid 10-digit customer phone number required for delivery dispatch.", 'error');
+          return false;
+        }
+        if (!deliveryAddress?.trim()) {
+          notify?.("Operational Guard: Complete delivery address required for rider navigation.", 'error');
+          return false;
+        }
       }
     }
 
     return true;
-  }, [cartItems, orderMode, selectedTableId, selectedTable, selectedRoomId, selectedRoom, roomsList, customerName, takeawayToken, deliveryCustomerPhone, deliveryAddress, notify]);
+  }, [cartItems, orderMode, selectedTableId, selectedTable, selectedRoomId, selectedRoom, roomsList, customerName, takeawayToken, deliveryChannel, deliveryExternalOrderId, deliveryOrderId, deliveryCustomerPhone, deliveryAddress, notify]);
 
   // Tender Cash Change Math
   const cashChange = useMemo(() => {
@@ -2081,8 +2467,25 @@ export const RestaurantPOSModule = () => {
     // Available tables must show empty order state
     if (table.status === 'Available') {
       setRestoredDraftBadge(false);
+      setDiscountPercent(0);
       setCartItems([]);
+      setGuestName('');
+      setGuestPhone('');
+      setTableWaiter('Unassigned');
       return;
+    }
+
+    // Restore per-table guest details from localStorage
+    try {
+      const guestMap = JSON.parse(localStorage.getItem('moliaan_pos_guest_details') || '{}');
+      const details = guestMap[table.id] || {};
+      setGuestName(details.name || '');
+      setGuestPhone(details.phone || '');
+      setTableWaiter(details.waiter || table.steward || 'Unassigned');
+    } catch (e) {
+      setGuestName('');
+      setGuestPhone('');
+      setTableWaiter(table.steward || 'Unassigned');
     }
 
     // Check for unsaved draft in sessionStorage first
@@ -2117,18 +2520,19 @@ export const RestaurantPOSModule = () => {
 
   const handleSelectRoom = useCallback((room) => {
     if (room.status === 'Vacant') {
-      notify?.(`Room ${room.id} is Vacant. Room service orders require an occupied room with checked-in guest.`, 'error');
+      notify?.(`Room ${room.id} is empty right now — no guest is checked in yet.`, 'error');
       return;
     }
     setSelectedRoomId(room.id);
-    if (room.runner) setSelectedRunner(room.runner);
-    if (room.instructions) setDeliveryInstructions(room.instructions);
+    setDiscountPercent(0);
+    setSelectedRunner(room.runner || 'Mahesh (Runner)');
+    setDeliveryInstructions(room.instructions || '');
     if (room.items && room.items.length > 0) {
       setCartItems(room.items);
     } else {
       setCartItems([]);
     }
-    notify?.(`Selected Room ${room.id} (${room.guest}) for Room Service`, 'info');
+    notify?.(`Selected Room ${room.id} (${room.guest}) — ready for order`, 'info');
   }, [notify]);
 
   const handleSwitchOrderMode = useCallback((newMode) => {
@@ -2155,38 +2559,209 @@ export const RestaurantPOSModule = () => {
     setServiceMode(sMode);
     setActiveOrderMode(sMode);
     setOrderMode(lMode);
-    if (newMode === 'orders') {
+    setIsOrderModeDropdownOpen(false);
+    setTableFilter('All');
+    if (lMode === 'orders') {
       notify?.('📋 Switched to Live Orders Management Console', 'info');
       return;
     }
-    if (newMode === 'delivery') {
-      if (cartItems.length === 0 || cartItems === INITIAL_TABLES[1].items || cartItems === TAKEAWAY_INITIAL_CART) {
-        setCartItems(DELIVERY_INITIAL_CART);
+    if (lMode === 'delivery') {
+      setCartItems([]);
+      setDiscountPercent(0);
+      setRestoredDraftBadge(false);
+      setActiveCategory('All Items');
+      setSpecialInstructions('e.g. less spicy, no onion, extra chutney...');
+      setActiveZone(ZONE_MENU);
+      setFocusedItemIndex(0);
+      requestAnimationFrame(() => document.getElementById('pos-dish-0')?.focus?.({ preventScroll: true }));
+      notify?.('🛵 Switched to Home Delivery mode — fresh order cart ready', 'info');
+    } else if (lMode === 'takeaway') {
+      setCartItems([]);
+      setDiscountPercent(0);
+      setRestoredDraftBadge(false);
+      setActiveCategory('All Items');
+      setSpecialInstructions('e.g. less spicy, no onion, extra chutney...');
+      setActiveZone(ZONE_MENU);
+      setFocusedItemIndex(0);
+      requestAnimationFrame(() => document.getElementById('pos-dish-0')?.focus?.({ preventScroll: true }));
+      notify?.('🛍️ Switched to Takeaway / Parcel mode — fresh order cart ready', 'info');
+    } else if (lMode === 'room-service') {
+      const r = roomsList.find(rm => rm.id === selectedRoomId) || roomsList.find(rm => rm.status === 'Occupied') || roomsList[0];
+      const rIdx = Math.max(0, roomsList.findIndex(rm => rm.id === r?.id));
+      if (r) {
+        setSelectedRoomId(r.id);
+        setCartItems(r.items || []);
+        setDiscountPercent(0);
+        setDeliveryInstructions(r.instructions || '');
+        if (r.runner) setSelectedRunner(r.runner);
       }
       setActiveCategory('All Items');
-      setSpecialInstructions('Please make less spicy. Include extra chutney.');
-      notify?.('🛵 Switched to Home Delivery mode', 'info');
-    } else if (newMode === 'takeaway') {
-      if (cartItems.length === 0 || cartItems === INITIAL_TABLES[1].items || cartItems === DELIVERY_INITIAL_CART) {
-        setCartItems(TAKEAWAY_INITIAL_CART);
-      }
-      setActiveCategory('All Items');
-      notify?.('🛍️ Switched to Takeaway / Parcel Order mode', 'info');
-    } else if (newMode === 'room-service') {
-      const r = roomsList.find(rm => rm.id === selectedRoomId) || roomsList[0];
-      setCartItems(r.items || []);
-      if (r.instructions) setDeliveryInstructions(r.instructions);
-      if (r.runner) setSelectedRunner(r.runner);
-      setActiveCategory('All Items');
+      setActiveZone(ZONE_TABLES);
+      setFocusedTableIndex(rIdx);
+      requestAnimationFrame(() => document.getElementById(`pos-table-${rIdx}`)?.focus?.({ preventScroll: true }));
       notify?.('🛎️ Switched to In-Room Dining (Room Service) mode', 'info');
     } else {
-      const t = tables.find(tbl => tbl.id === selectedTableId) || tables[0];
-      setCartItems(t.items || []);
+      const t = tables.find(tbl => tbl.id === selectedTableId) || tables.find(tbl => tbl.status === 'Available') || tables[0];
+      const tIdx = Math.max(0, tables.findIndex(tbl => tbl.id === t?.id));
+      if (t) {
+        setSelectedTableId(t.id);
+        setTableNotes(t.notes || '');
+        setCartItems(t.status === 'Available' ? [] : (t.items || []));
+      } else {
+        setCartItems([]);
+      }
       setSpecialInstructions('e.g. less spicy, no onion, extra chutney...');
       setActiveCategory('All Items');
+      setActiveZone(ZONE_TABLES);
+      setFocusedTableIndex(tIdx);
+      requestAnimationFrame(() => document.getElementById(`pos-table-${tIdx}`)?.focus?.({ preventScroll: true }));
       notify?.('🍽️ Switched to Restaurant Dine-In mode', 'info');
     }
-  }, [cartItems, roomsList, selectedRoomId, tables, selectedTableId, notify]);
+  }, [roomsList, selectedRoomId, tables, selectedTableId, notify]);
+
+  // Persistent Order Deduction Delta Guard (prevents double-deduction across KOT, Save Order & Pay & Print)
+  const deductedOrderTrackerRef = useRef(loadDeductedTracker());
+
+  const getCurrentOrderSessionKey = useCallback(() => {
+    if (orderMode === 'room-service') return `room-service::${selectedRoomId || '101'}`;
+    if (orderMode === 'takeaway') return `takeaway::${takeawayToken || 'COUNTER'}`;
+    if (orderMode === 'delivery') return `delivery::${deliveryOrderId || 'DEL-104'}`;
+    return `dine-in::${selectedTableId || 'T1'}`;
+  }, [orderMode, selectedRoomId, takeawayToken, deliveryOrderId, selectedTableId]);
+
+  const clearOrderDeductionTracker = useCallback((sessionKeyOverride = null) => {
+    const key = sessionKeyOverride || getCurrentOrderSessionKey();
+    const next = { ...(deductedOrderTrackerRef.current || {}) };
+    if (next[key]) {
+      delete next[key];
+      deductedOrderTrackerRef.current = next;
+      saveDeductedTracker(next);
+    }
+  }, [getCurrentOrderSessionKey]);
+
+  const syncPosOrderDeduction = useCallback((triggerAction = 'POS Order', options = {}) => {
+    const itemsToCheck = options.items || cartItems || [];
+    if (!Array.isArray(itemsToCheck) || itemsToCheck.length === 0) {
+      if (options.clearTrackerAfter) clearOrderDeductionTracker(options.sessionKey);
+      return { success: true, deductedItems: [], alreadyDeducted: false };
+    }
+
+    const sessionKey = options.sessionKey || getCurrentOrderSessionKey();
+    const tracker = { ...(deductedOrderTrackerRef.current || loadDeductedTracker()) };
+    const existingEntry = tracker[sessionKey] || {
+      orderId: `ORD-${String(selectedTableId || selectedRoomId || 'POS').replace(/\s+/g, '')}-${Date.now().toString().slice(-4)}`,
+      deductedQuantities: {}
+    };
+
+    const aggregatedMap = new Map();
+    for (const it of itemsToCheck) {
+      const codeOrName = String(it.code || it.id || it.name || '').trim().toLowerCase();
+      const portionNorm = String(it.portion || 'Standard').trim().toLowerCase();
+      const itemKey = `${codeOrName}::${portionNorm}`;
+      const prev = aggregatedMap.get(itemKey);
+      if (prev) {
+        prev.qty += Number(it.qty) || 1;
+      } else {
+        aggregatedMap.set(itemKey, {
+          itemKey,
+          code: it.code || it.id,
+          name: it.name,
+          qty: Number(it.qty) || 1,
+          portion: it.portion || 'Standard',
+          rate: Number(it.rate ?? it.price ?? 0)
+        });
+      }
+    }
+
+    const deltaItems = [];
+    const nextDeductedQuantities = { ...(existingEntry.deductedQuantities || {}) };
+
+    for (const [itemKey, aggItem] of aggregatedMap.entries()) {
+      const alreadyQty = Number(nextDeductedQuantities[itemKey] || 0);
+      const deltaQty = aggItem.qty - alreadyQty;
+      if (deltaQty > 0) {
+        deltaItems.push({
+          code: aggItem.code,
+          name: aggItem.name,
+          qty: deltaQty,
+          portion: aggItem.portion,
+          rate: aggItem.rate
+        });
+        nextDeductedQuantities[itemKey] = aggItem.qty;
+      }
+    }
+
+    let deductionRes = { success: true, deductedItems: [], alreadyDeducted: deltaItems.length === 0 };
+
+    if (deltaItems.length > 0) {
+      const isRoom = orderMode === 'room-service';
+      const isTakeawayMode = orderMode === 'takeaway';
+      const isDeliveryMode = orderMode === 'delivery';
+      const pax = isRoom ? 1 : (isTakeawayMode || isDeliveryMode ? 1 : getTableGuests(selectedTable));
+
+      let targetDisplay = `${selectedTable?.name || `Table ${selectedTableId}`} (${pax} Pax)`;
+      let stewardLabel = selectedTable?.steward || 'Ramesh';
+
+      if (isRoom) {
+        targetDisplay = selectedRoom?.guest ? `Room ${selectedRoomId} (${selectedRoom.guest})` : `Room ${selectedRoomId}`;
+        stewardLabel = selectedRunner || 'Runner';
+      } else if (isTakeawayMode) {
+        targetDisplay = customerName ? `Takeaway #${takeawayToken || 'TK-104'} (${customerName})` : `Takeaway #${takeawayToken || 'TK-104'}`;
+        stewardLabel = 'Takeaway Counter';
+      } else if (isDeliveryMode) {
+        targetDisplay = deliveryCustomerName ? `Delivery #${deliveryOrderId || 'DEL-104'} (${deliveryCustomerName})` : `Delivery #${deliveryOrderId || 'DEL-104'}`;
+        stewardLabel = 'Delivery Dispatch';
+      }
+
+      try {
+        deductionRes = deductStockForOrder({
+          orderId: existingEntry.orderId,
+          kotId: options.kotId || existingEntry.orderId,
+          target: targetDisplay,
+          pax,
+          orderMode,
+          triggerAction,
+          orderItems: deltaItems,
+          user: stewardLabel,
+          allowOverride: true,
+          overrideReason: `${triggerAction} for ${targetDisplay}`
+        });
+
+        if (deductionRes?.success) {
+          tracker[sessionKey] = {
+            orderId: existingEntry.orderId,
+            deductedQuantities: nextDeductedQuantities,
+            updatedAt: Date.now()
+          };
+          deductedOrderTrackerRef.current = tracker;
+          saveDeductedTracker(tracker);
+        }
+      } catch (err) {
+        console.warn(`Failed to auto-deduct stock during ${triggerAction}:`, err);
+      }
+    }
+
+    if (options.clearTrackerAfter) {
+      clearOrderDeductionTracker(sessionKey);
+    }
+
+    return deductionRes;
+  }, [
+    cartItems,
+    orderMode,
+    selectedTableId,
+    selectedTable,
+    selectedRoomId,
+    selectedRoom,
+    selectedRunner,
+    takeawayToken,
+    customerName,
+    deliveryOrderId,
+    deliveryCustomerName,
+    getTableGuests,
+    getCurrentOrderSessionKey,
+    clearOrderDeductionTracker
+  ]);
 
   // Delivery Action: Confirm & Send Order (F8)
   const handleConfirmDelivery = useCallback(() => {
@@ -2204,6 +2779,7 @@ export const RestaurantPOSModule = () => {
     }
 
     const kotNo = `DEL-${Math.floor(1000 + Math.random() * 9000)}`;
+    syncPosOrderDeduction('Delivery Confirm', { kotId: kotNo, clearTrackerAfter: true });
     if (fireKOTTicket) {
       fireKOTTicket({
         id: kotNo,
@@ -2227,7 +2803,7 @@ export const RestaurantPOSModule = () => {
 
     notify?.(`🛵 Delivery Order #${kotNo} confirmed & sent! Rider assigned for ${deliveryCustomerName}. Total: ₹${calculations.grandTotal}`, 'success');
     setCartItems([]);
-  }, [cartItems, deliveryCustomerName, deliveryCustomerPhone, deliveryAddress, deliveryType, calculations.grandTotal, fireKOTTicket, specialInstructions, notify]);
+  }, [cartItems, deliveryCustomerName, deliveryCustomerPhone, deliveryAddress, deliveryType, calculations.grandTotal, fireKOTTicket, specialInstructions, syncPosOrderDeduction, notify]);
 
   // Delivery Action: Hold Delivery Order (F7)
   const handleHoldDelivery = useCallback(() => {
@@ -2293,6 +2869,7 @@ export const RestaurantPOSModule = () => {
     }
 
     const kotNo = `TKW-${Math.floor(1000 + Math.random() * 9000)}`;
+    syncPosOrderDeduction('Takeaway Confirm', { kotId: kotNo, clearTrackerAfter: true });
     if (fireKOTTicket) {
       fireKOTTicket({
         id: kotNo,
@@ -2316,7 +2893,7 @@ export const RestaurantPOSModule = () => {
 
     notify?.(`✅ Takeaway Order #${kotNo} confirmed for ${customerName}! Total: ₹${calculations.grandTotal}`, 'success');
     setCartItems([]);
-  }, [cartItems, customerName, calculations.grandTotal, fireKOTTicket, specialInstructions, notify]);
+  }, [cartItems, customerName, calculations.grandTotal, fireKOTTicket, specialInstructions, syncPosOrderDeduction, notify]);
 
   // Takeaway Action: Hold Takeaway Order (F7)
   const handleHoldTakeaway = useCallback(() => {
@@ -2366,22 +2943,52 @@ export const RestaurantPOSModule = () => {
   }, [notify]);
 
   const handleClearTable = useCallback(() => {
-    setTables(prev => prev.map(t => {
-      if (t.id === selectedTableId) {
-        return {
-          ...t,
-          status: 'Available',
-          startedAt: null,
-          notes: '',
-          items: []
-        };
-      }
-      return t;
-    }));
+    setTables(prev => {
+      const updated = prev.map(t => {
+        if (t.id === selectedTableId) {
+          return {
+            ...t,
+            status: 'Available',
+            startedAt: null,
+            notes: '',
+            items: []
+          };
+        }
+        return t;
+      });
+      try {
+        safeSetItem('moliaan_pos_tables', updated);
+      } catch (e) {}
+      return updated;
+    });
+    clearOrderDeductionTracker(`dine-in::${selectedTableId}`);
     setCartItems([]);
     setTableNotes('');
+    setGuestName('');
+    setGuestPhone('');
+    setTableWaiter('Unassigned');
+    // Clear from localStorage guest details map
+    try {
+      const guestMap = JSON.parse(localStorage.getItem('moliaan_pos_guest_details') || '{}');
+      delete guestMap[selectedTableId];
+      localStorage.setItem('moliaan_pos_guest_details', JSON.stringify(guestMap));
+    } catch (e) {}
     notify?.(`Table ${selectedTableId} cleared and marked Available!`, 'success');
-  }, [selectedTableId, notify]);
+  }, [selectedTableId, clearOrderDeductionTracker, notify]);
+
+  const handleClearRoom = useCallback(() => {
+    setRoomsList(prev => prev.map(r => r.id === selectedRoomId ? { ...r, items: [], runningBill: 0, instructions: '' } : r));
+    try {
+      const qrOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+      delete qrOrders[selectedRoomId];
+      localStorage.setItem('moliaan_room_service_orders', JSON.stringify(qrOrders));
+    } catch (e) {}
+    clearOrderDeductionTracker(`room-service::${selectedRoomId}`);
+    setCartItems([]);
+    setDiscountPercent(0);
+    setDeliveryInstructions('');
+    notify?.(`Room ${selectedRoomId} order cleared — ready for a fresh order!`, 'success');
+  }, [selectedRoomId, clearOrderDeductionTracker, notify]);
 
   // Target Tables Available for Table Transfer (Task 2)
   const availableTargetTables = useMemo(() => {
@@ -2453,6 +3060,15 @@ export const RestaurantPOSModule = () => {
       safeSetItem('moliaan_pos_tables', updatedTables);
     } catch (err) {
       console.error('Failed to sync tables to localStorage', err);
+    }
+
+    // Transfer deduction tracking state with the moved table
+    const tracker = { ...(deductedOrderTrackerRef.current || loadDeductedTracker()) };
+    if (tracker[`dine-in::${selectedTableId}`]) {
+      tracker[`dine-in::${targetMoveTableId}`] = tracker[`dine-in::${selectedTableId}`];
+      delete tracker[`dine-in::${selectedTableId}`];
+      deductedOrderTrackerRef.current = tracker;
+      saveDeductedTracker(tracker);
     }
 
     setSelectedTableId(targetMoveTableId);
@@ -2766,7 +3382,7 @@ export const RestaurantPOSModule = () => {
     const isDeliveryMode = orderMode === 'delivery';
 
     let destinationLabel = `Table ${selectedTable?.id || selectedTableId} (${selectedTable?.capacity || 'Floor'})`;
-    let stewardLabel = selectedTable?.steward || 'Ramesh';
+    let stewardLabel = tableWaiter || selectedTable?.steward || 'Ramesh';
 
     if (isRoom) {
       destinationLabel = `Room ${selectedRoom?.id || selectedRoomId} (${selectedRoom?.type || 'Guest Room'})`;
@@ -2775,8 +3391,14 @@ export const RestaurantPOSModule = () => {
       destinationLabel = `Takeaway Token #${takeawayToken || 'TK-101'}`;
       stewardLabel = 'Takeaway Counter';
     } else if (isDeliveryMode) {
-      destinationLabel = `Home Delivery - ${deliveryCustomerName || 'Customer'}`;
-      stewardLabel = 'Delivery Dispatch';
+      const channelLabel = deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call' : 'Home Delivery';
+      const activeDelId = (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()
+        ? deliveryExternalOrderId.trim()
+        : (deliveryOrderId || 'DEL-104');
+      destinationLabel = `${channelLabel} #${activeDelId}${deliveryCustomerName ? ` - ${deliveryCustomerName}` : ''}`;
+      stewardLabel = deliveryChannel === 'ZOMATO' ? 'Zomato Rider' : deliveryChannel === 'SWIGGY' ? 'Swiggy Rider' : (deliveryRider || 'Delivery Dispatch');
+      saveDeliveryCustomerIfNew();
+      recordDeliveryLiveOrder('New', kotNo);
     }
 
     if (fireKOTTicket) {
@@ -2817,12 +3439,15 @@ export const RestaurantPOSModule = () => {
         status: 'New',
         serverName: stewardLabel,
         guestCount: isRoom ? 1 : (selectedTable?.capacity || 2),
+        guestName: isRoom ? (selectedRoom?.guest || '') : (guestName?.trim() || ''),
+        guestPhone: isRoom ? '' : (guestPhone?.trim() || ''),
         specialNote: isRoom ? deliveryInstructions : (specialInstructions !== 'e.g. less spicy, no onion, extra chutney...' ? specialInstructions : ''),
         items: cartItems.map((it, idx) => ({
           id: `item-${Date.now()}-${idx}`,
           name: it.name,
           qty: it.qty,
           portion: it.portion || 'Full',
+          isVeg: typeof it.isVeg === 'boolean' ? it.isVeg : !/\b(chicken|mutton|fish|prawn|prawns|egg|eggs|lamb|keema|meat|seafood|omelette|crab|non-veg|non veg)\b/i.test(it.name || ''),
           notes: it.notes || '',
           status: 'Pending',
           category: it.category || 'Mains',
@@ -2835,29 +3460,10 @@ export const RestaurantPOSModule = () => {
       console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
     }
 
-    // Auto-deduct kitchen stock and 18 spices for this order BOM
-    try {
-      const deductionRes = deductStockForOrder({
-        orderId: `ORD-${Date.now().toString().slice(-4)}`,
-        kotId: kotNo,
-        orderItems: cartItems.map(it => ({
-          code: it.code || it.id,
-          name: it.name,
-          qty: it.qty || 1,
-          portion: it.portion || 'Full'
-        })),
-        user: stewardLabel || 'POS Captain',
-        allowOverride: true,
-        overrideReason: `POS KOT Dispatch for ${destinationLabel}`
-      });
-
-      if (deductionRes?.success && deductionRes.deductedItems?.length > 0) {
-        window.dispatchEvent(new Event('storage'));
-        window.dispatchEvent(new CustomEvent('moliaan_inventory_update', { detail: deductionRes.newInventory }));
-      }
-    } catch (err) {
-      console.warn('Failed to auto-deduct stock for KOT:', err);
-    }
+    // Auto-deduct kitchen stock and spices for this order BOM (guarded against duplicate deductions)
+    const deductionRes = syncPosOrderDeduction('Send to Kitchen (F4)', { kotId: kotNo });
+    const deductedCount = deductionRes?.deductedItems?.length || 0;
+    const stockNote = deductedCount > 0 ? ` (${deductedCount} ingredients deducted from stock)` : '';
 
     if (isRoom) {
       setRoomsList(prev => prev.map(r => {
@@ -2870,14 +3476,14 @@ export const RestaurantPOSModule = () => {
         }
         return r;
       }));
-      notify?.(`🔥 KOT ${kotNo} dispatched for ROOM SERVICE - Room ${selectedRoomId}!`, 'success');
+      notify?.(`🔥 KOT ${kotNo} dispatched for ROOM SERVICE - Room ${selectedRoomId}!${stockNote}`, 'success');
     } else if (isTakeawayMode) {
-      notify?.(`🔥 KOT ${kotNo} dispatched for Takeaway Token #${takeawayToken || 'TK-101'}!`, 'success');
+      notify?.(`🔥 KOT ${kotNo} dispatched for Takeaway Token #${takeawayToken || 'TK-101'}!${stockNote}`, 'success');
     } else if (isDeliveryMode) {
-      notify?.(`🔥 KOT ${kotNo} dispatched for Home Delivery to ${deliveryCustomerName || 'Customer'}!`, 'success');
+      notify?.(`🔥 KOT ${kotNo} dispatched for Home Delivery to ${deliveryCustomerName || 'Customer'}!${stockNote}`, 'success');
     } else {
       commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
-      notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display for Table ${selectedTableId}!`, 'success');
+      notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display for Table ${selectedTableId}!${stockNote}`, 'success');
     }
   }, [
     validateOrderDispatch,
@@ -2895,7 +3501,11 @@ export const RestaurantPOSModule = () => {
     takeawayToken,
     deliveryCustomerName,
     commitTableWithItemMerge,
-    notify
+    syncPosOrderDeduction,
+    notify,
+    guestName,
+    guestPhone,
+    tableWaiter
   ]);
 
   // Bottom Action: Bill / Print (F5) - Context-Aware
@@ -2907,16 +3517,20 @@ export const RestaurantPOSModule = () => {
     setShowBillPrintModal(true);
   }, [cartItems, notify]);
 
-  // Bottom Action: Save Order (F6) - Context-Aware Save Matrix
+  // Bottom Action: Save Order (F6) - Context-Aware Save Matrix + Live BOM Deduction
   const handleSaveOrder = useCallback(() => {
     if (!cartItems || cartItems.length === 0) {
       notify?.('Cannot save empty order. Add items first.', 'error');
       return;
     }
 
+    const deductionRes = syncPosOrderDeduction('Save Order (F6)');
+    const deductedCount = deductionRes?.deductedItems?.length || 0;
+    const stockNote = deductedCount > 0 ? ` (${deductedCount} ingredients deducted)` : '';
+
     if (orderMode === 'dine-in') {
       commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
-      notify?.(`✓ Order saved successfully to Table ${selectedTableId}!`, 'success');
+      notify?.(`✓ Order saved successfully to Table ${selectedTableId}!${stockNote}`, 'success');
     } else if (orderMode === 'room-service') {
       setRoomsList(prev => prev.map(r => {
         if (r.id === selectedRoomId) {
@@ -2928,15 +3542,43 @@ export const RestaurantPOSModule = () => {
         }
         return r;
       }));
-      notify?.(`✓ Order saved to Room ${selectedRoomId} folio queue!`, 'success');
+      notify?.(`✓ Order saved to Room ${selectedRoomId} folio queue!${stockNote}`, 'success');
     } else if (orderMode === 'takeaway') {
       const token = takeawayToken || `TK-${Math.floor(100 + Math.random() * 900)}`;
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const fullTimeStr = `${dateStr} ${timeStr}`;
+      const newOrder = {
+        id: token,
+        type: 'Takeaway',
+        target: `Token #${token}`,
+        customer: customerName?.trim() || 'Walk-in Guest',
+        phone: customerPhone?.trim() || '-',
+        status: 'New',
+        time: fullTimeStr,
+        expectedTime: new Date(now.getTime() + 15 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        steward: 'Counter',
+        kotId: `KOT-${Math.floor(1000 + Math.random() * 9000)}`,
+        itemsCount: cartItems.reduce((s, it) => s + (it.qty || 1), 0),
+        notes: specialInstructions || '',
+        items: cartItems.map(it => ({ ...it, amount: (Number(it.rate) || 0) * (Number(it.qty) || 1) })),
+        itemsTotal: calculations.subtotal,
+        serviceCharge: 0,
+        taxes: calculations.taxAmount,
+        grandTotal: calculations.grandTotal,
+        timeline: [
+          { step: 'Token Generated', time: timeStr, desc: `Takeaway Token #${token} created`, done: true }
+        ]
+      };
+      setOrdersList(prev => [newOrder, ...prev.filter(o => o.id !== token)]);
+      setSelectedOrderId(token);
       setTakeawayToken(token);
-      notify?.(`✓ Takeaway order saved! Generated Token #${token}.`, 'success');
+      notify?.(`✓ Takeaway order saved! Token #${token} added to Orders.${stockNote}`, 'success');
     } else if (orderMode === 'delivery') {
-      notify?.(`✓ Delivery Order #${deliveryOrderId || 'DEL-104'} queued for dispatch! Assigned Rider: Deepak (${deliveryDistanceKm} km).`, 'success');
+      notify?.(`✓ Delivery Order #${deliveryOrderId || 'DEL-104'} queued for dispatch! Assigned Rider: Deepak (${deliveryDistanceKm} km).${stockNote}`, 'success');
     }
-  }, [cartItems, orderMode, selectedTableId, tableNotes, selectedRoomId, deliveryInstructions, takeawayToken, deliveryCustomerName, deliveryDistanceKm, notify]);
+  }, [cartItems, orderMode, selectedTableId, tableNotes, selectedRoomId, deliveryInstructions, takeawayToken, deliveryOrderId, deliveryDistanceKm, commitTableWithItemMerge, syncPosOrderDeduction, notify]);
 
   // Toolbar Action Aliases
   const handleHoldBill = handleHoldOrder;
@@ -3168,19 +3810,28 @@ export const RestaurantPOSModule = () => {
       );
     }
 
+    // Deduct any undeducted ingredients before posting to room folio & clearing table
+    syncPosOrderDeduction('Add to Room (F7)', { kotId: billNo, clearTrackerAfter: true });
+
     // 3. Mark Table as Available / Cleared
-    setTables(prev => prev.map(t => {
-      if (t.id === currentTable) {
-        return {
-          ...t,
-          status: 'Available',
-          startedAt: null,
-          items: [],
-          notes: ''
-        };
-      }
-      return t;
-    }));
+    setTables(prev => {
+      const updated = prev.map(t => {
+        if (t.id === currentTable) {
+          return {
+            ...t,
+            status: 'Available',
+            startedAt: null,
+            items: [],
+            notes: ''
+          };
+        }
+        return t;
+      });
+      try {
+        safeSetItem('moliaan_pos_tables', updated);
+      } catch (e) {}
+      return updated;
+    });
 
     // Clear saved table order (if supported)
     if (typeof window.setTableOrders === 'function') {
@@ -3209,7 +3860,7 @@ export const RestaurantPOSModule = () => {
 
     // 5. Display success toast
     notify?.(`✓ ₹ ${grandTotal} successfully posted to Room ${targetRoomNumber} (${targetGuestName}). Bill will be settled at checkout.`, 'success');
-  }, [cartItems, occupiedRoomSelectOptions, postToRoomTargetId, calculations.grandTotal, selectedTableId, rooms, setRooms, postRoomCharge, stewardFolioNote, isVerifiedBySignOff, notify]);
+  }, [cartItems, occupiedRoomSelectOptions, postToRoomTargetId, calculations.grandTotal, selectedTableId, rooms, setRooms, postRoomCharge, stewardFolioNote, isVerifiedBySignOff, syncPosOrderDeduction, notify]);
 
   // Selected Room Option for the Post to Room modal
   const selectedRoomOption = useMemo(() => {
@@ -3382,8 +4033,43 @@ export const RestaurantPOSModule = () => {
     if (!validateOrderDispatch('SETTLE')) return;
 
     if (orderMode === 'delivery') {
+      const channelLabel = deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call' : 'Delivery';
+      const activeDelId = (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()
+        ? deliveryExternalOrderId.trim()
+        : (deliveryOrderId || 'DEL-104');
+      saveDeliveryCustomerIfNew();
       if (deliveryPaymentStatus === 'ONLINE_PAID') {
-        notify?.(`✓ Delivery Order #${deliveryOrderId || 'DEL-104'} settled via Online Prepaid (${deliveryTxnRef}). Closed successfully!`, 'success');
+        const invId = `INV-POS-${Date.now().toString().slice(-5)}`;
+        const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+        syncPosOrderDeduction('Pay & Print (F8)', { kotId: invId, clearTrackerAfter: true });
+        try {
+          const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
+          const invoiceEntry = {
+            id: invId,
+            invoiceNo: invId,
+            guestName: deliveryCustomerName?.trim() || `${channelLabel} Guest`,
+            customerName: deliveryCustomerName?.trim() || `${channelLabel} Guest`,
+            guestPhone: deliveryCustomerPhone?.trim() || '',
+            source: `${channelLabel} #${activeDelId}`,
+            sourceType: 'Restaurant POS',
+            channel: channelLabel,
+            baseAmount: Math.round(calculations.grandTotal / 1.05),
+            gst: Math.round(calculations.grandTotal - (calculations.grandTotal / 1.05)),
+            totalAmount: calculations.grandTotal,
+            paymentMode: deliveryTxnRef || 'Online Prepaid',
+            status: 'Paid',
+            timestamp: nowStr,
+            items: (cartItems || []).map(i => {
+              const unitPrice = Number(i.rate ?? i.price ?? 0);
+              return { name: i.name, qty: i.qty, price: unitPrice, amount: (Number(i.qty) || 1) * unitPrice };
+            }),
+            notes: `${channelLabel} Prepaid (${deliveryTxnRef || 'Online'})`
+          };
+          localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+          window.dispatchEvent(new Event('storage'));
+        } catch (e) {}
+        recordDeliveryLiveOrder('Completed', invId);
+        notify?.(`✓ ${channelLabel} Order #${activeDelId} settled via Online Prepaid (${deliveryTxnRef}). Closed successfully!`, 'success');
         setCartItems([]);
         return;
       } else {
@@ -3395,7 +4081,7 @@ export const RestaurantPOSModule = () => {
     }
 
     setShowSettleModal(true);
-  }, [validateOrderDispatch, orderMode, deliveryPaymentStatus, deliveryOrderId, deliveryTxnRef, notify]);
+  }, [validateOrderDispatch, orderMode, deliveryChannel, deliveryExternalOrderId, deliveryPaymentStatus, deliveryOrderId, deliveryTxnRef, syncPosOrderDeduction, saveDeliveryCustomerIfNew, notify]);
 
   // Toolbar Action Aliases (F7, F8)
   const handleOpenSettleDrawer = handlePayAndPrint;
@@ -3405,12 +4091,19 @@ export const RestaurantPOSModule = () => {
     const invId = `INV-POS-${Date.now().toString().slice(-5)}`;
     const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     const targetSource = orderMode === 'room-service' ? `Room ${selectedRoomId}` : (orderMode === 'delivery' ? `Delivery (${deliveryCustomerName || 'Deepak Rider'})` : `Table ${selectedTableId || 'T1'}`);
-    const customer = orderMode === 'room-service' ? `Room ${selectedRoomId} Guest` : (orderMode === 'delivery' ? (deliveryCustomerName || 'Delivery Guest') : `Table ${selectedTableId} Guest`);
+    const customer = orderMode === 'room-service' ? `Room ${selectedRoomId} Guest` : (orderMode === 'delivery' ? (deliveryCustomerName || 'Delivery Guest') : (guestName?.trim() ? guestName.trim() : `Table ${selectedTableId} Guest`));
+
+    // Deduct any undeducted ingredients/spices via delta guard (never double-deducts if KOT or Save already deducted)
+    const deductionRes = syncPosOrderDeduction('Pay & Print (F8)', { kotId: invId, clearTrackerAfter: true });
+    const deductedCount = deductionRes?.deductedItems?.length || 0;
+    const stockNote = deductedCount > 0 ? ` (${deductedCount} ingredients deducted from stock)` : '';
+
     const invoiceEntry = {
       id: invId,
       invoiceNo: invId,
       guestName: customer,
       customerName: customer,
+      guestPhone: guestPhone?.trim() || '',
       source: targetSource,
       sourceType: 'Restaurant POS',
       baseAmount: Math.round(calculations.grandTotal / 1.05),
@@ -3419,7 +4112,10 @@ export const RestaurantPOSModule = () => {
       paymentMode: paymentMode || 'Cash',
       status: 'Paid',
       timestamp: nowStr,
-      items: (cartItems || []).map(i => ({ name: i.name, qty: i.qty, price: i.price, amount: i.qty * i.price })),
+      items: (cartItems || []).map(i => {
+        const unitPrice = Number(i.rate ?? i.price ?? 0);
+        return { name: i.name, qty: i.qty, price: unitPrice, amount: (Number(i.qty) || 1) * unitPrice };
+      }),
       notes: `Settled via ${paymentMode || 'Cash'}`
     };
     try {
@@ -3440,28 +4136,40 @@ export const RestaurantPOSModule = () => {
         }
         return r;
       }));
-      notify?.(`Direct payment of ₹${calculations.grandTotal} settled at Room ${selectedRoomId} door via ${paymentMode}!`, 'success');
+      notify?.(`Direct payment of ₹${calculations.grandTotal} settled at Room ${selectedRoomId} door via ${paymentMode}!${stockNote}`, 'success');
     } else if (orderMode === 'delivery') {
-      notify?.(`✓ COD Cash of ₹${calculations.grandTotal} recorded as collected from Rider Deepak. Order #${deliveryOrderId || 'DEL-104'} settled & closed!`, 'success');
+      const channelLabel = deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call' : 'Home Delivery';
+      const activeDelId = (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()
+        ? deliveryExternalOrderId.trim()
+        : (deliveryOrderId || 'DEL-104');
+      saveDeliveryCustomerIfNew();
+      recordDeliveryLiveOrder('Completed', invId);
+      notify?.(`✓ ${channelLabel} Cash of ₹${calculations.grandTotal} recorded as collected from ${deliveryRider || 'Rider'}. Order #${activeDelId} settled & closed!${stockNote}`, 'success');
     } else {
-      setTables(prev => prev.map(t => {
-        if (t.id === selectedTableId) {
-          return {
-            ...t,
-            status: 'Available',
-            startedAt: null,
-            items: [],
-            notes: ''
-          };
-        }
-        return t;
-      }));
-      notify?.(`Payment of ₹${calculations.grandTotal} settled via ${paymentMode}! Table ${selectedTableId} is now Available.`, 'success');
+      setTables(prev => {
+        const updated = prev.map(t => {
+          if (t.id === selectedTableId) {
+            return {
+              ...t,
+              status: 'Available',
+              startedAt: null,
+              items: [],
+              notes: ''
+            };
+          }
+          return t;
+        });
+        try {
+          safeSetItem('moliaan_pos_tables', updated);
+        } catch (e) {}
+        return updated;
+      });
+      notify?.(`Payment of ₹${calculations.grandTotal} settled via ${paymentMode}! Table ${selectedTableId} is now Available.${stockNote}`, 'success');
     }
 
     setShowSettleModal(false);
     setCartItems([]);
-  }, [orderMode, selectedRoomId, selectedTableId, calculations, cartItems, paymentMode, deliveryOrderId, deliveryCustomerName, notify]);
+  }, [orderMode, selectedRoomId, selectedTableId, calculations, cartItems, paymentMode, deliveryOrderId, deliveryCustomerName, syncPosOrderDeduction, notify]);
 
   // Top Action: New Order (F2)
   const handleNewOrder = useCallback(() => {
@@ -3486,10 +4194,11 @@ export const RestaurantPOSModule = () => {
       setDeliveryCustomerPhone('');
       setDeliveryAddress('');
       setDeliveryLandmark('');
+      setDeliveryExternalOrderId('');
       notify?.('Ready for New Delivery Order!', 'info');
     } else if (orderMode === 'takeaway') {
-      setCustomerName('Rahul Kumar');
-      setCustomerPhone('9876543210');
+      setCustomerName('');
+      setCustomerPhone('');
       setCustomerAddress('');
       notify?.('Ready for New Takeaway Order!', 'info');
     } else {
@@ -3524,16 +4233,27 @@ export const RestaurantPOSModule = () => {
     }
   }, [orderMode, activeOrderMode]);
 
+  // Clamp focusedItemIndex when filteredCatalog changes (e.g. search filtering)
+  useEffect(() => {
+    if (filteredCatalog.length === 0 || focusedItemIndex >= filteredCatalog.length) {
+      setFocusedItemIndex(0);
+    }
+  }, [filteredCatalog.length, focusedItemIndex]);
+
   // Close dropdown on outside click or Esc
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
         setIsMoreOpen(false);
       }
+      if (orderModeDropdownRef.current && !orderModeDropdownRef.current.contains(e.target)) {
+        setIsOrderModeDropdownOpen(false);
+      }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setIsMoreOpen(false);
+        setIsOrderModeDropdownOpen(false);
         setIsOrdersDrawerOpen(false);
         setIsKotModalOpen(false);
         setIsUploadModalOpen(false);
@@ -3569,7 +4289,7 @@ export const RestaurantPOSModule = () => {
     };
   }, [orderMode, selectedRoomId, selectedRoom, selectedTableId, selectedTable, cartItems, calculations.grandTotal]);
 
-  // Dedicated Bottom Action Toolbar Global Function Keys Controller (F3 - F8, Alt+O)
+  // Dedicated Bottom Action Toolbar Global Function Keys Controller (F2 - F12, Alt+O, Alt+T, Alt+M)
   useEffect(() => {
     const handleToolbarKeys = (e) => {
       // Restaurant POS Service Mode Switchers: F9 (Dine-In), F10 (Room Service), F11 (Takeaway), F12 (Home Delivery)
@@ -3594,17 +4314,38 @@ export const RestaurantPOSModule = () => {
         return;
       }
 
-      // Scan Menu AI (Alt+M)
-      if (e.altKey && (e.key === 'm' || e.key === 'M')) {
+      // Order Modes "More" Dropdown Toggle (Alt+M) & Scan Menu AI (Alt+Shift+M)
+      if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
+        setIsOrderModeDropdownOpen(false);
         setIsUploadModalOpen(true);
+        return;
+      }
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        if (isPostToRoomModalOpen || isMoveTableModalOpen || showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal) {
+          return;
+        }
+        setIsOrdersDrawerOpen(false);
+        if (!isOrderModeDropdownOpen) {
+          const modeIds = ['DINE_IN', 'ROOM_SERVICE', 'TAKEAWAY', 'DELIVERY'];
+          const idx = Math.max(0, modeIds.indexOf(activeOrderMode));
+          setHighlightedModeIndex(idx);
+          setIsOrderModeDropdownOpen(true);
+          document.getElementById('pos-more-mode-trigger')?.focus?.({ preventScroll: true });
+        } else {
+          setIsOrderModeDropdownOpen(false);
+        }
         return;
       }
 
       // Food Search Hotkey (F2) - Focuses Central Search in Header
       if (e.key === 'F2') {
         e.preventDefault();
-        (document.getElementById('top-pos-search-input') || document.getElementById('food-search-input') || document.getElementById('pos-food-search'))?.focus();
+        setIsOrderModeDropdownOpen(false);
+        const searchEl = document.getElementById('top-pos-search-input') || document.getElementById('food-search-input') || document.getElementById('pos-food-search');
+        searchEl?.focus();
+        searchEl?.select?.();
         return;
       }
 
@@ -3614,6 +4355,7 @@ export const RestaurantPOSModule = () => {
       }
       if (e.altKey && (e.key === 'o' || e.key === 'O')) {
         e.preventDefault();
+        setIsOrderModeDropdownOpen(false);
         setIsOrdersDrawerOpen(prev => !prev);
         setHighlightedOrderIndex(0);
         return;
@@ -3625,28 +4367,54 @@ export const RestaurantPOSModule = () => {
 
       if (e.altKey && (e.key === 't' || e.key === 'T')) {
         e.preventDefault();
+        setIsOrderModeDropdownOpen(false);
         handleOpenMoveTableModal();
         return;
       }
 
-      if (e.key === 'F3') handleHoldOrder();
-      if (e.key === 'F4') handleSendKOT();
-      if (e.key === 'F5') handlePrintPreBill();
-      if (e.key === 'F6') handleSaveRunningOrder();
+      // Guest Name Focus (Alt+G)
+      if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        guestNameInputRef.current?.focus();
+        return;
+      }
+
+      if (e.key === 'F3') {
+        setIsOrderModeDropdownOpen(false);
+        handleHoldOrder();
+      }
+      if (e.key === 'F4') {
+        setIsOrderModeDropdownOpen(false);
+        handleSendKOT();
+      }
+      if (e.key === 'F5') {
+        setIsOrderModeDropdownOpen(false);
+        handlePrintPreBill();
+      }
+      if (e.key === 'F6') {
+        setIsOrderModeDropdownOpen(false);
+        handleSaveRunningOrder();
+      }
       if (e.key === 'F7') {
+        setIsOrderModeDropdownOpen(false);
         if (orderMode === 'delivery' || orderMode === 'takeaway') {
           notify?.("Restricted Action: 'Add Bill to Room' is only valid for In-House Room Service or Dine-In guests with an active room reservation.", 'error');
         } else {
           handleOpenPostRoomModal();
         }
       }
-      if (e.key === 'F8') handleOpenSettleDrawer();
+      if (e.key === 'F8') {
+        setIsOrderModeDropdownOpen(false);
+        handleOpenSettleDrawer();
+      }
     };
     window.addEventListener('keydown', handleToolbarKeys);
     return () => window.removeEventListener('keydown', handleToolbarKeys);
   }, [
     activeOrder,
+    activeOrderMode,
     cartItems,
+    orderMode,
     isPostToRoomModalOpen,
     isMoveTableModalOpen,
     handleOpenMoveTableModal,
@@ -3655,12 +4423,17 @@ export const RestaurantPOSModule = () => {
     showHeldOrdersModal,
     showOrdersListModal,
     showCustomerSearchModal,
+    isOrdersDrawerOpen,
+    isOrderModeDropdownOpen,
     handleHoldOrder,
     handleSendKOT,
     handlePrintPreBill,
     handleSaveRunningOrder,
     handleOpenPostRoomModal,
-    handleOpenSettleDrawer
+    handleOpenSettleDrawer,
+    handleSwitchOrderMode,
+    notify,
+    guestNameInputRef
   ]);
 
   // Auto-scroll active card into safe view
@@ -3709,15 +4482,26 @@ export const RestaurantPOSModule = () => {
   }, [focusElement]);
 
   useEffect(() => {
-    const handleSpatialKeyDown = (e) => {
-      // Global shortcut Alt+O toggles Orders Drawer
-      if (e.altKey && (e.key === 'o' || e.key === 'O')) {
-        e.preventDefault();
-        setIsOrdersDrawerOpen(prev => !prev);
-        setHighlightedOrderIndex(0);
-        return;
+    const focusCardByZone = (zone, index) => {
+      const attempt = () => {
+        let target = null;
+        if (zone === ZONE_TABLES) {
+          target = document.getElementById(`pos-table-${index}`);
+        } else if (zone === ZONE_MENU) {
+          target = document.getElementById(`pos-dish-${index}`);
+        } else if (zone === ZONE_CART && index >= 0) {
+          target = document.getElementById(`pos-cart-${index}`) || document.getElementById(`pos-cart-del-${index}`);
+        }
+        target?.focus?.({ preventScroll: true });
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(attempt);
+      } else {
+        setTimeout(attempt, 0);
       }
+    };
 
+    const handleSpatialKeyDown = (e) => {
       // If Orders Drawer is open, delegate exclusively to its controller
       if (isOrdersDrawerOpen) {
         if (e.key === 'Escape') {
@@ -3795,6 +4579,9 @@ export const RestaurantPOSModule = () => {
       }
 
       const isModalOpen = showSettleModal || showBillPrintModal || showHeldOrdersModal || showOrdersListModal || showCustomerSearchModal || isOrdersDrawerOpen;
+      const activeEl = document.activeElement;
+      const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA';
+      const isSearchInput = activeEl?.id === 'top-pos-search-input' || activeEl?.id === 'food-search-input' || activeEl?.id === 'pos-food-search';
 
       if (e.key === 'Escape') {
         if (isModalOpen) {
@@ -3807,6 +4594,15 @@ export const RestaurantPOSModule = () => {
           setShowCustomerSearchModal(false);
           setShowInspectorOptions(false);
           setIsOrdersDrawerOpen(false);
+          setIsOrderModeDropdownOpen(false);
+          return;
+        }
+        if (isOrderModeDropdownOpen) {
+          e.preventDefault();
+          setIsOrderModeDropdownOpen(false);
+          const fallbackZone = isParcelOrDelivery ? ZONE_MENU : activeZone;
+          const fallbackIdx = fallbackZone === ZONE_TABLES ? focusedTableIndex : fallbackZone === ZONE_CART ? focusedCartIndex : focusedItemIndex;
+          focusCardByZone(fallbackZone, fallbackIdx);
           return;
         }
         if (orderMode === 'orders') {
@@ -3814,17 +4610,71 @@ export const RestaurantPOSModule = () => {
           handleSwitchOrderMode('dine-in');
           return;
         }
-        if (searchQuery || orderSearchQuery) {
-          e.preventDefault();
+        e.preventDefault();
+        if (isInput) {
+          activeEl.blur();
+        }
+        if (isSearchInput || searchQuery || orderSearchQuery || activeCategory !== 'All Items') {
           setSearchQuery('');
           setOrderSearchQuery('');
+          setActiveCategory('All Items');
+          try {
+            sessionStorage.removeItem('moliaan_pos_search');
+            window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+          } catch (err) {}
+          setActiveZone(ZONE_MENU);
+          setFocusedItemIndex(0);
+          focusCardByZone(ZONE_MENU, 0);
           return;
         }
+        if (activeZone === ZONE_MENU && !isParcelOrDelivery) {
+          const tableItemsCount = orderMode === 'room-service' ? filteredRooms.length : filteredTables.length;
+          const safeTableIdx = tableItemsCount > 0 ? Math.min(Math.max(0, focusedTableIndex), tableItemsCount - 1) : 0;
+          setActiveZone(ZONE_TABLES);
+          setFocusedTableIndex(safeTableIdx);
+          focusCardByZone(ZONE_TABLES, safeTableIdx);
+          return;
+        }
+        if (activeZone === ZONE_CART) {
+          const safeMenuIdx = filteredCatalog.length > 0 ? Math.min(Math.max(0, focusedItemIndex), filteredCatalog.length - 1) : 0;
+          setActiveZone(ZONE_MENU);
+          setFocusedItemIndex(safeMenuIdx);
+          focusCardByZone(ZONE_MENU, safeMenuIdx);
+          return;
+        }
+        return;
       }
 
       if (isModalOpen) return;
 
-      // Function Keys
+      if (isOrderModeDropdownOpen) {
+        const modeKeys = ['dine-in', 'room-service', 'takeaway', 'delivery'];
+        const modeIds = ['DINE_IN', 'ROOM_SERVICE', 'TAKEAWAY', 'DELIVERY'];
+        if (e.key === 'ArrowDown' || e.key === 'Tab') {
+          e.preventDefault();
+          setHighlightedModeIndex(prev => (prev + 1) % modeKeys.length);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setHighlightedModeIndex(prev => (prev - 1 + modeKeys.length) % modeKeys.length);
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const safeIdx = Math.max(0, Math.min(highlightedModeIndex, modeKeys.length - 1));
+          const targetModeKey = modeKeys[safeIdx];
+          setActiveOrderMode(modeIds[safeIdx]);
+          handleSwitchOrderMode(targetModeKey);
+          const nextZone = (targetModeKey === 'takeaway' || targetModeKey === 'delivery') ? ZONE_MENU : activeZone;
+          const nextIdx = nextZone === ZONE_TABLES ? focusedTableIndex : nextZone === ZONE_CART ? focusedCartIndex : focusedItemIndex;
+          focusCardByZone(nextZone, nextIdx);
+          return;
+        }
+        return;
+      }
+
+      // Function Keys owned here (F2/F9-F12/Alt+T/Alt+O handled by handleToolbarKeys)
       if (e.key === 'F1') {
         e.preventDefault();
         if (orderMode === 'orders') {
@@ -3834,39 +4684,9 @@ export const RestaurantPOSModule = () => {
         }
         return;
       }
-      if (e.key === 'F2') {
-        e.preventDefault();
-        (document.getElementById('top-pos-search-input') || document.getElementById('food-search-input') || document.getElementById('pos-food-search'))?.focus();
-        return;
-      }
       if (e.ctrlKey && (e.key === 'm' || e.key === 'M')) {
         e.preventDefault();
         handleOpenPostToRoomModal();
-        return;
-      }
-      if (e.altKey && (e.key === 't' || e.key === 'T')) {
-        e.preventDefault();
-        handleOpenMoveTableModal();
-        return;
-      }
-      if (e.key === 'F9') {
-        e.preventDefault();
-        handleSwitchOrderMode('dine-in');
-        return;
-      }
-      if (e.key === 'F10') {
-        e.preventDefault();
-        handleSwitchOrderMode('room-service');
-        return;
-      }
-      if (e.key === 'F11') {
-        e.preventDefault();
-        handleSwitchOrderMode('takeaway');
-        return;
-      }
-      if (e.key === 'F12') {
-        e.preventDefault();
-        handleSwitchOrderMode('delivery');
         return;
       }
 
@@ -3875,48 +4695,92 @@ export const RestaurantPOSModule = () => {
       // =========================================================================
 
       // If user is currently typing in an input/textarea
-      const activeEl = document.activeElement;
-      const isInput = activeEl?.tagName === 'INPUT' || activeEl?.tagName === 'TEXTAREA';
       if (isInput) {
-        if ((activeEl?.id === 'top-pos-search-input' || activeEl?.id === 'food-search-input' || activeEl?.id === 'pos-food-search') && e.key === 'ArrowDown') {
+        if (isSearchInput && (e.key === 'ArrowDown' || e.key === 'Enter')) {
           e.preventDefault();
           activeEl.blur();
           setActiveZone(ZONE_MENU);
           setFocusedItemIndex(0);
+          focusCardByZone(ZONE_MENU, 0);
         }
         return;
       }
 
-      // 1. Tab / Shift+Tab (Zone Cycling)
+      // Slash '/' focuses the top POS dish/category search bar immediately
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const searchEl = document.getElementById('top-pos-search-input') || document.getElementById('food-search-input') || document.getElementById('pos-food-search');
+        if (searchEl) {
+          searchEl.focus();
+          searchEl.select?.();
+        }
+        return;
+      }
+
+      // 1. Tab / Shift+Tab (Zone Cycling with real DOM focus)
       if (e.key === 'Tab') {
         e.preventDefault();
+        const safeMenuIdx = filteredCatalog.length > 0 ? Math.min(Math.max(0, focusedItemIndex), filteredCatalog.length - 1) : 0;
+        const tableItemsCount = orderMode === 'room-service' ? filteredRooms.length : filteredTables.length;
+        const safeTableIdx = tableItemsCount > 0 ? Math.min(Math.max(0, focusedTableIndex), tableItemsCount - 1) : 0;
+        const nextCartIdx = cartItems.length > 0 ? (focusedCartIndex >= 0 ? Math.min(focusedCartIndex, cartItems.length - 1) : 0) : -1;
+
+        if (isParcelOrDelivery) {
+          if (activeZone === ZONE_MENU) {
+            setActiveZone(ZONE_CART);
+            setFocusedCartIndex(nextCartIdx);
+            if (nextCartIdx >= 0) focusCardByZone(ZONE_CART, nextCartIdx);
+          } else {
+            setActiveZone(ZONE_MENU);
+            setFocusedItemIndex(safeMenuIdx);
+            focusCardByZone(ZONE_MENU, safeMenuIdx);
+          }
+          return;
+        }
+
         if (e.shiftKey) {
           // Reverse: CART -> MENU -> TABLES -> CART
           if (activeZone === ZONE_CART) {
             setActiveZone(ZONE_MENU);
+            setFocusedItemIndex(safeMenuIdx);
+            focusCardByZone(ZONE_MENU, safeMenuIdx);
           } else if (activeZone === ZONE_MENU) {
             setActiveZone(ZONE_TABLES);
+            setFocusedTableIndex(safeTableIdx);
+            focusCardByZone(ZONE_TABLES, safeTableIdx);
           } else {
             setActiveZone(ZONE_CART);
-            setFocusedCartIndex(prev => cartItems.length > 0 ? (prev >= 0 ? Math.min(prev, cartItems.length - 1) : 0) : -1);
+            setFocusedCartIndex(nextCartIdx);
+            if (nextCartIdx >= 0) focusCardByZone(ZONE_CART, nextCartIdx);
           }
         } else {
           // Forward: TABLES -> MENU -> CART -> TABLES
           if (activeZone === ZONE_TABLES) {
             setActiveZone(ZONE_MENU);
+            setFocusedItemIndex(safeMenuIdx);
+            focusCardByZone(ZONE_MENU, safeMenuIdx);
           } else if (activeZone === ZONE_MENU) {
             setActiveZone(ZONE_CART);
-            setFocusedCartIndex(prev => cartItems.length > 0 ? (prev >= 0 ? Math.min(prev, cartItems.length - 1) : 0) : -1);
+            setFocusedCartIndex(nextCartIdx);
+            if (nextCartIdx >= 0) focusCardByZone(ZONE_CART, nextCartIdx);
           } else {
             setActiveZone(ZONE_TABLES);
+            setFocusedTableIndex(safeTableIdx);
+            focusCardByZone(ZONE_TABLES, safeTableIdx);
           }
         }
         return;
       }
 
-      // 2. Enter / Space: Select Table or Add Dish
+      // 2. Enter / Space: Select Table or Add Dish (let standalone buttons activate normally)
       if (e.key === 'Enter' || e.key === ' ') {
-        if (activeZone === ZONE_TABLES) {
+        const isStandaloneButton = (activeEl?.tagName === 'BUTTON' || activeEl?.tagName === 'SELECT' || activeEl?.tagName === 'A') &&
+          !activeEl?.closest?.('[data-pos-zone="menu"], [data-pos-zone="tables"], [data-pos-zone="cart"]');
+        if (isStandaloneButton) {
+          return;
+        }
+
+        if (activeZone === ZONE_TABLES && !isParcelOrDelivery) {
           e.preventDefault();
           if (orderMode === 'room-service') {
             const room = filteredRooms[focusedTableIndex];
@@ -3925,14 +4789,32 @@ export const RestaurantPOSModule = () => {
                 notify?.('Room is vacant. Only occupied rooms can receive room service.', 'error');
               } else {
                 handleSelectRoom(room);
-                notify?.(`Selected Room ${room.id} (${room.guest})`, 'info');
+                if (e.key === 'Enter' && filteredCatalog.length > 0) {
+                  setActiveZone(ZONE_MENU);
+                  setFocusedItemIndex(0);
+                  focusCardByZone(ZONE_MENU, 0);
+                }
               }
             }
           } else {
             const table = filteredTables[focusedTableIndex];
             if (table) {
               handleSelectTable(table);
-              notify?.(`Selected Table ${table.id} (${table.status})`, 'info');
+              const statusLabel = table.status === 'Occupied' ? 'Running' : table.status;
+              notify?.(`Selected Table ${table.id} (${statusLabel})`, 'info');
+              if (e.key === 'Enter') {
+                // Focus Guest Name input first so the cashier can enter customer details
+                requestAnimationFrame(() => {
+                  const guestInput = document.getElementById('pos-guest-name-input');
+                  if (guestInput) {
+                    guestInput.focus({ preventScroll: true });
+                  } else if (filteredCatalog.length > 0) {
+                    setActiveZone(ZONE_MENU);
+                    setFocusedItemIndex(0);
+                    focusCardByZone(ZONE_MENU, 0);
+                  }
+                });
+              }
             }
           }
           return;
@@ -3942,9 +4824,8 @@ export const RestaurantPOSModule = () => {
           e.preventDefault();
           const dish = filteredCatalog[focusedItemIndex];
           if (dish) {
-            const isHalf = selectedPortions[dish.code] === 'H';
-            handleAddToCart(dish, isHalf ? 'H' : 'F');
-            notify?.(`Added ${dish.name} (${isHalf ? 'Half' : 'Full'}) to order!`, 'success');
+            const portionKey = dish.hasPortions ? (selectedPortions[dish.code] === 'H' ? 'H' : 'F') : null;
+            handleAddToCart(dish, portionKey);
           }
           return;
         }
@@ -3969,25 +4850,34 @@ export const RestaurantPOSModule = () => {
         }
       }
 
-      // 4. Cart Quantity Adjustments (+, -, Delete, Backspace)
-      if (activeZone === ZONE_CART && cartItems.length > 0) {
-        const safeIdx = Math.max(0, Math.min(focusedCartIndex >= 0 ? focusedCartIndex : 0, cartItems.length - 1));
-        const item = cartItems[safeIdx];
-        if (item) {
-          if (e.key === '+' || e.key === '=') {
+      // 4. Global + / - Cart Quantity Adjustments (active cart item or last cart item) & Cart Delete
+      if (orderMode !== 'orders' && cartItems.length > 0) {
+        const targetCartIdx = activeZone === ZONE_CART && focusedCartIndex >= 0
+          ? Math.min(focusedCartIndex, cartItems.length - 1)
+          : cartItems.length - 1;
+        const targetItem = cartItems[targetCartIdx];
+        if (targetItem) {
+          if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
             e.preventDefault();
-            handleUpdateQty(item.code, item.portion, 1);
+            handleUpdateQty(targetItem.code, targetItem.portion, 1);
             return;
           }
-          if (e.key === '-' || e.key === '_') {
+          if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
             e.preventDefault();
-            handleUpdateQty(item.code, item.portion, -1);
+            handleUpdateQty(targetItem.code, targetItem.portion, -1);
             return;
           }
-          if (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'd' || e.key === 'D') {
+          if (activeZone === ZONE_CART && (e.key === 'Delete' || e.key === 'Backspace' || e.key === 'd' || e.key === 'D')) {
             e.preventDefault();
-            handleRemoveItem(item.code, item.portion);
-            setFocusedCartIndex(prev => Math.max(0, Math.min(prev, cartItems.length - 2)));
+            const nextIdx = Math.max(0, Math.min(targetCartIdx, cartItems.length - 2));
+            handleRemoveItem(targetItem.code, targetItem.portion);
+            setFocusedCartIndex(cartItems.length > 1 ? nextIdx : -1);
+            if (cartItems.length > 1) {
+              focusCardByZone(ZONE_CART, nextIdx);
+            } else {
+              setActiveZone(ZONE_MENU);
+              focusCardByZone(ZONE_MENU, focusedItemIndex);
+            }
             return;
           }
         }
@@ -4028,67 +4918,92 @@ export const RestaurantPOSModule = () => {
 
         const tableItemsCount = orderMode === 'room-service' ? filteredRooms.length : filteredTables.length;
         const menuItemsCount = filteredCatalog.length;
-        const menuCols = isParcelOrDelivery ? 4 : 5;
+        const menuCols = 5;
 
         // ---------- ZONE_TABLES ----------
-        if (activeZone === ZONE_TABLES) {
+        if (activeZone === ZONE_TABLES && !isParcelOrDelivery) {
           const col = focusedTableIndex % 3;
 
           if (e.key === 'ArrowRight') {
             if (col < 2 && focusedTableIndex + 1 < tableItemsCount) {
-              setFocusedTableIndex(i => i + 1);
-            } else {
-              // Leap to ZONE_MENU
+              const nextIdx = focusedTableIndex + 1;
+              setFocusedTableIndex(nextIdx);
+              focusCardByZone(ZONE_TABLES, nextIdx);
+            } else if (menuItemsCount > 0) {
+              const nextIdx = Math.min(Math.max(0, focusedItemIndex), menuItemsCount - 1);
               setActiveZone(ZONE_MENU);
-              setFocusedItemIndex(prev => Math.min(prev, menuItemsCount - 1));
+              setFocusedItemIndex(nextIdx);
+              focusCardByZone(ZONE_MENU, nextIdx);
             }
           } else if (e.key === 'ArrowLeft') {
             if (col > 0) {
-              setFocusedTableIndex(i => i - 1);
+              const nextIdx = focusedTableIndex - 1;
+              setFocusedTableIndex(nextIdx);
+              focusCardByZone(ZONE_TABLES, nextIdx);
             }
           } else if (e.key === 'ArrowDown') {
             if (focusedTableIndex + 3 < tableItemsCount) {
-              setFocusedTableIndex(i => i + 3);
+              const nextIdx = focusedTableIndex + 3;
+              setFocusedTableIndex(nextIdx);
+              focusCardByZone(ZONE_TABLES, nextIdx);
             } else if (focusedTableIndex < tableItemsCount - 1) {
-              setFocusedTableIndex(tableItemsCount - 1);
+              const nextIdx = tableItemsCount - 1;
+              setFocusedTableIndex(nextIdx);
+              focusCardByZone(ZONE_TABLES, nextIdx);
             }
           } else if (e.key === 'ArrowUp') {
             if (focusedTableIndex - 3 >= 0) {
-              setFocusedTableIndex(i => i - 3);
+              const nextIdx = focusedTableIndex - 3;
+              setFocusedTableIndex(nextIdx);
+              focusCardByZone(ZONE_TABLES, nextIdx);
             }
           }
           return;
         }
 
         // ---------- ZONE_MENU ----------
-        if (activeZone === ZONE_MENU) {
-          const col = focusedItemIndex % menuCols;
+        if (activeZone === ZONE_MENU || (activeZone === ZONE_TABLES && isParcelOrDelivery)) {
+          if (menuItemsCount === 0) return;
+          const safeCurrent = Math.min(Math.max(0, focusedItemIndex), menuItemsCount - 1);
+          const col = safeCurrent % menuCols;
 
           if (e.key === 'ArrowLeft') {
             if (col > 0) {
-              setFocusedItemIndex(i => i - 1);
-            } else {
-              // Leap to ZONE_TABLES
+              const nextIdx = safeCurrent - 1;
+              setFocusedItemIndex(nextIdx);
+              focusCardByZone(ZONE_MENU, nextIdx);
+            } else if (!isParcelOrDelivery && tableItemsCount > 0) {
+              const nextTableIdx = Math.min(Math.max(0, focusedTableIndex), tableItemsCount - 1);
               setActiveZone(ZONE_TABLES);
-              setFocusedTableIndex(prev => Math.min(prev, tableItemsCount - 1));
+              setFocusedTableIndex(nextTableIdx);
+              focusCardByZone(ZONE_TABLES, nextTableIdx);
             }
           } else if (e.key === 'ArrowRight') {
-            if (col < menuCols - 1 && focusedItemIndex + 1 < menuItemsCount) {
-              setFocusedItemIndex(i => i + 1);
+            if (col < menuCols - 1 && safeCurrent + 1 < menuItemsCount) {
+              const nextIdx = safeCurrent + 1;
+              setFocusedItemIndex(nextIdx);
+              focusCardByZone(ZONE_MENU, nextIdx);
             } else {
-              // Leap to ZONE_CART
+              const nextCartIdx = cartItems.length > 0 ? (focusedCartIndex >= 0 ? Math.min(focusedCartIndex, cartItems.length - 1) : 0) : -1;
               setActiveZone(ZONE_CART);
-              setFocusedCartIndex(cartItems.length > 0 ? (focusedCartIndex >= 0 ? Math.min(focusedCartIndex, cartItems.length - 1) : 0) : -1);
+              setFocusedCartIndex(nextCartIdx);
+              if (nextCartIdx >= 0) focusCardByZone(ZONE_CART, nextCartIdx);
             }
           } else if (e.key === 'ArrowDown') {
-            if (focusedItemIndex + menuCols < menuItemsCount) {
-              setFocusedItemIndex(i => i + menuCols);
-            } else if (focusedItemIndex < menuItemsCount - 1) {
-              setFocusedItemIndex(menuItemsCount - 1);
+            if (safeCurrent + menuCols < menuItemsCount) {
+              const nextIdx = safeCurrent + menuCols;
+              setFocusedItemIndex(nextIdx);
+              focusCardByZone(ZONE_MENU, nextIdx);
+            } else if (safeCurrent < menuItemsCount - 1) {
+              const nextIdx = menuItemsCount - 1;
+              setFocusedItemIndex(nextIdx);
+              focusCardByZone(ZONE_MENU, nextIdx);
             }
           } else if (e.key === 'ArrowUp') {
-            if (focusedItemIndex - menuCols >= 0) {
-              setFocusedItemIndex(i => i - menuCols);
+            if (safeCurrent - menuCols >= 0) {
+              const nextIdx = safeCurrent - menuCols;
+              setFocusedItemIndex(nextIdx);
+              focusCardByZone(ZONE_MENU, nextIdx);
             }
           }
           return;
@@ -4097,16 +5012,23 @@ export const RestaurantPOSModule = () => {
         // ---------- ZONE_CART ----------
         if (activeZone === ZONE_CART) {
           if (e.key === 'ArrowLeft') {
-            // Leap back to ZONE_MENU
-            setActiveZone(ZONE_MENU);
-            setFocusedItemIndex(prev => Math.min(prev, menuItemsCount - 1));
+            if (menuItemsCount > 0) {
+              const nextMenuIdx = Math.min(Math.max(0, focusedItemIndex), menuItemsCount - 1);
+              setActiveZone(ZONE_MENU);
+              setFocusedItemIndex(nextMenuIdx);
+              focusCardByZone(ZONE_MENU, nextMenuIdx);
+            }
           } else if (e.key === 'ArrowDown') {
             if (cartItems.length > 0) {
-              setFocusedCartIndex(i => Math.min(cartItems.length - 1, (i < 0 ? 0 : i) + 1));
+              const nextIdx = Math.min(cartItems.length - 1, (focusedCartIndex < 0 ? 0 : focusedCartIndex) + 1);
+              setFocusedCartIndex(nextIdx);
+              focusCardByZone(ZONE_CART, nextIdx);
             }
           } else if (e.key === 'ArrowUp') {
             if (cartItems.length > 0) {
-              setFocusedCartIndex(i => Math.max(0, (i < 0 ? 0 : i) - 1));
+              const nextIdx = Math.max(0, (focusedCartIndex < 0 ? 0 : focusedCartIndex) - 1);
+              setFocusedCartIndex(nextIdx);
+              focusCardByZone(ZONE_CART, nextIdx);
             }
           }
           return;
@@ -4122,6 +5044,7 @@ export const RestaurantPOSModule = () => {
     filteredTables,
     cartItems,
     searchQuery,
+    activeCategory,
     orderMode,
     isDelivery,
     isTakeaway,
@@ -4138,6 +5061,8 @@ export const RestaurantPOSModule = () => {
     showOrdersListModal,
     showCustomerSearchModal,
     isOrdersDrawerOpen,
+    isOrderModeDropdownOpen,
+    highlightedModeIndex,
     activeDrawerTab,
     highlightedOrderIndex,
     heldOrders,
@@ -4165,6 +5090,7 @@ export const RestaurantPOSModule = () => {
     handleSwitchOrderMode,
     handleSettleAndPrint,
     handleAddToCart,
+    handleSelectTable,
     handleSelectRoom,
     handleUpdateQty,
     handleRemoveItem,
@@ -4181,6 +5107,125 @@ export const RestaurantPOSModule = () => {
     focusedCartIndex
   ]);
 
+  const POS_ORDER_MODES = [
+    { id: 'DINE_IN', modeKey: 'dine-in', label: 'Dine-In', icon: UtensilsCrossed, shortcut: 'F9' },
+    { id: 'ROOM_SERVICE', modeKey: 'room-service', label: 'Room Service', icon: BedDouble, shortcut: 'F10' },
+    { id: 'TAKEAWAY', modeKey: 'takeaway', label: 'Takeaway', icon: ShoppingBag, shortcut: 'F11' },
+    { id: 'DELIVERY', modeKey: 'delivery', label: 'Home Delivery', icon: Bike, shortcut: 'F12' }
+  ];
+
+  const renderPosHeaderControls = (compact = false) => {
+    const currentModeItem = POS_ORDER_MODES.find(m => m.id === activeOrderMode) || POS_ORDER_MODES[0];
+    const CurrentModeIcon = currentModeItem.icon;
+
+    return (
+      <div className={compact ? 'grid grid-cols-2 gap-2 w-full' : 'flex items-center gap-2 shrink-0'}>
+        {/* 1. Order Modes "More" Dropdown (Alt+M) */}
+        <div ref={orderModeDropdownRef} className="relative">
+          <button
+            id="pos-more-mode-trigger"
+            type="button"
+            data-pos-zone="header"
+            data-pos-row="0"
+            data-pos-col={0}
+            tabIndex={0}
+            onClick={() => {
+              if (!isOrderModeDropdownOpen) {
+                const activeIdx = Math.max(0, POS_ORDER_MODES.findIndex(m => m.id === activeOrderMode));
+                setHighlightedModeIndex(activeIdx);
+              }
+              setIsOrderModeDropdownOpen(prev => !prev);
+            }}
+            className={`${compact ? 'w-full h-8 px-2.5 rounded-lg justify-between' : 'h-9 px-3 rounded-xl'} bg-slate-100 hover:bg-slate-200/75 border border-slate-200 text-slate-900 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs outline-none focus:ring-2 focus:ring-blue-600`}
+            title="Order Modes (Alt+M) — Dine-In F9, Room Service F10, Takeaway F11, Home Delivery F12"
+          >
+            <span className="flex items-center gap-1.5 min-w-0">
+              <CurrentModeIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="whitespace-nowrap">More</span>
+            </span>
+            <span className="flex items-center gap-1 shrink-0">
+              <span className="text-[10px] font-mono text-slate-400 font-normal">
+                Alt+M
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform ${isOrderModeDropdownOpen ? 'rotate-180' : ''}`} />
+            </span>
+          </button>
+
+          {isOrderModeDropdownOpen && (
+            <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Order Modes
+              </div>
+              {POS_ORDER_MODES.map((tab, idx) => {
+                const Icon = tab.icon;
+                const isActive = activeOrderMode === tab.id;
+                const isHighlighted = highlightedModeIndex === idx;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onMouseEnter={() => setHighlightedModeIndex(idx)}
+                    onClick={() => {
+                      setActiveOrderMode(tab.id);
+                      handleSwitchOrderMode(tab.modeKey);
+                    }}
+                    className={`w-full px-3 py-2 text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700 font-semibold'
+                        : isHighlighted
+                        ? 'bg-slate-100 text-slate-900 font-semibold'
+                        : 'text-slate-700 hover:bg-slate-50 font-medium'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <span>{tab.label}</span>
+                    </span>
+                    <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      isActive
+                        ? 'bg-white text-blue-700 border-blue-200 font-semibold'
+                        : 'bg-slate-50 text-slate-500 border-slate-200'
+                    }`}>
+                      {tab.shortcut}
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="mt-1 pt-1 px-3 border-t border-slate-100 text-[10px] text-slate-400 font-mono flex items-center justify-between">
+                <span>↑↓ Select · ↵ Open</span>
+                <span>Esc Close</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 2. Held & Running Orders Drawer Trigger (Alt+O) */}
+        <button
+          type="button"
+          data-pos-zone="header"
+          data-pos-row="0"
+          data-pos-col={4}
+          tabIndex={0}
+          onClick={() => {
+            setIsOrderModeDropdownOpen(false);
+            setIsOrdersDrawerOpen(true);
+            setActiveDrawerTab('HELD');
+          }}
+          className={`${compact ? 'w-full h-8 px-2.5 rounded-lg justify-between' : 'h-9 px-3.5 rounded-xl'} border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600`}
+          title="View Held & Running Orders (Alt+O)"
+        >
+          <span className="flex items-center gap-1.5 min-w-0">
+            <ListOrdered className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>Orders</span>
+          </span>
+          <span className="text-[10px] font-mono text-slate-400 font-normal shrink-0">
+            Alt+O
+          </span>
+        </button>
+      </div>
+    );
+  };
+
   return (
     <>
       {/* 1. Native Mobile App (< 1024px) - Touch-Optimized with Zero Collisions */}
@@ -4188,132 +5233,18 @@ export const RestaurantPOSModule = () => {
         <MobileRestaurantPOSApp />
       </div>
 
-      {/* 2. Desktop Workstation (>= 1024px) - Unaltered Desktop Standard */}
-      <div className="hidden lg:flex w-full max-w-full h-[calc(100vh-3.5rem)] max-h-[calc(100vh-3.5rem)] overflow-hidden flex flex-col justify-between bg-[#f8fafc] text-slate-800 select-none">
-      {/* =========================================================================
-       * 1. TOP HERO HEADER ROW (Unified Enterprise Segmented Toolbar - Responsive)
-       * ========================================================================= */}
-      <header className="w-full bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between gap-3 shrink-0 shadow-2xs overflow-x-auto no-scrollbar select-none z-30">
-        {/* Zone 1: Left Brand & Table Info */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 shadow-2xs shrink-0">
-            <UtensilsCrossed className="w-4 h-4"/>
+      {/* 2. Desktop Workstation (>= 1024px) */}
+      <div className="hidden lg:flex w-full max-w-full h-[calc(100vh-3.5rem)] max-h-[calc(100vh-3.5rem)] overflow-hidden flex-col justify-between bg-[#f8fafc] text-slate-800 select-none">
+      {/* Slim Header ONLY for Live Orders Console; POS Grid starts flush at top with zero left whitespace */}
+      {orderMode === 'orders' && (
+        <header className="w-full bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-3 shrink-0 shadow-2xs select-none z-30">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+            <ListOrdered className="w-4 h-4 text-blue-600" />
+            <span>Live Orders Console</span>
           </div>
-          <div className="flex flex-col shrink-0">
-            <div className="flex items-center gap-2 shrink-0">
-              <h1 className="text-sm font-bold text-slate-900 tracking-tight whitespace-nowrap leading-none">
-                Restaurant POS
-              </h1>
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md whitespace-nowrap leading-none shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                {orderMode === 'room-service' ? `Room ${selectedRoomId}` : (selectedTable?.name || `Table ${selectedTableId || 'T1'}`)}
-              </span>
-              {restoredDraftBadge && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md whitespace-nowrap leading-none shrink-0">
-                  Unsaved draft
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-400 font-normal whitespace-nowrap leading-tight mt-0.5">
-              {activeOrderMode.replace('_', ' ')}
-            </p>
-          </div>
-        </div>
-
-        {/* Zone 2: Center Segmented Order Mode with Function Keys (F9, F10, F11, F12) */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1 shrink-0">
-            {[
-              { id: 'DINE_IN', label: 'Dine-In', icon: UtensilsCrossed, shortcut: 'F9' },
-              { id: 'ROOM_SERVICE', label: 'Room Service', icon: BedDouble, shortcut: 'F10' },
-              { id: 'TAKEAWAY', label: 'Takeaway', icon: ShoppingBag, shortcut: 'F11' },
-              { id: 'DELIVERY', label: 'Home Delivery', icon: Bike, shortcut: 'F12' }
-            ].map((tab, idx) => {
-              const Icon = tab.icon;
-              const isActive = activeOrderMode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-pos-zone="header"
-                  data-pos-row="0"
-                  data-pos-col={idx}
-                  tabIndex={0}
-                  onClick={() => {
-                    setActiveOrderMode(tab.id);
-                    handleSwitchOrderMode(tab.id.toLowerCase().replace('_', '-'));
-                  }}
-                  className={`h-8 px-2.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600 ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200 font-bold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                  <span className="whitespace-nowrap">{tab.label}</span>
-                  <span className="text-[10px] font-mono text-slate-400 font-normal ml-0.5">
-                    {tab.shortcut}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Room / Delivery Target Indicator */}
-          <div className="hidden 2xl:flex items-center gap-2 text-xs font-medium text-slate-700 shrink-0">
-            {(serviceMode === 'ROOM_SERVICE' || orderMode === 'room-service') && (
-              <span className="px-2.5 py-1 bg-slate-100 text-slate-800 border border-slate-200 rounded-lg flex items-center gap-1.5 shrink-0">
-                <BedDouble className="w-3.5 h-3.5 text-slate-600" />
-                <span>Room {selectedRoomId}</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Zone 3: Right Action Controls: Clean & 100% Functional */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* 1. Held & Running Orders Drawer Trigger */}
-          <button
-            type="button"
-            data-pos-zone="header"
-            data-pos-row="0"
-            data-pos-col={4}
-            tabIndex={0}
-            onClick={() => {
-              setIsOrdersDrawerOpen(true);
-              setActiveDrawerTab('HELD');
-            }}
-            className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-2 shadow-2xs transition-all active:scale-95 cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
-            title="View Held & Running Orders (Alt+O)"
-          >
-            <ListOrdered className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span>Orders</span>
-            {heldOrders?.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-mono font-medium leading-none">
-                {heldOrders.length} Held
-              </span>
-            )}
-            <span className="text-[10px] font-mono text-slate-400 font-normal">
-              Alt+O
-            </span>
-          </button>
-
-          {/* 2. Fully Functional + New Order Button */}
-          <button
-            type="button"
-            data-pos-zone="header"
-            data-pos-row="0"
-            data-pos-col={5}
-            tabIndex={0}
-            onClick={handleNewOrder}
-            className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer shrink-0 outline-none focus:ring-2 focus:ring-blue-600"
-            title="Start New Clean Order (F2)"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Order</span>
-          </button>
-        </div>
-      </header>
+          {renderPosHeaderControls(false)}
+        </header>
+      )}
 
       {/* =========================================================================
        * 2. MAIN WORKSPACE (Zero Vertical Scroll)
@@ -4485,8 +5416,8 @@ export const RestaurantPOSModule = () => {
                           <span className="font-bold font-mono text-[11px] text-slate-900 truncate block">
                             {order.id}
                           </span>
-                          <span className="text-[9px] text-slate-400 font-mono block">
-                            {order.time.split(' ').slice(-2).join(' ')}
+                          <span className="text-[9px] text-slate-400 font-mono block truncate" title={order.time}>
+                            {order.time}
                           </span>
                         </div>
 
@@ -4496,6 +5427,19 @@ export const RestaurantPOSModule = () => {
                           <span className="text-[11px] text-slate-700 truncate font-semibold">
                             {order.type}
                           </span>
+                          {order.channel && (
+                            <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full border shrink-0 ${
+                              order.channel === 'Zomato'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : order.channel === 'Swiggy'
+                                ? 'bg-orange-50 text-orange-700 border-orange-200'
+                                : order.channel === 'Phone Call'
+                                ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                : 'bg-blue-50 text-blue-700 border-blue-200'
+                            }`}>
+                              {order.channel}
+                            </span>
+                          )}
                         </div>
 
                         {/* Table / Room */}
@@ -5020,7 +5964,7 @@ export const RestaurantPOSModule = () => {
         /* =======================================================================
          * HIGH-DENSITY ENTERPRISE 3-PANEL WORKSTATION (Toast POS / Petpooja Standard)
          * ======================================================================= */
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-b border-slate-200 bg-white h-[calc(100vh-125px)]">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden border-b border-slate-200 bg-white">
         {isParcelOrDelivery ? (
           /* -----------------------------------------------------------------------
            * PANEL 1 (PARCEL / DELIVERY): ORDERED ITEMS LIST (w-72 lg:w-[316px] shrink-0)
@@ -5129,66 +6073,62 @@ export const RestaurantPOSModule = () => {
            * PANEL 1: CLASSIC TABLE MATRIX (w-72 lg:w-[316px] shrink-0)
            * ----------------------------------------------------------------------- */
           <div className="w-72 lg:w-[316px] shrink-0 h-full flex flex-col border-r border-slate-200 bg-slate-50/70 p-2.5 overflow-hidden">
-            {/* Top Table / Room Header & Filters */}
+            {/* Top Table / Room Header */}
             <div className="pb-2 border-b border-slate-200 flex-shrink-0">
-              <div className="flex items-center justify-between mb-1.5">
+              <div className={`flex items-center justify-between ${orderMode === 'room-service' ? 'mb-1.5' : ''}`}>
                 <span className="font-bold text-xs text-slate-900 tracking-tight flex items-center gap-1.5">
                   {orderMode === 'room-service' ? (
                     <BedDouble className="w-3.5 h-3.5 text-blue-600" />
                   ) : (
                     <LayoutDashboard className="w-3.5 h-3.5 text-blue-600" />
                   )}
-                  <span>{orderMode === 'room-service' ? 'Rooms Matrix' : 'Table Matrix'}</span>
+                  <span>{orderMode === 'room-service' ? 'Hotel Rooms' : 'Dining Tables'}</span>
                 </span>
-                <span className="text-[10px] font-mono font-bold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.2 rounded shadow-2xs">
-                  {orderMode === 'room-service' ? `${roomsList.length} Rooms` : `${tables.length} Tables`}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {orderMode === 'room-service' && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/settings/restaurant-pos', { state: { tab: 'ROOM_QR' } })}
+                      className="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded flex items-center gap-1 cursor-pointer transition-colors"
+                      title="Open QR codes for all rooms so guests can scan and order food"
+                    >
+                      <QrCode className="w-3 h-3" />
+                      <span>Room QRs</span>
+                    </button>
+                  )}
+                  <span className="text-[10px] font-mono font-bold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded shadow-2xs">
+                    {orderMode === 'room-service' ? `${roomsList.length} Rooms` : `${tables.length} Tables`}
+                  </span>
+                </div>
               </div>
 
-              {/* Segmented Filter Buttons */}
-              <div className="flex items-center gap-1">
-                {orderMode === 'room-service'
-                  ? [
-                      { id: 'All', label: `All (${roomCounts.all})` },
-                      { id: 'Occupied', label: `In-House (${roomCounts.occupied})` },
-                      { id: 'Vacant', label: `Vacant (${roomCounts.vacant})` }
-                    ].map(tab => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setRoomFilter(tab.id)}
-                        className={`flex-1 text-center py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                          roomFilter === tab.id
-                            ? 'bg-blue-600 text-white shadow-2xs'
-                            : 'bg-white hover:bg-slate-200/70 text-slate-600 border border-slate-200'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))
-                  : [
-                      { id: 'All', label: `All (${tableCounts.all})` },
-                      { id: 'Available', label: `Available (${tableCounts.available})` },
-                      { id: 'Occupied', label: `Running (${tableCounts.occupied})` }
-                    ].map(tab => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setTableFilter(tab.id)}
-                        className={`flex-1 text-center py-0.5 rounded-md text-[10px] font-medium transition-all cursor-pointer ${
-                          tableFilter === tab.id
-                            ? 'bg-slate-900 text-white font-semibold shadow-2xs'
-                            : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-              </div>
+              {/* Room Service Filter Tabs (Table Matrix stays filter-free for direct 12-table visibility) */}
+              {orderMode === 'room-service' && (
+                <div className="flex items-center gap-1">
+                  {[
+                    { id: 'All', label: `All (${roomCounts.all})` },
+                    { id: 'Occupied', label: `Checked-In (${roomCounts.occupied})` },
+                    { id: 'Vacant', label: `Empty (${roomCounts.vacant})` }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setRoomFilter(tab.id)}
+                      className={`flex-1 text-center py-0.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                        roomFilter === tab.id
+                          ? 'bg-blue-600 text-white shadow-2xs'
+                          : 'bg-white hover:bg-slate-200/70 text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Dense 3-Column Grid: Tables (No huge gap, sits right above Table Info) */}
-            <div className="grid grid-cols-3 gap-2 overflow-y-auto max-h-[calc(100vh-320px)] content-start py-2 pr-0.5 no-scrollbar shrink-0">
+            {/* Dense 3-Column Grid: Tables / Rooms (Directly below header) */}
+            <div className={`grid grid-cols-3 gap-2 overflow-y-auto content-start py-2 pr-0.5 no-scrollbar shrink-0 ${orderMode === 'room-service' ? 'max-h-[250px]' : ''}`}>
               {orderMode === 'room-service' ? (
                 filteredRooms.map((room, rIdx) => {
                   const isSelected = room.id === selectedRoomId;
@@ -5206,19 +6146,19 @@ export const RestaurantPOSModule = () => {
                       data-pos-col={col}
                       data-room-id={room.id}
                       tabIndex={isOccupied ? 0 : -1}
-                      title={!isOccupied ? "Room is vacant" : `Room ${room.id} - ${room.guest}`}
+                      title={!isOccupied ? `Room ${room.id} is empty (no guest checked in)` : `Room ${room.id} - ${room.guest}`}
                       onClick={() => {
                         setActiveZone(ZONE_TABLES);
                         setFocusedTableIndex(rIdx);
                         if (!isOccupied) {
-                          notify?.('Room is vacant. Only occupied rooms can receive room service.', 'error');
+                          notify?.(`Room ${room.id} is empty right now — no guest is checked in yet.`, 'error');
                           return;
                         }
                         handleSelectRoom(room);
                       }}
-                      className={`h-[56px] rounded-lg flex flex-col justify-between p-2 transition-all outline-none ${
+                      className={`h-[52px] rounded-lg flex flex-col justify-between p-2 transition-all outline-none ${
                         !isOccupied
-                          ? 'border border-slate-200 bg-white text-slate-400 opacity-60 cursor-not-allowed'
+                          ? 'border border-slate-200 bg-slate-50 text-slate-700 cursor-not-allowed'
                           : isFocused
                           ? 'border-indigo-600 ring-2 ring-indigo-600 ring-offset-1 shadow-xs z-10 cursor-pointer'
                           : isSelected
@@ -5226,16 +6166,25 @@ export const RestaurantPOSModule = () => {
                           : 'border-slate-200 bg-white hover:border-slate-300 text-slate-900 cursor-pointer shadow-2xs'
                       }`}
                     >
-                      <div className="flex items-center justify-between w-full">
-                        <span className={`font-bold text-xs leading-tight whitespace-nowrap ${isOccupied ? 'text-indigo-950' : 'text-slate-400'}`}>
+                      <div className="flex items-center justify-between w-full gap-1 min-w-0">
+                        <span className={`font-bold text-[11px] leading-tight truncate ${isOccupied ? 'text-indigo-950' : 'text-slate-700'}`}>
                           Room {room.id}
                         </span>
+                        {room.items && room.items.length > 0 ? (
+                          <span
+                            title={`${room.items.reduce((s, it) => s + (it.qty || 1), 0)} item(s) in order`}
+                            className="px-1 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-black leading-none shrink-0"
+                          >
+                            {room.items.reduce((s, it) => s + (it.qty || 1), 0)}×
+                          </span>
+                        ) : (
+                          isOccupied && <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+                        )}
                       </div>
-                      <div className="flex items-center justify-between w-full">
-                        <span className={`text-[10px] font-medium leading-none ${isOccupied ? 'text-indigo-700' : 'text-slate-400'}`}>
-                          {isOccupied ? 'In-House' : 'Vacant'}
+                      <div className="flex items-center justify-between w-full min-w-0">
+                        <span className={`text-[10px] font-medium leading-none truncate ${isOccupied ? 'text-indigo-700' : 'text-slate-500'}`}>
+                          {isOccupied ? (room.guest || 'In-House') : 'Empty Room'}
                         </span>
-                        {isOccupied && <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />}
                       </div>
                     </div>
                   );
@@ -5265,38 +6214,42 @@ export const RestaurantPOSModule = () => {
                       }}
                       className={`h-[56px] p-2 rounded-lg flex flex-col justify-between cursor-pointer transition-all outline-none ${
                         isFocused
-                          ? 'ring-2 ring-blue-600 ring-offset-1 z-10'
+                          ? 'ring-2 ring-indigo-600 ring-offset-1 z-10 shadow-xs'
                           : isSelected
-                          ? 'ring-1 ring-blue-500 shadow-2xs'
+                          ? 'ring-2 ring-indigo-600/80 ring-offset-1 shadow-2xs'
                           : ''
                       } ${
                         isAvailable
-                          ? 'border border-slate-200 bg-white hover:border-slate-300 text-slate-800'
+                          ? 'border border-slate-200 bg-white hover:border-slate-300 text-slate-700'
                           : isBilled
-                          ? 'border border-amber-300 bg-amber-50/60 text-slate-900'
-                          : 'border border-blue-200 bg-blue-50/40 text-slate-900'
+                          ? 'border border-amber-300 bg-amber-50/70 text-amber-900'
+                          : 'border border-emerald-300 bg-emerald-50 hover:border-emerald-400 text-emerald-900'
                       }`}
                     >
                       {/* Top Row: Table Name + Guest Badge */}
                       <div className="flex items-center justify-between w-full gap-1">
-                        <span className="font-bold text-xs leading-none whitespace-nowrap text-slate-900">
+                        <span className={`font-bold text-xs leading-none whitespace-nowrap ${
+                          isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-emerald-950'
+                        }`}>
                           {table.name || table.code || table.id}
                         </span>
                         {!isAvailable && (
-                          <span className="text-[10px] font-mono font-medium text-slate-600">
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none ${
+                            isBilled ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'
+                          }`}>
                             {guestCount}
                           </span>
                         )}
                       </div>
 
-                      {/* Bottom Status: Single calm label */}
+                      {/* Bottom Status */}
                       <div className="flex items-center justify-between w-full">
                         <span className={`text-[10px] font-medium leading-none ${
                           isAvailable
-                            ? 'text-slate-400'
+                            ? 'text-slate-500'
                             : isBilled
-                            ? 'text-amber-700'
-                            : 'text-blue-600'
+                            ? 'text-amber-700 font-semibold'
+                            : 'text-emerald-700 font-semibold'
                         }`}>
                           {isAvailable ? 'Available' : isBilled ? 'Billed' : 'Running'}
                         </span>
@@ -5304,7 +6257,7 @@ export const RestaurantPOSModule = () => {
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                         )}
                         {!isAvailable && !isBilled && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         )}
                       </div>
                     </div>
@@ -5313,175 +6266,233 @@ export const RestaurantPOSModule = () => {
               )}
             </div>
 
-            {/* Dedicated Bottom Info Strip: Clear, Readable Table Info directly below table matrix */}
+            {/* Dedicated Full-Height Info Card: Eliminates Bottom Whitespace */}
             {orderMode === 'room-service' ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs space-y-2 shrink-0 mt-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-bold text-sm text-slate-900 font-mono">Room {selectedRoomId}</span>
-                    <span className="text-slate-300">·</span>
-                    <span className="text-xs text-slate-700 font-medium truncate">{selectedRoom.guest || 'In-House Guest'}</span>
+              <div className="flex-1 min-h-[165px] flex flex-col justify-between bg-white border border-slate-200 rounded-xl p-3 shadow-2xs mt-1.5 gap-2 overflow-y-auto no-scrollbar">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-bold text-sm text-slate-900 font-mono whitespace-nowrap">Room {selectedRoomId}</span>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-xs text-slate-700 font-semibold truncate">{selectedRoom.guest || 'In-House Guest'}</span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-[11px] text-slate-500 mr-1">Bill:</span>
+                      <span className="font-mono font-black text-base text-blue-700">
+                        ₹ {calculations.grandTotal || selectedRoom.runningBill || 0}
+                      </span>
+                    </div>
                   </div>
-                  <div className="font-mono font-bold text-sm text-blue-700 shrink-0">
-                    ₹ {selectedRoom.runningBill || 0}
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <span className="text-[11px] text-slate-500 shrink-0">Runner:</span>
+                      <select
+                        value={selectedRunner}
+                        onChange={(e) => setSelectedRunner(e.target.value)}
+                        className="flex-1 min-w-0 text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 font-medium cursor-pointer"
+                        title="Assign Room Service Runner"
+                      >
+                        {Array.from(new Set(['Mahesh (Runner)', ...posStaffList.filter(n => n !== 'Unassigned')])).map(name => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => findAndFocus('tables', 0, 0)}
+                      className="h-7 px-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                    >
+                      <ArrowRightLeft className="w-3 h-3 text-slate-500 shrink-0" />
+                      <span>Change Room</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearRoom}
+                      className="h-7 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                      title="Clear current room order and start fresh"
+                    >
+                      <Trash2 className="w-3 h-3 text-rose-600 shrink-0" />
+                      <span>Clear Order</span>
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
-                  <span className="truncate">Runner: <span className="font-semibold text-slate-800">{selectedRunner || 'Mahesh'}</span></span>
-                  <button
-                    type="button"
-                    onClick={() => findAndFocus('tables', 0, 0)}
-                    className="h-7 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    Change Room
-                  </button>
+                <div className="flex-1 flex flex-col min-h-[60px]">
+                  <label className="text-[11px] font-medium text-slate-500 mb-1">Delivery Note</label>
+                  <textarea
+                    rows={2}
+                    value={deliveryInstructions}
+                    onChange={(e) => setDeliveryInstructions(e.target.value)}
+                    placeholder="Instructions: Ring bell, warm water..."
+                    className="flex-1 w-full min-h-[54px] text-xs leading-relaxed px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 placeholder:text-slate-400 font-medium resize-none"
+                  />
                 </div>
-                <input
-                  type="text"
-                  value={deliveryInstructions}
-                  onChange={(e) => setDeliveryInstructions(e.target.value)}
-                  placeholder="Instructions: Ring bell, warm water..."
-                  className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 placeholder:text-slate-400 font-medium"
-                />
               </div>
             ) : (
-              <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs space-y-2 shrink-0 mt-2">
-                {/* Header Row: Table Number & Bill Amount */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-black text-sm text-slate-900 font-mono">
-                      Table {selectedTable.id}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                      selectedTable.status === 'Available'
-                        ? 'bg-slate-100 text-slate-600'
-                        : selectedTable.status === 'Billed'
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-blue-100 text-blue-800'
-                    }`}>
-                      {selectedTable.status === 'Occupied' ? 'Running' : selectedTable.status}
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[11px] text-slate-500 mr-1.5">Bill:</span>
-                    <span className="font-mono font-black text-base text-blue-700">
-                      ₹ {calculations.grandTotal || (selectedTable.items && selectedTable.items.reduce((acc, it) => acc + (it.rate * it.qty), 0)) || (selectedTable.status === 'Occupied' ? 662 : 0)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Details Row: Full Steward Name, Elapsed Time, Guest Count +/- */}
-                <div className="flex items-center justify-between text-xs text-slate-700 pt-1.5 border-t border-slate-100 gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-slate-500 text-[11px]">Steward:</span>
-                    <span className="font-semibold text-slate-900 text-xs truncate">
-                      {selectedTable.steward || 'Ramesh'}
-                    </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="font-mono text-xs text-amber-700 font-semibold flex items-center gap-1 shrink-0">
-                      <Clock className="w-3 h-3 text-amber-600" />
-                      <span>{selectedTable.startedAt ? '24m' : 'Active'}</span>
-                    </span>
+              <div className="flex-1 min-h-0 flex flex-col justify-between bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs mt-1.5 gap-2.5 overflow-y-auto no-scrollbar">
+                <div className="space-y-2.5">
+                  {/* Header Row: Table Number, Status & Bill Total */}
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-sm text-slate-900 font-mono">
+                        Table {selectedTable.id}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                        selectedTable.status === 'Available'
+                          ? 'bg-slate-100 text-slate-600'
+                          : selectedTable.status === 'Billed'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}>
+                        {selectedTable.status === 'Occupied' ? 'Running' : selectedTable.status}
+                      </span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-[11px] text-slate-500 mr-1.5">Bill:</span>
+                      <span className="font-mono font-black text-base text-blue-700">
+                        ₹ {calculations.grandTotal || (selectedTable.items && selectedTable.items.reduce((acc, it) => acc + (it.rate * it.qty), 0)) || (selectedTable.status === 'Occupied' ? 662 : 0)}
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Guest Count Stepper */}
-                  <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
+                  {/* Guest Name + Mobile Inputs */}
+                  <div className="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-slate-100">
+                    <input
+                      ref={guestNameInputRef}
+                      id="pos-guest-name-input"
+                      type="text"
+                      value={guestName}
+                      onChange={e => setGuestName(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); guestPhoneInputRef.current?.focus(); } }}
+                      placeholder="Guest Name (e.g. Mahesh)"
+                      className="col-span-2 text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 placeholder:text-slate-400 font-medium"
+                    />
+                    <input
+                      ref={guestPhoneInputRef}
+                      id="pos-guest-phone-input"
+                      type="tel"
+                      maxLength={10}
+                      value={guestPhone}
+                      onChange={e => setGuestPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          setActiveZone(ZONE_MENU);
+                          setFocusedItemIndex(0);
+                          document.getElementById('pos-dish-0')?.focus({ preventScroll: true });
+                        }
+                      }}
+                      placeholder="Mobile (+91)"
+                      className="col-span-2 text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 placeholder:text-slate-400 font-medium font-mono"
+                    />
+                  </div>
+
+                  {/* Waiter Dropdown + Running Time */}
+                  <div className="flex items-center justify-between gap-2">
+                    <select
+                      value={tableWaiter}
+                      onChange={e => setTableWaiter(e.target.value)}
+                      className="flex-1 text-xs px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 font-medium cursor-pointer"
+                      title="Assign Waiter"
+                    >
+                      {posStaffList.map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                    <div className="flex items-center gap-1 font-mono text-xs text-amber-700 font-semibold shrink-0">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span>{selectedTable.startedAt ? '24m Running' : 'Ready'}</span>
+                    </div>
+                  </div>
+
+                  {/* Guests Stepper Row */}
+                  <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+                    <span className="text-[11px] font-medium text-slate-500">Guests</span>
+                    <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) - 1)}
+                        className="w-6 h-6 flex items-center justify-center text-slate-700 hover:bg-white hover:text-slate-900 rounded cursor-pointer font-bold text-xs"
+                        title="Decrease guest count"
+                      >
+                        -
+                      </button>
+                      <span className="font-mono font-bold text-xs px-2.5 text-slate-900 min-w-[32px] text-center">
+                        {getTableGuests(selectedTable)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) + 1)}
+                        className="w-6 h-6 flex items-center justify-center text-slate-700 hover:bg-white hover:text-slate-900 rounded cursor-pointer font-bold text-xs"
+                        title="Increase guest count"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons: Change Table (Alt+T) & Clear Table */}
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
                     <button
                       type="button"
-                      onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) - 1)}
-                      className="w-5 h-5 flex items-center justify-center text-slate-700 hover:bg-white hover:text-slate-900 rounded cursor-pointer font-bold text-xs"
-                      title="Decrease guest count"
+                      onClick={handleOpenMoveTableModal}
+                      className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs"
+                      title="Transfer running food order to another table (Alt+T)"
                     >
-                      -
+                      <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                      <span>Change Table</span>
+                      <span className="text-[10px] font-mono font-bold text-blue-600 ml-0.5">Alt+T</span>
                     </button>
-                    <span className="font-mono font-bold text-xs px-1.5 text-slate-900">
-                      {getTableGuests(selectedTable)} Guests
-                    </span>
                     <button
                       type="button"
-                      onClick={() => handleUpdateTableGuests(getTableGuests(selectedTable) + 1)}
-                      className="w-5 h-5 flex items-center justify-center text-slate-700 hover:bg-white hover:text-slate-900 rounded cursor-pointer font-bold text-xs"
-                      title="Increase guest count"
+                      onClick={handleClearTable}
+                      className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs"
+                      title="Clear Table"
                     >
-                      +
+                      <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <span>Clear Table</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Action Buttons: Change Table (Alt+T) & Clear Table */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleOpenMoveTableModal}
-                    className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 cursor-pointer transition-colors shadow-2xs"
-                    title="Transfer running food order to another table (Alt+T)"
-                  >
-                    <ArrowRightLeft className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>Change Table</span>
-                    <span className="text-[10px] font-mono font-bold text-blue-600 ml-0.5">Alt+T</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleClearTable}
-                    className="h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer transition-colors shadow-2xs"
-                    title="Clear Table"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                    <span>Clear Table</span>
-                  </button>
+                {/* Guest Note filling remaining card height cleanly */}
+                <div className="flex-1 flex flex-col min-h-[56px] pt-1 border-t border-slate-100">
+                  <label className="text-[11px] font-medium text-slate-500 mb-1">Guest Note</label>
+                  <textarea
+                    value={tableNotes}
+                    onChange={(e) => setTableNotes(e.target.value)}
+                    placeholder="Near garden window, requested prompt water refill..."
+                    className="flex-1 w-full min-h-[48px] text-xs px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 placeholder:text-slate-400 font-medium resize-none"
+                    title={tableNotes}
+                  />
                 </div>
-
-                {/* Table Note in Full */}
-                <input
-                  type="text"
-                  value={tableNotes}
-                  onChange={(e) => setTableNotes(e.target.value)}
-                  placeholder="Near garden window, requested prompt water refill..."
-                  className="w-full text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:bg-white focus:border-blue-500 text-slate-800 placeholder:text-slate-400 font-medium"
-                  title={tableNotes}
-                />
               </div>
             )}
           </div>
         )}
 
         {/* =======================================================================
-         * PANEL 2: CENTER PANEL (CATALOG & FOOD ITEMS GRID - flex-1)
+         * PANEL 2: CENTER PANEL (CATALOG & FOOD ITEMS GRID - Search-First, flex-1)
          * ======================================================================= */}
         <div className="flex-1 h-full flex flex-col bg-white border-r border-slate-200 overflow-hidden">
-          {/* Top Bar: Categories (Page-Aware Central Header Search replaces extra search box) */}
-          <div className="px-3 py-2 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-            {/* Category Pills with Smooth Wheel & Horizontal Navigation */}
-            <div
-              onWheel={(e) => {
-                if (e.deltaY !== 0) {
-                  e.currentTarget.scrollLeft += e.deltaY;
-                }
-              }}
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full scroll-smooth"
-            >
-              {['All Items', 'Breakfast', 'Main Course', 'South Indian', 'Chinese', 'Breads & Rice', 'Tandoor', 'Beverages', 'Desserts', 'Snacks'].map((cat) => {
-                const isActive = activeCategory === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setActiveCategory(cat)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-blue-600 text-white font-semibold shadow-2xs'
-                        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Scrollable Items Grid (Compact, dense cards fitting more items on screen) */}
+          {/* Scrollable Items Grid (Starts directly at top; filtered via top search bar / or F2) */}
           <div className="flex-1 p-2.5 overflow-y-auto no-scrollbar">
+            {filteredCatalog.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-6 text-slate-500">
+                <Search className="w-7 h-7 text-slate-300 mb-2" />
+                <p className="text-xs font-semibold text-slate-700">
+                  {searchQuery
+                    ? `No dishes or categories match "${searchQuery}"`
+                    : 'No dishes available in the menu'}
+                </p>
+                {searchQuery && (
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Press <span className="font-mono font-semibold text-slate-600">Esc</span> to clear search and return to menu
+                  </p>
+                )}
+              </div>
+            ) : (
             <div className="grid grid-cols-5 gap-2 auto-rows-fr pb-4">
               {filteredCatalog.map((dish, dIdx) => {
                 const isHalf = selectedPortions[dish.code] === 'H';
@@ -5605,13 +6616,20 @@ export const RestaurantPOSModule = () => {
                 );
               })}
             </div>
+            )}
           </div>
         </div>
 
         {/* =======================================================================
-         * PANEL 3: RIGHT PANEL (ORDER SUMMARY & CART - w-72 lg:w-[316px] shrink-0)
+         * PANEL 3: RIGHT PANEL (CONTROLS BAR + ORDER SUMMARY & CART - w-72 lg:w-[316px] shrink-0)
          * ======================================================================= */}
-        <div className="w-72 lg:w-[316px] shrink-0 h-full flex flex-col bg-slate-50/90 overflow-hidden">
+        <div className="w-72 lg:w-[316px] shrink-0 h-full flex flex-col bg-slate-50/90 overflow-visible relative">
+          {/* Top Action Bar docked inside Right Panel so Left/Center boxes start flush at top */}
+          <div className="px-2.5 py-1.5 bg-white border-b border-slate-200 shrink-0 relative z-30">
+            {renderPosHeaderControls(true)}
+          </div>
+
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {isDelivery ? (
             /* Delivery Mode Panel */
             <>
@@ -5624,10 +6642,18 @@ export const RestaurantPOSModule = () => {
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono font-black text-xs text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
-                        #{deliveryOrderId || 'DEL-104'}
+                        #{((deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()) ? deliveryExternalOrderId.trim() : (deliveryOrderId || 'DEL-104')}
                       </span>
-                      <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full">
-                        Home Delivery
+                      <span className={`text-[9px] font-bold border px-1.5 py-0.2 rounded-full ${
+                        deliveryChannel === 'ZOMATO'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : deliveryChannel === 'SWIGGY'
+                          ? 'bg-orange-50 text-orange-700 border-orange-200'
+                          : deliveryChannel === 'PHONE'
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : 'bg-blue-50 text-blue-700 border-blue-200'
+                      }`}>
+                        {deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call' : 'Home Delivery'}
                       </span>
                     </div>
                   </div>
@@ -5635,6 +6661,29 @@ export const RestaurantPOSModule = () => {
                     <Clock className="w-3 h-3 text-rose-500" />
                     <span>{formatTimer(deliveryTimer)}</span>
                   </div>
+                </div>
+
+                {/* Delivery Order Source Selector: Direct, Phone Call, Zomato, Swiggy */}
+                <div className="grid grid-cols-4 gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200/80">
+                  {[
+                    { id: 'DIRECT', label: 'Direct', activeClass: 'bg-blue-600 text-white shadow-2xs' },
+                    { id: 'PHONE', label: 'Phone Call', activeClass: 'bg-indigo-600 text-white shadow-2xs' },
+                    { id: 'ZOMATO', label: 'Zomato', activeClass: 'bg-rose-600 text-white shadow-2xs' },
+                    { id: 'SWIGGY', label: 'Swiggy', activeClass: 'bg-orange-500 text-white shadow-2xs' }
+                  ].map(ch => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => handleSelectDeliveryChannel(ch.id)}
+                      className={`py-1 px-1 rounded-md text-[10px] font-bold transition-all cursor-pointer truncate ${
+                        deliveryChannel === ch.id
+                          ? ch.activeClass
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                      }`}
+                    >
+                      {ch.label}
+                    </button>
+                  ))}
                 </div>
 
                 {/* 2-Tab Payment Mode Selector */}
@@ -5698,46 +6747,127 @@ export const RestaurantPOSModule = () => {
                 </div>
               </div>
 
-              {/* Customer Details Card */}
+              {/* Customer / Aggregator Details Card */}
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 flex-shrink-0 m-3 my-1 space-y-1.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <User className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Customer Details</span>
+                    {deliveryChannel === 'PHONE' ? (
+                      <Phone className="w-3.5 h-3.5 text-indigo-600" />
+                    ) : (
+                      <User className="w-3.5 h-3.5 text-blue-600" />
+                    )}
+                    <span>
+                      {deliveryChannel === 'ZOMATO'
+                        ? 'Zomato Order Details'
+                        : deliveryChannel === 'SWIGGY'
+                        ? 'Swiggy Order Details'
+                        : deliveryChannel === 'PHONE'
+                        ? 'Phone Call Order'
+                        : 'Customer Details'}
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowCustomerSearchModal(true)}
-                    className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
-                  >
-                    <Search className="w-2.5 h-2.5" />
-                    <span>Select (F1)</span>
-                  </button>
+                  {(deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ch = deliveryChannel;
+                        const sampleId = `${ch === 'ZOMATO' ? 'ZOM' : 'SWG'}-${Math.floor(1000 + Math.random() * 9000)}`;
+                        window.dispatchEvent(new CustomEvent('moliaan_incoming_aggregator_order', {
+                          detail: {
+                            channel: ch,
+                            externalOrderId: sampleId,
+                            customerName: ch === 'ZOMATO' ? 'Aarav (Zomato)' : 'Neha (Swiggy)',
+                            items: [
+                              { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
+                              { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
+                            ]
+                          }
+                        }));
+                      }}
+                      className={`text-white text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs ${
+                        deliveryChannel === 'ZOMATO' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-orange-500 hover:bg-orange-600'
+                      }`}
+                    >
+                      <span>Test Incoming</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomerSearchModal(true)}
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer transition-all active:scale-95 shadow-2xs"
+                    >
+                      <Search className="w-2.5 h-2.5" />
+                      <span>Select (F1)</span>
+                    </button>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  <input
-                    type="text"
-                    value={deliveryCustomerName}
-                    onChange={(e) => setDeliveryCustomerName(e.target.value)}
-                    placeholder="Guest Name"
-                    className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-                  />
-                  <input
-                    type="text"
-                    value={deliveryCustomerPhone}
-                    onChange={(e) => setDeliveryCustomerPhone(e.target.value)}
-                    placeholder="Phone"
-                    className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-                  />
-                  <input
-                    type="text"
-                    value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Delivery Address"
-                    className="col-span-2 w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-                  />
-                </div>
+                {deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY' ? (
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    <input
+                      type="text"
+                      value={deliveryExternalOrderId}
+                      onChange={(e) => setDeliveryExternalOrderId(e.target.value)}
+                      placeholder={`${deliveryChannel === 'ZOMATO' ? 'Zomato' : 'Swiggy'} Order ID (e.g. #4821)`}
+                      className="col-span-2 w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-mono font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={deliveryCustomerName}
+                      onChange={(e) => setDeliveryCustomerName(e.target.value)}
+                      placeholder="Customer Name (optional)"
+                      className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                    />
+                    <input
+                      type="text"
+                      value={deliveryCustomerPhone}
+                      onChange={(e) => handleDeliveryPhoneChange(e.target.value)}
+                      placeholder="Phone / PIN (optional)"
+                      className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
+                    <input
+                      type="text"
+                      value={deliveryCustomerPhone}
+                      onChange={(e) => handleDeliveryPhoneChange(e.target.value)}
+                      placeholder="Phone (10-digit auto-lookup)"
+                      className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-mono font-medium"
+                    />
+                    <input
+                      type="text"
+                      value={deliveryCustomerName}
+                      onChange={(e) => setDeliveryCustomerName(e.target.value)}
+                      placeholder="Caller / Guest Name"
+                      className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                    />
+                    <input
+                      type="text"
+                      value={deliveryAddress}
+                      onChange={(e) => handleDeliveryAddressChange(e.target.value)}
+                      placeholder="Delivery Address"
+                      className="col-span-2 w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                    />
+                    <input
+                      type="text"
+                      value={deliveryLandmark}
+                      onChange={(e) => setDeliveryLandmark(e.target.value)}
+                      placeholder="Landmark / Call Note"
+                      className="w-full text-[11px] px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                    />
+                    <select
+                      value={deliveryRider}
+                      onChange={(e) => setDeliveryRider(e.target.value)}
+                      className="w-full text-[11px] px-1.5 py-1 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500 font-medium text-slate-700"
+                    >
+                      <option value="Deepak (Rider)">Deepak (Rider)</option>
+                      <option value="Suresh (Rider)">Suresh (Rider)</option>
+                      <option value="Vikram (Rider)">Vikram (Rider)</option>
+                      <option value="Self Pickup">Self Pickup</option>
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Cart items list in Delivery mode */}
@@ -5799,13 +6929,43 @@ export const RestaurantPOSModule = () => {
                     </span>
                     <span className="font-mono font-bold">+ ₹ {calculations.packagingCharge}</span>
                   </div>
-                  <div className="flex justify-between items-center text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded font-semibold border border-emerald-100">
-                    <span className="flex items-center gap-1">
-                      <Bike className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Doorstep Delivery:</span>
-                    </span>
-                    <span className="font-mono font-bold">+ ₹ {calculations.deliveryFee}</span>
-                  </div>
+                  {deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY' ? (
+                    <div className="flex justify-between items-center text-slate-700 bg-slate-50 px-2 py-0.5 rounded font-semibold border border-slate-200">
+                      <span className="flex items-center gap-1">
+                        <Bike className="w-3.5 h-3.5 text-slate-500" />
+                        <span>{deliveryChannel === 'ZOMATO' ? 'Zomato Rider Pickup:' : 'Swiggy Rider Pickup:'}</span>
+                      </span>
+                      <span className="font-mono font-bold text-slate-600">₹ 0</span>
+                    </div>
+                  ) : (
+                    <div className="flex justify-between items-center text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded font-semibold border border-emerald-100">
+                      <span className="flex items-center gap-1">
+                        <Bike className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Doorstep Delivery:</span>
+                      </span>
+                      {isEditingDeliveryCharge ? (
+                        <input
+                          type="number"
+                          min="0"
+                          autoFocus
+                          value={deliveryCharge}
+                          onChange={(e) => setDeliveryCharge(Math.max(0, Number(e.target.value) || 0))}
+                          onBlur={() => setIsEditingDeliveryCharge(false)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingDeliveryCharge(false); }}
+                          className="w-16 px-1 py-0.2 bg-white border border-emerald-400 rounded text-right font-mono font-bold text-emerald-900 outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingDeliveryCharge(true)}
+                          title="Click to edit delivery fee"
+                          className="font-mono font-bold hover:underline cursor-pointer"
+                        >
+                          + ₹ {calculations.deliveryFee}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="flex justify-between items-center text-slate-600">
                     <span>GST (5%):</span>
                     <span className="font-mono font-semibold text-slate-900">+ ₹ {calculations.gstAmount}</span>
@@ -5824,34 +6984,52 @@ export const RestaurantPOSModule = () => {
             <>
               {/* Header Strip: Active Table badge + Running Order Timer */}
               {isTakeaway ? (
-                <div className="p-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-1.5">
-                    <ShoppingBag className="w-4 h-4 text-blue-600" />
-                    <h3 className="font-bold text-xs text-slate-900">
-                      Takeaway Order
-                    </h3>
-                    <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full">
-                      Parcel
-                    </span>
+                <div className="p-3 border-b border-slate-200 bg-white space-y-2 shrink-0">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <ShoppingBag className="w-4 h-4 text-blue-600" />
+                      <h3 className="font-bold text-xs text-slate-900">
+                        Takeaway Order
+                      </h3>
+                      <span className="text-[10px] font-mono font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded-full">
+                        #{takeawayToken}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
+                      <Clock className="w-3 h-3" />
+                      <span>{formatTimer(takeawayTimer)}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
-                    <Clock className="w-3 h-3" />
-                    <span>{formatTimer(takeawayTimer)}</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Guest Name (optional)"
+                      className="h-7 px-2 text-[11px] bg-slate-50 border border-slate-200 rounded-md outline-none focus:bg-white focus:border-blue-500"
+                    />
+                    <input
+                      type="text"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Phone No. (optional)"
+                      className="h-7 px-2 text-[11px] bg-slate-50 border border-slate-200 rounded-md outline-none focus:bg-white focus:border-blue-500 font-mono"
+                    />
                   </div>
                 </div>
               ) : orderMode === 'room-service' ? (
-                <div className="p-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h3 className="font-bold text-xs text-slate-900 truncate">
+                <div className="p-3 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <h3 className="font-bold text-xs text-slate-900 whitespace-nowrap">
                       Order - Room {selectedRoom.id}
                     </h3>
-                    <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.2 rounded-full whitespace-nowrap">
-                      Room Service (IRD)
+                    <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                      IRD
                     </span>
                   </div>
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded-full border border-slate-200 whitespace-nowrap shadow-2xs">
-                    <Bed className="w-3 h-3 text-blue-600" />
-                    <span>Guest: {selectedRoom.guest}</span>
+                  <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-700 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-200 min-w-0 shadow-2xs">
+                    <Bed className="w-3 h-3 text-blue-600 shrink-0" />
+                    <span className="truncate">{selectedRoom.guest}</span>
                   </div>
                 </div>
               ) : (
@@ -5862,13 +7040,18 @@ export const RestaurantPOSModule = () => {
                     </h3>
                     <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
                       selectedTable.status === 'Available'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        ? 'bg-slate-100 text-slate-600 border border-slate-200'
                         : selectedTable.status === 'Billed'
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     }`}>
                       {selectedTable.status === 'Occupied' ? `Running (${getTableGuests(selectedTable)}P)` : selectedTable.status}
                     </span>
+                    {restoredDraftBadge && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-medium leading-none">
+                        Draft
+                      </span>
+                    )}
                     {(selectedTable?.assignedRoom || selectedTable?.linkedGuestRoom) && (
                       <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-[10px] flex items-center gap-1">
                         <Building2 className="w-3 h-3 text-indigo-600" />
@@ -6108,6 +7291,7 @@ export const RestaurantPOSModule = () => {
               </div>
             </>
           )}
+          </div>
         </div>
       </div>
       )}
@@ -6130,12 +7314,12 @@ export const RestaurantPOSModule = () => {
                 className="h-10 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold px-2.5 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-amber-500 shadow-2xs whitespace-nowrap"
                 title={
                   orderMode === 'takeaway'
-                    ? 'Hold Takeaway Order (Requires Token) (F3)'
+                    ? 'Put this takeaway order on hold for now (F3)'
                     : orderMode === 'room-service'
-                    ? 'Hold Room Service Order (F3)'
+                    ? 'Save this room order on hold and come back later (F3)'
                     : orderMode === 'delivery'
-                    ? 'Hold Delivery Order (F3)'
-                    : 'Hold Table Order (F3)'
+                    ? 'Put this delivery order on hold for now (F3)'
+                    : 'Put this table order on hold for now (F3)'
                 }
               >
                 <PauseCircle className="w-3.5 h-3.5 text-white shrink-0" />
@@ -6153,7 +7337,7 @@ export const RestaurantPOSModule = () => {
                 tabIndex={0}
                 onClick={handleSendToKitchen}
                 className="h-10 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold px-2.5 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-blue-600 shadow-2xs whitespace-nowrap"
-                title="Dispatch Order to Kitchen Display System (F4)"
+                title="Send these items to the kitchen screen so they start cooking (F4)"
               >
                 <ChefHat className="w-3.5 h-3.5 text-white shrink-0" />
                 <span className="truncate">Send to Kitchen</span>
@@ -6168,7 +7352,7 @@ export const RestaurantPOSModule = () => {
                 tabIndex={0}
                 onClick={handlePrintBill}
                 className="h-10 bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-semibold px-2.5 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-slate-700 shadow-2xs whitespace-nowrap"
-                title="Print Pre-Settlement Guest Bill / Slip (F5)"
+                title="Print a rough bill for the guest to check before paying (F5)"
               >
                 <Printer className="w-3.5 h-3.5 text-white shrink-0" />
                 <span className="truncate">Print Bill</span>
@@ -6185,12 +7369,12 @@ export const RestaurantPOSModule = () => {
                 className="h-10 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold px-2.5 rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-emerald-600 shadow-2xs whitespace-nowrap"
                 title={
                   orderMode === 'takeaway'
-                    ? 'Save Takeaway Order & Generate Token (F6)'
+                    ? 'Save takeaway order and get a token number (F6)'
                     : orderMode === 'room-service'
-                    ? 'Save Order to Room Folio (F6)'
+                    ? 'Save this order to the room without taking payment yet (F6)'
                     : orderMode === 'delivery'
-                    ? 'Queue Order for Dispatch (F6)'
-                    : 'Save Changes to Active Table (F6)'
+                    ? 'Save this delivery order without taking payment yet (F6)'
+                    : 'Save changes to this table order (F6)'
                 }
               >
                 <Check className="w-3.5 h-3.5 text-white shrink-0" />
@@ -6200,7 +7384,7 @@ export const RestaurantPOSModule = () => {
                     : orderMode === 'room-service'
                     ? 'Save to Room'
                     : orderMode === 'delivery'
-                    ? 'Queue Dispatch'
+                    ? 'Save Delivery'
                     : 'Save Order'}
                 </span>
                 <span className="text-[10px] font-mono text-emerald-100 font-bold ml-0.5">F6</span>
@@ -6246,9 +7430,9 @@ export const RestaurantPOSModule = () => {
                     title={
                       orderMode === 'dine-in'
                         ? linkedRoom
-                          ? `Post Bill to Linked Room ${linkedRoom} Folio (F7)`
-                          : 'Link In-House Hotel Room & Add Bill to Folio (F7)'
-                        : `Post Bill to Room ${selectedRoomId} Folio (F7)`
+                          ? `Add this food bill to Room ${linkedRoom} checkout bill (F7)`
+                          : 'Pick a hotel room and add this bill to their checkout (F7)'
+                        : `Add this food bill to Room ${selectedRoomId} checkout bill (pay at checkout) (F7)`
                     }
                   >
                     <Building2 className="w-3.5 h-3.5 shrink-0 text-white" />
@@ -6270,8 +7454,8 @@ export const RestaurantPOSModule = () => {
                 className="h-10 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all active:scale-[0.98] outline-none focus:ring-2 focus:ring-red-600 whitespace-nowrap"
                 title={
                   orderMode === 'delivery'
-                    ? (deliveryPaymentStatus === 'ONLINE_PAID' ? 'Settle Online Prepaid Order (F8)' : 'Confirm COD Cash & Settle (F8)')
-                    : 'Pay & Print Tax Invoice (F8)'
+                    ? (deliveryPaymentStatus === 'ONLINE_PAID' ? 'Mark online paid order as done (F8)' : 'Collect cash on delivery and close order (F8)')
+                    : 'Take payment right now and print the final bill (F8)'
                 }
               >
                 <Receipt className="w-4 h-4 shrink-0 text-white" />
@@ -6482,7 +7666,7 @@ export const RestaurantPOSModule = () => {
                       ? `Takeaway Order - ${customerName} (${customerPhone || 'Walk-in'})`
                       : isDelivery
                       ? `#${deliveryOrderId || 'DEL-104'} • ${deliveryCustomerName} (${deliveryCustomerPhone})`
-                      : `Table ${selectedTable.id} Receipt`}
+                      : `Table ${selectedTable.id}${guestName?.trim() ? ` · ${guestName.trim()}` : ''} Receipt`}
                   </p>
                 </div>
               </div>
@@ -6504,7 +7688,7 @@ export const RestaurantPOSModule = () => {
                     : isTakeaway
                     ? 'TAKEAWAY / PARCEL TAX INVOICE'
                     : isDelivery
-                    ? 'HOME DELIVERY TAX INVOICE & DISPATCH SLIP'
+                    ? `${deliveryChannel === 'ZOMATO' ? 'ZOMATO' : deliveryChannel === 'SWIGGY' ? 'SWIGGY' : deliveryChannel === 'PHONE' ? 'PHONE CALL' : 'HOME'} DELIVERY TAX INVOICE & DISPATCH SLIP`
                     : 'TAX INVOICE / GUEST CHECK'}
                 </p>
                 <p className="text-[10px] text-slate-400">
@@ -6513,14 +7697,21 @@ export const RestaurantPOSModule = () => {
                     : isTakeaway
                     ? `CUSTOMER: ${customerName} (${customerPhone || 'Walk-in'}) · CASHIER: Manoj`
                     : isDelivery
-                    ? `ORDER: #${deliveryOrderId || 'DEL-104'} • RIDER: Deepak (Assigned)`
-                    : `TABLE: ${selectedTable.id} · STEWARD: ${selectedTable.steward || 'Ramesh'}`}
+                    ? `ORDER: #${((deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()) ? deliveryExternalOrderId.trim() : (deliveryOrderId || 'DEL-104')} • ${deliveryChannel === 'ZOMATO' ? 'Zomato Rider Pickup' : deliveryChannel === 'SWIGGY' ? 'Swiggy Rider Pickup' : `RIDER: ${deliveryRider || 'Deepak (Rider)'}`}`
+                    : `TABLE: ${selectedTable.id} · WAITER: ${tableWaiter || selectedTable.steward || 'Staff'}${guestName?.trim() ? ` · GUEST: ${guestName.trim()}${guestPhone ? ` (${guestPhone})` : ''}` : ''}`}
                 </p>
                 {isDelivery && (
                   <div className="text-[10px] space-y-0.5 mt-1.5 pt-1.5 border-t border-dashed border-slate-300 text-left">
-                    <p><span className="font-bold">CUSTOMER:</span> {deliveryCustomerName} ({deliveryCustomerPhone})</p>
-                    <p className="leading-tight"><span className="font-bold">ADDRESS:</span> {deliveryAddress}</p>
-                    <p><span className="font-bold">ROUTE:</span> ~{deliveryDistanceKm} km • ETA: ~{deliveryEstimatedMins} mins</p>
+                    <p><span className="font-bold">SOURCE:</span> {deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call Order' : 'Direct Home Delivery'}</p>
+                    {(deliveryCustomerName || deliveryCustomerPhone) && (
+                      <p><span className="font-bold">CUSTOMER:</span> {deliveryCustomerName || 'Guest'} {deliveryCustomerPhone ? `(${deliveryCustomerPhone})` : ''}</p>
+                    )}
+                    {deliveryAddress && (
+                      <p className="leading-tight"><span className="font-bold">ADDRESS:</span> {deliveryAddress}{deliveryLandmark ? ` (${deliveryLandmark})` : ''}</p>
+                    )}
+                    {deliveryChannel !== 'ZOMATO' && deliveryChannel !== 'SWIGGY' && (
+                      <p><span className="font-bold">ROUTE:</span> ~{deliveryDistanceKm} km • ETA: ~{deliveryEstimatedMins} mins</p>
+                    )}
                     <p className="font-bold pt-0.5">
                       {deliveryPaymentStatus === 'ONLINE_PAID' ? (
                         <span className="text-emerald-700">PAYMENT: PREPAID ONLINE ({deliveryTxnRef})</span>
@@ -6697,7 +7888,7 @@ export const RestaurantPOSModule = () => {
 
             {/* Customer List */}
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-              {MOCK_DELIVERY_CUSTOMERS.filter(c => {
+              {savedDeliveryCustomers.filter(c => {
                 if (!customerSearchQuery.trim()) return true;
                 const q = customerSearchQuery.toLowerCase();
                 return (
@@ -6711,7 +7902,7 @@ export const RestaurantPOSModule = () => {
                   No customers found matching "{customerSearchQuery}".
                 </div>
               ) : (
-                MOCK_DELIVERY_CUSTOMERS.filter(c => {
+                savedDeliveryCustomers.filter(c => {
                   if (!customerSearchQuery.trim()) return true;
                   const q = customerSearchQuery.toLowerCase();
                   return (

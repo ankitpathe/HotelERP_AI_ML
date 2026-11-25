@@ -82,6 +82,8 @@ export const BookingConfirmedSuccessView = ({
 
   // Financial values
   const roomCharges = bookingData.roomCharges || '10,000';
+  const mealPlanCharges = bookingData.mealPlanCharges || '0';
+  const hasMealPlanCharges = Number(String(mealPlanCharges).replace(/,/g, '')) > 0;
   const addonsTotal = bookingData.addonsTotal || '620';
   const subtotal = bookingData.subtotal || '10,620';
   const taxes = bookingData.taxes || '2,000';
@@ -215,13 +217,13 @@ export const BookingConfirmedSuccessView = ({
             setShowMoreMenu((prev) => !prev);
             break;
           case 'edit-guest':
-            if (onEditStep) onEditStep(3);
+            if (onEditStep) onEditStep(2);
             break;
           case 'link-guest-details':
             setShowAdditionalGuestModal(true);
             break;
           case 'edit-payment':
-            if (onEditStep) onEditStep(5);
+            if (onEditStep) onEditStep(3);
             break;
           case 'edit-stay':
             if (onEditStep) onEditStep(1);
@@ -230,7 +232,7 @@ export const BookingConfirmedSuccessView = ({
             if (onEditStep) onEditStep(2);
             break;
           case 'edit-addons':
-            if (onEditStep) onEditStep(4);
+            if (onEditStep) onEditStep(2);
             break;
           case 'card-summary':
             handlePrint();
@@ -463,7 +465,7 @@ export const BookingConfirmedSuccessView = ({
               <button
                 ref={(el) => (elementRefs.current['edit-guest'] = el)}
                 type="button"
-                onClick={() => onEditStep && onEditStep(3)}
+                onClick={() => onEditStep && onEditStep(2)}
                 onFocus={() => setFocusedKey('edit-guest')}
                 className={`text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-0.5 border border-blue-100 hover:bg-blue-50 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                   focusedKey === 'edit-guest' ? FOCUS_TOKEN : ''
@@ -530,7 +532,7 @@ export const BookingConfirmedSuccessView = ({
               <button
                 ref={(el) => (elementRefs.current['edit-payment'] = el)}
                 type="button"
-                onClick={() => onEditStep && onEditStep(5)}
+                onClick={() => onEditStep && onEditStep(3)}
                 onFocus={() => setFocusedKey('edit-payment')}
                 className={`text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-0.5 border border-blue-100 hover:bg-blue-50 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                   focusedKey === 'edit-payment' ? FOCUS_TOKEN : ''
@@ -659,7 +661,7 @@ export const BookingConfirmedSuccessView = ({
               <button
                 ref={(el) => (elementRefs.current['edit-addons'] = el)}
                 type="button"
-                onClick={() => onEditStep && onEditStep(4)}
+                onClick={() => onEditStep && onEditStep(2)}
                 onFocus={() => setFocusedKey('edit-addons')}
                 className={`text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-0.5 border border-blue-100 hover:bg-blue-50 px-2 py-0.5 rounded cursor-pointer transition-colors ${
                   focusedKey === 'edit-addons' ? FOCUS_TOKEN : ''
@@ -713,6 +715,12 @@ export const BookingConfirmedSuccessView = ({
                 <span>Room Charges ({roomType} Room {roomNumber} - {nights} Nights):</span>
                 <span className="font-mono font-semibold text-slate-900">₹ {roomCharges}</span>
               </div>
+              {hasMealPlanCharges && (
+                <div className="flex items-center justify-between text-slate-600">
+                  <span>Meal Plan ({String(mealPlan).split(' ')[0]}):</span>
+                  <span className="font-mono font-semibold text-slate-900">₹ {mealPlanCharges}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-slate-600">
                 <span>Add-ons & Services:</span>
                 <span className="font-mono font-semibold text-slate-900">₹ {addonsTotal}</span>
@@ -975,6 +983,12 @@ export const BookingConfirmedSuccessView = ({
                   <span className="col-span-8">Room Tariff ({roomType} - {nights} Nights)</span>
                   <span className="col-span-4 text-right font-mono font-semibold">₹ {roomCharges}</span>
                 </div>
+                {hasMealPlanCharges && (
+                  <div className="p-2.5 grid grid-cols-12 text-slate-600">
+                    <span className="col-span-8">Meal Plan ({String(mealPlan).split(' ')[0]} - {nights} Nights)</span>
+                    <span className="col-span-4 text-right font-mono font-semibold">₹ {mealPlanCharges}</span>
+                  </div>
+                )}
                 <div className="p-2.5 grid grid-cols-12 text-slate-600">
                   <span className="col-span-8">Add-ons & Services (Breakfast, Room Service, Transport)</span>
                   <span className="col-span-4 text-right font-mono font-semibold">₹ {addonsTotal}</span>

@@ -1542,13 +1542,7 @@ export default function ReservationCalendarModule() {
 
   // Dropdowns & Modals State (with sessionStorage draft restoration)
   const [showMoreActions, setShowMoreActions] = useState(false);
-  const [showBookingTypeModal, setShowBookingTypeModal] = useState(() => {
-    try {
-      const draft = JSON.parse(sessionStorage.getItem('moliaan_reservation_form_draft') || '{}');
-      if (draft.showBookingTypeModal) return true;
-    } catch (e) {}
-    return false;
-  });
+  const [showBookingTypeModal, setShowBookingTypeModal] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [showWalkInModal, setShowWalkInModal] = useState(() => {
     try {
@@ -2507,8 +2501,9 @@ export default function ReservationCalendarModule() {
 
   // Top Action Handlers
   const handleNewBooking = useCallback(() => {
-    setShowBookingTypeModal(true);
-  }, []);
+    setShowBookingTypeModal(false);
+    navigate('/bookings/new');
+  }, [navigate]);
   const handleOpenNewBooking = handleNewBooking;
 
   const handleCorporateBooking = useCallback(() => {
@@ -3417,6 +3412,18 @@ export default function ReservationCalendarModule() {
     }
 
     if (targetSelector) {
+      const activeEl = document.activeElement;
+      const isTypingOrInModal = Boolean(
+        activeEl &&
+        (
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
+          activeEl.isContentEditable ||
+          activeEl.getAttribute?.('data-moliaan-select') === 'true' ||
+          activeEl.closest?.('[role="dialog"]')
+        )
+      );
+      if (isTypingOrInModal) return;
+
       const el = document.querySelector(targetSelector);
       if (el) {
         // Only steal focus if user is actively keyboard navigating outside grid
@@ -3646,7 +3653,12 @@ export default function ReservationCalendarModule() {
             setCurrentLevel(LEVEL_0_ACTIONS);
           }
         } else if (e.key === 'ArrowDown') {
-          if (currentLevel === LEVEL_0_ACTIONS) {
+          if (searchInputRef?.current && document.activeElement === searchInputRef.current) {
+            e.preventDefault();
+            searchInputRef.current.blur();
+            setRoomRowIdx(0);
+            setCurrentLevel(LEVEL_2_GRID);
+          } else if (currentLevel === LEVEL_0_ACTIONS) {
             setCurrentLevel(LEVEL_1_FILTERS);
           } else if (currentLevel === LEVEL_1_FILTERS) {
             setCurrentLevel(LEVEL_2_GRID);

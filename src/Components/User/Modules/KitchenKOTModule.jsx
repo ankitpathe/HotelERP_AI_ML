@@ -375,6 +375,8 @@ export const KitchenKOTModule = () => {
 
   const moreMenuRef = useRef(null);
   const filterMenuRef = useRef(null);
+  const cardRefs = useRef({});
+  const [selectedTicketIdx, setSelectedTicketIdx] = useState(0);
   const [currentTime, setCurrentTime] = useState(Date.now());
 
   useEffect(() => {
@@ -693,6 +695,170 @@ export const KitchenKOTModule = () => {
     [newOrderForm, isSoundEnabled, notify]
   );
 
+  // Clamp selectedTicketIdx whenever visibleTickets changes
+  useEffect(() => {
+    setSelectedTicketIdx((prev) => {
+      if (visibleTickets.length === 0) return 0;
+      return Math.min(prev, visibleTickets.length - 1);
+    });
+  }, [visibleTickets.length]);
+
+  // Mouse-Free Keyboard Navigation & Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+      const anyModalOpen =
+        showReprintModal ||
+        showCancelModal ||
+        showChefNoteModal ||
+        showShiftSummaryModal ||
+        showPhoneOrderModal;
+
+      if (e.key === 'Escape') {
+        if (showReprintModal) setShowReprintModal(false);
+        else if (showCancelModal) setShowCancelModal(false);
+        else if (showChefNoteModal) setShowChefNoteModal(false);
+        else if (showShiftSummaryModal) setShowShiftSummaryModal(false);
+        else if (showPhoneOrderModal) setShowPhoneOrderModal(false);
+        else if (isFilterOpen) setIsFilterOpen(false);
+        else if (isMoreOpen) setIsMoreOpen(false);
+        else if (openCardMenuId) setOpenCardMenuId(null);
+        return;
+      }
+
+      if (isTyping || anyModalOpen) return;
+
+      const focusedTicket = visibleTickets[selectedTicketIdx] || null;
+
+      // Filter dropdown keyboard navigation when open
+      if (isFilterOpen) {
+        const filterOrder = ['ALL', 'DINE_IN', 'ROOM_SERVICE', 'TAKEAWAY', 'DELIVERY', 'MAIN', 'BAKERY', 'BAR'];
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          setSelectedOutlet((prev) => filterOrder[(filterOrder.indexOf(prev) + 1) % filterOrder.length]);
+          return;
+        }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setSelectedOutlet((prev) => filterOrder[(filterOrder.indexOf(prev) - 1 + filterOrder.length) % filterOrder.length]);
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setIsFilterOpen(false);
+          return;
+        }
+      }
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'j' || e.key === 'J') {
+        if (visibleTickets.length === 0) return;
+        e.preventDefault();
+        setSelectedTicketIdx((prev) => {
+          const next = (prev + 1) % visibleTickets.length;
+          const nextId = visibleTickets[next]?.id;
+          if (nextId && cardRefs.current[nextId]) {
+            cardRefs.current[nextId].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'k' || e.key === 'K') {
+        if (visibleTickets.length === 0) return;
+        e.preventDefault();
+        setSelectedTicketIdx((prev) => {
+          const next = (prev - 1 + visibleTickets.length) % visibleTickets.length;
+          const nextId = visibleTickets[next]?.id;
+          if (nextId && cardRefs.current[nextId]) {
+            cardRefs.current[nextId].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          return next;
+        });
+        return;
+      }
+
+      // Stage tabs 1-5
+      if (['1', '2', '3', '4', '5'].includes(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const tabIds = ['ACTIVE', 'NEW', 'COOKING', 'READY', 'DISPATCHED'];
+        setActiveTab(tabIds[Number(e.key) - 1]);
+        setSelectedTicketIdx(0);
+        return;
+      }
+
+      // Primary action on focused ticket (Enter / Space)
+      if ((e.key === 'Enter' || e.key === ' ') && focusedTicket) {
+        e.preventDefault();
+        if (isNewStatus(focusedTicket.status)) handleStartCooking(focusedTicket.id);
+        else if (isCookingStatus(focusedTicket.status)) handleMarkReady(focusedTicket.id);
+        else if (isReadyStatus(focusedTicket.status)) handleDispatch(focusedTicket.id);
+        else if (isDispatchedStatus(focusedTicket.status)) handleReopen(focusedTicket.id);
+        return;
+      }
+
+      const keyLower = e.key.toLowerCase();
+      if (keyLower === 'p' && focusedTicket) {
+        e.preventDefault();
+        setModalTicketId(focusedTicket.id);
+        setShowReprintModal(true);
+      } else if (keyLower === 'h' && focusedTicket) {
+        e.preventDefault();
+        handleToggleHold(focusedTicket.id);
+      } else if (keyLower === 'n' && focusedTicket) {
+        e.preventDefault();
+        setModalTicketId(focusedTicket.id);
+        setChefNoteText(focusedTicket.instructions || focusedTicket.specialNote || '');
+        setShowChefNoteModal(true);
+      } else if (keyLower === 'b' && focusedTicket) {
+        e.preventDefault();
+        handleCallWaiter(focusedTicket.id);
+      } else if (keyLower === 'm') {
+        e.preventDefault();
+        setIsSoundEnabled((prev) => {
+          notify?.(`Sound ${!prev ? 'enabled' : 'muted'}`, 'info');
+          return !prev;
+        });
+      } else if (keyLower === 'r') {
+        e.preventDefault();
+        setActiveTab('READY');
+        setSelectedTicketIdx(0);
+      } else if (keyLower === 'a') {
+        e.preventDefault();
+        setActiveTab('ACTIVE');
+        setSelectedTicketIdx(0);
+      } else if (keyLower === 'f') {
+        e.preventDefault();
+        setIsFilterOpen((v) => !v);
+      } else if (keyLower === 'o') {
+        e.preventDefault();
+        setShowPhoneOrderModal(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    visibleTickets,
+    selectedTicketIdx,
+    showReprintModal,
+    showCancelModal,
+    showChefNoteModal,
+    showShiftSummaryModal,
+    showPhoneOrderModal,
+    isFilterOpen,
+    isMoreOpen,
+    openCardMenuId,
+    handleStartCooking,
+    handleMarkReady,
+    handleDispatch,
+    handleReopen,
+    handleToggleHold,
+    handleCallWaiter,
+    notify
+  ]);
+
   // Theme tokens
   const surfaceBg = darkMode ? 'bg-[#0B0F17] text-slate-100' : 'bg-[#F8FAFC] text-slate-900';
   const headerBg = darkMode
@@ -757,7 +923,7 @@ export const KitchenKOTModule = () => {
             <div className="relative" ref={filterMenuRef}>
               {(() => {
                 const filterOptions = [
-                  { id: 'ALL', label: 'All Orders & Stations', icon: ChefHat, group: 'TOP' },
+                  { id: 'ALL', label: 'All Orders', icon: ChefHat, group: 'TOP' },
                   { id: 'DINE_IN', label: 'Dine-In (Tables)', icon: UtensilsCrossed, group: 'ORDER' },
                   { id: 'ROOM_SERVICE', label: 'Room Service', icon: Hotel, group: 'ORDER' },
                   { id: 'TAKEAWAY', label: 'Takeaway / Parcel', icon: ShoppingBag, group: 'ORDER' },
@@ -781,6 +947,9 @@ export const KitchenKOTModule = () => {
                     >
                       <ActiveIcon className="w-3.5 h-3.5 shrink-0" />
                       <span className="max-w-[140px] truncate">{activeOpt.label}</span>
+                      <kbd className="hidden sm:inline-block px-1 py-0.2 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-500">
+                        F
+                      </kbd>
                       <ChevronDown
                         className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
                           isFilterOpen ? 'rotate-180' : ''
@@ -889,47 +1058,53 @@ export const KitchenKOTModule = () => {
             </div>
           </div>
 
-          {/* Center: Segmented Stage Navigation */}
-          <nav
-            className={`inline-flex items-center p-1 rounded-xl border ${
-              darkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-100/90 border-slate-200/80'
-            } overflow-x-auto max-w-full`}
-          >
-            {[
-              { id: 'ACTIVE', label: 'Active', count: counts.active, dot: 'bg-indigo-500', activeCls: 'bg-slate-900 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' },
-              { id: 'NEW', label: 'New', count: counts.newCount, dot: 'bg-blue-500', activeCls: 'bg-blue-600 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' },
-              { id: 'COOKING', label: 'Cooking', count: counts.cookingCount, dot: 'bg-amber-500', activeCls: 'bg-amber-500 text-white shadow-xs', badgeCls: 'bg-white/25 text-white' },
-              { id: 'READY', label: 'Ready', count: counts.readyCount, dot: 'bg-emerald-500', activeCls: 'bg-emerald-600 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' },
-              { id: 'DISPATCHED', label: 'Served', count: counts.dispatchedCount, dot: 'bg-slate-400', activeCls: 'bg-slate-700 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' }
-            ].map((tab) => {
-              const selected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
-                    selected
-                      ? tab.activeCls
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${selected ? 'bg-white' : tab.dot}`} />
-                  <span>{tab.label}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded text-[11px] font-mono font-bold ${
-                      selected ? tab.badgeCls : 'bg-slate-200/70 text-slate-700'
+          {/* Right: Stage Navigation + Controls */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <nav
+              className={`inline-flex items-center p-1 rounded-xl border ${
+                darkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-100/90 border-slate-200/80'
+              } overflow-x-auto max-w-full`}
+            >
+              {[
+                { id: 'ACTIVE', label: 'Active', keyHint: '1', count: counts.active, dot: 'bg-indigo-500', activeCls: 'bg-slate-900 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' },
+                { id: 'NEW', label: 'New', keyHint: '2', count: counts.newCount, dot: 'bg-blue-500', activeCls: 'bg-blue-600 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' },
+                { id: 'COOKING', label: 'Cooking', keyHint: '3', count: counts.cookingCount, dot: 'bg-amber-500', activeCls: 'bg-amber-500 text-white shadow-xs', badgeCls: 'bg-white/25 text-white' },
+                { id: 'READY', label: 'Ready', keyHint: '4', count: counts.readyCount, dot: 'bg-emerald-500', activeCls: 'bg-emerald-600 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' },
+                { id: 'DISPATCHED', label: 'Served', keyHint: '5', count: counts.dispatchedCount, dot: 'bg-slate-400', activeCls: 'bg-slate-700 text-white shadow-xs', badgeCls: 'bg-white/20 text-white' }
+              ].map((tab) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
+                      selected
+                        ? tab.activeCls
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${selected ? 'bg-white' : tab.dot}`} />
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[11px] font-mono font-bold ${
+                        selected ? tab.badgeCls : 'bg-slate-200/70 text-slate-700'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                    <kbd
+                      className={`hidden sm:inline-block px-1 rounded font-mono text-[10px] font-bold ${
+                        selected ? 'bg-white/15 text-white/90' : 'bg-slate-200/60 text-slate-500'
+                      }`}
+                    >
+                      {tab.keyHint}
+                    </kbd>
+                  </button>
+                );
+              })}
+            </nav>
 
-          {/* Right: Controls */}
-          <div className="flex items-center gap-2">
             {/* Sound Toggle */}
             <button
               type="button"
@@ -1009,7 +1184,8 @@ export const KitchenKOTModule = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start">
-              {visibleTickets.map((ticket) => {
+              {visibleTickets.map((ticket, ticketIdx) => {
+                const isCardSelected = ticketIdx === selectedTicketIdx;
                 const elapsedMins = getElapsedMins(ticket.createdAt);
                 const isActive = isNewStatus(ticket.status) || isCookingStatus(ticket.status);
                 const isUrgent = isActive && elapsedMins >= 20;
@@ -1056,11 +1232,15 @@ export const KitchenKOTModule = () => {
                 return (
                   <article
                     key={ticket.id}
+                    ref={(el) => {
+                      if (el) cardRefs.current[ticket.id] = el;
+                    }}
+                    onClick={() => setSelectedTicketIdx(ticketIdx)}
                     className={`rounded-xl border shadow-2xs flex flex-col overflow-hidden transition-all ${cardBg} ${
-                      isUrgent
-                        ? darkMode
-                          ? 'border-rose-500/70 ring-1 ring-rose-500/30'
-                          : 'border-rose-300 ring-1 ring-rose-200'
+                      isCardSelected
+                        ? 'ring-2 ring-blue-500 ring-offset-1 border-blue-400'
+                        : isUrgent
+                        ? 'border-rose-300 ring-1 ring-rose-200'
                         : ''
                     }`}
                   >
@@ -1345,6 +1525,26 @@ export const KitchenKOTModule = () => {
           )}
         </main>
       </div>
+
+      {/* Compact Mouse-Free Keyboard Shortcut Bar */}
+      <footer className="hidden md:flex items-center justify-between px-4 h-8 bg-white border-t border-slate-200 text-[11px] text-slate-500 shrink-0">
+        <div className="flex items-center gap-3 overflow-x-auto">
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">← →</kbd> Select</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">Enter / Space</kbd> Next Stage</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">1-5</kbd> Tabs</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">F</kbd> Filter</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">P</kbd> Print</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">H</kbd> Hold</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">N</kbd> Note</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">B</kbd> Bell</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">M</kbd> Sound</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">O</kbd> Phone Order</span>
+          <span><kbd className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700">/</kbd> Search</span>
+        </div>
+        <span className="font-mono text-[10px] text-slate-400 shrink-0">
+          {visibleTickets.length > 0 ? `${selectedTicketIdx + 1}/${visibleTickets.length} selected` : '0 orders'}
+        </span>
+      </footer>
 
       {/* =========================================================================
        * MODALS (THERMAL KOT PRINT, CHEF NOTE, CANCEL, SHIFT SUMMARY, PHONE ORDER)

@@ -282,9 +282,10 @@ const getOrderTypeMeta = (ticket) => {
       icon: ShoppingBag
     };
   }
-  const tbl = ticket.table || '';
+  const rawTbl = (ticket.table || ticket.destination || '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^TT(\d+)/i, 'T$1').trim();
+  const tbl = rawTbl.replace(/^Table\s+T(\d+)/i, 'Table T$1');
   return {
-    label: tbl ? (/^(table|room)/i.test(tbl) ? tbl : `Table ${tbl}`) : ticket.destination || 'Dine-In',
+    label: tbl ? (/^(table|room)/i.test(tbl) ? tbl : `Table ${tbl}`) : 'Dine-In',
     typeLabel: 'Dine-In',
     icon: UtensilsCrossed
   };
@@ -314,7 +315,17 @@ export const KitchenKOTModule = () => {
   const [tickets, setTickets] = useState(() => {
     try {
       const saved = localStorage.getItem('moliaan_kitchen_kot_tickets');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const seen = new Set();
+          return parsed.filter((t) => {
+            if (!t?.id || seen.has(t.id)) return false;
+            seen.add(t.id);
+            return true;
+          });
+        }
+      }
     } catch (e) {
       console.warn('Failed to parse moliaan_kitchen_kot_tickets', e);
     }
@@ -329,7 +340,17 @@ export const KitchenKOTModule = () => {
     const handleSync = () => {
       try {
         const saved = localStorage.getItem('moliaan_kitchen_kot_tickets');
-        if (saved) setTickets(JSON.parse(saved));
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            const seen = new Set();
+            setTickets(parsed.filter((t) => {
+              if (!t?.id || seen.has(t.id)) return false;
+              seen.add(t.id);
+              return true;
+            }));
+          }
+        }
       } catch (e) {
         console.warn(e);
       }
@@ -377,7 +398,23 @@ export const KitchenKOTModule = () => {
   const filterMenuRef = useRef(null);
   const cardRefs = useRef({});
   const [selectedTicketIdx, setSelectedTicketIdx] = useState(0);
+  const [gridCols, setGridCols] = useState(() => {
+    if (typeof window === 'undefined') return 4;
+    if (window.innerWidth >= 1280) return 4;
+    if (window.innerWidth >= 1024) return 3;
+    if (window.innerWidth >= 640) return 2;
+    return 1;
+  });
   const [currentTime, setCurrentTime] = useState(Date.now());
+
+  useEffect(() => {
+    const updateCols = () => {
+      const w = window.innerWidth;
+      setGridCols(w >= 1280 ? 4 : w >= 1024 ? 3 : w >= 640 ? 2 : 1);
+    };
+    window.addEventListener('resize', updateCols);
+    return () => window.removeEventListener('resize', updateCols);
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(Date.now()), 10000);
@@ -522,6 +559,8 @@ export const KitchenKOTModule = () => {
     (kotId) => {
       if (isSoundEnabled) playReadyChime();
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const targetTicket = tickets.find((t) => t.id === kotId);
+
       setTickets((prev) =>
         prev.map((t) =>
           t.id === kotId
@@ -534,19 +573,69 @@ export const KitchenKOTModule = () => {
             : t
         )
       );
-      notify?.(`KOT #${kotId} dispatched`, 'success');
+
+      // Sync Dine-In table status from 'Occupied' (Running) -> 'Served' in POS tables
+      if (targetTicket && (!targetTicket.orderType || /dine/i.test(targetTicket.orderType))) {
+        const rawTable = targetTicket.table || targetTicket.destination || '';
+        const match = rawTable.match(/(\d+)/);
+        const normTableId = match ? `T${match[1]}` : null;
+        if (normTableId) {
+          try {
+            const rawTables = localStorage.getItem('moliaan_pos_tables');
+            if (rawTables) {
+              const parsedTables = JSON.parse(rawTables);
+              if (Array.isArray(parsedTables)) {
+                const updatedTables = parsedTables.map((tb) =>
+                  tb.id === normTableId && tb.status !== 'Available' && tb.status !== 'Billed'
+                    ? { ...tb, status: 'Served' }
+                    : tb
+                );
+                safeSetItem('moliaan_pos_tables', updatedTables);
+                window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
+              }
+            }
+          } catch (e) {
+            console.warn('Failed to update POS table status to Served', e);
+          }
+        }
+      }
+
+      notify?.(`KOT #${kotId} dispatched & table marked Served`, 'success');
     },
-    [isSoundEnabled, notify]
+    [isSoundEnabled, tickets, notify]
   );
 
   const handleReopen = useCallback(
     (kotId) => {
+      const targetTicket = tickets.find((t) => t.id === kotId);
       setTickets((prev) =>
         prev.map((t) => (t.id === kotId ? { ...t, status: 'Preparing', dispatchedAt: null } : t))
       );
+      if (targetTicket && (!targetTicket.orderType || /dine/i.test(targetTicket.orderType))) {
+        const rawTable = targetTicket.table || targetTicket.destination || '';
+        const match = rawTable.match(/(\d+)/);
+        const normTableId = match ? `T${match[1]}` : null;
+        if (normTableId) {
+          try {
+            const rawTables = localStorage.getItem('moliaan_pos_tables');
+            if (rawTables) {
+              const parsedTables = JSON.parse(rawTables);
+              if (Array.isArray(parsedTables)) {
+                const updatedTables = parsedTables.map((tb) =>
+                  tb.id === normTableId && tb.status === 'Served'
+                    ? { ...tb, status: 'Occupied' }
+                    : tb
+                );
+                safeSetItem('moliaan_pos_tables', updatedTables);
+                window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
+              }
+            }
+          } catch {}
+        }
+      }
       notify?.(`KOT #${kotId} reopened`, 'info');
     },
-    [notify]
+    [tickets, notify]
   );
 
   const handleToggleItemDone = useCallback(
@@ -875,10 +964,10 @@ export const KitchenKOTModule = () => {
       {/* =========================================================================
        * TOP ARCHITECTURAL KDS COMMAND BAR
        * ========================================================================= */}
-      <header className={`border-b ${headerBg} px-4 lg:px-5 py-2.5 flex flex-col gap-2.5 shrink-0`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Back + Title + Live Clock */}
-          <div className="flex items-center gap-3">
+      <header className={`border-b ${headerBg} px-4 py-2.5 flex flex-col gap-2 shrink-0`}>
+        <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+          {/* Left: Back + Title + Filter */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
@@ -1059,7 +1148,7 @@ export const KitchenKOTModule = () => {
           </div>
 
           {/* Right: Stage Navigation + Controls */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 ml-auto justify-end flex-wrap sm:flex-nowrap">
             <nav
               className={`inline-flex items-center p-1 rounded-xl border ${
                 darkMode ? 'bg-slate-900 border-slate-800' : 'bg-slate-100/90 border-slate-200/80'
@@ -1078,7 +1167,7 @@ export const KitchenKOTModule = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                       selected
                         ? tab.activeCls
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
@@ -1183,8 +1272,16 @@ export const KitchenKOTModule = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-start">
-              {visibleTickets.map((ticket, ticketIdx) => {
+            <div
+              className="grid gap-3 items-start"
+              style={{ gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: gridCols }).map((_, colIdx) => (
+                <div key={colIdx} className="flex flex-col gap-3 min-w-0">
+                  {visibleTickets
+                    .map((ticket, ticketIdx) => ({ ticket, ticketIdx }))
+                    .filter(({ ticketIdx }) => ticketIdx % gridCols === colIdx)
+                    .map(({ ticket, ticketIdx }) => {
                 const isCardSelected = ticketIdx === selectedTicketIdx;
                 const elapsedMins = getElapsedMins(ticket.createdAt);
                 const isActive = isNewStatus(ticket.status) || isCookingStatus(ticket.status);
@@ -1248,38 +1345,24 @@ export const KitchenKOTModule = () => {
                     <div className={`h-1 w-full ${topBarColor}`} />
 
                     {/* Ticket Header */}
-                    <div className={`px-4 pt-3 pb-2.5 border-b ${subtleBorder}`}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <DestIcon className={`w-4 h-4 shrink-0 ${mutedText}`} />
-                            <h3 className="text-base font-bold tracking-tight truncate">
-                              {orderMeta.label}
-                            </h3>
-                            <span
-                              className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${statusPill}`}
-                            >
-                              {statusLabel}
+                    <div className={`px-3 pt-2.5 pb-2 border-b ${subtleBorder}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <DestIcon className={`w-4 h-4 shrink-0 ${mutedText}`} />
+                          <h3 className="text-sm sm:text-[15px] font-bold tracking-tight truncate">
+                            {orderMeta.label}
+                          </h3>
+                          {ticket.onHold && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
+                              HOLD
                             </span>
-                            {ticket.onHold && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
-                                HOLD
-                              </span>
-                            )}
-                          </div>
-                          <div className={`mt-1 flex items-center gap-1.5 text-xs ${mutedText}`}>
-                            <span className="font-mono font-semibold">#{ticket.id}</span>
-                            <span>•</span>
-                            <span className="truncate">{ticket.guestName || ticket.steward}</span>
-                            <span>•</span>
-                            <span>{ticket.orderTime}</span>
-                          </div>
+                          )}
                         </div>
 
                         {/* Timer + Overflow Menu */}
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg font-mono text-xs font-bold border ${
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border ${
                               isUrgent
                                 ? 'bg-rose-50 text-rose-700 border-rose-200'
                                 : isWarning
@@ -1299,7 +1382,7 @@ export const KitchenKOTModule = () => {
                               onClick={() =>
                                 setOpenCardMenuId(openCardMenuId === ticket.id ? null : ticket.id)
                               }
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer ${
+                              className={`w-6 h-6 rounded-md flex items-center justify-center transition cursor-pointer ${
                                 darkMode
                                   ? 'hover:bg-slate-800 text-slate-400'
                                   : 'hover:bg-slate-100 text-slate-400 hover:text-slate-700'
@@ -1365,6 +1448,21 @@ export const KitchenKOTModule = () => {
                             )}
                           </div>
                         </div>
+                      </div>
+
+                      <div className={`mt-1 flex items-center justify-between gap-2 text-[11px] whitespace-nowrap ${mutedText}`}>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono font-semibold shrink-0">#{ticket.id}</span>
+                          <span className="shrink-0">•</span>
+                          <span className="truncate">{ticket.guestName || ticket.steward}</span>
+                          <span className="shrink-0">•</span>
+                          <span className="shrink-0">{ticket.orderTime}</span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.2 rounded-md border text-[10px] font-semibold shrink-0 ${statusPill}`}
+                        >
+                          {statusLabel}
+                        </span>
                       </div>
                     </div>
 
@@ -1521,6 +1619,8 @@ export const KitchenKOTModule = () => {
                   </article>
                 );
               })}
+                </div>
+              ))}
             </div>
           )}
         </main>

@@ -60,7 +60,9 @@ import {
   Package,
   Navigation,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  Copy,
+  ShieldCheck
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import MobileRestaurantPOSApp from '../Mobile/MobileRestaurantPOSApp';
@@ -1265,6 +1267,9 @@ export const RestaurantPOSModule = () => {
     } catch (e) {
       console.error(e);
     }
+    try {
+      safeSetItem('moliaan_pos_tables', INITIAL_TABLES);
+    } catch {}
     return INITIAL_TABLES;
   });
 
@@ -1807,8 +1812,28 @@ export const RestaurantPOSModule = () => {
         }
       }
     };
+    const handleTablesCustomUpdate = (e) => {
+      if (Array.isArray(e.detail)) {
+        setTables(e.detail);
+      }
+    };
+    const handleFocusSyncTables = () => {
+      try {
+        const raw = localStorage.getItem('moliaan_pos_tables');
+        if (raw) {
+          const fresh = JSON.parse(raw);
+          if (Array.isArray(fresh) && fresh.length > 0) setTables(fresh);
+        }
+      } catch {}
+    };
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('moliaan_pos_tables_updated', handleTablesCustomUpdate);
+    window.addEventListener('focus', handleFocusSyncTables);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('moliaan_pos_tables_updated', handleTablesCustomUpdate);
+      window.removeEventListener('focus', handleFocusSyncTables);
+    };
   }, [selectedTableId]);
 
   // Sync incoming QR Room Service Orders (moliaan_room_service_orders) from local /room-menu/:roomId
@@ -1925,6 +1950,15 @@ export const RestaurantPOSModule = () => {
   const postRoomDropdownListRef = useRef(null);
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [tenderCash, setTenderCash] = useState('');
+  const [upiRef, setUpiRef] = useState('');
+  const [upiCopied, setUpiCopied] = useState(false);
+  const [cardNetwork, setCardNetwork] = useState('Visa / MC');
+  const [cardLast4, setCardLast4] = useState('');
+  const [cardAuthCode, setCardAuthCode] = useState('');
+  const [cardTerminal, setCardTerminal] = useState('Pine Labs #1');
+  const [settleRoomId, setSettleRoomId] = useState('');
+  const [printOnSettle, setPrintOnSettle] = useState(true);
+  const [settleError, setSettleError] = useState('');
 
   // Live Orders Management Console State
   const [ordersList, setOrdersList] = useState(() => {
@@ -2093,7 +2127,7 @@ export const RestaurantPOSModule = () => {
   // Filtered Tables
   const filteredTables = useMemo(() => {
     if (tableFilter === 'Available') return tables.filter(t => t.status === 'Available');
-    if (tableFilter === 'Occupied') return tables.filter(t => t.status === 'Occupied');
+    if (tableFilter === 'Occupied') return tables.filter(t => t.status === 'Occupied' || t.status === 'Served');
     return tables;
   }, [tables, tableFilter]);
 
@@ -2101,7 +2135,7 @@ export const RestaurantPOSModule = () => {
   const tableCounts = useMemo(() => {
     const all = tables.length;
     const available = tables.filter(t => t.status === 'Available').length;
-    const occupied = tables.filter(t => t.status === 'Occupied').length;
+    const occupied = tables.filter(t => t.status === 'Occupied' || t.status === 'Served').length;
     return { all, available, occupied };
   }, [tables]);
 
@@ -3372,9 +3406,13 @@ export const RestaurantPOSModule = () => {
   }, [tables]);
 
   // Bottom Action: KOT (F4) - Service-to-Action Guardrails
+  const lastKotFireTsRef = useRef(0);
   const handleKOT = useCallback(() => {
+    const nowTs = Date.now();
+    if (nowTs - lastKotFireTsRef.current < 700) return;
     // Enforce Validation Matrix before dispatching to Kitchen
     if (!validateOrderDispatch('KOT')) return;
+    lastKotFireTsRef.current = nowTs;
 
     const kotNo = `KOT-${Math.floor(1000 + Math.random() * 9000)}`;
     const isRoom = orderMode === 'room-service';
@@ -3426,11 +3464,12 @@ export const RestaurantPOSModule = () => {
     try {
       const rawTickets = localStorage.getItem('moliaan_kitchen_kot_tickets');
       const existing = rawTickets ? JSON.parse(rawTickets) : [];
-      const newKotTicket = {
+      if (!existing.some(t => t.id === kotNo)) {
+        const newKotTicket = {
         id: kotNo,
         orderNo: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
         orderType: isRoom ? 'Room Delivery' : (isTakeawayMode ? 'Takeaway' : (isDeliveryMode ? 'Delivery' : 'Dine-in')),
-        table: isRoom ? `Room ${selectedRoomId}` : (isTakeawayMode ? 'Counter' : `T${selectedTableId || '1'}`),
+        table: isRoom ? `Room ${selectedRoomId}` : (isTakeawayMode ? 'Counter' : (/^T/i.test(String(selectedTableId || '1')) ? String(selectedTableId) : `T${selectedTableId || '1'}`)),
         destination: destinationLabel,
         steward: stewardLabel,
         orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -3454,8 +3493,9 @@ export const RestaurantPOSModule = () => {
           completed: false
         }))
       };
-      safeSetItem('moliaan_kitchen_kot_tickets', [newKotTicket, ...existing]);
-      window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: newKotTicket }));
+        safeSetItem('moliaan_kitchen_kot_tickets', [newKotTicket, ...existing]);
+        window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: newKotTicket }));
+      }
     } catch (e) {
       console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
     }
@@ -4075,28 +4115,210 @@ export const RestaurantPOSModule = () => {
       } else {
         // Cash on delivery - prompt confirmation before closing
         setPaymentMode('Cash');
+        setTenderCash(String(calculations.grandTotal || 0));
+        setSettleError('');
         setShowSettleModal(true);
         return;
       }
     }
 
+    setTenderCash(String(calculations.grandTotal || 0));
+    setUpiRef('');
+    setCardLast4('');
+    setCardAuthCode('');
+    setSettleError('');
+    if (orderMode === 'room-service' && selectedRoomId) {
+      setSettleRoomId(String(selectedRoomId));
+    } else if (occupiedRoomSelectOptions.length > 0) {
+      setSettleRoomId(String(occupiedRoomSelectOptions[0].value));
+    } else {
+      setSettleRoomId('');
+    }
     setShowSettleModal(true);
-  }, [validateOrderDispatch, orderMode, deliveryChannel, deliveryExternalOrderId, deliveryPaymentStatus, deliveryOrderId, deliveryTxnRef, syncPosOrderDeduction, saveDeliveryCustomerIfNew, notify]);
+  }, [validateOrderDispatch, orderMode, deliveryChannel, deliveryExternalOrderId, deliveryPaymentStatus, deliveryOrderId, deliveryTxnRef, syncPosOrderDeduction, saveDeliveryCustomerIfNew, notify, calculations.grandTotal, selectedRoomId, occupiedRoomSelectOptions]);
 
   // Toolbar Action Aliases (F7, F8)
   const handleOpenSettleDrawer = handlePayAndPrint;
   const handleSettleAndPrint = handlePayAndPrint;
 
+  const printSettledThermalReceipt = useCallback((receiptData) => {
+    try {
+      const existingFrame = document.getElementById('moliaan-pos-print-frame');
+      if (existingFrame) existingFrame.remove();
+      const iframe = document.createElement('iframe');
+      iframe.id = 'moliaan-pos-print-frame';
+      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:80mm;height:297mm;border:none;z-index:-9999;opacity:0.01;pointer-events:none;';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow.document;
+      const itemsHtml = (receiptData.items || [])
+        .map(it => `<div style="display:flex;justify-content:space-between;margin:2px 0;"><span>${it.qty}x ${it.name}</span><span>₹${it.amount}</span></div>`)
+        .join('');
+      const paymentMetaHtml = receiptData.paymentMode === 'Cash'
+        ? `<div style="display:flex;justify-content:space-between;"><span>Cash Tendered:</span><span>₹${receiptData.cashTendered}</span></div>
+           <div style="display:flex;justify-content:space-between;"><span>Change Returned:</span><span>₹${receiptData.changeDue}</span></div>`
+        : receiptData.paymentMode === 'UPI' && receiptData.upiRef
+        ? `<div style="display:flex;justify-content:space-between;"><span>UPI Ref / UTR:</span><span>${receiptData.upiRef}</span></div>`
+        : receiptData.paymentMode === 'Card'
+        ? `<div style="display:flex;justify-content:space-between;"><span>Card:</span><span>${receiptData.cardNetwork}${receiptData.cardLast4 ? ` •••• ${receiptData.cardLast4}` : ''}</span></div>`
+        : receiptData.paymentMode === 'Room' && receiptData.roomNumber
+        ? `<div style="display:flex;justify-content:space-between;"><span>Posted To:</span><span>Room ${receiptData.roomNumber}</span></div>`
+        : '';
+
+      doc.open();
+      doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+        @page{size:80mm auto;margin:4mm;}
+        *{box-sizing:border-box;margin:0;padding:0;font-family:monospace;}
+        body{font-size:11px;line-height:1.4;color:#000;background:#fff;padding:6px;}
+        .center{text-align:center;}
+        .divider{border-top:1px dashed #333;margin:6px 0;}
+        .bold{font-weight:bold;}
+      </style></head><body>
+        <div class="center">
+          <div class="bold" style="font-size:13px;">MOLIAAN HOTEL & RESTAURANT</div>
+          <div style="font-size:10px;">${receiptData.paymentMode === 'Room' ? 'ROOM FOLIO CHARGE SLIP' : 'TAX INVOICE · PAID'}</div>
+          <div style="font-size:10px;">${receiptData.invoiceNo} · ${receiptData.timestamp}</div>
+          <div style="font-size:10px;">${receiptData.source} · ${receiptData.guestName}</div>
+        </div>
+        <div class="divider"></div>
+        ${itemsHtml}
+        <div class="divider"></div>
+        <div style="display:flex;justify-content:space-between;"><span>Items Total:</span><span>₹${receiptData.itemsTotal}</span></div>
+        ${receiptData.discountAmount > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Discount:</span><span>-₹${receiptData.discountAmount}</span></div>` : ''}
+        ${receiptData.serviceChargeAmount > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Service Charge:</span><span>₹${receiptData.serviceChargeAmount}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;"><span>GST (5%):</span><span>₹${receiptData.taxes}</span></div>
+        <div class="divider"></div>
+        <div class="bold" style="display:flex;justify-content:space-between;font-size:13px;"><span>GRAND TOTAL:</span><span>₹${receiptData.totalAmount}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-top:4px;"><span>Payment Mode:</span><span class="bold">${receiptData.paymentMode}</span></div>
+        ${paymentMetaHtml}
+        <div class="divider"></div>
+        <div class="center" style="font-size:10px;">Thank you for dining with us!</div>
+      </body></html>`);
+      doc.close();
+      setTimeout(() => {
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch (err) {}
+        setTimeout(() => { try { iframe.remove(); } catch (e) {} }, 1500);
+      }, 150);
+    } catch (err) {
+      console.warn('Thermal print skipped:', err);
+    }
+  }, []);
+
   const handleCompleteSettlement = useCallback(() => {
+    setSettleError('');
+    const activeMode = paymentMode || 'Cash';
+
+    // Validate per payment mode
+    if (activeMode === 'Cash') {
+      const tendered = parseFloat(tenderCash);
+      if (tenderCash !== '' && (Number.isNaN(tendered) || tendered < calculations.grandTotal)) {
+        setSettleError(`Insufficient cash tendered. Minimum required is ₹ ${calculations.grandTotal}.`);
+        return;
+      }
+    } else if (activeMode === 'Card') {
+      if (cardLast4.trim() && !/^\d{4}$/.test(cardLast4.trim())) {
+        setSettleError('Card last 4 digits must be exactly 4 numbers (e.g. 4821).');
+        return;
+      }
+    } else if (activeMode === 'Room') {
+      if (!settleRoomId) {
+        setSettleError('Please select an occupied room to post this bill to.');
+        return;
+      }
+      const roomOpt = occupiedRoomSelectOptions.find(o => String(o.value) === String(settleRoomId));
+      if (!roomOpt) {
+        setSettleError('Selected room is no longer occupied. Please choose another room.');
+        return;
+      }
+    }
+
     const invId = `INV-POS-${Date.now().toString().slice(-5)}`;
     const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     const targetSource = orderMode === 'room-service' ? `Room ${selectedRoomId}` : (orderMode === 'delivery' ? `Delivery (${deliveryCustomerName || 'Deepak Rider'})` : `Table ${selectedTableId || 'T1'}`);
     const customer = orderMode === 'room-service' ? `Room ${selectedRoomId} Guest` : (orderMode === 'delivery' ? (deliveryCustomerName || 'Delivery Guest') : (guestName?.trim() ? guestName.trim() : `Table ${selectedTableId} Guest`));
+    const tenderedFinal = activeMode === 'Cash' ? (parseFloat(tenderCash) || calculations.grandTotal) : calculations.grandTotal;
+    const changeFinal = activeMode === 'Cash' ? Math.max(0, tenderedFinal - calculations.grandTotal) : 0;
 
     // Deduct any undeducted ingredients/spices via delta guard (never double-deducts if KOT or Save already deducted)
     const deductionRes = syncPosOrderDeduction('Pay & Print (F8)', { kotId: invId, clearTrackerAfter: true });
     const deductedCount = deductionRes?.deductedItems?.length || 0;
     const stockNote = deductedCount > 0 ? ` (${deductedCount} ingredients deducted from stock)` : '';
+
+    // If Room mode is selected inside Pay & Print modal, post charge to the Room Folio
+    if (activeMode === 'Room') {
+      const selectedOption = occupiedRoomSelectOptions.find(o => String(o.value) === String(settleRoomId));
+      const targetRoomNumber = selectedOption.value;
+      const targetGuestName = selectedOption.guest || 'In-House Guest';
+      const itemNamesSummary = cartItems.map(i => `${i.qty}x ${i.name}`).slice(0, 3).join(', ') + (cartItems.length > 3 ? '...' : '');
+      const ledgerDesc = `Food Bill Transfer — ${targetSource} (${itemNamesSummary})`;
+
+      try {
+        const raw = localStorage.getItem('moliaan_hotel_rooms');
+        let roomsData = raw ? JSON.parse(raw) : (rooms && rooms.length > 0 ? rooms : []);
+        roomsData = roomsData.map(rm => {
+          const rmNum = String(rm.roomNumber || rm.id);
+          if (rmNum === String(targetRoomNumber)) {
+            const currentFolio = typeof rm.folio === 'object' && rm.folio !== null ? rm.folio : {
+              total: (typeof rm.folio === 'number' ? rm.folio : 0),
+              roomCharges: (typeof rm.folio === 'number' ? rm.folio : 0),
+              foodAndBeverageTotal: 0,
+              outstandingBalance: rm.balance || 0,
+              balance: rm.balance || 0,
+              ledger: []
+            };
+            const ledgerEntry = {
+              id: `FNB-${Date.now()}`,
+              type: 'F&B POS',
+              desc: ledgerDesc,
+              amount: calculations.grandTotal,
+              stewardNote: stewardFolioNote,
+              verified: true,
+              timestamp: new Date().toISOString()
+            };
+            const existingLedger = Array.isArray(rm.ledger) ? rm.ledger : (Array.isArray(currentFolio.ledger) ? currentFolio.ledger : []);
+            const newBalance = (rm.balance || 0) + calculations.grandTotal;
+            return {
+              ...rm,
+              balance: newBalance,
+              folio: {
+                ...currentFolio,
+                foodAndBeverageTotal: (currentFolio.foodAndBeverageTotal || 0) + calculations.grandTotal,
+                outstandingBalance: (currentFolio.outstandingBalance || 0) + calculations.grandTotal,
+                balance: newBalance,
+                total: (currentFolio.total || 0) + calculations.grandTotal,
+                ledger: [...existingLedger, ledgerEntry]
+              },
+              ledger: [...existingLedger, ledgerEntry]
+            };
+          }
+          return rm;
+        });
+        safeSetItem('moliaan_hotel_rooms', roomsData);
+        if (setRooms) setRooms(roomsData);
+      } catch (err) {
+        console.warn('Error updating moliaan_hotel_rooms from Pay & Print Room tab:', err);
+      }
+
+      if (postRoomCharge) {
+        postRoomCharge(targetRoomNumber, calculations.grandTotal, invId, cartItems, targetGuestName);
+      }
+      setRoomsList(prev => prev.map(r => (r.id === targetRoomNumber ? { ...r, runningBill: (r.runningBill || 0) + calculations.grandTotal, items: [] } : r)));
+    }
+
+    const paymentNote = activeMode === 'UPI' && upiRef.trim()
+      ? `Settled via UPI (UTR: ${upiRef.trim()})`
+      : activeMode === 'Card'
+      ? `Settled via ${cardNetwork}${cardLast4.trim() ? ` •••• ${cardLast4.trim()}` : ''}${cardAuthCode.trim() ? ` (Auth: ${cardAuthCode.trim()})` : ''}`
+      : activeMode === 'Room'
+      ? `Posted to Room ${settleRoomId} Folio`
+      : `Settled via Cash (Tendered: ₹${tenderedFinal}, Change: ₹${changeFinal})`;
+
+    const invoiceItems = (cartItems || []).map(i => {
+      const unitPrice = Number(i.rate ?? i.price ?? 0);
+      return { name: i.name, qty: i.qty, price: unitPrice, amount: (Number(i.qty) || 1) * unitPrice };
+    });
 
     const invoiceEntry = {
       id: invId,
@@ -4109,14 +4331,21 @@ export const RestaurantPOSModule = () => {
       baseAmount: Math.round(calculations.grandTotal / 1.05),
       gst: Math.round(calculations.grandTotal - (calculations.grandTotal / 1.05)),
       totalAmount: calculations.grandTotal,
-      paymentMode: paymentMode || 'Cash',
-      status: 'Paid',
+      paymentMode: activeMode,
+      paymentDetails: {
+        cashTendered: activeMode === 'Cash' ? tenderedFinal : undefined,
+        changeDue: activeMode === 'Cash' ? changeFinal : undefined,
+        upiRef: activeMode === 'UPI' ? upiRef.trim() : undefined,
+        cardNetwork: activeMode === 'Card' ? cardNetwork : undefined,
+        cardLast4: activeMode === 'Card' ? cardLast4.trim() : undefined,
+        cardAuthCode: activeMode === 'Card' ? cardAuthCode.trim() : undefined,
+        cardTerminal: activeMode === 'Card' ? cardTerminal : undefined,
+        roomNumber: activeMode === 'Room' ? settleRoomId : undefined
+      },
+      status: activeMode === 'Room' ? 'Posted to Room' : 'Paid',
       timestamp: nowStr,
-      items: (cartItems || []).map(i => {
-        const unitPrice = Number(i.rate ?? i.price ?? 0);
-        return { name: i.name, qty: i.qty, price: unitPrice, amount: (Number(i.qty) || 1) * unitPrice };
-      }),
-      notes: `Settled via ${paymentMode || 'Cash'}`
+      items: invoiceItems,
+      notes: paymentNote
     };
     try {
       const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
@@ -4124,6 +4353,28 @@ export const RestaurantPOSModule = () => {
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn('Failed saving POS invoice', e);
+    }
+
+    if (printOnSettle) {
+      printSettledThermalReceipt({
+        invoiceNo: invId,
+        timestamp: nowStr,
+        source: targetSource,
+        guestName: customer,
+        items: invoiceItems,
+        itemsTotal: calculations.itemsTotal,
+        discountAmount: calculations.discountAmount || 0,
+        serviceChargeAmount: calculations.serviceChargeAmount || 0,
+        taxes: calculations.taxes || calculations.gstAmount || 0,
+        totalAmount: calculations.grandTotal,
+        paymentMode: activeMode,
+        cashTendered: tenderedFinal,
+        changeDue: changeFinal,
+        upiRef: upiRef.trim(),
+        cardNetwork,
+        cardLast4: cardLast4.trim(),
+        roomNumber: settleRoomId
+      });
     }
 
     if (orderMode === 'room-service') {
@@ -4136,7 +4387,12 @@ export const RestaurantPOSModule = () => {
         }
         return r;
       }));
-      notify?.(`Direct payment of ₹${calculations.grandTotal} settled at Room ${selectedRoomId} door via ${paymentMode}!${stockNote}`, 'success');
+      notify?.(
+        activeMode === 'Room'
+          ? `✓ ₹${calculations.grandTotal} posted to Room ${settleRoomId} folio!${stockNote}`
+          : `Direct payment of ₹${calculations.grandTotal} settled at Room ${selectedRoomId} door via ${activeMode}!${stockNote}`,
+        'success'
+      );
     } else if (orderMode === 'delivery') {
       const channelLabel = deliveryChannel === 'ZOMATO' ? 'Zomato' : deliveryChannel === 'SWIGGY' ? 'Swiggy' : deliveryChannel === 'PHONE' ? 'Phone Call' : 'Home Delivery';
       const activeDelId = (deliveryChannel === 'ZOMATO' || deliveryChannel === 'SWIGGY') && deliveryExternalOrderId?.trim()
@@ -4144,7 +4400,7 @@ export const RestaurantPOSModule = () => {
         : (deliveryOrderId || 'DEL-104');
       saveDeliveryCustomerIfNew();
       recordDeliveryLiveOrder('Completed', invId);
-      notify?.(`✓ ${channelLabel} Cash of ₹${calculations.grandTotal} recorded as collected from ${deliveryRider || 'Rider'}. Order #${activeDelId} settled & closed!${stockNote}`, 'success');
+      notify?.(`✓ ${channelLabel} ${activeMode} of ₹${calculations.grandTotal} collected from ${deliveryRider || 'Rider'}. Order #${activeDelId} settled & closed!${stockNote}`, 'success');
     } else {
       setTables(prev => {
         const updated = prev.map(t => {
@@ -4164,12 +4420,49 @@ export const RestaurantPOSModule = () => {
         } catch (e) {}
         return updated;
       });
-      notify?.(`Payment of ₹${calculations.grandTotal} settled via ${paymentMode}! Table ${selectedTableId} is now Available.${stockNote}`, 'success');
+      notify?.(
+        activeMode === 'Room'
+          ? `✓ ₹${calculations.grandTotal} posted to Room ${settleRoomId} folio. Table ${selectedTableId} is now Available.${stockNote}`
+          : `Payment of ₹${calculations.grandTotal} settled via ${activeMode}! Table ${selectedTableId} is now Available.${stockNote}`,
+        'success'
+      );
     }
 
     setShowSettleModal(false);
     setCartItems([]);
-  }, [orderMode, selectedRoomId, selectedTableId, calculations, cartItems, paymentMode, deliveryOrderId, deliveryCustomerName, syncPosOrderDeduction, notify]);
+  }, [
+    orderMode,
+    selectedRoomId,
+    selectedTableId,
+    calculations,
+    cartItems,
+    paymentMode,
+    tenderCash,
+    upiRef,
+    cardNetwork,
+    cardLast4,
+    cardAuthCode,
+    cardTerminal,
+    settleRoomId,
+    occupiedRoomSelectOptions,
+    printOnSettle,
+    printSettledThermalReceipt,
+    deliveryOrderId,
+    deliveryCustomerName,
+    deliveryChannel,
+    deliveryExternalOrderId,
+    deliveryRider,
+    guestName,
+    guestPhone,
+    rooms,
+    setRooms,
+    postRoomCharge,
+    stewardFolioNote,
+    syncPosOrderDeduction,
+    saveDeliveryCustomerIfNew,
+    recordDeliveryLiveOrder,
+    notify
+  ]);
 
   // Top Action: New Order (F2)
   const handleNewOrder = useCallback(() => {
@@ -4642,6 +4935,13 @@ export const RestaurantPOSModule = () => {
           focusCardByZone(ZONE_MENU, safeMenuIdx);
           return;
         }
+        return;
+      }
+
+      if (showSettleModal && e.key === 'Enter') {
+        if (activeEl?.dataset?.settleCancel === 'true') return;
+        e.preventDefault();
+        handleCompleteSettlement();
         return;
       }
 
@@ -6194,6 +6494,7 @@ export const RestaurantPOSModule = () => {
                   const isSelected = table.id === selectedTableId;
                   const isAvailable = table.status === 'Available';
                   const isBilled = table.status === 'Billed' || table.isBilled;
+                  const isServed = table.status === 'Served';
                   const isFocused = activeZone === ZONE_TABLES && focusedTableIndex === tIdx;
                   const row = Math.floor(tIdx / 3);
                   const col = tIdx % 3;
@@ -6223,19 +6524,21 @@ export const RestaurantPOSModule = () => {
                           ? 'border border-slate-200 bg-white hover:border-slate-300 text-slate-700'
                           : isBilled
                           ? 'border border-amber-300 bg-amber-50/70 text-amber-900'
+                          : isServed
+                          ? 'border border-sky-300 bg-sky-50 hover:border-sky-400 text-sky-900'
                           : 'border border-emerald-300 bg-emerald-50 hover:border-emerald-400 text-emerald-900'
                       }`}
                     >
                       {/* Top Row: Table Name + Guest Badge */}
                       <div className="flex items-center justify-between w-full gap-1">
                         <span className={`font-bold text-xs leading-none whitespace-nowrap ${
-                          isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-emerald-950'
+                          isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : isServed ? 'text-sky-950' : 'text-emerald-950'
                         }`}>
                           {table.name || table.code || table.id}
                         </span>
                         {!isAvailable && (
                           <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none ${
-                            isBilled ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'
+                            isBilled ? 'bg-amber-600 text-white' : isServed ? 'bg-sky-600 text-white' : 'bg-emerald-600 text-white'
                           }`}>
                             {guestCount}
                           </span>
@@ -6249,14 +6552,19 @@ export const RestaurantPOSModule = () => {
                             ? 'text-slate-500'
                             : isBilled
                             ? 'text-amber-700 font-semibold'
+                            : isServed
+                            ? 'text-sky-700 font-semibold'
                             : 'text-emerald-700 font-semibold'
                         }`}>
-                          {isAvailable ? 'Available' : isBilled ? 'Billed' : 'Running'}
+                          {isAvailable ? 'Available' : isBilled ? 'Billed' : isServed ? 'Served' : 'Running'}
                         </span>
                         {isBilled && (
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                         )}
-                        {!isAvailable && !isBilled && (
+                        {isServed && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+                        )}
+                        {!isAvailable && !isBilled && !isServed && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         )}
                       </div>
@@ -6343,6 +6651,8 @@ export const RestaurantPOSModule = () => {
                           ? 'bg-slate-100 text-slate-600'
                           : selectedTable.status === 'Billed'
                           ? 'bg-amber-100 text-amber-800'
+                          : selectedTable.status === 'Served'
+                          ? 'bg-sky-100 text-sky-800'
                           : 'bg-emerald-100 text-emerald-800'
                       }`}>
                         {selectedTable.status === 'Occupied' ? 'Running' : selectedTable.status}
@@ -7043,9 +7353,11 @@ export const RestaurantPOSModule = () => {
                         ? 'bg-slate-100 text-slate-600 border border-slate-200'
                         : selectedTable.status === 'Billed'
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : selectedTable.status === 'Served'
+                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
                         : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     }`}>
-                      {selectedTable.status === 'Occupied' ? `Running (${getTableGuests(selectedTable)}P)` : selectedTable.status}
+                      {selectedTable.status === 'Occupied' ? `Running (${getTableGuests(selectedTable)}P)` : selectedTable.status === 'Served' ? `Served (${getTableGuests(selectedTable)}P)` : selectedTable.status}
                     </span>
                     {restoredDraftBadge && (
                       <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-medium leading-none">
@@ -7475,150 +7787,452 @@ export const RestaurantPOSModule = () => {
       {/* =========================================================================
        * MODAL 1: SETTLE & PRINT BILL (F8)
        * ========================================================================= */}
-      {showSettleModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+      {showSettleModal && (() => {
+        const tenderedNum = parseFloat(tenderCash);
+        const isCashShort = paymentMode === 'Cash' && tenderCash !== '' && !Number.isNaN(tenderedNum) && tenderedNum < calculations.grandTotal;
+        const cashShortBy = isCashShort ? Math.max(0, calculations.grandTotal - tenderedNum) : 0;
+        const quickDenominations = [
+          calculations.grandTotal,
+          ...[500, 1000, 2000].filter(v => v > calculations.grandTotal)
+        ].slice(0, 4);
+        const selectedSettleRoom = occupiedRoomSelectOptions.find(o => String(o.value) === String(settleRoomId)) || null;
+        const currentRoomBal = selectedSettleRoom ? Number(getRoomFolioBalance ? getRoomFolioBalance(selectedSettleRoom.value) : (selectedSettleRoom.balance || 0)) : 0;
+
+        return (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSettleModal(false);
+          }}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-lg w-full overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/60">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-600/10 text-blue-600 border border-blue-200/60 flex items-center justify-center shrink-0">
                   <Receipt className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-slate-900 leading-tight">
                     {orderMode === 'room-service'
                       ? `Direct Settle · Room ${selectedRoom.id} (${selectedRoom.guest})`
+                      : orderMode === 'takeaway'
+                      ? `Pay & Print Bill · Takeaway (${customerName || 'Walk-in'})`
+                      : orderMode === 'delivery'
+                      ? `Pay & Print Bill · Delivery #${deliveryOrderId || 'DEL-104'}`
                       : `Pay & Print Bill · Table ${selectedTable.id}`}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Grand Total: ₹ {calculations.grandTotal} · {cartItems.length} items · Mode: {orderMode === 'room-service' ? 'In-Room Dining (Door Settle)' : 'Dine-In'}
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Grand Total: <span className="font-semibold text-slate-700">₹ {calculations.grandTotal}</span> · {cartItems.length} {cartItems.length === 1 ? 'item' : 'items'} · Mode: {orderMode === 'room-service' ? 'In-Room Dining' : orderMode === 'takeaway' ? 'Takeaway' : orderMode === 'delivery' ? 'Delivery' : 'Dine-In'}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSettleModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                aria-label="Close payment modal"
+                className="text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 p-1.5 rounded-lg transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Total Banner */}
-            <div className="bg-slate-900 text-white p-4 rounded-xl flex items-center justify-between">
-              <div>
-                <p className="text-xs text-slate-400 uppercase font-semibold">Total Payable</p>
-                <p className="text-2xl font-black text-amber-400">
-                  ₹ {calculations.grandTotal}
-                </p>
+            <div className="p-5 space-y-4">
+              {/* Total Payable Summary Banner */}
+              <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white p-4 rounded-xl border border-slate-800 flex items-center justify-between shadow-sm">
+                <div>
+                  <p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Total Payable</p>
+                  <p className="text-3xl font-black text-amber-400 tabular-nums mt-0.5 leading-none">
+                    ₹ {calculations.grandTotal}
+                  </p>
+                </div>
+                <div className="text-right text-xs text-slate-300 space-y-1 tabular-nums">
+                  <p>
+                    <span className="text-slate-400">Items:</span>{' '}
+                    <span className="font-semibold text-white">₹ {calculations.itemsTotal}</span>
+                  </p>
+                  {calculations.discountAmount > 0 && (
+                    <p className="text-emerald-400">
+                      Discount ({discountPercent}%): -₹ {calculations.discountAmount}
+                    </p>
+                  )}
+                  <p>
+                    <span className="text-slate-400">
+                      {orderMode === 'room-service'
+                        ? 'Surcharge & Tax:'
+                        : orderMode === 'delivery'
+                        ? 'Packing, Delivery & Tax:'
+                        : orderMode === 'takeaway'
+                        ? 'Packing & Tax:'
+                        : 'Tax & Service:'}
+                    </span>{' '}
+                    <span className="font-semibold text-white">
+                      ₹ {orderMode === 'room-service'
+                        ? calculations.roomServiceCharge + calculations.gstAmount
+                        : orderMode === 'delivery'
+                        ? calculations.packagingCharge + calculations.deliveryFee + calculations.gstAmount
+                        : orderMode === 'takeaway'
+                        ? calculations.packagingCharge + calculations.gstAmount
+                        : calculations.serviceChargeAmount + calculations.gstAmount}
+                    </span>
+                  </p>
+                </div>
               </div>
-              <div className="text-right text-xs text-slate-400">
-                <p>Items: ₹ {calculations.itemsTotal}</p>
-                <p>
-                  {orderMode === 'room-service'
-                    ? `Surcharge (+15%) & Tax: ₹ ${calculations.roomServiceCharge + calculations.gstAmount}`
-                    : orderMode === 'delivery'
-                    ? `Packing, Delivery & Tax: ₹ ${calculations.packagingCharge + calculations.deliveryFee + calculations.gstAmount}`
-                    : orderMode === 'takeaway'
-                    ? `Packing & Tax: ₹ ${calculations.packagingCharge + calculations.gstAmount}`
-                    : `Tax & Service: ₹ ${calculations.serviceChargeAmount + calculations.gstAmount}`}
-                </p>
+
+              {/* Payment Method Selector */}
+              <div className="grid grid-cols-4 gap-2.5">
+                {[
+                  { id: 'Cash', label: 'Cash', icon: Banknote },
+                  { id: 'UPI', label: 'UPI', icon: QrCode },
+                  { id: 'Card', label: 'Card', icon: CreditCard },
+                  { id: 'Room', label: 'Room', icon: Bed }
+                ].map(mode => {
+                  const isActive = paymentMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        setPaymentMode(mode.id);
+                        setSettleError('');
+                      }}
+                      className={`py-2.5 px-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        isActive
+                          ? 'border-blue-600 bg-blue-50/90 text-blue-700 font-bold ring-2 ring-blue-600/15 shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-600 font-medium hover:bg-slate-50 hover:border-slate-300'
+                      }`}
+                    >
+                      <mode.icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-500'}`} />
+                      <span className="text-xs">{mode.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
 
-            {/* Payment Method Selector */}
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { id: 'Cash', icon: Banknote },
-                { id: 'UPI', icon: QrCode },
-                { id: 'Card', icon: CreditCard },
-                { id: 'Room', icon: Bed }
-              ].map(mode => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setPaymentMode(mode.id)}
-                  className={`py-2 px-3 rounded-xl border flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    paymentMode === mode.id
-                      ? 'border-blue-600 bg-blue-50 text-blue-700 font-bold shadow-xs'
-                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <mode.icon className="w-4 h-4" />
-                  <span className="text-xs">{mode.id}</span>
-                </button>
-              ))}
-            </div>
+              {/* TAB 1: CASH TENDER */}
+              {paymentMode === 'Cash' && (
+                <div className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl space-y-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700">Cash Tendered (₹)</span>
+                      <span className="text-[11px] font-medium text-slate-400">Quick select</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {quickDenominations.map((amt, idx) => {
+                        const isSelected = Number(tenderCash) === amt;
+                        return (
+                          <button
+                            key={amt}
+                            type="button"
+                            onClick={() => {
+                              setTenderCash(String(amt));
+                              setSettleError('');
+                            }}
+                            className={`text-xs font-semibold font-mono py-2 px-2 rounded-lg border text-center transition-all cursor-pointer ${
+                              isSelected
+                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-100/70'
+                            }`}
+                          >
+                            {idx === 0 ? `Exact ₹${amt}` : `₹${amt}`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-            {/* Cash Tender Calculation */}
-            {paymentMode === 'Cash' && (
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700">Cash Tendered (₹)</span>
-                  <div className="flex gap-1.5">
-                    {[calculations.grandTotal, 700, 1000, 2000].map(amt => (
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3.5 text-sm font-mono font-bold text-slate-400 select-none">₹</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={tenderCash}
+                      onChange={(e) => {
+                        setTenderCash(e.target.value);
+                        if (settleError) setSettleError('');
+                      }}
+                      placeholder={`Enter cash amount (Min: ₹${calculations.grandTotal})`}
+                      className={`w-full text-sm font-mono font-bold pl-8 pr-16 py-2.5 bg-white border rounded-xl outline-none transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                        isCashShort
+                          ? 'border-rose-400 focus:ring-2 focus:ring-rose-500/20 text-rose-700'
+                          : 'border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 text-slate-900'
+                      }`}
+                    />
+                    {tenderCash !== '' && (
                       <button
-                        key={amt}
                         type="button"
-                        onClick={() => setTenderCash(amt.toString())}
-                        className="text-[10px] font-mono bg-white border border-slate-300 px-2 py-0.5 rounded text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        onClick={() => setTenderCash('')}
+                        className="absolute right-2.5 text-[11px] font-semibold text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded cursor-pointer"
                       >
-                        ₹{amt}
+                        Clear
                       </button>
-                    ))}
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200/80">
+                    {isCashShort ? (
+                      <>
+                        <span className="text-rose-600 font-semibold flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          Shortfall:
+                        </span>
+                        <span className="font-bold font-mono text-rose-600 text-sm">
+                          Short by ₹ {cashShortBy}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-slate-600 font-medium">Change Due:</span>
+                        <div className="flex items-center gap-2">
+                          {cashChange === 0 && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                              Exact Amount
+                            </span>
+                          )}
+                          <span className="font-bold font-mono text-emerald-700 text-sm">
+                            ₹ {cashChange}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-                <input
-                  type="number"
-                  value={tenderCash}
-                  onChange={(e) => setTenderCash(e.target.value)}
-                  placeholder={`Enter cash amount (Min: ₹${calculations.grandTotal})`}
-                  className="w-full text-sm font-mono font-bold px-3 py-2 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                />
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-200">
-                  <span className="text-slate-500">Change Due:</span>
-                  <span className="font-bold font-mono text-emerald-700 text-sm">
-                    ₹ {cashChange}
-                  </span>
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* UPI QR Preview */}
-            {paymentMode === 'UPI' && (
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center gap-4">
-                <div className="w-20 h-20 bg-white border border-slate-300 p-1.5 rounded-lg flex items-center justify-center">
-                  <QrCode className="w-16 h-16 text-slate-900" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900">Scan & Pay via UPI</p>
-                  <p className="text-[11px] text-slate-500">UPI ID: moliaan.hotel@icici</p>
-                  <p className="text-xs font-mono font-bold text-blue-600 mt-1">
-                    Amount: ₹ {calculations.grandTotal}
-                  </p>
-                </div>
-              </div>
-            )}
+              {/* TAB 2: UPI QR & UTR */}
+              {paymentMode === 'UPI' && (
+                <div className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl flex items-start gap-4">
+                  <div className="bg-white border border-slate-200 p-2 rounded-xl shadow-2xs shrink-0 flex flex-col items-center gap-1">
+                    {/* Crisp deterministic 15x15 QR matrix SVG */}
+                    <svg viewBox="0 0 15 15" className="w-20 h-20 text-slate-900" shapeRendering="crispEdges">
+                      <rect width="15" height="15" fill="white" />
+                      {/* Top-left finder */}
+                      <path d="M0,0 h5 v5 h-5 z M1,1 v3 h3 v-3 z M2,2 h1 v1 h-1 z" fill="currentColor" fillRule="evenodd" />
+                      {/* Top-right finder */}
+                      <path d="M10,0 h5 v5 h-5 z M11,1 v3 h3 v-3 z M12,2 h1 v1 h-1 z" fill="currentColor" fillRule="evenodd" />
+                      {/* Bottom-left finder */}
+                      <path d="M0,10 h5 v5 h-5 z M1,11 v3 h3 v-3 z M2,12 h1 v1 h-1 z" fill="currentColor" fillRule="evenodd" />
+                      {/* Deterministic data modules */}
+                      {Array.from({ length: 15 * 15 }).map((_, idx) => {
+                        const r = Math.floor(idx / 15);
+                        const c = idx % 15;
+                        const inFinder = (r < 6 && c < 6) || (r < 6 && c > 8) || (r > 8 && c < 6);
+                        if (inFinder) return null;
+                        const seed = (r * 31 + c * 17 + Number(calculations.grandTotal || 0)) % 7;
+                        if (seed === 0 || seed === 2 || seed === 5) {
+                          return <rect key={idx} x={c} y={r} width="1" height="1" fill="currentColor" />;
+                        }
+                        return null;
+                      })}
+                    </svg>
+                    <span className="text-[9px] font-bold tracking-wider uppercase text-slate-500">Scan to Pay</span>
+                  </div>
 
-            <div className="flex items-center gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowSettleModal(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 flex-1 cursor-pointer"
-              >
-                Cancel (Esc)
-              </button>
-              <button
-                type="button"
-                onClick={handleCompleteSettlement}
-                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex-1 flex items-center justify-center gap-2 shadow-xs cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Confirm Pay & Print (Enter)</span>
-              </button>
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900">Moliaan Hotel UPI</p>
+                        <p className="text-[11px] font-mono text-slate-500 truncate">moliaan.hotel@icici</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try { navigator.clipboard?.writeText('moliaan.hotel@icici'); } catch (e) {}
+                          setUpiCopied(true);
+                          setTimeout(() => setUpiCopied(false), 1800);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {upiCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                        <span>{upiCopied ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-blue-50/70 border border-blue-200/70 rounded-lg px-2.5 py-1.5">
+                      <span className="text-[11px] font-medium text-blue-800">Payable Amount</span>
+                      <span className="text-xs font-mono font-bold text-blue-700">₹ {calculations.grandTotal}</span>
+                    </div>
+
+                    <div>
+                      <input
+                        type="text"
+                        value={upiRef}
+                        onChange={(e) => setUpiRef(e.target.value)}
+                        placeholder="UPI Ref / UTR No. (optional, e.g. 432819...)"
+                        className="w-full text-xs font-mono px-2.5 py-2 bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: CARD PAYMENT */}
+              {paymentMode === 'Card' && (
+                <div className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-slate-700">Card Network</span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {['Visa / MC', 'RuPay', 'Amex', 'Debit'].map(net => (
+                        <button
+                          key={net}
+                          type="button"
+                          onClick={() => setCardNetwork(net)}
+                          className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                            cardNetwork === net
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                          }`}
+                        >
+                          {net}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Last 4 Digits</label>
+                      <input
+                        type="text"
+                        maxLength={4}
+                        value={cardLast4}
+                        onChange={(e) => {
+                          setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          if (settleError) setSettleError('');
+                        }}
+                        placeholder="e.g. 4821"
+                        className="w-full text-xs font-mono font-bold px-2.5 py-2 bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Auth / Slip Code</label>
+                      <input
+                        type="text"
+                        value={cardAuthCode}
+                        onChange={(e) => setCardAuthCode(e.target.value)}
+                        placeholder="e.g. 649201"
+                        className="w-full text-xs font-mono px-2.5 py-2 bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">EDC Terminal</label>
+                      <select
+                        value={cardTerminal}
+                        onChange={(e) => setCardTerminal(e.target.value)}
+                        className="w-full text-xs font-medium px-2 py-2 bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none cursor-pointer"
+                      >
+                        <option value="Pine Labs #1">Pine Labs #1</option>
+                        <option value="HDFC EDC">HDFC EDC</option>
+                        <option value="Razorpay POS">Razorpay POS</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: POST TO ROOM FOLIO */}
+              {paymentMode === 'Room' && (
+                <div className="p-3.5 bg-slate-50 border border-slate-200/90 rounded-xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700">Charge to In-House Room Folio</span>
+                    <span className="text-[11px] font-semibold text-blue-600">
+                      {occupiedRoomSelectOptions.length} occupied {occupiedRoomSelectOptions.length === 1 ? 'room' : 'rooms'}
+                    </span>
+                  </div>
+
+                  {occupiedRoomSelectOptions.length === 0 ? (
+                    <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>No checked-in / occupied rooms found. Check in a guest first to post to a room folio.</span>
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        value={settleRoomId}
+                        onChange={(e) => {
+                          setSettleRoomId(e.target.value);
+                          if (settleError) setSettleError('');
+                        }}
+                        className="w-full text-xs font-semibold px-3 py-2.5 bg-white border border-slate-300 rounded-lg focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none cursor-pointer"
+                      >
+                        {occupiedRoomSelectOptions.map(opt => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label || `Room ${opt.value} — ${opt.guest || 'Guest'}`}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedSettleRoom && (
+                        <div className="grid grid-cols-3 gap-2 bg-white border border-slate-200 rounded-lg p-2.5 text-xs">
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-semibold">Guest</p>
+                            <p className="font-bold text-slate-800 truncate">{selectedSettleRoom.guest || 'In-House Guest'}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-400 uppercase font-semibold">Current Folio</p>
+                            <p className="font-mono font-bold text-slate-700">₹ {currentRoomBal}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] text-slate-400 uppercase font-semibold">New Balance</p>
+                            <p className="font-mono font-bold text-blue-700">₹ {currentRoomBal + calculations.grandTotal}</p>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Validation Error Banner */}
+              {settleError && (
+                <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{settleError}</span>
+                </div>
+              )}
+
+              {/* Print Receipt Toggle */}
+              <label className="flex items-center justify-between text-xs text-slate-600 px-1 cursor-pointer select-none">
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={printOnSettle}
+                    onChange={(e) => setPrintOnSettle(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
+                  <span className="font-medium">Print 80mm thermal receipt on confirmation</span>
+                </span>
+                <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  Auto-syncs stock & ledger
+                </span>
+              </label>
+
+              {/* Footer Actions */}
+              <div className="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  data-settle-cancel="true"
+                  onClick={() => setShowSettleModal(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 flex-1 transition-colors cursor-pointer"
+                >
+                  Cancel (Esc)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCompleteSettlement}
+                  disabled={isCashShort || (paymentMode === 'Room' && occupiedRoomSelectOptions.length === 0)}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold flex-1 flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>{paymentMode === 'Room' ? 'Post to Room & Print (Enter)' : 'Confirm Pay & Print (Enter)'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* =========================================================================
        * MODAL 2: BILL / PRINT PREVIEW (F5) - NATIVE 80MM THERMAL RECEIPT

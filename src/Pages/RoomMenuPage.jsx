@@ -146,21 +146,26 @@ export default function RoomMenuPage() {
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     try {
-      // 1. Save to moliaan_room_service_orders for RestaurantPOSModule Room Service sync
+      // 1. Save to moliaan_room_service_orders & fire KOT ticket with matching kotId/kotItemId
       const existingRoomOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
       const prevItems = Array.isArray(existingRoomOrders[selectedRoom]?.items) ? existingRoomOrders[selectedRoom].items : [];
-      const mergedItems = [...prevItems];
-      cart.forEach(item => {
-        const idx = mergedItems.findIndex(m => m.code === item.code && m.portion === item.portion);
-        if (idx >= 0) mergedItems[idx] = { ...mergedItems[idx], qty: mergedItems[idx].qty + item.qty };
-        else mergedItems.push(item);
+      const kotId = `KOT-${Math.floor(1000 + Math.random() * 9000)}`;
+      const stampedItems = cart.map((item, i) => {
+        const kotItemId = `qr-${Date.now()}-${i}`;
+        return {
+          ...item,
+          lineId: kotItemId,
+          kotId,
+          kotItemId,
+          status: 'New'
+        };
       });
 
       existingRoomOrders[selectedRoom] = {
         orderId,
         roomId: selectedRoom,
         guestName: guestName.trim(),
-        items: mergedItems,
+        items: [...prevItems, ...stampedItems],
         instructions: note.trim(),
         updatedAt: Date.now(),
         time: nowTime
@@ -170,7 +175,7 @@ export default function RoomMenuPage() {
       // 2. Also fire KOT ticket for Kitchen Display
       const existingKot = JSON.parse(localStorage.getItem('moliaan_kitchen_kot_tickets') || '[]');
       const kotTicket = {
-        id: `KOT-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: kotId,
         orderNo: orderId,
         orderType: 'Room Delivery',
         table: `Room ${selectedRoom}`,
@@ -184,12 +189,13 @@ export default function RoomMenuPage() {
         guestCount: 1,
         guestName: guestName.trim() || `Room ${selectedRoom} Guest`,
         specialNote: note.trim() || 'Ordered via Room QR Menu',
-        items: cart.map((it, i) => ({
-          id: `qr-${Date.now()}-${i}`,
+        items: stampedItems.map((it) => ({
+          id: it.kotItemId,
           name: it.name,
           qty: it.qty,
           portion: it.portion,
-          status: 'Pending',
+          status: 'New',
+          done: false,
           completed: false
         }))
       };

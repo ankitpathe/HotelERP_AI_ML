@@ -79,6 +79,15 @@ export const KeyboardListener = ({ children }) => {
           location.pathname === '/dashboard' ||
           location.pathname === '/inventory' ||
           location.pathname.startsWith('/inventory') ||
+          location.pathname === '/housekeeping' ||
+          location.pathname === '/room-cleaning' ||
+          location.pathname === '/cleaning' ||
+          location.pathname === '/maintenance' ||
+          location.pathname === '/repairs' ||
+          location.pathname === '/repairs-fixes' ||
+          location.pathname === '/recipes' ||
+          location.pathname.startsWith('/recipes') ||
+          location.pathname === '/recipe' ||
           location.pathname === '/restaurant-pos' ||
           location.pathname.startsWith('/new-reservation') ||
           location.pathname.startsWith('/bookings/new');

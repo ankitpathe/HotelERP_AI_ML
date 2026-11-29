@@ -33,7 +33,8 @@ import {
   Truck,
   Eye,
   Activity,
-  PackageCheck
+  PackageCheck,
+  Edit2
 } from 'lucide-react';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { useAuth } from '../../../Context/AuthProvider';
@@ -47,12 +48,12 @@ import {
   getStoredRecipes,
   saveStoredRecipes,
   hasCircularDependency,
-  scaleRecipeIngredients
+  scaleRecipeIngredients,
+  expandRecipeToRawMaterials
 } from '../../../Services/recipeService.js';
 import {
   getStoredInventory,
   getStoredDeductionLogs,
-  deductStockForOrder,
   recordWastageEntry,
   recordProductionBatch,
   calculateTheoreticalVsActual,
@@ -131,26 +132,45 @@ export default function RecipeManagementModule() {
 
   // Sub-filter tabs for Recipes tab
   const [activeRecipeFilter, setActiveRecipeFilter] = useState('all'); // 'all' | 'sub_recipes' | 'high_cost' | 'archived'
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_recipes_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
   const [selectedCategory, setSelectedCategory] = useState('ALL');
+
+  const updateSearchQuery = useCallback((val) => {
+    setSearchQuery(val);
+    try {
+      if (val) {
+        sessionStorage.setItem('moliaan_recipes_search', val);
+      } else {
+        sessionStorage.removeItem('moliaan_recipes_search');
+      }
+    } catch (e) {}
+    window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: val }));
+  }, []);
 
   // Modals & Drawers
   const [editingRecipe, setEditingRecipe] = useState(null);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isScaleModalOpen, setIsScaleModalOpen] = useState(false);
   const [scaleTargetYield, setScaleTargetYield] = useState(10);
-  const [costMethod, setCostMethod] = useState(COST_METHODS.WEIGHTED_AVERAGE);
+  const costMethod = COST_METHODS.WEIGHTED_AVERAGE;
   const [selectedRowIndex, setSelectedRowIndex] = useState(0);
 
-  // Full BOM Inspector Drawer (User request: "Recipe BOM me achhe se show nahi ho raha, ek ek cheez pata nahi chal rahi")
+  // Full BOM Inspector Drawer
   const [inspectedRecipe, setInspectedRecipe] = useState(null);
-  const [inspectedPortions, setInspectedPortions] = useState(4); // Default 4 people as asked by user
+  const [inspectedPortions, setInspectedPortions] = useState(4);
 
-  // Daily Prep Sheet State
-  const [expectedCovers, setExpectedCovers] = useState(120);
+  // Real Recipe-Based Prep Calculator State
+  const [prepRecipeId, setPrepRecipeId] = useState(() => recipes[0]?.id || '');
+  const [prepPortions, setPrepPortions] = useState(25);
 
   // New Production Batch State
-  const [batchRecipeId, setBatchRecipeId] = useState('');
+  const [batchRecipeId, setBatchRecipeId] = useState(() => recipes.find(r => r.isSubRecipe)?.id || recipes[0]?.id || '');
   const [batchPlannedYield, setBatchPlannedYield] = useState(5);
   const [batchActualYield, setBatchActualYield] = useState(5);
   const [batchNotes, setBatchNotes] = useState('');
@@ -162,33 +182,61 @@ export default function RecipeManagementModule() {
   const [wasteReason, setWasteReason] = useState('spoilage');
   const [wasteNotes, setWasteNotes] = useState('');
 
-  // Suite Tabs Configuration for Fast Navigation & Shortcuts (Clean professional labels without duplicate numbers)
+  // Suite Tabs Configuration (Merchant-Friendly Labels & Hotkeys 1-6)
   const SUITE_TABS = useMemo(() => [
-    { id: 'recipes', label: 'Recipes & BOM', icon: BookOpen, hotkey: '1', countKey: 'recipes', countLabel: 'recipes' },
-    { id: 'consumption_log', label: 'Live Deductions', icon: Activity, hotkey: '2', countKey: 'movements', iconColor: 'text-indigo-500', badgeClass: 'bg-indigo-100 text-indigo-800', countLabel: 'logs' },
-    { id: 'production', label: 'Daily Prep & Batches', icon: Flame, hotkey: '3', countKey: 'production', iconColor: 'text-amber-500', badgeClass: 'bg-slate-200 text-slate-700', countLabel: 'batches' },
-    { id: 'wastage', label: 'Wastage Log', icon: AlertOctagon, hotkey: '4', countKey: 'wastage', iconColor: 'text-rose-500', badgeClass: 'bg-rose-100 text-rose-800', countLabel: 'entries' },
-    { id: 'reports', label: 'Costing & Variance', icon: FileSpreadsheet, hotkey: '5', iconColor: 'text-emerald-600' },
-    { id: 'alerts', label: 'Vendor Reorders', icon: Truck, hotkey: '6', countKey: 'reorders', iconColor: 'text-amber-500', badgeClass: 'bg-amber-500 text-slate-950 font-bold', countLabel: 'items to reorder' }
+    { id: 'recipes', label: 'Recipes', icon: BookOpen, hotkey: '1', countKey: 'recipes' },
+    { id: 'consumption_log', label: 'POS Deductions', icon: Activity, hotkey: '2', countKey: 'movements', iconColor: 'text-indigo-500', badgeClass: 'bg-indigo-100 text-indigo-800' },
+    { id: 'production', label: 'Kitchen Prep', icon: Flame, hotkey: '3', countKey: 'production', iconColor: 'text-amber-500', badgeClass: 'bg-slate-200 text-slate-700' },
+    { id: 'wastage', label: 'Wastage Log', icon: AlertOctagon, hotkey: '4', countKey: 'wastage', iconColor: 'text-rose-500', badgeClass: 'bg-rose-100 text-rose-800' },
+    { id: 'reports', label: 'Cost & Profit', icon: FileSpreadsheet, hotkey: '5', iconColor: 'text-emerald-600' },
+    { id: 'alerts', label: 'Low Stock Buy', icon: Truck, hotkey: '6', countKey: 'reorders', iconColor: 'text-amber-500', badgeClass: 'bg-amber-500 text-slate-950 font-bold' }
   ], []);
 
-  // Filter Tabs Configuration with Professional Icons
+  // Filter Tabs Configuration
   const FILTER_TABS = useMemo(() => [
     { id: 'all', label: 'All Dishes', icon: Utensils, activeClass: 'bg-blue-600 text-white shadow-xs' },
-    { id: 'sub_recipes', label: 'Sub-Recipes & Gravies', icon: Layers, activeClass: 'bg-blue-600 text-white shadow-xs' },
-    { id: 'high_cost', label: 'High Cost Alert', icon: AlertTriangle, activeClass: 'bg-rose-600 text-white shadow-xs' },
+    { id: 'sub_recipes', label: 'Base Gravies', icon: Layers, activeClass: 'bg-blue-600 text-white shadow-xs' },
+    { id: 'high_cost', label: 'High Cost', icon: AlertTriangle, activeClass: 'bg-rose-600 text-white shadow-xs' },
     { id: 'archived', label: 'Archived', icon: Archive, activeClass: 'bg-slate-800 text-white shadow-xs' }
   ], []);
 
-  // Directional Focus Navigation Refs for Hero Section & Tables
+  // Directional Focus Navigation Refs
   const newRecipeBtnRef = useRef(null);
-  const reorderAlertBtnRef = useRef(null);
   const suiteTabRefs = useRef([]);
-  const costMethodRef = useRef(null);
   const filterTabRefs = useRef([]);
   const searchInputRef = useRef(null);
   const categorySelectRef = useRef(null);
   const tableRowRefs = useRef([]);
+  const dishNameInputRef = useRef(null);
+
+  // Sync with TopHeader Central Search Bar
+  useEffect(() => {
+    const handleRecipesSearch = (e) => {
+      setSearchQuery(typeof e.detail === 'string' ? e.detail : '');
+      setSelectedRowIndex(0);
+    };
+    const handleFocusTable = () => {
+      setMainTab('recipes');
+      setSelectedRowIndex(0);
+      setTimeout(() => tableRowRefs.current[0]?.focus(), 30);
+    };
+    window.addEventListener('moliaan:recipes-search', handleRecipesSearch);
+    window.addEventListener('moliaan:recipes-focus-table', handleFocusTable);
+    return () => {
+      window.removeEventListener('moliaan:recipes-search', handleRecipesSearch);
+      window.removeEventListener('moliaan:recipes-focus-table', handleFocusTable);
+    };
+  }, []);
+
+  // Auto-focus Dish Name when Recipe Editor opens
+  useEffect(() => {
+    if (isEditorOpen) {
+      const timer = setTimeout(() => {
+        dishNameInputRef.current?.focus();
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [isEditorOpen]);
 
   // Sync inventory, recipes & live deduction logs listener
   useEffect(() => {
@@ -264,11 +312,6 @@ export default function RecipeManagementModule() {
     return inventoryItems.filter(isCulinaryInventoryItem);
   }, [inventoryItems]);
 
-  // Low stock spices/ingredients calculation for live alert banner
-  const lowStockAlertItems = useMemo(() => {
-    return inventoryItems.filter(i => Number(i.currentStock || 0) <= Number(i.minStock || 0));
-  }, [inventoryItems]);
-
   // Keep selectedRowIndex bounded within filteredRecipes
   useEffect(() => {
     if (filteredRecipes.length > 0 && selectedRowIndex >= filteredRecipes.length) {
@@ -283,11 +326,11 @@ export default function RecipeManagementModule() {
       const isTextInput = active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA';
       const isSelect = active?.tagName === 'SELECT';
 
-      // 1. ESCAPE KEY: Close active drawers, modals, or blur inputs
+      // 1. ESCAPE KEY: Close active modals/drawers first, then expanded row or blur inputs
       if (e.key === 'Escape') {
-        if (isScaleModalOpen) { setIsScaleModalOpen(false); return; }
-        if (inspectedRecipe) { setInspectedRecipe(null); return; }
-        if (isEditorOpen) { setIsEditorOpen(false); setEditingRecipe(null); return; }
+        if (isScaleModalOpen) { e.preventDefault(); e.stopPropagation(); setIsScaleModalOpen(false); return; }
+        if (isEditorOpen) { e.preventDefault(); e.stopPropagation(); setIsEditorOpen(false); setEditingRecipe(null); return; }
+        if (inspectedRecipe) { e.preventDefault(); e.stopPropagation(); setInspectedRecipe(null); return; }
         if (isTextInput || isSelect) {
           active.blur();
           if (filteredRecipes.length > 0) {
@@ -301,16 +344,19 @@ export default function RecipeManagementModule() {
       if (isEditorOpen) {
         if (e.key === 'F2') {
           e.preventDefault();
+          e.stopPropagation();
           handleSaveRecipe();
           return;
         }
         if (e.key === 'F3') {
           e.preventDefault();
+          e.stopPropagation();
           setIsScaleModalOpen(true);
           return;
         }
         if (e.key === 'F4') {
           e.preventDefault();
+          e.stopPropagation();
           handleAddIngredientRow();
           return;
         }
@@ -337,14 +383,20 @@ export default function RecipeManagementModule() {
         }
       }
 
-      // 5. SEARCH SHORTCUT ('/')
+      // 5. SEARCH SHORTCUT ('/') -> focus TopHeader central search on desktop, or mobile search input
       if (!isTextInput && e.key === '/') {
         e.preventDefault();
         e.stopPropagation();
         if (mainTab !== 'recipes') setMainTab('recipes');
         setTimeout(() => {
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
+          const central = document.getElementById('top-recipes-search-input');
+          if (central && central.offsetParent !== null) {
+            central.focus();
+            central.select?.();
+          } else {
+            searchInputRef.current?.focus();
+            searchInputRef.current?.select?.();
+          }
         }, 20);
         return;
       }
@@ -394,7 +446,14 @@ export default function RecipeManagementModule() {
               const activeFiltIdx = FILTER_TABS.findIndex(f => f.id === activeRecipeFilter);
               filterTabRefs.current[activeFiltIdx >= 0 ? activeFiltIdx : 0]?.focus();
             } else {
-              searchInputRef.current?.focus();
+              const topSearch = document.getElementById('top-recipes-search-input');
+              if (topSearch && topSearch.offsetParent !== null) {
+                topSearch.focus();
+              } else if (searchInputRef.current && searchInputRef.current.offsetParent !== null) {
+                searchInputRef.current.focus();
+              } else {
+                categorySelectRef.current?.focus();
+              }
             }
           }
           return;
@@ -443,12 +502,8 @@ export default function RecipeManagementModule() {
           ...filterTabRefs.current.slice(0, FILTER_TABS.length),
           searchInputRef.current,
           categorySelectRef.current
-        ].filter(Boolean);
-        const currentIdx = filterTabIdx !== -1 
-          ? filterTabIdx 
-          : isSearchInput 
-            ? FILTER_TABS.length 
-            : filterElements.length - 1;
+        ].filter(el => el && el.offsetParent !== null);
+        const currentIdx = Math.max(0, filterElements.indexOf(active));
 
         if (e.key === 'ArrowRight') {
           e.preventDefault();
@@ -499,8 +554,8 @@ export default function RecipeManagementModule() {
         if (e.key === 'ArrowUp') {
           e.preventDefault();
           if (selectedRowIndex === 0) {
-            // Jump from top row back to Search / Filter
-            searchInputRef.current?.focus();
+            // Jump from top row back to Filter bar or TopHeader search
+            filterTabRefs.current[0]?.focus();
             return;
           }
           setSelectedRowIndex(prev => {
@@ -769,44 +824,12 @@ export default function RecipeManagementModule() {
     });
   }, [editingRecipe, inventoryItems, recipes, costMethod]);
 
-  // Live Simulation: Simulate order deduction to test BOM consumption & Live Deductions view
-  const handleSimulatePortionDeduction = (recipe, portionCount = 4) => {
-    const res = deductStockForOrder({
-      orderId: `SIM-ORDER-${Date.now().toString().slice(-4)}`,
-      kotId: `KOT-${Date.now().toString().slice(-4)}`,
-      target: `Kitchen Simulation (${portionCount} Pax)`,
-      pax: portionCount,
-      orderMode: 'simulation',
-      triggerAction: 'BOM Simulation',
-      orderItems: [{
-        code: recipe.linkedMenuItemCode || '101',
-        recipeId: recipe.id,
-        name: recipe.dishName,
-        qty: portionCount,
-        portion: 'Full',
-        rate: Number(recipe.sellingPrice || 0)
-      }],
-      allRecipes: recipes,
-      inventoryItems,
-      user: 'Head Chef Simulation',
-      allowOverride: true,
-      overrideReason: `Simulated order for ${portionCount} people`
-    });
-
-    if (res.success && res.deductedItems?.length > 0) {
-      setInventoryItems(getStoredInventory());
-      setDeductionLogs(getStoredDeductionLogs());
-      setStockMovements(JSON.parse(localStorage.getItem(STOCK_MOVEMENTS_KEY) || '[]'));
-      notify?.(`Order for ${portionCount} people placed! Deducted ${res.deductedItems.length} ingredients/spices from Kitchen Stock!`, 'success');
-    }
-  };
-
-  // Handle Log Wastage Submit
+  // Handle Log Wastage Submit (Culinary items only)
   const handleLogWastageSubmit = (e) => {
     e.preventDefault();
-    const itemId = wasteItemCode || inventoryItems[0]?.id;
+    const itemId = wasteItemCode || culinaryInventoryItems[0]?.id;
     if (!itemId) {
-      notify?.('Please select an ingredient', 'error');
+      notify?.('Please select a kitchen ingredient', 'error');
       return;
     }
     const res = recordWastageEntry({
@@ -848,21 +871,74 @@ export default function RecipeManagementModule() {
     });
 
     if (res.success) {
-      notify?.(`Production batch for "${res.batchLog.recipeName}" recorded! Total cost: ₹${res.batchLog.totalCost}`, 'success');
+      notify?.(`Prep batch for "${res.batchLog.recipeName}" saved & ingredients deducted (Cost: ₹${res.batchLog.totalCost})`, 'success');
       setProductionLogs(JSON.parse(localStorage.getItem(PRODUCTION_LOGS_KEY) || '[]'));
+      setStockMovements(JSON.parse(localStorage.getItem(STOCK_MOVEMENTS_KEY) || '[]'));
       setBatchNotes('');
     }
   };
 
-  // Theoretical vs Actual Report Data
+  // Theoretical vs Actual Report Data (Culinary items only)
   const varianceReport = useMemo(() => {
-    return calculateTheoreticalVsActual({ inventoryItems, stockMovements, wastageLogs });
-  }, [inventoryItems, stockMovements, wastageLogs]);
+    return calculateTheoreticalVsActual({ inventoryItems: culinaryInventoryItems, stockMovements, wastageLogs });
+  }, [culinaryInventoryItems, stockMovements, wastageLogs]);
 
-  // Reorder suggestions grouped by vendor
+  // Dynamic Top Margin Dish
+  const topMarginDish = useMemo(() => {
+    let best = null;
+    for (const r of recipes) {
+      if (r.status === 'archived' || !Number(r.sellingPrice)) continue;
+      const sum = calculateRecipeCostSummary({
+        recipe: r,
+        inventoryItems,
+        allRecipes: recipes,
+        method: costMethod,
+        targetFoodCostPercent: r.targetFoodCostPercent || 30,
+        currentMenuPrice: r.sellingPrice
+      });
+      if (!best || sum.grossMarginPercent > best.grossMarginPercent) {
+        best = { name: r.dishName, grossMarginPercent: sum.grossMarginPercent, grossMargin: sum.grossMargin };
+      }
+    }
+    return best;
+  }, [recipes, inventoryItems, costMethod]);
+
+  // Real Recipe-Based Prep Calculator Materials
+  const prepMaterialsPreview = useMemo(() => {
+    const targetRec = recipes.find(r => String(r.id) === String(prepRecipeId)) || recipes[0];
+    if (!targetRec) return { recipe: null, rows: [] };
+    const expanded = expandRecipeToRawMaterials(targetRec.id, Number(prepPortions) || 1, recipes);
+    const mergedMap = new Map();
+    for (const rm of expanded) {
+      const key = String(rm.ingredientId || rm.name).toLowerCase();
+      const inv =
+        culinaryInventoryItems.find(i => String(i.id) === String(rm.ingredientId)) ||
+        culinaryInventoryItems.find(i => String(i.name || '').toLowerCase() === String(rm.name || '').toLowerCase());
+      const invUnit = inv?.unit || rm.unit;
+      const qtyInInvUnit = convertQuantity(rm.grossQuantity, rm.unit, invUnit);
+      const prev = mergedMap.get(key) || {
+        name: inv?.name || rm.name,
+        required: 0,
+        unit: invUnit,
+        available: Number(inv?.currentStock || 0)
+      };
+      prev.required = roundDecimal(prev.required + qtyInInvUnit, 3);
+      mergedMap.set(key, prev);
+    }
+    return { recipe: targetRec, rows: Array.from(mergedMap.values()) };
+  }, [recipes, prepRecipeId, prepPortions, culinaryInventoryItems]);
+
+  // Reorder suggestions grouped by vendor (Culinary items, with SKU preserved)
   const reorderSuggestions = useMemo(() => {
-    return getReorderSuggestionsByVendor(inventoryItems);
-  }, [inventoryItems]);
+    const groups = getReorderSuggestionsByVendor(culinaryInventoryItems);
+    return groups.map(grp => ({
+      ...grp,
+      items: grp.items.map(it => {
+        const full = culinaryInventoryItems.find(ci => String(ci.id) === String(it.id));
+        return { ...it, sku: full?.sku || '' };
+      })
+    }));
+  }, [culinaryInventoryItems]);
 
   // CSV Export utility
   const handleExportCSV = (filename, headers, rows) => {
@@ -882,34 +958,34 @@ export default function RecipeManagementModule() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-slate-50 text-slate-800">
-      {/* TOP COMMAND HEADER (CLEAN, MODERN, EXECUTIVE ERP HERO SECTION) */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4 shrink-0 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold shadow-2xs">
-            <ChefHat className="w-6 h-6" />
+    <div className="flex-1 flex flex-col min-h-0 lg:h-[calc(100vh-5rem)] lg:overflow-hidden bg-slate-50 text-slate-800">
+      {/* TOP COMMAND HEADER */}
+      <div className="bg-white border-b border-slate-200 px-5 py-3 shrink-0 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold shadow-2xs">
+            <ChefHat className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">Recipe Management & Kitchen Costing</h1>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200">
-                F&B Enterprise BOM
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-bold text-slate-900 tracking-tight">Kitchen Recipes &amp; Costing</h1>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200">
+                Menu Cost &amp; Stock Sync
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Standardized recipes, 18-spice Bill of Materials (BOM), live POS ingredient deductions & vendor replenishment
+              Dish ingredients, making cost, profit margin &amp; automatic POS stock deduction
             </p>
           </div>
         </div>
 
-        {/* Action Buttons (F7 New Recipe with High-Visibility Keyboard Focus Ring) */}
+        {/* Action Buttons (F7 New Recipe) */}
         <div className="flex items-center gap-2.5">
           <button
             ref={newRecipeBtnRef}
             onClick={handleCreateNewRecipe}
-            className="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl transition shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl transition shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
-            <Plus className="w-4.5 h-4.5" />
+            <Plus className="w-4 h-4" />
             <span className="text-xs">New Recipe</span>
             <span className="px-1.5 py-0.5 text-[10px] bg-blue-700 text-blue-100 rounded font-mono font-bold">
               F7
@@ -918,8 +994,8 @@ export default function RecipeManagementModule() {
         </div>
       </div>
 
-      {/* TOP 6 SUITE TABS (CLEAN, UNCLUTTERED, PROFESSIONAL WITH LARGE CRISP ICONS) */}
-      <div className="bg-white border-b border-slate-200 px-6 py-2.5 shrink-0 flex items-center justify-between gap-3 shadow-2xs">
+      {/* TOP 6 SUITE TABS */}
+      <div className="bg-white border-b border-slate-200 px-5 py-2 shrink-0 flex items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-2 overflow-x-auto text-xs py-0.5">
           {SUITE_TABS.map((tab, idx) => {
             const isActive = mainTab === tab.id;
@@ -927,7 +1003,7 @@ export default function RecipeManagementModule() {
               : tab.countKey === 'movements' ? deductionLogs.length
               : tab.countKey === 'production' ? productionLogs.length
               : tab.countKey === 'wastage' ? wastageLogs.length
-              : tab.countKey === 'reorders' ? reorderSuggestions.length
+              : tab.countKey === 'reorders' ? reorderSuggestions.reduce((s, g) => s + g.itemCount, 0)
               : undefined;
 
             return (
@@ -935,32 +1011,30 @@ export default function RecipeManagementModule() {
                 key={tab.id}
                 ref={el => suiteTabRefs.current[idx] = el}
                 onClick={() => setMainTab(tab.id)}
-                className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-2 transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
+                className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
-                <tab.icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-white' : tab.iconColor || 'text-slate-500'}`} />
+                <tab.icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : tab.iconColor || 'text-slate-500'}`} />
                 <span className="text-xs tracking-tight">{tab.label}</span>
-                
-                {/* Hotkey Badge */}
+
                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
                   isActive ? 'bg-blue-800/60 text-blue-100' : 'bg-slate-200/80 text-slate-600'
                 }`}>
                   [{tab.hotkey}]
                 </span>
 
-                {/* Counter Badge with Clear Descriptive Labels */}
                 {count !== undefined && count > 0 && (
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wide ${
-                    isActive 
-                      ? 'bg-white/20 text-white' 
+                    isActive
+                      ? 'bg-white/20 text-white'
                       : tab.id === 'alerts'
                         ? 'bg-amber-100 text-amber-800 border border-amber-300'
                         : tab.badgeClass || 'bg-slate-100 text-slate-700'
                   }`}>
-                    {tab.id === 'alerts' ? `${count} items low` : count}
+                    {tab.id === 'alerts' ? `${count} low` : count}
                   </span>
                 )}
               </button>
@@ -970,12 +1044,12 @@ export default function RecipeManagementModule() {
       </div>
 
       {/* =========================================================================
-       * TAB 1: RECIPES & BOM CATALOG VIEW (WITH FULL BOM ACCORDION / DRAWER)
+       * TAB 1: RECIPES CATALOG VIEW
        * ========================================================================= */}
       {mainTab === 'recipes' && (
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* SEARCH & FILTER CONTROLS (HERO ZONE 3 - KEYBOARD NAVIGABLE) */}
-          <div className="px-6 py-3 shrink-0 flex flex-wrap items-center justify-between gap-3 bg-slate-100/70 border-b border-slate-200">
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          {/* FILTER CONTROLS (Search handled centrally in TopHeader on desktop) */}
+          <div className="px-5 py-2.5 shrink-0 flex flex-wrap items-center justify-between gap-3 bg-slate-100/70 border-b border-slate-200">
             <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 text-xs shadow-2xs">
               {FILTER_TABS.map((filter, idx) => {
                 const isActive = activeRecipeFilter === filter.id;
@@ -991,28 +1065,40 @@ export default function RecipeManagementModule() {
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    {FilterIcon && <FilterIcon className="w-4 h-4 shrink-0" />}
+                    {FilterIcon && <FilterIcon className="w-3.5 h-3.5 shrink-0" />}
                     <span>{filter.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Mobile-only Search Input (desktop uses central TopHeader search) */}
+              <div className="relative lg:hidden w-52">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   ref={searchInputRef}
                   type="text"
-                  placeholder="Search dish or menu code..."
+                  placeholder="Search dish or code..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-8 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 font-medium"
+                  onChange={(e) => updateSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-6 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
                 />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono px-1 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-500 pointer-events-none font-bold">
-                  /
-                </span>
               </div>
+
+              {searchQuery && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg">
+                  <span>Search: &ldquo;{searchQuery}&rdquo;</span>
+                  <button
+                    type="button"
+                    onClick={() => updateSearchQuery('')}
+                    className="text-blue-500 hover:text-blue-800 cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
 
               <select
                 ref={categorySelectRef}
@@ -1021,29 +1107,29 @@ export default function RecipeManagementModule() {
                 className="text-xs py-1.5 px-3 rounded-lg border border-slate-300 bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 cursor-pointer"
               >
                 {categories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
+                  <option key={cat} value={cat}>{cat === 'ALL' ? 'All Categories' : cat}</option>
                 ))}
               </select>
             </div>
           </div>
 
           {/* MAIN RECIPE DATA TABLE */}
-          <div className="flex-1 overflow-auto p-4">
-            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="flex-1 overflow-auto p-3 min-h-0">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-                    <th className="py-2.5 px-3 w-10">BOM</th>
-                    <th className="py-2.5 px-3">Dish / Recipe Name</th>
-                    <th className="py-2.5 px-3">Menu Code</th>
-                    <th className="py-2.5 px-3">Category</th>
-                    <th className="py-2.5 px-3">Standard Yield</th>
-                    <th className="py-2.5 px-3 text-right">Cost / Portion</th>
-                    {!isChefOnly && <th className="py-2.5 px-3 text-right">Selling Price</th>}
-                    {!isChefOnly && <th className="py-2.5 px-3 text-center">Food Cost %</th>}
-                    {!isChefOnly && <th className="py-2.5 px-3 text-right">Gross Margin</th>}
-                    <th className="py-2.5 px-3 text-center">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
+                    <th className="py-2.5 pl-2.5 pr-1.5 w-8 text-center"></th>
+                    <th className="py-2.5 px-2">Dish Name</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Code</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Category</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Servings</th>
+                    <th className="py-2.5 px-2 text-right whitespace-nowrap">Making Cost</th>
+                    {!isChefOnly && <th className="py-2.5 px-2 text-right whitespace-nowrap">Menu Price</th>}
+                    {!isChefOnly && <th className="py-2.5 px-2 text-center whitespace-nowrap">Cost %</th>}
+                    {!isChefOnly && <th className="py-2.5 px-2 text-right whitespace-nowrap">Profit</th>}
+                    <th className="py-2.5 px-2 text-center whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-2 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1090,14 +1176,14 @@ export default function RecipeManagementModule() {
                                 : 'hover:bg-slate-50 text-slate-700'
                             }`}
                           >
-                            <td className="py-3 px-3 text-center">
+                            <td className="py-2.5 pl-2.5 pr-1.5 text-center">
                               <button
-                                title="Expand Full Recipe BOM (Spices & Details)"
+                                title="View Recipe Ingredients & Cost"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setInspectedRecipe(isInspected ? null : r);
                                 }}
-                                className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                                className={`p-1 rounded-lg border transition cursor-pointer ${
                                   isInspected
                                     ? 'bg-blue-600 border-blue-600 text-white'
                                     : 'border-slate-200 bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-600'
@@ -1107,47 +1193,47 @@ export default function RecipeManagementModule() {
                               </button>
                             </td>
 
-                            <td className="py-3 px-3">
-                              <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                                {r.dishName}
+                            <td className="py-2.5 px-2 max-w-[230px]">
+                              <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                                <span className="truncate">{r.dishName}</span>
                                 {r.isSubRecipe && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">
-                                    Sub-Recipe
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold whitespace-nowrap">
+                                    Base Gravy
                                   </span>
                                 )}
                                 <span className="text-[10px] text-slate-400 font-mono">v{r.version || 1}</span>
                               </div>
-                              <div className="text-[11px] text-slate-500 truncate max-w-sm">
-                                {r.ingredients?.length || 0} ingredients / spices • {r.preparationNotes || 'No notes'}
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {r.ingredients?.length || 0} items • {r.preparationNotes || 'No notes'}
                               </div>
                             </td>
 
-                            <td className="py-3 px-3 font-mono font-bold text-slate-600">
+                            <td className="py-2.5 px-2 font-mono font-bold text-slate-600 whitespace-nowrap">
                               {r.linkedMenuItemCode || '—'}
                             </td>
 
-                            <td className="py-3 px-3">
-                              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium">
+                            <td className="py-2.5 px-2 whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap">
                                 {r.category || 'General'}
                               </span>
                             </td>
 
-                            <td className="py-3 px-3 text-slate-700 font-medium">
+                            <td className="py-2.5 px-2 text-slate-700 font-medium whitespace-nowrap">
                               {r.yield || 1} {r.yieldUnit || 'portion'}
                             </td>
 
-                            <td className="py-3 px-3 text-right font-bold text-slate-900">
+                            <td className="py-2.5 px-2 text-right font-bold text-slate-900 whitespace-nowrap">
                               ₹{cost.costPerPortion}
                             </td>
 
                             {!isChefOnly && (
-                              <td className="py-3 px-3 text-right text-slate-800 font-medium">
+                              <td className="py-2.5 px-2 text-right text-slate-800 font-medium whitespace-nowrap">
                                 {r.sellingPrice ? `₹${r.sellingPrice}` : 'Internal'}
                               </td>
                             )}
 
                             {!isChefOnly && (
-                              <td className="py-3 px-3 text-center">
+                              <td className="py-2.5 px-2 text-center whitespace-nowrap">
                                 {r.sellingPrice > 0 ? (
                                   <span
                                     className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
@@ -1167,7 +1253,7 @@ export default function RecipeManagementModule() {
                             )}
 
                             {!isChefOnly && (
-                              <td className="py-3 px-3 text-right font-medium">
+                              <td className="py-2.5 px-2 text-right font-medium whitespace-nowrap">
                                 {r.sellingPrice > 0 ? (
                                   <span className="text-emerald-700 font-bold">
                                     ₹{cost.grossMargin} ({cost.grossMarginPercent}%)
@@ -1178,7 +1264,7 @@ export default function RecipeManagementModule() {
                               </td>
                             )}
 
-                            <td className="py-3 px-3 text-center">
+                            <td className="py-2.5 px-2 text-center whitespace-nowrap">
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 r.status === 'archived'
                                   ? 'bg-slate-100 text-slate-500'
@@ -1188,33 +1274,27 @@ export default function RecipeManagementModule() {
                               </span>
                             </td>
 
-                            <td className="py-3 px-3 text-right">
+                            <td className="py-2.5 px-2 text-right whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1">
-                                <button
-                                  title="View Full BOM Details"
-                                  onClick={(e) => { e.stopPropagation(); setInspectedRecipe(r); }}
-                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
                                 <button
                                   title="Edit Recipe"
                                   onClick={(e) => { e.stopPropagation(); handleEditRecipe(r); }}
-                                  className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                                  className="px-2 py-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition flex items-center gap-1 cursor-pointer"
                                 >
-                                  <ChefHat className="w-3.5 h-3.5" />
+                                  <Edit2 className="w-3 h-3" />
+                                  <span>Edit</span>
                                 </button>
                                 <button
                                   title="Duplicate Recipe"
                                   onClick={(e) => { e.stopPropagation(); handleDuplicateRecipe(r); }}
-                                  className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
+                                  className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer"
                                 >
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   title={r.status === 'archived' ? 'Restore Recipe' : 'Archive Recipe'}
                                   onClick={(e) => { e.stopPropagation(); handleToggleArchive(r); }}
-                                  className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+                                  className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                 >
                                   {r.status === 'archived' ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
                                 </button>
@@ -1367,17 +1447,15 @@ export default function RecipeManagementModule() {
                                     </table>
                                   </div>
 
-                                  {/* SIMULATION TEST BUTTON */}
-                                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                                    <div className="text-xs text-slate-500">
-                                      Want to test live deduction? Click to place a simulated kitchen ticket and watch stock reduce.
-                                    </div>
+                                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                                    <span>Ingredients auto-deduct from Kitchen Stock when ordered on Restaurant POS / KOT.</span>
                                     <button
-                                      onClick={() => handleSimulatePortionDeduction(r, inspectedPortions)}
-                                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                                      type="button"
+                                      onClick={() => handleEditRecipe(r)}
+                                      className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                                     >
-                                      <PackageCheck className="w-4 h-4" />
-                                      <span>Simulate {inspectedPortions}-Person Order & Deduct Stock</span>
+                                      <Edit2 className="w-3.5 h-3.5" />
+                                      <span>Edit Recipe Ingredients</span>
                                     </button>
                                   </div>
                                 </div>
@@ -1856,70 +1934,86 @@ export default function RecipeManagementModule() {
        * ========================================================================= */}
       {mainTab === 'production' && (
         <div className="flex-1 overflow-auto p-4 space-y-5">
-          {/* DAILY PREP SHEET ESTIMATOR */}
+          {/* REAL RECIPE-BASED PREP CALCULATOR */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-amber-500" />
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">Daily Kitchen Prep Sheet</h2>
-                  <p className="text-xs text-slate-500">Calculate exact raw materials and base gravies needed for today's expected covers</p>
+                  <h2 className="text-sm font-bold text-slate-900">Kitchen Prep Calculator</h2>
+                  <p className="text-xs text-slate-500">Calculate exact raw ingredients needed for any dish or gravy batch vs live stock</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-slate-700">Expected Covers Today:</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  value={prepRecipeId}
+                  onChange={(e) => setPrepRecipeId(e.target.value)}
+                  className="px-3 py-1.5 border border-slate-300 rounded-lg font-semibold text-slate-800 bg-white"
+                >
+                  {recipes.filter(r => r.status !== 'archived').map(r => (
+                    <option key={r.id} value={r.id}>{r.dishName}</option>
+                  ))}
+                </select>
+                <span className="font-semibold text-slate-700">Portions:</span>
                 <input
                   type="number"
-                  min="10"
+                  min="1"
                   max="1000"
-                  value={expectedCovers}
-                  onChange={(e) => setExpectedCovers(Math.max(1, Number(e.target.value)))}
+                  value={prepPortions}
+                  onChange={(e) => setPrepPortions(Math.max(1, Number(e.target.value)))}
                   className="w-20 px-2 py-1 border border-slate-300 rounded-lg font-bold text-slate-900 text-center"
                 />
                 <button
                   onClick={() => {
-                    const headers = ['Ingredient / Base', 'Required Qty', 'Unit', 'Current Stock', 'Status'];
-                    const rows = inventoryItems.slice(0, 12).map(i => [
-                      i.name,
-                      roundDecimal(Number(expectedCovers) * 0.08, 2),
-                      i.unit,
-                      i.currentStock,
-                      Number(i.currentStock) < (Number(expectedCovers) * 0.08) ? 'Shortage' : 'Sufficient'
+                    const headers = ['Ingredient', 'Required Qty', 'Unit', 'Available Stock', 'Status'];
+                    const rows = prepMaterialsPreview.rows.map(row => [
+                      row.name,
+                      row.required,
+                      row.unit,
+                      row.available,
+                      row.available < row.required ? 'Shortage' : 'Sufficient'
                     ]);
-                    handleExportCSV('daily-prep-sheet', headers, rows);
+                    handleExportCSV('kitchen-prep-sheet', headers, rows);
                   }}
-                  className="flex items-center gap-1 px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition"
+                  className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> Export Prep Sheet
+                  <Download className="w-3.5 h-3.5" /> Export Prep CSV
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200">
-                <div className="font-bold text-amber-900 mb-1">Makhani Gravy Base Required</div>
-                <div className="text-xl font-bold text-amber-700">
-                  {roundDecimal(expectedCovers * 0.25, 1)} Portions (~{roundDecimal(expectedCovers * 0.06, 1)} kg)
-                </div>
-                <div className="text-[11px] text-amber-800">Needed for Paneer Butter Masala & curries</div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-200">
-                <div className="font-bold text-blue-900 mb-1">Paneer Raw Material</div>
-                <div className="text-xl font-bold text-blue-700">
-                  {roundDecimal(expectedCovers * 0.07, 2)} Kg
-                </div>
-                <div className="text-[11px] text-blue-800">Available: {inventoryItems.find(i => i.id === 3)?.currentStock || 0} Kg</div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
-                <div className="font-bold text-emerald-900 mb-1">Basmati Rice Required</div>
-                <div className="text-xl font-bold text-emerald-700">
-                  {roundDecimal(expectedCovers * 0.06, 2)} Kg
-                </div>
-                <div className="text-[11px] text-emerald-800">Available: {inventoryItems.find(i => i.id === 5)?.currentStock || 0} Kg</div>
-              </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                    <th className="py-2 px-3">Ingredient</th>
+                    <th className="py-2 px-3 text-right">Needed ({prepPortions} Portions)</th>
+                    <th className="py-2 px-3 text-right">Available in Stock</th>
+                    <th className="py-2 px-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {prepMaterialsPreview.rows.map((row, rIdx) => {
+                    const isShort = row.available < row.required;
+                    const reqFmt = formatCulinaryQuantity(row.required, row.unit);
+                    return (
+                      <tr key={rIdx} className="hover:bg-slate-50">
+                        <td className="py-2 px-3 font-semibold text-slate-900">{row.name}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold text-blue-700">{reqFmt.primary}</td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-700">{row.available} {row.unit}</td>
+                        <td className="py-2 px-3 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isShort ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          }`}>
+                            {isShort ? `Short by ${roundDecimal(row.required - row.available, 2)} ${row.unit}` : 'Ready'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -2061,14 +2155,22 @@ export default function RecipeManagementModule() {
 
             <form onSubmit={handleLogWastageSubmit} className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Raw Material / Item *</label>
+                <label className="block font-semibold text-slate-700 mb-1">Kitchen Ingredient *</label>
                 <select
                   value={wasteItemCode}
-                  onChange={(e) => setWasteItemCode(e.target.value)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setWasteItemCode(id);
+                    const found = culinaryInventoryItems.find(ci => String(ci.id) === String(id));
+                    if (found?.unit) {
+                      const norm = normalizeUnit(found.unit);
+                      if (['kg', 'g', 'ltr', 'ml', 'pc'].includes(norm)) setWasteUnit(norm);
+                    }
+                  }}
                   className="w-full p-2 rounded-lg border border-slate-300 bg-white"
                 >
                   <option value="">Select ingredient...</option>
-                  {inventoryItems.map(i => (
+                  {culinaryInventoryItems.map(i => (
                     <option key={i.id} value={i.id}>{i.name} (₹{i.cost}/{i.unit})</option>
                   ))}
                 </select>
@@ -2208,19 +2310,19 @@ export default function RecipeManagementModule() {
         <div className="flex-1 overflow-auto p-4 space-y-5">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <div className="text-slate-500 font-semibold mb-1">Total Stock Valuation</div>
+              <div className="text-slate-500 font-semibold mb-1">Kitchen Stock Value</div>
               <div className="text-xl font-bold text-slate-900">
-                ₹{varianceReport.reduce((sum, r) => sum + r.stockValuation, 0).toLocaleString('en-IN')}
+                ₹{Math.round(varianceReport.reduce((sum, r) => sum + r.stockValuation, 0)).toLocaleString('en-IN')}
               </div>
-              <div className="text-[11px] text-emerald-600">Across {inventoryItems.length} pantry items</div>
+              <div className="text-[11px] text-emerald-600">Across {culinaryInventoryItems.length} kitchen items</div>
             </div>
 
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <div className="text-slate-500 font-semibold mb-1">Sales Recipe Consumption</div>
+              <div className="text-slate-500 font-semibold mb-1">POS Orders Deducted</div>
               <div className="text-xl font-bold text-blue-600">
-                {varianceReport.reduce((sum, r) => sum + r.salesConsumption, 0).toFixed(2)} Units
+                {deductionLogs.filter(l => l.status !== 'Reversed').length} Orders
               </div>
-              <div className="text-[11px] text-slate-400">Auto-deducted via POS</div>
+              <div className="text-[11px] text-slate-400">Auto-deducted via POS / KOT</div>
             </div>
 
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
@@ -2228,13 +2330,17 @@ export default function RecipeManagementModule() {
               <div className="text-xl font-bold text-rose-600">
                 ₹{wastageLogs.reduce((sum, w) => sum + Number(w.totalLoss || 0), 0).toFixed(2)}
               </div>
-              <div className="text-[11px] text-rose-500">{wastageLogs.length} incident logs</div>
+              <div className="text-[11px] text-rose-500">{wastageLogs.length} wastage entries</div>
             </div>
 
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-              <div className="text-slate-500 font-semibold mb-1">Top Margin Dish</div>
-              <div className="text-lg font-bold text-emerald-700">Jeera Rice (76.8%)</div>
-              <div className="text-[11px] text-slate-400">Lowest Food Cost %</div>
+              <div className="text-slate-500 font-semibold mb-1">Highest Profit Dish</div>
+              <div className="text-lg font-bold text-emerald-700 truncate">
+                {topMarginDish ? `${topMarginDish.name} (${topMarginDish.grossMarginPercent}%)` : '—'}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {topMarginDish ? `₹${topMarginDish.grossMargin} profit per plate` : 'Add menu price to calculate'}
+              </div>
             </div>
           </div>
 
@@ -2303,37 +2409,22 @@ export default function RecipeManagementModule() {
       )}
 
       {/* =========================================================================
-       * TAB 6: VENDOR REORDERS & ALERTS
+       * TAB 6: LOW STOCK BUY (KITCHEN REORDERS BY VENDOR)
        * ========================================================================= */}
       {mainTab === 'alerts' && (
         <div className="flex-1 overflow-auto p-4 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Truck className="w-5 h-5 text-blue-600" />
-                Automatic Vendor Purchase Reorder Engine
+                Low Stock Kitchen Items to Buy
               </h2>
               <p className="text-xs text-slate-500">
-                Ingredients below minimum stock level grouped by preferred vendor for draft PO creation
+                Kitchen ingredients below minimum stock limit, grouped by supplier — click Restock to add stock immediately
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Costing Method Selector (Clean, Professional Placement) */}
-              <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
-                <span className="text-slate-600 font-semibold text-[11px]">Costing Method:</span>
-                <select
-                  ref={costMethodRef}
-                  value={costMethod}
-                  onChange={(e) => setCostMethod(e.target.value)}
-                  className="py-1 px-2.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer shadow-2xs"
-                >
-                  <option value={COST_METHODS.WEIGHTED_AVERAGE}>Weighted Average (Default)</option>
-                  <option value={COST_METHODS.LAST_PRICE}>Last Purchase Price</option>
-                  <option value={COST_METHODS.FIFO}>FIFO (First In First Out)</option>
-                </select>
-              </div>
-
               <button
                 onClick={() => {
                   const headers = ['Preferred Vendor', 'Item Name', 'Current Stock', 'Min Stock', 'Reorder Qty', 'Unit', 'Unit Cost', 'Estimated Amount'];
@@ -2343,12 +2434,12 @@ export default function RecipeManagementModule() {
                       rows.push([grp.vendor, it.name, it.currentStock, it.minStock, it.reorderQty, it.unit, it.cost, it.estimatedAmount]);
                     });
                   });
-                  handleExportCSV('draft-vendor-purchase-orders', headers, rows);
+                  handleExportCSV('kitchen-low-stock-buy-list', headers, rows);
                 }}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-2 transition shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <Download className="w-4 h-4" />
-                <span>Export All Draft POs</span>
+                <span>Export Buy List CSV</span>
               </button>
             </div>
           </div>
@@ -2356,8 +2447,8 @@ export default function RecipeManagementModule() {
           {reorderSuggestions.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-400">
               <CheckCircle2 className="w-10 h-10 mx-auto mb-2 text-emerald-500" />
-              <h3 className="text-sm font-bold text-slate-800">All Kitchen Stock Levels are Optimal!</h3>
-              <p className="text-xs text-slate-500 mt-1">No ingredients or spices are currently below the required minimum threshold.</p>
+              <h3 className="text-sm font-bold text-slate-800">All Kitchen Stock Levels are Sufficient!</h3>
+              <p className="text-xs text-slate-500 mt-1">No kitchen ingredients or spices are below minimum stock level.</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -2368,21 +2459,19 @@ export default function RecipeManagementModule() {
                       <Truck className="w-4 h-4 text-slate-700" />
                       <span className="font-bold text-xs text-slate-900">{group.vendor}</span>
                       <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
-                        {group.itemCount} Items Needed
+                        {group.itemCount} Items Low
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3 text-xs">
                       <span className="text-slate-600">
-                        Estimated PO Value: <strong className="text-slate-900 font-mono">₹{group.totalEstimatedCost}</strong>
+                        Estimated Cost: <strong className="text-slate-900 font-mono">₹{group.totalEstimatedCost}</strong>
                       </span>
                       <button
-                        onClick={() => {
-                          notify?.(`Draft PO generated for ${group.vendor} (₹${group.totalEstimatedCost})`, 'success');
-                        }}
-                        className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition cursor-pointer"
+                        onClick={() => navigate('/suppliers')}
+                        className="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg transition cursor-pointer"
                       >
-                        Create Draft PO
+                        Open Suppliers
                       </button>
                     </div>
                   </div>
@@ -2392,10 +2481,11 @@ export default function RecipeManagementModule() {
                       <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px]">
                         <th className="py-2 px-3">Item Name</th>
                         <th className="py-2 px-3 text-right">Current Stock</th>
-                        <th className="py-2 px-3 text-right">Min Threshold</th>
-                        <th className="py-2 px-3 text-right">Suggested Reorder Qty</th>
+                        <th className="py-2 px-3 text-right">Min Limit</th>
+                        <th className="py-2 px-3 text-right">Suggested Buy Qty</th>
                         <th className="py-2 px-3 text-right">Rate</th>
                         <th className="py-2 px-3 text-right">Est. Cost</th>
+                        <th className="py-2 px-3 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -2407,6 +2497,15 @@ export default function RecipeManagementModule() {
                           <td className="py-2 px-3 text-right font-mono font-bold text-blue-600">{it.reorderQty} {it.unit}</td>
                           <td className="py-2 px-3 text-right font-mono">₹{it.cost}</td>
                           <td className="py-2 px-3 text-right font-mono font-semibold">₹{it.estimatedAmount}</td>
+                          <td className="py-2 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/inventory?highlight=${encodeURIComponent(it.sku || it.name)}&action=stock-in`)}
+                              className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold rounded-lg text-[11px] cursor-pointer transition"
+                            >
+                              + Restock
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -2433,7 +2532,7 @@ export default function RecipeManagementModule() {
           <span className="text-slate-300 hidden sm:inline">•</span>
           <div className="flex items-center gap-1.5">
             <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-mono text-[10px] font-bold">/</span>
-            <span>Search</span>
+            <span>Top Search</span>
           </div>
           <span className="text-slate-300 hidden sm:inline">•</span>
           <div className="flex items-center gap-1.5">
@@ -2517,7 +2616,9 @@ export default function RecipeManagementModule() {
                     Dish / Recipe Name *
                   </label>
                   <input
+                    ref={dishNameInputRef}
                     type="text"
+                    autoFocus
                     placeholder="e.g. Paneer Butter Masala"
                     value={editingRecipe.dishName}
                     onChange={(e) => setEditingRecipe(prev => ({ ...prev, dishName: e.target.value }))}
@@ -2902,6 +3003,13 @@ export default function RecipeManagementModule() {
                 max="5000"
                 value={scaleTargetYield}
                 onChange={(e) => setScaleTargetYield(Math.max(1, Number(e.target.value)))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleApplyScaling();
+                  }
+                }}
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500"
                 autoFocus
               />

@@ -68,6 +68,22 @@ import MoliaanSelect from '../../Common/MoliaanSelect';
 import MobileRestaurantPOSApp from '../Mobile/MobileRestaurantPOSApp';
 import SmartMenuOCRModal from '../../Common/SmartMenuOCRModal';
 import { deductStockForOrder, reverseOrderStockDeduction } from '../../../Services/stockTransactionService.js';
+import {
+  addOrMergeDraftItem,
+  createLineId,
+  deriveOrderStatusFromItems,
+  getTableProgressSummary,
+  isDraftItem,
+  KOT_TICKETS_STORAGE_KEY,
+  LIVE_ORDERS_STORAGE_KEY,
+  mergeTableItemsPreservingKots,
+  normalizeItemStatus,
+  normalizeOrderItems,
+  POS_TABLES_STORAGE_KEY,
+  reassignTicketsForTableMove,
+  reconcileItemsWithTickets,
+  ROOM_ORDERS_STORAGE_KEY
+} from '../../../Services/posKotSyncService.js';
 
 const POS_DEDUCTED_TRACKER_KEY = 'moliaan_pos_deducted_orders_v1';
 
@@ -1240,37 +1256,51 @@ export const RestaurantPOSModule = () => {
     notify?.(msg, type);
   }, [notify]);
 
-  // Tables State with localStorage persistence (initialized first to drive initial Available table focus)
+  // Tables State with localStorage persistence & KOT status reconciliation
   const [tables, setTables] = useState(() => {
+    let latestTickets = [];
     try {
-      const saved = localStorage.getItem('moliaan_pos_tables');
+      const rawTickets = localStorage.getItem(KOT_TICKETS_STORAGE_KEY);
+      latestTickets = rawTickets ? JSON.parse(rawTickets) : [];
+    } catch {}
+    try {
+      const saved = localStorage.getItem(POS_TABLES_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed.map(t => {
-            if (t.id === 'T2' && (t.status === 'Occupied' || t.status === 'Running') && (!t.items || t.items.length === 0)) {
-              return {
-                ...t,
-                guests: 5,
-                items: [
-                  { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
-                  { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
-                  { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
-                  { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
-                ]
-              };
+            let baseItems = Array.isArray(t.items) ? t.items : [];
+            if (t.id === 'T2' && (t.status === 'Occupied' || t.status === 'Running' || t.status === 'Served') && baseItems.length === 0) {
+              baseItems = [
+                { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
+                { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
+                { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
+                { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
+              ];
             }
-            return t;
+            const reconciled = reconcileItemsWithTickets(baseItems, latestTickets);
+            const normalizedTableStatus = t.status === 'Served' || t.status === 'Running'
+              ? (reconciled.length > 0 ? 'Occupied' : 'Available')
+              : t.status;
+            return {
+              ...t,
+              status: normalizedTableStatus,
+              items: reconciled
+            };
           });
         }
       }
     } catch (e) {
       console.error(e);
     }
+    const normalizedInitial = INITIAL_TABLES.map(t => ({
+      ...t,
+      items: normalizeOrderItems(t.items || [])
+    }));
     try {
-      safeSetItem('moliaan_pos_tables', INITIAL_TABLES);
+      safeSetItem(POS_TABLES_STORAGE_KEY, normalizedInitial);
     } catch {}
-    return INITIAL_TABLES;
+    return normalizedInitial;
   });
 
   const firstAvailableIdxOnInit = tables.findIndex(t => t.status === 'Available');
@@ -1721,17 +1751,21 @@ export const RestaurantPOSModule = () => {
     if (!defaultTableOnInit || defaultTableOnInit.status === 'Available') {
       return [];
     }
+    const baseItems = normalizeOrderItems(defaultTableOnInit.items || []);
     try {
       const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
       if (draftsRaw) {
         const drafts = JSON.parse(draftsRaw);
         const targetDraft = drafts[defaultTableOnInit.id];
         if (targetDraft?.items && Array.isArray(targetDraft.items) && targetDraft.items.length > 0) {
-          return targetDraft.items;
+          const draftOnly = normalizeOrderItems(targetDraft.items).filter(isDraftItem);
+          if (draftOnly.length > 0) {
+            return mergeTableItemsPreservingKots(baseItems, draftOnly);
+          }
         }
       }
     } catch (e) {}
-    return Array.isArray(defaultTableOnInit.items) ? defaultTableOnInit.items : [];
+    return baseItems;
   });
   const [specialInstructions, setSpecialInstructions] = useState('e.g. less spicy, no onion, extra chutney...');
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -1749,14 +1783,15 @@ export const RestaurantPOSModule = () => {
     }
   }, []);
 
-  // FIX 4 (POS): Auto-save uncommitted Dine-In table cart edits to sessionStorage on every change
+  // Auto-save ONLY unsent Draft items to sessionStorage so live KDS updates are never overwritten by stale drafts
   useEffect(() => {
     if (orderMode !== 'dine-in') return;
     try {
       const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
-      if (cartItems && cartItems.length > 0) {
+      const draftOnly = (cartItems || []).filter(isDraftItem);
+      if (draftOnly.length > 0) {
         drafts[selectedTableId] = {
-          items: cartItems,
+          items: draftOnly,
           notes: tableNotes,
           updatedAt: Date.now()
         };
@@ -1780,26 +1815,51 @@ export const RestaurantPOSModule = () => {
     } catch (e) {}
   }, [guestName, guestPhone, tableWaiter, selectedTableId, orderMode]);
 
-  // FIX 1: Storage event listener for multi-tab synchronization of moliaan_pos_tables & moliaan_pos_menu_master
+  // Multi-tab & KDS live synchronization of moliaan_pos_tables, moliaan_kitchen_kot_tickets & menu
   useEffect(() => {
-    const handleStorage = (e) => {
-      if (e.key === 'moliaan_pos_tables' && e.newValue) {
+    const syncTablesFromStorage = () => {
+      try {
+        const rawTables = localStorage.getItem(POS_TABLES_STORAGE_KEY);
+        if (!rawTables) return;
+        const parsedTables = JSON.parse(rawTables);
+        if (!Array.isArray(parsedTables) || parsedTables.length === 0) return;
+
+        let latestTickets = [];
         try {
-          const freshTables = JSON.parse(e.newValue);
-          if (Array.isArray(freshTables)) {
-            setTables(freshTables);
-            const updatedCurrentTable = freshTables.find(t => t.id === selectedTableId);
-            if (updatedCurrentTable && updatedCurrentTable.items) {
-              const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
-              if (!drafts[selectedTableId]) {
-                setCartItems(updatedCurrentTable.items);
-                setTableNotes(updatedCurrentTable.notes || '');
+          const rawTickets = localStorage.getItem(KOT_TICKETS_STORAGE_KEY);
+          latestTickets = rawTickets ? JSON.parse(rawTickets) : [];
+        } catch {}
+
+        const reconciledTables = parsedTables.map((t) => {
+          const items = reconcileItemsWithTickets(t.items || [], latestTickets);
+          const nextStatus = (t.status === 'Served' || t.status === 'Running')
+            ? (items.length > 0 ? 'Occupied' : 'Available')
+            : t.status;
+          return { ...t, status: nextStatus, items };
+        });
+
+        setTables(reconciledTables);
+
+        if (orderMode === 'dine-in') {
+          const currentTable = reconciledTables.find(t => t.id === selectedTableId);
+          if (currentTable) {
+            setCartItems(prev => {
+              const localDrafts = (prev || []).filter(isDraftItem);
+              if (currentTable.status === 'Available' && localDrafts.length > 0) {
+                return prev;
               }
-            }
+              return mergeTableItemsPreservingKots(currentTable.items || [], localDrafts);
+            });
           }
-        } catch (err) {
-          console.warn('Storage sync error:', err);
         }
+      } catch (err) {
+        console.warn('Storage sync error:', err);
+      }
+    };
+
+    const handleStorage = (e) => {
+      if (!e.key || e.key === POS_TABLES_STORAGE_KEY || e.key === KOT_TICKETS_STORAGE_KEY) {
+        syncTablesFromStorage();
       }
       if ((e.key === 'moliaan_pos_menu_master' || e.key === 'moliaan_pos_menu_items') && e.newValue) {
         try {
@@ -1812,55 +1872,58 @@ export const RestaurantPOSModule = () => {
         }
       }
     };
-    const handleTablesCustomUpdate = (e) => {
-      if (Array.isArray(e.detail)) {
-        setTables(e.detail);
-      }
+
+    const handleTablesCustomUpdate = () => {
+      syncTablesFromStorage();
     };
-    const handleFocusSyncTables = () => {
-      try {
-        const raw = localStorage.getItem('moliaan_pos_tables');
-        if (raw) {
-          const fresh = JSON.parse(raw);
-          if (Array.isArray(fresh) && fresh.length > 0) setTables(fresh);
-        }
-      } catch {}
-    };
+
     window.addEventListener('storage', handleStorage);
     window.addEventListener('moliaan_pos_tables_updated', handleTablesCustomUpdate);
-    window.addEventListener('focus', handleFocusSyncTables);
+    window.addEventListener('moliaan_kot_created', handleTablesCustomUpdate);
+    window.addEventListener('focus', syncTablesFromStorage);
     return () => {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('moliaan_pos_tables_updated', handleTablesCustomUpdate);
-      window.removeEventListener('focus', handleFocusSyncTables);
+      window.removeEventListener('moliaan_kot_created', handleTablesCustomUpdate);
+      window.removeEventListener('focus', syncTablesFromStorage);
     };
-  }, [selectedTableId]);
+  }, [selectedTableId, orderMode]);
 
-  // Sync incoming QR Room Service Orders (moliaan_room_service_orders) from local /room-menu/:roomId
+  // Sync incoming QR Room Service Orders (moliaan_room_service_orders) & live KDS status
   useEffect(() => {
     const syncRoomOrders = () => {
       try {
-        const qrOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+        const qrOrders = JSON.parse(localStorage.getItem(ROOM_ORDERS_STORAGE_KEY) || '{}');
+        let latestTickets = [];
+        try {
+          latestTickets = JSON.parse(localStorage.getItem(KOT_TICKETS_STORAGE_KEY) || '[]');
+        } catch {}
+
         setRoomsList(prev => {
           const updated = prev.map(r => {
             const incoming = qrOrders[r.id];
             if (incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
-              const bill = incoming.items.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+              const reconciled = reconcileItemsWithTickets(incoming.items, latestTickets);
+              const bill = reconciled.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
               return {
                 ...r,
                 status: 'Occupied',
-                items: incoming.items,
+                items: reconciled,
                 runningBill: bill,
                 instructions: incoming.instructions || r.instructions,
                 guest: incoming.guestName || r.guest || 'QR Guest'
               };
             }
-            return r;
+            return {
+              ...r,
+              items: reconcileItemsWithTickets(r.items || [], latestTickets)
+            };
           });
           const existingIds = new Set(updated.map(r => r.id));
           Object.entries(qrOrders).forEach(([rid, incoming]) => {
             if (!existingIds.has(rid) && incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
-              const bill = incoming.items.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+              const reconciled = reconcileItemsWithTickets(incoming.items, latestTickets);
+              const bill = reconciled.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
               updated.push({
                 id: rid,
                 floor: 'QR Order',
@@ -1870,7 +1933,7 @@ export const RestaurantPOSModule = () => {
                 bookingId: incoming.orderId || `QR-${rid}`,
                 runningBill: bill,
                 runner: 'Mahesh (Runner)',
-                items: incoming.items,
+                items: reconciled,
                 instructions: incoming.instructions || ''
               });
             }
@@ -1879,7 +1942,8 @@ export const RestaurantPOSModule = () => {
         });
         const activeIncoming = qrOrders[selectedRoomId];
         if (orderMode === 'room-service' && activeIncoming && Array.isArray(activeIncoming.items) && activeIncoming.items.length > 0) {
-          setCartItems(activeIncoming.items);
+          const reconciled = reconcileItemsWithTickets(activeIncoming.items, latestTickets);
+          setCartItems(prev => mergeTableItemsPreservingKots(reconciled, (prev || []).filter(isDraftItem)));
           if (activeIncoming.instructions) setDeliveryInstructions(activeIncoming.instructions);
         }
       } catch (e) {}
@@ -1896,10 +1960,12 @@ export const RestaurantPOSModule = () => {
     window.addEventListener('storage', syncRoomOrders);
     window.addEventListener('focus', syncRoomOrders);
     window.addEventListener('moliaan_room_order_created', handleRoomOrderEvent);
+    window.addEventListener('moliaan_room_order_updated', syncRoomOrders);
     return () => {
       window.removeEventListener('storage', syncRoomOrders);
       window.removeEventListener('focus', syncRoomOrders);
       window.removeEventListener('moliaan_room_order_created', handleRoomOrderEvent);
+      window.removeEventListener('moliaan_room_order_updated', syncRoomOrders);
     };
   }, [selectedRoomId, orderMode, notify]);
 
@@ -1963,16 +2029,37 @@ export const RestaurantPOSModule = () => {
   // Live Orders Management Console State
   const [ordersList, setOrdersList] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('moliaan_pos_live_orders') || 'null');
+      const saved = JSON.parse(localStorage.getItem(LIVE_ORDERS_STORAGE_KEY) || 'null');
       if (Array.isArray(saved) && saved.length > 0) return saved;
     } catch (e) {}
     return INITIAL_LIVE_ORDERS;
   });
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_pos_live_orders', JSON.stringify(ordersList));
+      localStorage.setItem(LIVE_ORDERS_STORAGE_KEY, JSON.stringify(ordersList));
     } catch (e) {}
   }, [ordersList]);
+  useEffect(() => {
+    const syncLiveOrders = (e) => {
+      try {
+        if (Array.isArray(e?.detail)) {
+          setOrdersList(e.detail);
+          return;
+        }
+        const saved = JSON.parse(localStorage.getItem(LIVE_ORDERS_STORAGE_KEY) || 'null');
+        if (Array.isArray(saved) && saved.length > 0) setOrdersList(saved);
+      } catch {}
+    };
+    const onStorage = (e) => {
+      if (!e.key || e.key === LIVE_ORDERS_STORAGE_KEY) syncLiveOrders();
+    };
+    window.addEventListener('moliaan_live_orders_updated', syncLiveOrders);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('moliaan_live_orders_updated', syncLiveOrders);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [selectedOrderId, setSelectedOrderId] = useState('ORD-00122');
   const [orderSourceFilter, setOrderSourceFilter] = useState('All'); // 'All' | 'Dine-in' | 'Room Service' | 'Takeaway' | 'Delivery'
   const [orderLifecycleFilter, setOrderLifecycleFilter] = useState('All'); // 'All' | 'New' | 'Preparing' | 'Ready' | 'Served' | 'Out for Delivery' | 'Completed' | 'Cancelled'
@@ -2522,14 +2609,34 @@ export const RestaurantPOSModule = () => {
       setTableWaiter(table.steward || 'Unassigned');
     }
 
-    // Check for unsaved draft in sessionStorage first
+    let latestTickets = [];
+    try {
+      latestTickets = JSON.parse(localStorage.getItem(KOT_TICKETS_STORAGE_KEY) || '[]');
+    } catch {}
+
+    let baseItems = table.items && table.items.length > 0
+      ? reconcileItemsWithTickets(table.items, latestTickets)
+      : [];
+
+    if (baseItems.length === 0 && table.id === 'T2') {
+      baseItems = normalizeOrderItems([
+        { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
+        { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
+        { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
+        { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
+      ]);
+    }
+
+    // Merge only unsent Draft items from sessionStorage onto the live reconciled table items
     try {
       const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
       if (draftsRaw) {
         const drafts = JSON.parse(draftsRaw);
-        if (drafts[table.id]?.items && Array.isArray(drafts[table.id].items) && drafts[table.id].items.length > 0) {
-          setCartItems(drafts[table.id].items);
-          setTableNotes(drafts[table.id].notes || table.notes || '');
+        const draftEntry = drafts[table.id];
+        const draftOnly = normalizeOrderItems(draftEntry?.items || []).filter(isDraftItem);
+        if (draftOnly.length > 0) {
+          setCartItems(mergeTableItemsPreservingKots(baseItems, draftOnly));
+          setTableNotes(draftEntry.notes || table.notes || '');
           setRestoredDraftBadge(true);
           return;
         }
@@ -2537,19 +2644,7 @@ export const RestaurantPOSModule = () => {
     } catch (e) {}
 
     setRestoredDraftBadge(false);
-    if (table.items && table.items.length > 0) {
-      setCartItems(table.items);
-    } else if (table.id === 'T2') {
-      // Running table T2 default order items (subtotal 600, total 662)
-      setCartItems([
-        { code: '001', name: 'Masala Dosa', portion: 'Standard', rate: 120, qty: 2 },
-        { code: '005', name: 'Tea', portion: 'Standard', rate: 20, qty: 2 },
-        { code: '101', name: 'Paneer Butter Masala', portion: 'Full', rate: 220, qty: 1 },
-        { code: '107', name: 'Butter Naan', portion: 'Standard', rate: 50, qty: 2 }
-      ]);
-    } else {
-      setCartItems([]);
-    }
+    setCartItems(baseItems);
   }, []);
 
   const handleSelectRoom = useCallback((room) => {
@@ -2561,8 +2656,12 @@ export const RestaurantPOSModule = () => {
     setDiscountPercent(0);
     setSelectedRunner(room.runner || 'Mahesh (Runner)');
     setDeliveryInstructions(room.instructions || '');
+    let latestTickets = [];
+    try {
+      latestTickets = JSON.parse(localStorage.getItem(KOT_TICKETS_STORAGE_KEY) || '[]');
+    } catch {}
     if (room.items && room.items.length > 0) {
-      setCartItems(room.items);
+      setCartItems(reconcileItemsWithTickets(room.items, latestTickets));
     } else {
       setCartItems([]);
     }
@@ -2640,7 +2739,7 @@ export const RestaurantPOSModule = () => {
       if (t) {
         setSelectedTableId(t.id);
         setTableNotes(t.notes || '');
-        setCartItems(t.status === 'Available' ? [] : (t.items || []));
+        setCartItems(t.status === 'Available' ? [] : normalizeOrderItems(t.items || []));
       } else {
         setCartItems([]);
       }
@@ -2817,6 +2916,7 @@ export const RestaurantPOSModule = () => {
     if (fireKOTTicket) {
       fireKOTTicket({
         id: kotNo,
+        skipStockDeduction: true,
         orderType: 'Home Delivery',
         destination: `${deliveryCustomerName} (${deliveryAddress.slice(0, 30)}...)`,
         steward: 'Rider Assigned (Deepak)',
@@ -2907,6 +3007,7 @@ export const RestaurantPOSModule = () => {
     if (fireKOTTicket) {
       fireKOTTicket({
         id: kotNo,
+        skipStockDeduction: true,
         orderType: 'Takeaway',
         destination: `Parcel #${kotNo.slice(-4)} (${customerName})`,
         steward: 'Cashier Manoj',
@@ -2985,13 +3086,14 @@ export const RestaurantPOSModule = () => {
             status: 'Available',
             startedAt: null,
             notes: '',
-            items: []
+            items: [],
+            activeOrderId: null
           };
         }
         return t;
       });
       try {
-        safeSetItem('moliaan_pos_tables', updated);
+        safeSetItem(POS_TABLES_STORAGE_KEY, updated);
       } catch (e) {}
       return updated;
     });
@@ -3001,7 +3103,12 @@ export const RestaurantPOSModule = () => {
     setGuestName('');
     setGuestPhone('');
     setTableWaiter('Unassigned');
-    // Clear from localStorage guest details map
+    // Clear unsaved drafts & guest details map
+    try {
+      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      delete drafts[selectedTableId];
+      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+    } catch {}
     try {
       const guestMap = JSON.parse(localStorage.getItem('moliaan_pos_guest_details') || '{}');
       delete guestMap[selectedTableId];
@@ -3013,9 +3120,9 @@ export const RestaurantPOSModule = () => {
   const handleClearRoom = useCallback(() => {
     setRoomsList(prev => prev.map(r => r.id === selectedRoomId ? { ...r, items: [], runningBill: 0, instructions: '' } : r));
     try {
-      const qrOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+      const qrOrders = JSON.parse(localStorage.getItem(ROOM_ORDERS_STORAGE_KEY) || '{}');
       delete qrOrders[selectedRoomId];
-      localStorage.setItem('moliaan_room_service_orders', JSON.stringify(qrOrders));
+      localStorage.setItem(ROOM_ORDERS_STORAGE_KEY, JSON.stringify(qrOrders));
     } catch (e) {}
     clearOrderDeductionTracker(`room-service::${selectedRoomId}`);
     setCartItems([]);
@@ -3061,10 +3168,11 @@ export const RestaurantPOSModule = () => {
       return;
     }
 
-    const itemsToMove = cartItems.length > 0 ? cartItems : (sourceTable?.items || []);
+    const itemsToMove = normalizeOrderItems(cartItems.length > 0 ? cartItems : (sourceTable?.items || []));
     const stewardToMove = sourceTable?.steward || 'Ramesh';
     const startedAtToMove = sourceTable?.startedAt || '18 Sep 2026 03:45 PM';
     const notesToMove = tableNotes || sourceTable?.notes || '';
+    const activeOrderIdToMove = sourceTable?.activeOrderId || null;
 
     const updatedTables = tables.map(t => {
       if (t.id === selectedTableId) {
@@ -3073,7 +3181,8 @@ export const RestaurantPOSModule = () => {
           status: 'Available',
           startedAt: null,
           items: [],
-          notes: ''
+          notes: '',
+          activeOrderId: null
         };
       }
       if (t.id === targetMoveTableId) {
@@ -3083,7 +3192,8 @@ export const RestaurantPOSModule = () => {
           startedAt: startedAtToMove,
           steward: stewardToMove,
           items: itemsToMove,
-          notes: notesToMove
+          notes: notesToMove,
+          activeOrderId: activeOrderIdToMove
         };
       }
       return t;
@@ -3091,10 +3201,14 @@ export const RestaurantPOSModule = () => {
 
     setTables(updatedTables);
     try {
-      safeSetItem('moliaan_pos_tables', updatedTables);
+      safeSetItem(POS_TABLES_STORAGE_KEY, updatedTables);
     } catch (err) {
       console.error('Failed to sync tables to localStorage', err);
     }
+
+    // Reassign any KOT tickets belonging to the moved items so KDS & POS stay synced
+    const kotIdsToMove = Array.from(new Set(itemsToMove.map(i => i.kotId).filter(Boolean)));
+    reassignTicketsForTableMove(kotIdsToMove, targetMoveTableId, targetTable.name || `Table ${targetMoveTableId}`);
 
     // Transfer deduction tracking state with the moved table
     const tracker = { ...(deductedOrderTrackerRef.current || loadDeductedTracker()) };
@@ -3122,45 +3236,93 @@ export const RestaurantPOSModule = () => {
     const portion = dish.hasPortions ? (isHalf ? 'Half' : 'Full') : 'Standard';
     const rate = dish.hasPortions ? (isHalf ? dish.halfRate : dish.rate) : dish.rate;
 
-    setCartItems(prev => {
-      const idx = prev.findIndex(i => i.code === dish.code && i.portion === portion);
-      if (idx > -1) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], qty: next[idx].qty + 1 };
-        return next;
-      }
-      return [
-        ...prev,
-        {
-          code: dish.code,
-          name: dish.name,
-          portion,
-          rate,
-          qty: 1
-        }
-      ];
-    });
+    setCartItems(prev => addOrMergeDraftItem(prev, {
+      code: dish.code,
+      name: dish.name,
+      portion,
+      rate,
+      qty: 1,
+      isVeg: dish.isVeg
+    }));
 
     notify?.(`Added "${dish.name} (${portion})" to order`, 'success');
   }, [selectedPortions, notify]);
 
-  const handleUpdateQty = useCallback((code, portion, delta) => {
-    setCartItems(prev => {
-      return prev
-        .map(item => {
-          if (item.code === code && item.portion === portion) {
-            const newQty = item.qty + delta;
-            return newQty > 0 ? { ...item, qty: newQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean);
-    });
-  }, []);
+  const handleUpdateQty = useCallback((code, portion, delta, lineId = null) => {
+    let feedbackMsg = null;
+    let feedbackType = 'info';
 
-  const handleRemoveItem = useCallback((code, portion) => {
-    setCartItems(prev => prev.filter(i => !(i.code === code && i.portion === portion)));
-  }, []);
+    setCartItems(prev => {
+      const normalized = normalizeOrderItems(prev);
+      let idx = lineId ? normalized.findIndex(i => i.lineId === lineId) : -1;
+      if (idx < 0) {
+        idx = normalized.findIndex(i => isDraftItem(i) && i.code === code && i.portion === portion);
+      }
+      if (idx < 0) {
+        for (let k = normalized.length - 1; k >= 0; k--) {
+          if (normalized[k].code === code && normalized[k].portion === portion) {
+            idx = k;
+            break;
+          }
+        }
+      }
+      if (idx < 0) return normalized;
+
+      const target = normalized[idx];
+      if (!isDraftItem(target)) {
+        if (delta > 0) {
+          feedbackMsg = `Added ${delta}× ${target.name} to new KOT draft`;
+          feedbackType = 'success';
+          return addOrMergeDraftItem(normalized, { ...target, qty: delta });
+        }
+        feedbackMsg = `${target.name} is already ${target.status} (${target.kotId}). Cancel from Kitchen KOT if needed.`;
+        feedbackType = 'warning';
+        return normalized;
+      }
+
+      const newQty = target.qty + delta;
+      if (newQty <= 0) {
+        return normalized.filter((_, i) => i !== idx);
+      }
+      const next = [...normalized];
+      next[idx] = { ...target, qty: newQty };
+      return next;
+    });
+
+    if (feedbackMsg) {
+      notify?.(feedbackMsg, feedbackType);
+    }
+  }, [notify]);
+
+  const handleRemoveItem = useCallback((code, portion, lineId = null) => {
+    let blockedMsg = null;
+    setCartItems(prev => {
+      const normalized = normalizeOrderItems(prev);
+      let idx = lineId ? normalized.findIndex(i => i.lineId === lineId) : -1;
+      if (idx < 0) {
+        idx = normalized.findIndex(i => isDraftItem(i) && i.code === code && i.portion === portion);
+      }
+      if (idx < 0) {
+        for (let k = normalized.length - 1; k >= 0; k--) {
+          if (normalized[k].code === code && normalized[k].portion === portion) {
+            idx = k;
+            break;
+          }
+        }
+      }
+      if (idx < 0) return normalized;
+
+      const target = normalized[idx];
+      if (!isDraftItem(target)) {
+        blockedMsg = `${target.name} is already ${target.status} (${target.kotId}) and cannot be deleted directly.`;
+        return normalized;
+      }
+      return normalized.filter((_, i) => i !== idx);
+    });
+    if (blockedMsg) {
+      notify?.(blockedMsg, 'warning');
+    }
+  }, [notify]);
 
   // Hold Order Handler (F3 / Alt+O) - Context-Aware Matrix
   const handleHoldOrder = useCallback(() => {
@@ -3328,45 +3490,18 @@ export const RestaurantPOSModule = () => {
     }
   }, [isOrdersDrawerOpen, highlightedOrderIndex, activeDrawerTab]);
 
-  // FIX 1: Atomic Table Commit with Item-Level Merge Across Concurrent Tabs
-  const commitTableWithItemMerge = useCallback((targetTableId, localCart, notes) => {
+  // Atomic Table Commit preserving KOT-fired item rounds & keeping running table status as 'Occupied'
+  const commitTableWithItemMerge = useCallback((targetTableId, localCart, notes, extraFields = {}) => {
     let freshTables = tables;
     try {
-      const stored = localStorage.getItem('moliaan_pos_tables');
+      const stored = localStorage.getItem(POS_TABLES_STORAGE_KEY);
       if (stored) freshTables = JSON.parse(stored);
     } catch (e) {
       console.warn('Failed to re-read moliaan_pos_tables', e);
     }
 
     const targetTable = freshTables.find(t => t.id === targetTableId) || {};
-    const remoteItems = targetTable.items || [];
-
-    // Map existing remote items by unique key: code/id + portion
-    const mergedMap = new Map();
-    remoteItems.forEach(item => {
-      const key = `${item.code || item.id || item.name}__${item.portion || 'Standard'}`;
-      mergedMap.set(key, { ...item });
-    });
-
-    // Merge in current local cart items
-    (localCart || []).forEach(localItem => {
-      const key = `${localItem.code || localItem.id || localItem.name}__${localItem.portion || 'Standard'}`;
-      if (mergedMap.has(key)) {
-        const existing = mergedMap.get(key);
-        // Take the max quantity to preserve additions made in either tab
-        const mergedQty = Math.max(Number(existing.qty) || 1, Number(localItem.qty) || 1);
-        mergedMap.set(key, {
-          ...existing,
-          ...localItem,
-          qty: mergedQty,
-          notes: localItem.notes || existing.notes || ''
-        });
-      } else {
-        mergedMap.set(key, { ...localItem });
-      }
-    });
-
-    const finalMergedItems = Array.from(mergedMap.values());
+    const finalMergedItems = mergeTableItemsPreservingKots(targetTable.items || [], localCart || []);
     const nowTime = Date.now();
     const nextVer = (targetTable.version || 0) + 1;
 
@@ -3376,17 +3511,20 @@ export const RestaurantPOSModule = () => {
           ...t,
           status: 'Occupied',
           startedAt: t.startedAt || new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+          steward: (tableWaiter && tableWaiter !== 'Unassigned') ? tableWaiter : (t.steward || 'Staff'),
           items: finalMergedItems,
           notes: notes || t.notes || '',
           updatedAt: nowTime,
-          version: nextVer
+          version: nextVer,
+          ...extraFields
         };
       }
       return t;
     });
 
     try {
-      safeSetItem('moliaan_pos_tables', updatedTables);
+      safeSetItem(POS_TABLES_STORAGE_KEY, updatedTables);
+      window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.error('Error saving merged tables:', e);
@@ -3403,24 +3541,109 @@ export const RestaurantPOSModule = () => {
     setCartItems(finalMergedItems);
     setRestoredDraftBadge(false);
     return finalMergedItems;
-  }, [tables]);
+  }, [tables, tableWaiter]);
 
-  // Bottom Action: KOT (F4) - Service-to-Action Guardrails
+  // Upserts running Dine-In order into Live Orders Console & Running Drawer
+  const upsertDineInLiveOrder = useCallback((tableId, committedItems, orderIdOverride = null, explicitStatus = null) => {
+    if (!tableId || !Array.isArray(committedItems) || committedItems.length === 0) return null;
+    const tbl = tables.find(t => t.id === tableId);
+    const activeOrderId = orderIdOverride || tbl?.activeOrderId || `ORD-${tableId}-${Date.now().toString().slice(-4)}`;
+    const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const nowDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const kotIds = Array.from(new Set(committedItems.map(i => i.kotId).filter(Boolean)));
+    const itemsTotal = committedItems.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0);
+    const serviceCharge = isServiceChargeEnabled ? Math.round(itemsTotal * 0.05) : 0;
+    const taxes = Math.round((itemsTotal + serviceCharge) * 0.05);
+    const grandTotal = itemsTotal + serviceCharge + taxes;
+    const derivedStatus = explicitStatus || deriveOrderStatusFromItems(committedItems, 'New');
+
+    setOrdersList(prev => {
+      const idx = prev.findIndex(o => o.id === activeOrderId);
+      const prevEntry = idx >= 0 ? prev[idx] : null;
+      const entry = {
+        ...(prevEntry || {}),
+        id: activeOrderId,
+        type: 'Dine-in',
+        target: `Table ${tableId}`,
+        tableId,
+        customer: guestName?.trim() || prevEntry?.customer || `Table ${tableId} Guest`,
+        phone: guestPhone?.trim() || prevEntry?.phone || '',
+        status: derivedStatus,
+        time: prevEntry?.time || `${nowDate} ${nowTime}`,
+        expectedTime: prevEntry?.expectedTime || new Date(Date.now() + 20 * 60000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }),
+        steward: (tableWaiter && tableWaiter !== 'Unassigned') ? tableWaiter : (tbl?.steward || 'Ramesh'),
+        kotId: kotIds[kotIds.length - 1] || prevEntry?.kotId || '',
+        kotIds,
+        itemsCount: committedItems.reduce((s, i) => s + (Number(i.qty) || 1), 0),
+        notes: tableNotes || prevEntry?.notes || '',
+        items: committedItems.map(i => ({ ...i, amount: (Number(i.qty) || 1) * Number(i.rate || 0) })),
+        itemsTotal,
+        serviceCharge,
+        taxes,
+        grandTotal,
+        total: grandTotal
+      };
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = entry;
+        return next;
+      }
+      return [entry, ...prev];
+    });
+    return activeOrderId;
+  }, [tables, isServiceChargeEnabled, guestName, guestPhone, tableWaiter, tableNotes]);
+
+  // Bottom Action: KOT (F4) - Delta KOT Dispatch (sends ONLY unsent Draft items to Kitchen; preserves Served items)
   const lastKotFireTsRef = useRef(0);
   const handleKOT = useCallback(() => {
     const nowTs = Date.now();
     if (nowTs - lastKotFireTsRef.current < 700) return;
     // Enforce Validation Matrix before dispatching to Kitchen
     if (!validateOrderDispatch('KOT')) return;
-    lastKotFireTsRef.current = nowTs;
 
-    const kotNo = `KOT-${Math.floor(1000 + Math.random() * 9000)}`;
     const isRoom = orderMode === 'room-service';
     const isTakeawayMode = orderMode === 'takeaway';
     const isDeliveryMode = orderMode === 'delivery';
 
+    const normalizedCart = normalizeOrderItems(cartItems);
+    const itemsToDispatch = (isTakeawayMode || isDeliveryMode)
+      ? normalizedCart
+      : normalizedCart.filter(isDraftItem);
+
+    if (itemsToDispatch.length === 0) {
+      notify?.(
+        isRoom
+          ? `All items for Room ${selectedRoomId} are already sent to Kitchen. Add new dishes to fire another KOT.`
+          : `All items on Table ${selectedTableId} are already sent to Kitchen. Add new dishes to fire another KOT.`,
+        'info'
+      );
+      return;
+    }
+
+    lastKotFireTsRef.current = nowTs;
+    const kotNo = `KOT-${Math.floor(1000 + Math.random() * 9000)}`;
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const noteText = isRoom
+      ? deliveryInstructions
+      : (specialInstructions !== 'e.g. less spicy, no onion, extra chutney...' ? specialInstructions : '');
+
+    // Stamp ONLY the newly dispatched Draft items with kotId / kotItemId / status: 'New'
+    const dispatchIdSet = new Set(itemsToDispatch.map(i => i.lineId));
+    const stampedItems = normalizedCart.map((it, idx) => {
+      if (!dispatchIdSet.has(it.lineId)) return it;
+      const kotItemId = `${kotNo}-item-${idx}`;
+      return {
+        ...it,
+        kotId: kotNo,
+        kotItemId,
+        status: 'New',
+        sentAt: nowTime
+      };
+    });
+    const dispatchedWithIds = stampedItems.filter(it => dispatchIdSet.has(it.lineId));
+
     let destinationLabel = `Table ${selectedTable?.id || selectedTableId} (${selectedTable?.capacity || 'Floor'})`;
-    let stewardLabel = tableWaiter || selectedTable?.steward || 'Ramesh';
+    let stewardLabel = (tableWaiter && tableWaiter !== 'Unassigned') ? tableWaiter : (selectedTable?.steward || 'Ramesh');
 
     if (isRoom) {
       destinationLabel = `Room ${selectedRoom?.id || selectedRoomId} (${selectedRoom?.type || 'Guest Room'})`;
@@ -3439,91 +3662,96 @@ export const RestaurantPOSModule = () => {
       recordDeliveryLiveOrder('New', kotNo);
     }
 
-    if (fireKOTTicket) {
-      fireKOTTicket({
-        id: kotNo,
-        orderType: isRoom ? 'Room Delivery' : (isTakeawayMode ? 'Takeaway' : (isDeliveryMode ? 'Home Delivery' : 'Dine-In')),
-        destination: destinationLabel,
-        steward: stewardLabel,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        createdAt: Date.now(),
-        status: 'Pending',
-        station: 'Main Hot Kitchen',
-        items: cartItems.map(it => ({
-          name: it.name,
-          portion: it.portion,
-          qty: it.qty,
-          isVeg: true,
-          note: isRoom ? deliveryInstructions : (specialInstructions !== 'e.g. less spicy, no onion, extra chutney...' ? specialInstructions : ''),
-          done: false
-        }))
-      });
-    }
+    const activeOrderNo = (!isRoom && !isTakeawayMode && !isDeliveryMode)
+      ? (selectedTable?.activeOrderId || `ORD-${selectedTableId}-${Date.now().toString().slice(-4)}`)
+      : `ORD-${Math.floor(10000 + Math.random() * 90000)}`;
 
-    // Sync to Kitchen KDS LocalStorage Contract (moliaan_kitchen_kot_tickets)
-    try {
-      const rawTickets = localStorage.getItem('moliaan_kitchen_kot_tickets');
-      const existing = rawTickets ? JSON.parse(rawTickets) : [];
-      if (!existing.some(t => t.id === kotNo)) {
-        const newKotTicket = {
-        id: kotNo,
-        orderNo: `ORD-${Math.floor(10000 + Math.random() * 90000)}`,
-        orderType: isRoom ? 'Room Delivery' : (isTakeawayMode ? 'Takeaway' : (isDeliveryMode ? 'Delivery' : 'Dine-in')),
-        table: isRoom ? `Room ${selectedRoomId}` : (isTakeawayMode ? 'Counter' : (/^T/i.test(String(selectedTableId || '1')) ? String(selectedTableId) : `T${selectedTableId || '1'}`)),
-        destination: destinationLabel,
-        steward: stewardLabel,
-        orderTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        expectedTime: new Date(Date.now() + 20 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        createdAt: Date.now(),
+    const ticketPayload = {
+      id: kotNo,
+      skipStockDeduction: true,
+      orderNo: activeOrderNo,
+      orderType: isRoom ? 'Room Delivery' : (isTakeawayMode ? 'Takeaway' : (isDeliveryMode ? 'Delivery' : 'Dine-in')),
+      table: isRoom ? `Room ${selectedRoomId}` : (isTakeawayMode ? 'Counter' : (/^T/i.test(String(selectedTableId || '1')) ? String(selectedTableId) : `T${selectedTableId || '1'}`)),
+      destination: destinationLabel,
+      steward: stewardLabel,
+      timestamp: nowTime,
+      orderTime: nowTime,
+      createdAt: Date.now(),
+      status: 'New',
+      station: 'Main Hot Kitchen',
+      guestCount: isRoom ? 1 : getTableGuests(selectedTable),
+      guestName: isRoom ? (selectedRoom?.guest || '') : (guestName?.trim() || ''),
+      guestPhone: isRoom ? '' : (guestPhone?.trim() || ''),
+      specialNote: noteText,
+      instructions: noteText,
+      items: dispatchedWithIds.map(it => ({
+        id: it.kotItemId,
+        kotItemId: it.kotItemId,
+        name: it.name,
+        portion: it.portion || 'Full',
+        qty: it.qty,
+        isVeg: typeof it.isVeg === 'boolean' ? it.isVeg : !/\b(chicken|mutton|fish|prawn|prawns|egg|eggs|lamb|keema|meat|seafood|omelette|crab|non-veg|non veg)\b/i.test(it.name || ''),
+        note: it.notes || noteText || '',
         status: 'New',
-        serverName: stewardLabel,
-        guestCount: isRoom ? 1 : (selectedTable?.capacity || 2),
-        guestName: isRoom ? (selectedRoom?.guest || '') : (guestName?.trim() || ''),
-        guestPhone: isRoom ? '' : (guestPhone?.trim() || ''),
-        specialNote: isRoom ? deliveryInstructions : (specialInstructions !== 'e.g. less spicy, no onion, extra chutney...' ? specialInstructions : ''),
-        items: cartItems.map((it, idx) => ({
-          id: `item-${Date.now()}-${idx}`,
-          name: it.name,
-          qty: it.qty,
-          portion: it.portion || 'Full',
-          isVeg: typeof it.isVeg === 'boolean' ? it.isVeg : !/\b(chicken|mutton|fish|prawn|prawns|egg|eggs|lamb|keema|meat|seafood|omelette|crab|non-veg|non veg)\b/i.test(it.name || ''),
-          notes: it.notes || '',
-          status: 'Pending',
-          category: it.category || 'Mains',
-          completed: false
-        }))
-      };
-        safeSetItem('moliaan_kitchen_kot_tickets', [newKotTicket, ...existing]);
-        window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: newKotTicket }));
+        done: false
+      }))
+    };
+
+    if (fireKOTTicket) {
+      fireKOTTicket(ticketPayload);
+    } else {
+      try {
+        const rawTickets = localStorage.getItem(KOT_TICKETS_STORAGE_KEY);
+        const existing = rawTickets ? JSON.parse(rawTickets) : [];
+        if (!existing.some(t => t.id === kotNo)) {
+          safeSetItem(KOT_TICKETS_STORAGE_KEY, [ticketPayload, ...existing]);
+          window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: ticketPayload }));
+        }
+      } catch (e) {
+        console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
       }
-    } catch (e) {
-      console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
     }
 
-    // Auto-deduct kitchen stock and spices for this order BOM (guarded against duplicate deductions)
-    const deductionRes = syncPosOrderDeduction('Send to Kitchen (F4)', { kotId: kotNo });
+    // Auto-deduct kitchen stock only for delta items (never double-deducted)
+    const deductionRes = syncPosOrderDeduction('Send to Kitchen (F4)', { kotId: kotNo, items: stampedItems });
     const deductedCount = deductionRes?.deductedItems?.length || 0;
     const stockNote = deductedCount > 0 ? ` (${deductedCount} ingredients deducted from stock)` : '';
+    const itemCount = dispatchedWithIds.reduce((s, i) => s + (Number(i.qty) || 1), 0);
 
     if (isRoom) {
-      setRoomsList(prev => prev.map(r => {
-        if (r.id === selectedRoomId) {
-          return {
-            ...r,
-            items: cartItems,
-            instructions: deliveryInstructions
-          };
-        }
-        return r;
-      }));
-      notify?.(`🔥 KOT ${kotNo} dispatched for ROOM SERVICE - Room ${selectedRoomId}!${stockNote}`, 'success');
+      setCartItems(stampedItems);
+      setRoomsList(prev => prev.map(r => (
+        r.id === selectedRoomId
+          ? {
+              ...r,
+              items: stampedItems,
+              runningBill: stampedItems.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0),
+              instructions: deliveryInstructions
+            }
+          : r
+      )));
+      try {
+        const qrOrders = JSON.parse(localStorage.getItem(ROOM_ORDERS_STORAGE_KEY) || '{}');
+        qrOrders[selectedRoomId] = {
+          ...(qrOrders[selectedRoomId] || {}),
+          orderId: qrOrders[selectedRoomId]?.orderId || activeOrderNo,
+          roomId: selectedRoomId,
+          guestName: selectedRoom?.guest || 'In-House Guest',
+          items: stampedItems,
+          instructions: deliveryInstructions,
+          updatedAt: Date.now()
+        };
+        safeSetItem(ROOM_ORDERS_STORAGE_KEY, qrOrders);
+      } catch {}
+      notify?.(`🔥 ${kotNo} dispatched (${itemCount} item${itemCount > 1 ? 's' : ''}) for Room ${selectedRoomId}!${stockNote}`, 'success');
     } else if (isTakeawayMode) {
-      notify?.(`🔥 KOT ${kotNo} dispatched for Takeaway Token #${takeawayToken || 'TK-101'}!${stockNote}`, 'success');
+      notify?.(`🔥 ${kotNo} dispatched for Takeaway Token #${takeawayToken || 'TK-101'}!${stockNote}`, 'success');
     } else if (isDeliveryMode) {
-      notify?.(`🔥 KOT ${kotNo} dispatched for Home Delivery to ${deliveryCustomerName || 'Customer'}!${stockNote}`, 'success');
+      notify?.(`🔥 ${kotNo} dispatched for Home Delivery to ${deliveryCustomerName || 'Customer'}!${stockNote}`, 'success');
     } else {
-      commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
-      notify?.(`🔥 ${kotNo} successfully dispatched to Kitchen Display for Table ${selectedTableId}!${stockNote}`, 'success');
+      const committed = commitTableWithItemMerge(selectedTableId, stampedItems, tableNotes, { activeOrderId: activeOrderNo });
+      upsertDineInLiveOrder(selectedTableId, committed, activeOrderNo);
+      notify?.(`🔥 ${kotNo} sent (${itemCount} new item${itemCount > 1 ? 's' : ''}) for Table ${selectedTableId}!${stockNote}`, 'success');
     }
   }, [
     validateOrderDispatch,
@@ -3539,9 +3767,17 @@ export const RestaurantPOSModule = () => {
     specialInstructions,
     tableNotes,
     takeawayToken,
+    deliveryChannel,
+    deliveryExternalOrderId,
+    deliveryOrderId,
     deliveryCustomerName,
+    deliveryRider,
+    saveDeliveryCustomerIfNew,
+    recordDeliveryLiveOrder,
     commitTableWithItemMerge,
+    upsertDineInLiveOrder,
     syncPosOrderDeduction,
+    getTableGuests,
     notify,
     guestName,
     guestPhone,
@@ -3569,19 +3805,42 @@ export const RestaurantPOSModule = () => {
     const stockNote = deductedCount > 0 ? ` (${deductedCount} ingredients deducted)` : '';
 
     if (orderMode === 'dine-in') {
-      commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
+      const committed = commitTableWithItemMerge(selectedTableId, cartItems, tableNotes);
+      const activeId = upsertDineInLiveOrder(selectedTableId, committed);
+      if (activeId && !selectedTable?.activeOrderId) {
+        setTables(prev => {
+          const next = prev.map(t => (t.id === selectedTableId ? { ...t, activeOrderId: activeId } : t));
+          try { safeSetItem(POS_TABLES_STORAGE_KEY, next); } catch {}
+          return next;
+        });
+      }
       notify?.(`✓ Order saved successfully to Table ${selectedTableId}!${stockNote}`, 'success');
     } else if (orderMode === 'room-service') {
+      const normalizedRoomItems = normalizeOrderItems(cartItems);
       setRoomsList(prev => prev.map(r => {
         if (r.id === selectedRoomId) {
           return {
             ...r,
-            items: cartItems,
+            items: normalizedRoomItems,
+            runningBill: normalizedRoomItems.reduce((s, it) => s + (Number(it.rate) || 0) * (Number(it.qty) || 1), 0),
             instructions: deliveryInstructions
           };
         }
         return r;
       }));
+      try {
+        const qrOrders = JSON.parse(localStorage.getItem(ROOM_ORDERS_STORAGE_KEY) || '{}');
+        qrOrders[selectedRoomId] = {
+          ...(qrOrders[selectedRoomId] || {}),
+          orderId: qrOrders[selectedRoomId]?.orderId || `RM-${selectedRoomId}`,
+          roomId: selectedRoomId,
+          guestName: selectedRoom?.guest || 'In-House Guest',
+          items: normalizedRoomItems,
+          instructions: deliveryInstructions,
+          updatedAt: Date.now()
+        };
+        safeSetItem(ROOM_ORDERS_STORAGE_KEY, qrOrders);
+      } catch {}
       notify?.(`✓ Order saved to Room ${selectedRoomId} folio queue!${stockNote}`, 'success');
     } else if (orderMode === 'takeaway') {
       const token = takeawayToken || `TK-${Math.floor(100 + Math.random() * 900)}`;
@@ -3853,7 +4112,8 @@ export const RestaurantPOSModule = () => {
     // Deduct any undeducted ingredients before posting to room folio & clearing table
     syncPosOrderDeduction('Add to Room (F7)', { kotId: billNo, clearTrackerAfter: true });
 
-    // 3. Mark Table as Available / Cleared
+    // 3. Mark Table as Available / Cleared & complete active live order
+    const settledTableOrderId = selectedTable?.activeOrderId;
     setTables(prev => {
       const updated = prev.map(t => {
         if (t.id === currentTable) {
@@ -3862,16 +4122,32 @@ export const RestaurantPOSModule = () => {
             status: 'Available',
             startedAt: null,
             items: [],
-            notes: ''
+            notes: '',
+            activeOrderId: null
           };
         }
         return t;
       });
       try {
-        safeSetItem('moliaan_pos_tables', updated);
+        safeSetItem(POS_TABLES_STORAGE_KEY, updated);
       } catch (e) {}
       return updated;
     });
+    if (settledTableOrderId) {
+      setOrdersList(prev => prev.map(o => (o.id === settledTableOrderId ? { ...o, status: 'Completed' } : o)));
+    }
+    try {
+      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      delete drafts[currentTable];
+      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+    } catch {}
+    if (orderMode === 'room-service') {
+      try {
+        const qrOrders = JSON.parse(localStorage.getItem(ROOM_ORDERS_STORAGE_KEY) || '{}');
+        delete qrOrders[selectedRoomId];
+        safeSetItem(ROOM_ORDERS_STORAGE_KEY, qrOrders);
+      } catch {}
+    }
 
     // Clear saved table order (if supported)
     if (typeof window.setTableOrders === 'function') {
@@ -4387,6 +4663,11 @@ export const RestaurantPOSModule = () => {
         }
         return r;
       }));
+      try {
+        const qrOrders = JSON.parse(localStorage.getItem(ROOM_ORDERS_STORAGE_KEY) || '{}');
+        delete qrOrders[selectedRoomId];
+        safeSetItem(ROOM_ORDERS_STORAGE_KEY, qrOrders);
+      } catch {}
       notify?.(
         activeMode === 'Room'
           ? `✓ ₹${calculations.grandTotal} posted to Room ${settleRoomId} folio!${stockNote}`
@@ -4402,6 +4683,7 @@ export const RestaurantPOSModule = () => {
       recordDeliveryLiveOrder('Completed', invId);
       notify?.(`✓ ${channelLabel} ${activeMode} of ₹${calculations.grandTotal} collected from ${deliveryRider || 'Rider'}. Order #${activeDelId} settled & closed!${stockNote}`, 'success');
     } else {
+      const settledOrderId = selectedTable?.activeOrderId;
       setTables(prev => {
         const updated = prev.map(t => {
           if (t.id === selectedTableId) {
@@ -4410,16 +4692,25 @@ export const RestaurantPOSModule = () => {
               status: 'Available',
               startedAt: null,
               items: [],
-              notes: ''
+              notes: '',
+              activeOrderId: null
             };
           }
           return t;
         });
         try {
-          safeSetItem('moliaan_pos_tables', updated);
+          safeSetItem(POS_TABLES_STORAGE_KEY, updated);
         } catch (e) {}
         return updated;
       });
+      if (settledOrderId) {
+        setOrdersList(prev => prev.map(o => (o.id === settledOrderId ? { ...o, status: 'Completed' } : o)));
+      }
+      try {
+        const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+        delete drafts[selectedTableId];
+        sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+      } catch {}
       notify?.(
         activeMode === 'Room'
           ? `✓ ₹${calculations.grandTotal} posted to Room ${settleRoomId} folio. Table ${selectedTableId} is now Available.${stockNote}`
@@ -6494,11 +6785,11 @@ export const RestaurantPOSModule = () => {
                   const isSelected = table.id === selectedTableId;
                   const isAvailable = table.status === 'Available';
                   const isBilled = table.status === 'Billed' || table.isBilled;
-                  const isServed = table.status === 'Served';
                   const isFocused = activeZone === ZONE_TABLES && focusedTableIndex === tIdx;
                   const row = Math.floor(tIdx / 3);
                   const col = tIdx % 3;
                   const guestCount = `${getTableGuests(table)}P`;
+                  const tableProgress = getTableProgressSummary(table.items || []);
 
                   return (
                     <div
@@ -6524,49 +6815,60 @@ export const RestaurantPOSModule = () => {
                           ? 'border border-slate-200 bg-white hover:border-slate-300 text-slate-700'
                           : isBilled
                           ? 'border border-amber-300 bg-amber-50/70 text-amber-900'
-                          : isServed
-                          ? 'border border-sky-300 bg-sky-50 hover:border-sky-400 text-sky-900'
                           : 'border border-emerald-300 bg-emerald-50 hover:border-emerald-400 text-emerald-900'
                       }`}
                     >
                       {/* Top Row: Table Name + Guest Badge */}
                       <div className="flex items-center justify-between w-full gap-1">
                         <span className={`font-bold text-xs leading-none whitespace-nowrap ${
-                          isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : isServed ? 'text-sky-950' : 'text-emerald-950'
+                          isAvailable ? 'text-slate-800' : isBilled ? 'text-amber-950' : 'text-emerald-950'
                         }`}>
                           {table.name || table.code || table.id}
                         </span>
                         {!isAvailable && (
                           <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold leading-none ${
-                            isBilled ? 'bg-amber-600 text-white' : isServed ? 'bg-sky-600 text-white' : 'bg-emerald-600 text-white'
+                            isBilled ? 'bg-amber-600 text-white' : 'bg-emerald-600 text-white'
                           }`}>
                             {guestCount}
                           </span>
                         )}
                       </div>
 
-                      {/* Bottom Status */}
-                      <div className="flex items-center justify-between w-full">
+                      {/* Bottom Status: Always stays Running until settled + item progress chip */}
+                      <div className="flex items-center justify-between w-full gap-1">
                         <span className={`text-[10px] font-medium leading-none ${
                           isAvailable
                             ? 'text-slate-500'
                             : isBilled
                             ? 'text-amber-700 font-semibold'
-                            : isServed
-                            ? 'text-sky-700 font-semibold'
                             : 'text-emerald-700 font-semibold'
                         }`}>
-                          {isAvailable ? 'Available' : isBilled ? 'Billed' : isServed ? 'Served' : 'Running'}
+                          {isAvailable ? 'Available' : isBilled ? 'Billed' : 'Running'}
                         </span>
-                        {isBilled && (
+                        {isBilled ? (
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                        )}
-                        {isServed && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                        )}
-                        {!isAvailable && !isBilled && !isServed && (
+                        ) : !isAvailable && tableProgress.hasItems ? (
+                          <span
+                            title={`${tableProgress.servedQty} Served · ${tableProgress.kitchenQty} In Kitchen · ${tableProgress.draftQty} Unsent`}
+                            className={`px-1 py-0.2 rounded text-[8px] font-mono font-bold leading-tight ${
+                              tableProgress.allServed
+                                ? 'bg-teal-100 text-teal-800 border border-teal-300'
+                                : tableProgress.servedQty > 0
+                                ? 'bg-sky-100 text-sky-800 border border-sky-300'
+                                : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            }`}
+                          >
+                            {tableProgress.allServed
+                              ? `${tableProgress.servedQty}/${tableProgress.totalQty}✓`
+                              : tableProgress.servedQty > 0
+                              ? `${tableProgress.servedQty}✓·${tableProgress.totalQty - tableProgress.servedQty}`
+                              : tableProgress.kitchenQty > 0
+                              ? `${tableProgress.kitchenQty}K`
+                              : `${tableProgress.draftQty}D`}
+                          </span>
+                        ) : !isAvailable ? (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -6641,29 +6943,56 @@ export const RestaurantPOSModule = () => {
               <div className="flex-1 min-h-0 flex flex-col justify-between bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs mt-1.5 gap-2.5 overflow-y-auto no-scrollbar">
                 <div className="space-y-2.5">
                   {/* Header Row: Table Number, Status & Bill Total */}
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <span className="font-black text-sm text-slate-900 font-mono">
-                        Table {selectedTable.id}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                        selectedTable.status === 'Available'
-                          ? 'bg-slate-100 text-slate-600'
-                          : selectedTable.status === 'Billed'
-                          ? 'bg-amber-100 text-amber-800'
-                          : selectedTable.status === 'Served'
-                          ? 'bg-sky-100 text-sky-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}>
-                        {selectedTable.status === 'Occupied' ? 'Running' : selectedTable.status}
-                      </span>
+                  <div className="pb-2 border-b border-slate-100 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-sm text-slate-900 font-mono">
+                          Table {selectedTable.id}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          selectedTable.status === 'Available'
+                            ? 'bg-slate-100 text-slate-600'
+                            : selectedTable.status === 'Billed'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {selectedTable.status === 'Available' ? 'Available' : selectedTable.status === 'Billed' ? 'Billed' : 'Running'}
+                        </span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-[11px] text-slate-500 mr-1.5">Bill:</span>
+                        <span className="font-mono font-black text-base text-blue-700">
+                          ₹ {calculations.grandTotal || (selectedTable.items && selectedTable.items.reduce((acc, it) => acc + (it.rate * it.qty), 0)) || (selectedTable.status === 'Occupied' ? 662 : 0)}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-[11px] text-slate-500 mr-1.5">Bill:</span>
-                      <span className="font-mono font-black text-base text-blue-700">
-                        ₹ {calculations.grandTotal || (selectedTable.items && selectedTable.items.reduce((acc, it) => acc + (it.rate * it.qty), 0)) || (selectedTable.status === 'Occupied' ? 662 : 0)}
-                      </span>
-                    </div>
+                    {cartItems.length > 0 && (() => {
+                      const summary = getTableProgressSummary(cartItems);
+                      return (
+                        <div className="flex items-center gap-1 flex-wrap text-[10px] font-semibold">
+                          {summary.servedQty > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                              {summary.servedQty} Served
+                            </span>
+                          )}
+                          {summary.readyQty > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {summary.readyQty} Ready
+                            </span>
+                          )}
+                          {(summary.newQty + summary.preparingQty) > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                              {summary.newQty + summary.preparingQty} In Kitchen
+                            </span>
+                          )}
+                          {summary.draftQty > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                              {summary.draftQty} Unsent
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Guest Name + Mobile Inputs */}
@@ -7336,6 +7665,15 @@ export const RestaurantPOSModule = () => {
                     <span className="text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">
                       IRD
                     </span>
+                    {cartItems.length > 0 && (() => {
+                      const summary = getTableProgressSummary(cartItems);
+                      if (summary.servedQty === 0) return null;
+                      return (
+                        <span className="px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[9px] font-bold leading-none whitespace-nowrap">
+                          {summary.servedQty}/{summary.totalQty} Served
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-700 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-200 min-w-0 shadow-2xs">
                     <Bed className="w-3 h-3 text-blue-600 shrink-0" />
@@ -7344,7 +7682,7 @@ export const RestaurantPOSModule = () => {
                 </div>
               ) : (
                 <div className="p-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <h3 className="font-bold text-xs text-slate-900">
                       Order - {selectedTable.id}
                     </h3>
@@ -7353,12 +7691,19 @@ export const RestaurantPOSModule = () => {
                         ? 'bg-slate-100 text-slate-600 border border-slate-200'
                         : selectedTable.status === 'Billed'
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : selectedTable.status === 'Served'
-                        ? 'bg-sky-50 text-sky-700 border border-sky-200'
                         : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     }`}>
-                      {selectedTable.status === 'Occupied' ? `Running (${getTableGuests(selectedTable)}P)` : selectedTable.status === 'Served' ? `Served (${getTableGuests(selectedTable)}P)` : selectedTable.status}
+                      {selectedTable.status === 'Available' ? 'Available' : selectedTable.status === 'Billed' ? 'Billed' : `Running (${getTableGuests(selectedTable)}P)`}
                     </span>
+                    {cartItems.length > 0 && (() => {
+                      const summary = getTableProgressSummary(cartItems);
+                      if (summary.servedQty === 0) return null;
+                      return (
+                        <span className="px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[9px] font-bold leading-none">
+                          {summary.servedQty}/{summary.totalQty} Served
+                        </span>
+                      );
+                    })()}
                     {restoredDraftBadge && (
                       <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-medium leading-none">
                         Draft
@@ -7371,7 +7716,7 @@ export const RestaurantPOSModule = () => {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100">
+                  <div className="flex items-center gap-1 text-rose-600 font-mono text-[11px] font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-100 shrink-0">
                     <Clock className="w-3 h-3" />
                     <span>{formatTimer(elapsedSeconds)}</span>
                   </div>
@@ -7407,31 +7752,60 @@ export const RestaurantPOSModule = () => {
                 ) : (
                   cartItems.map((item, cIdx) => {
                     const isFocused = activeZone === ZONE_CART && focusedCartIndex === cIdx;
+                    const itemStatus = normalizeItemStatus(item.status, Boolean(item.kotId));
+                    const isDraft = isDraftItem(item);
+                    const showStatusBadge = orderMode === 'dine-in' || orderMode === 'room-service';
+                    const statusBadgeConfig =
+                      itemStatus === 'Served'
+                        ? { label: '✓ Served', cls: 'bg-teal-50 text-teal-700 border-teal-200' }
+                        : itemStatus === 'Ready'
+                        ? { label: 'Ready', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+                        : itemStatus === 'Preparing'
+                        ? { label: 'Cooking', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+                        : itemStatus === 'New'
+                        ? { label: 'Sent', cls: 'bg-blue-50 text-blue-700 border-blue-200' }
+                        : { label: 'Unsent', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+
                     return (
                       <div
-                        key={`${item.code}-${item.portion}`}
+                        key={item.lineId || `${item.code}-${item.portion}-${cIdx}`}
                         id={`pos-cart-${cIdx}`}
                         data-pos-zone="cart"
                         data-pos-row={cIdx}
+                        data-item-status={itemStatus}
                         tabIndex={0}
                         onClick={() => {
                           setActiveZone(ZONE_CART);
                           setFocusedCartIndex(cIdx);
                         }}
-                        className={`p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2 text-xs transition-all ${
-                          isFocused ? 'ring-2 ring-blue-500 bg-blue-50/60 border-blue-400' : 'hover:bg-slate-50/90'
+                        className={`p-2.5 rounded-xl border shadow-2xs flex items-center justify-between gap-2 text-xs transition-all ${
+                          isFocused
+                            ? 'ring-2 ring-blue-500 bg-blue-50/60 border-blue-400'
+                            : itemStatus === 'Served' && showStatusBadge
+                            ? 'bg-teal-50/25 border-teal-200/80 hover:bg-teal-50/40'
+                            : 'bg-white border-slate-200/80 hover:bg-slate-50/90'
                         }`}
                       >
-                        {/* Item Name & Portion */}
+                        {/* Item Name, Portion & Kitchen/Served Status */}
                         <div className="min-w-0 flex-1">
                           <h4 className="font-bold text-slate-900 truncate leading-tight text-xs">{item.name}</h4>
-                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-slate-500 mt-0.5">
                             {item.portion && item.portion !== 'Standard' && (
                               <span className="font-bold px-1.5 py-0.2 bg-blue-50 border border-blue-200 rounded text-blue-700 font-mono text-[9px]">
                                 {item.portion}
                               </span>
                             )}
                             <span className="font-mono text-slate-600">₹{item.rate}</span>
+                            {showStatusBadge && (
+                              <span className={`font-bold px-1.5 py-0.2 border rounded text-[9px] leading-tight ${statusBadgeConfig.cls}`}>
+                                {statusBadgeConfig.label}
+                              </span>
+                            )}
+                            {showStatusBadge && item.kotId && (
+                              <span className="font-mono text-[9px] text-slate-400">
+                                {item.kotId}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -7439,9 +7813,17 @@ export const RestaurantPOSModule = () => {
                         <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5 shadow-2xs shrink-0">
                           <button
                             type="button"
-                            onClick={() => handleUpdateQty(item.code, item.portion, -1)}
-                            className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 rounded cursor-pointer transition-colors"
-                            title="Decrease"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleUpdateQty(item.code, item.portion, -1, item.lineId);
+                            }}
+                            disabled={!isDraft}
+                            className={`w-5 h-5 flex items-center justify-center rounded transition-colors ${
+                              isDraft
+                                ? 'text-slate-600 hover:bg-white hover:text-slate-900 cursor-pointer'
+                                : 'text-slate-300 cursor-not-allowed opacity-50'
+                            }`}
+                            title={isDraft ? 'Decrease' : `Sent in ${item.kotId} (${itemStatus})`}
                           >
                             <Minus className="w-2.5 h-2.5" />
                           </button>
@@ -7450,9 +7832,12 @@ export const RestaurantPOSModule = () => {
                           </span>
                           <button
                             type="button"
-                            onClick={() => handleUpdateQty(item.code, item.portion, 1)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleUpdateQty(item.code, item.portion, 1, item.lineId);
+                            }}
                             className="w-5 h-5 flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 rounded cursor-pointer transition-colors"
-                            title="Increase"
+                            title={isDraft ? 'Increase' : 'Order 1 more (adds to new KOT draft)'}
                           >
                             <Plus className="w-2.5 h-2.5" />
                           </button>
@@ -7465,9 +7850,17 @@ export const RestaurantPOSModule = () => {
                           </span>
                           <button
                             type="button"
-                            onClick={() => handleRemoveItem(item.code, item.portion)}
-                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                            title="Remove item"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveItem(item.code, item.portion, item.lineId);
+                            }}
+                            disabled={!isDraft}
+                            className={`p-1 rounded-md transition-colors ${
+                              isDraft
+                                ? 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer'
+                                : 'text-slate-300 cursor-not-allowed opacity-50'
+                            }`}
+                            title={isDraft ? 'Remove item' : `Sent in ${item.kotId} (${itemStatus})`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -8339,8 +8732,8 @@ export const RestaurantPOSModule = () => {
 
               <div className="space-y-1 py-1">
                 {cartItems.map((it, idx) => (
-                  <div key={idx} className="flex justify-between text-xs">
-                    <span>{it.qty}x {it.name}</span>
+                  <div key={it.lineId || idx} className="flex justify-between text-xs">
+                    <span>{it.qty}x {it.name}{it.portion && it.portion !== 'Standard' ? ` (${it.portion})` : ''}</span>
                     <span>₹{it.qty * it.rate}</span>
                   </div>
                 ))}

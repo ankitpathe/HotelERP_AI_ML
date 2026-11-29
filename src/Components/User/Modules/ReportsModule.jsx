@@ -725,9 +725,9 @@ export default function ReportsModule() {
           const parsed = JSON.parse(savedInventory);
           if (Array.isArray(parsed) && parsed.length > 0) {
             invList = parsed.map((item, i) => {
-              const currentStock = Number(item.inStock || item.stock || item.qty || 0);
-              const reorder = Number(item.reorderLevel || item.minStock || 10);
-              const unitPrice = Number(item.unitPrice || item.price || 100);
+              const currentStock = Number(item.currentStock ?? item.inStock ?? item.stock ?? item.qty ?? 0);
+              const reorder = Number(item.minStock ?? item.reorderLevel ?? 10);
+              const unitPrice = Number(item.cost ?? item.unitPrice ?? item.price ?? 0);
               return {
                 id: item.id || `ITEM-${i + 1}`,
                 itemCode: item.sku || item.code || item.id || `SKU-${100 + i}`,
@@ -737,7 +737,7 @@ export default function ReportsModule() {
                 unit: item.unit || 'Pcs',
                 reorderLevel: reorder,
                 unitPrice: `₹${unitPrice}`,
-                totalValuation: `₹${(currentStock * unitPrice).toLocaleString('en-IN')}`,
+                totalValuation: `₹${Math.round(currentStock * unitPrice).toLocaleString('en-IN')}`,
                 status: currentStock <= 0 ? 'Out of Stock' : (currentStock <= reorder ? 'Low Stock' : 'Optimal'),
                 rawItem: item
               };
@@ -766,10 +766,14 @@ export default function ReportsModule() {
       syncAllStores();
     };
     window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('moliaan_inventory_update', handleStorageChange);
+    window.addEventListener('moliaan_inventory_updated', handleStorageChange);
     // 1-second reactive poll to ensure same-tab Front Desk and Housekeeping changes reflect immediately
     const pollInterval = setInterval(syncAllStores, 1000);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('moliaan_inventory_update', handleStorageChange);
+      window.removeEventListener('moliaan_inventory_updated', handleStorageChange);
       clearInterval(pollInterval);
     };
   }, [syncAllStores]);

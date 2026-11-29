@@ -128,36 +128,72 @@ export const Dashboard = () => {
     }
   ]);
 
-  // Local Stock alerts state so PO creation removes from critical alerts
-  const [localStockAlerts, setLocalStockAlerts] = useState([
-    {
-      id: 'STK-01',
-      item: 'Luxury Toiletries Kit (5-in-1)',
-      currentStock: 14,
-      reorderLevel: 50,
-      unit: 'Boxes',
-      supplier: 'Hindustan Unilever Hospitality',
-      severity: 'Critical'
-    },
-    {
-      id: 'STK-02',
-      item: 'King Size Cotton Bedsheets (White)',
-      currentStock: 38,
-      reorderLevel: 40,
-      unit: 'Pieces',
-      supplier: 'Bombay Dyeing Mills',
-      severity: 'Critical'
-    },
-    {
-      id: 'STK-03',
-      item: 'Arabica Coffee Pods (Box of 100)',
-      currentStock: 3,
-      reorderLevel: 10,
-      unit: 'Boxes',
-      supplier: 'Blue Tokai Roasters',
-      severity: 'Warning'
-    }
-  ]);
+  const computeLiveStockAlerts = () => {
+    try {
+      const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed
+            .filter((it) => Number(it.currentStock ?? 0) <= Number(it.minStock ?? 0))
+            .sort((a, b) => Number(a.currentStock ?? 0) - Number(b.currentStock ?? 0))
+            .map((it) => ({
+              id: it.sku || String(it.id),
+              item: it.name,
+              currentStock: Number(it.currentStock ?? 0),
+              reorderLevel: Number(it.minStock ?? 5),
+              unit: it.unit || 'Units',
+              supplier: it.supplier || 'Store Vendor',
+              severity: Number(it.currentStock ?? 0) === 0 ? 'Critical' : 'Warning'
+            }));
+        }
+      }
+    } catch (e) {}
+    return [
+      {
+        id: 'STK-01',
+        item: 'Luxury Toiletries Kit (5-in-1)',
+        currentStock: 14,
+        reorderLevel: 50,
+        unit: 'Boxes',
+        supplier: 'Hindustan Unilever Hospitality',
+        severity: 'Critical'
+      },
+      {
+        id: 'STK-02',
+        item: 'King Size Cotton Bedsheets (White)',
+        currentStock: 38,
+        reorderLevel: 40,
+        unit: 'Pieces',
+        supplier: 'Bombay Dyeing Mills',
+        severity: 'Critical'
+      },
+      {
+        id: 'STK-03',
+        item: 'Arabica Coffee Pods (Box of 100)',
+        currentStock: 3,
+        reorderLevel: 10,
+        unit: 'Boxes',
+        supplier: 'Blue Tokai Roasters',
+        severity: 'Warning'
+      }
+    ];
+  };
+
+  // Live Stock alerts state synchronized with Stock & Inventory
+  const [localStockAlerts, setLocalStockAlerts] = useState(computeLiveStockAlerts);
+
+  useEffect(() => {
+    const syncAlerts = () => setLocalStockAlerts(computeLiveStockAlerts());
+    window.addEventListener('storage', syncAlerts);
+    window.addEventListener('moliaan_inventory_update', syncAlerts);
+    window.addEventListener('moliaan_inventory_updated', syncAlerts);
+    return () => {
+      window.removeEventListener('storage', syncAlerts);
+      window.removeEventListener('moliaan_inventory_update', syncAlerts);
+      window.removeEventListener('moliaan_inventory_updated', syncAlerts);
+    };
+  }, []);
 
   // Live Partner Ad State
   const defaultPartnerAd = useMemo(() => ({

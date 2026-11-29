@@ -632,6 +632,10 @@ export const recordWastageEntry = ({
     safeSetItem(WASTAGE_LOGS_KEY, JSON.stringify([wastageRecord, ...existing].slice(0, 500)));
   } catch (e) {}
 
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('moliaan:recipe-deducted', { detail: { wastageId: wastageRecord.id, updatedItems } }));
+  }
+
   return { success: true, wastageRecord };
 };
 
@@ -694,9 +698,17 @@ export const recordProductionBatch = ({
     }
   }
 
+  try {
+    const existingMovs = JSON.parse(safeGetItem(STOCK_MOVEMENTS_KEY, '[]'));
+    safeSetItem(STOCK_MOVEMENTS_KEY, JSON.stringify([...movements, ...existingMovs].slice(0, 1000)));
+  } catch (e) {}
+
   saveStoredInventory(updatedItems);
   if (typeof updateInventoryCallback === 'function') {
     updateInventoryCallback(updatedItems);
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('moliaan:recipe-deducted', { detail: { productionRecipeId: recipe.id, updatedItems } }));
   }
 
   const yieldVariance = roundDecimal(actualYield - plannedYield, 2);

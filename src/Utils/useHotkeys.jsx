@@ -69,10 +69,17 @@ export const useHotkeys = () => {
           location.pathname === '/dashboard' || 
           location.pathname === '/inventory' ||
           location.pathname.startsWith('/inventory') ||
+          location.pathname === '/housekeeping' ||
+          location.pathname === '/room-cleaning' ||
+          location.pathname === '/cleaning' ||
+          location.pathname === '/maintenance' ||
+          location.pathname === '/repairs' ||
+          location.pathname === '/repairs-fixes' ||
           location.pathname === '/restaurant-pos' ||
           location.pathname.startsWith('/restaurant') ||
           location.pathname === '/recipes' ||
           location.pathname.startsWith('/recipes') ||
+          location.pathname === '/recipe' ||
           location.pathname === '/staff' ||
           location.pathname.startsWith('/staff') ||
           location.pathname.startsWith('/roles') ||

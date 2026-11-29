@@ -104,6 +104,16 @@ export default function TopHeader({
   const isFrontDesk = location.pathname === '/front-desk';
   const isRestaurantPos = location.pathname.includes('restaurant-pos') || location.pathname === '/restaurant' || location.pathname === '/pos';
   const isKitchenKot = location.pathname.includes('kitchen-kot') || location.pathname === '/kot-kitchen' || location.pathname === '/kitchen-orders';
+  const isInventory =
+    location.pathname === '/inventory' ||
+    location.pathname.startsWith('/inventory/') ||
+    location.pathname === '/stock' ||
+    location.pathname === '/stock-items' ||
+    location.pathname === '/stock-in';
+  const isRecipes =
+    location.pathname === '/recipes' ||
+    location.pathname.startsWith('/recipes/') ||
+    location.pathname === '/recipe';
   const { notify = () => {}, lowStockAlerts = [], arrivals = [] } = useHotelContext() || {};
   const { user = null, logout = () => {} } = useAuthContext() || {};
 
@@ -239,6 +249,72 @@ export default function TopHeader({
       window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
     }
   }, [isKitchenKot]);
+
+  // Contextual Stock & Inventory Search State (/inventory route)
+  const [inventorySearchQuery, setInventorySearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_inventory_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const inventoryInputRef = useRef(null);
+
+  useEffect(() => {
+    const syncInventorySearch = (e) => {
+      if (typeof e.detail === 'string' && e.detail !== inventorySearchQuery) {
+        setInventorySearchQuery(e.detail);
+      }
+    };
+    window.addEventListener('moliaan:inventory-search', syncInventorySearch);
+    return () => window.removeEventListener('moliaan:inventory-search', syncInventorySearch);
+  }, [inventorySearchQuery]);
+
+  useEffect(() => {
+    if (!isInventory && inventorySearchQuery) {
+      setInventorySearchQuery('');
+      try {
+        sessionStorage.removeItem('moliaan_inventory_search');
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+    }
+    if (isInventory && isCommandPaletteOpen) {
+      setIsCommandPaletteOpen(false);
+    }
+  }, [isInventory, inventorySearchQuery, isCommandPaletteOpen]);
+
+  // Contextual Recipe Management Search State (/recipes route)
+  const [recipesSearchQuery, setRecipesSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_recipes_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
+  const recipesInputRef = useRef(null);
+
+  useEffect(() => {
+    const syncRecipesSearch = (e) => {
+      if (typeof e.detail === 'string' && e.detail !== recipesSearchQuery) {
+        setRecipesSearchQuery(e.detail);
+      }
+    };
+    window.addEventListener('moliaan:recipes-search', syncRecipesSearch);
+    return () => window.removeEventListener('moliaan:recipes-search', syncRecipesSearch);
+  }, [recipesSearchQuery]);
+
+  useEffect(() => {
+    if (!isRecipes && recipesSearchQuery) {
+      setRecipesSearchQuery('');
+      try {
+        sessionStorage.removeItem('moliaan_recipes_search');
+      } catch (e) {}
+      window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+    }
+    if (isRecipes && isCommandPaletteOpen) {
+      setIsCommandPaletteOpen(false);
+    }
+  }, [isRecipes, recipesSearchQuery, isCommandPaletteOpen]);
 
   // 3. Quick Cash Drawer Slide-Over State & Live Shift Cash Sync
   const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
@@ -515,6 +591,10 @@ export default function TopHeader({
         posInputRef.current?.focus();
       } else if (isKitchenKot) {
         kotInputRef.current?.focus();
+      } else if (isInventory) {
+        inventoryInputRef.current?.focus();
+      } else if (isRecipes) {
+        recipesInputRef.current?.focus();
       } else {
         setIsCommandPaletteOpen(true);
       }
@@ -544,6 +624,12 @@ export default function TopHeader({
         } else if (isKitchenKot) {
           kotInputRef.current?.focus();
           kotInputRef.current?.select?.();
+        } else if (isInventory) {
+          inventoryInputRef.current?.focus();
+          inventoryInputRef.current?.select?.();
+        } else if (isRecipes) {
+          recipesInputRef.current?.focus();
+          recipesInputRef.current?.select?.();
         } else if (!isCommandPaletteOpen) {
           setIsCommandPaletteOpen(true);
         }
@@ -562,6 +648,12 @@ export default function TopHeader({
         } else if (isKitchenKot) {
           kotInputRef.current?.focus();
           kotInputRef.current?.select?.();
+        } else if (isInventory) {
+          inventoryInputRef.current?.focus();
+          inventoryInputRef.current?.select?.();
+        } else if (isRecipes) {
+          recipesInputRef.current?.focus();
+          recipesInputRef.current?.select?.();
         } else {
           setIsCommandPaletteOpen(prev => !prev);
         }
@@ -592,6 +684,22 @@ export default function TopHeader({
             sessionStorage.removeItem('moliaan_kot_search');
           } catch (err) {}
           window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+          return;
+        }
+        if (isInventory && inventorySearchQuery) {
+          setInventorySearchQuery('');
+          try {
+            sessionStorage.removeItem('moliaan_inventory_search');
+          } catch (err) {}
+          window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+          return;
+        }
+        if (isRecipes && recipesSearchQuery) {
+          setRecipesSearchQuery('');
+          try {
+            sessionStorage.removeItem('moliaan_recipes_search');
+          } catch (err) {}
+          window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
           return;
         }
         if (isCommandPaletteOpen) { setIsCommandPaletteOpen(false); return; }
@@ -641,8 +749,16 @@ export default function TopHeader({
     isAddPropertyModalOpen,
     filteredOmniResults,
     selectedResultIndex,
+    isFrontDesk,
+    frontDeskSearchQuery,
+    isRestaurantPos,
+    posSearchQuery,
     isKitchenKot,
     kotSearchQuery,
+    isInventory,
+    inventorySearchQuery,
+    isRecipes,
+    recipesSearchQuery,
     navigate
   ]);
 
@@ -896,6 +1012,132 @@ export default function TopHeader({
                     } catch (err) {}
                     window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
                     kotInputRef.current?.focus();
+                  }}
+                  className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
+                  title="Clear search (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+                <span className="text-slate-400 text-[10px] font-mono">
+                  /
+                </span>
+              </div>
+            </div>
+          ) : isInventory ? (
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={inventoryInputRef}
+                type="text"
+                id="top-inventory-search-input"
+                data-testid="top-inventory-search-input"
+                value={inventorySearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setInventorySearchQuery(val);
+                  try {
+                    sessionStorage.setItem('moliaan_inventory_search', val);
+                  } catch (err) {}
+                  window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: val }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    inventoryInputRef.current?.blur();
+                    window.dispatchEvent(new CustomEvent('moliaan:inventory-focus-table'));
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (inventorySearchQuery) {
+                      setInventorySearchQuery('');
+                      try {
+                        sessionStorage.removeItem('moliaan_inventory_search');
+                      } catch (err) {}
+                      window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+                    } else {
+                      inventoryInputRef.current?.blur();
+                    }
+                  }
+                }}
+                placeholder="Search Stock & Inventory: item, SKU, category, supplier... (Press /)"
+                className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
+              />
+              {inventorySearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInventorySearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_inventory_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+                    inventoryInputRef.current?.focus();
+                  }}
+                  className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
+                  title="Clear search (Esc)"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
+                <span className="text-slate-400 text-[10px] font-mono">
+                  /
+                </span>
+              </div>
+            </div>
+          ) : isRecipes ? (
+            <div className="relative w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={recipesInputRef}
+                type="text"
+                id="top-recipes-search-input"
+                data-testid="top-recipes-search-input"
+                value={recipesSearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setRecipesSearchQuery(val);
+                  try {
+                    sessionStorage.setItem('moliaan_recipes_search', val);
+                  } catch (err) {}
+                  window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: val }));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' || e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    recipesInputRef.current?.blur();
+                    window.dispatchEvent(new CustomEvent('moliaan:recipes-focus-table'));
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (recipesSearchQuery) {
+                      setRecipesSearchQuery('');
+                      try {
+                        sessionStorage.removeItem('moliaan_recipes_search');
+                      } catch (err) {}
+                      window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+                    } else {
+                      recipesInputRef.current?.blur();
+                    }
+                  }
+                }}
+                placeholder="Search Recipes: dish name, menu code, category... (Press /)"
+                className="w-full h-9 pl-10 pr-12 bg-white hover:bg-slate-50/50 focus:bg-white border border-slate-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-all shadow-xs font-medium"
+              />
+              {recipesSearchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRecipesSearchQuery('');
+                    try {
+                      sessionStorage.removeItem('moliaan_recipes_search');
+                    } catch (err) {}
+                    window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+                    recipesInputRef.current?.focus();
                   }}
                   className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
                   title="Clear search (Esc)"

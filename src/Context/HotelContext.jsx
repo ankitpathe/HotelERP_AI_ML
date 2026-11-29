@@ -848,16 +848,18 @@ export const HotelProvider = ({ children }) => {
           station: newTicket.station || 'Main Hot Kitchen',
           outlet: newTicket.outlet || 'Main Kitchen',
           guestName: newTicket.guestName || '',
+          guestPhone: newTicket.guestPhone || '',
+          guestCount: newTicket.guestCount,
           steward: newTicket.steward || newTicket.server || 'POS',
           onHold: false,
           firedAt: nowStr,
           items: (newTicket.items || []).map((it, idx) => ({
-            id: it.id || `item-${Date.now()}-${idx}`,
+            id: it.id || it.kotItemId || `${newTicket.id}-item-${idx}`,
             name: it.name,
             portion: it.portion || 'Full',
             qty: Number(it.qty) || 1,
             isVeg: typeof it.isVeg === 'boolean' ? it.isVeg : !/\b(chicken|mutton|fish|prawn|prawns|egg|eggs|lamb|keema|meat|seafood|omelette|crab|non-veg|non veg)\b/i.test(it.name || ''),
-            status: 'New',
+            status: it.status || 'New',
             done: Boolean(it.done ?? it.completed)
           })),
           instructions: newTicket.instructions || newTicket.specialNote || (newTicket.items || []).map(i => i.note).filter(Boolean).join(', ')
@@ -867,6 +869,9 @@ export const HotelProvider = ({ children }) => {
       }
     } catch (e) {
       console.warn('Failed to sync fired KOT to localStorage', e);
+    }
+    if (newTicket.skipStockDeduction) {
+      return;
     }
     try {
       const deduction = deductStockForOrder({

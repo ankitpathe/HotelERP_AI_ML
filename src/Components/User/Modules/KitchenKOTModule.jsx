@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { safeSetItem } from '../../../Utils/safeStorage';
+import { syncKotTicketToPosStores, KOT_TICKETS_STORAGE_KEY } from '../../../Services/posKotSyncService';
+import { reverseOrderStockDeduction } from '../../../Services/stockTransactionService.js';
 import {
   ChefHat,
   Clock,
@@ -512,157 +514,108 @@ export const KitchenKOTModule = () => {
     [tickets, modalTicketId]
   );
 
-  // Actions
+  // Actions (persist tickets + sync item-level status back to POS tables/rooms immediately)
+  const commitTicketTransition = useCallback(
+    (kotId, transformTicket) => {
+      let updatedTicket = null;
+      setTickets((prev) => {
+        const next = prev.map((t) => {
+          if (t.id !== kotId) return t;
+          updatedTicket = transformTicket(t);
+          return updatedTicket;
+        });
+        safeSetItem(KOT_TICKETS_STORAGE_KEY, next);
+        return next;
+      });
+      if (updatedTicket) {
+        syncKotTicketToPosStores(updatedTicket, 'sync');
+      }
+      return updatedTicket;
+    },
+    []
+  );
+
   const handleStartCooking = useCallback(
     (kotId) => {
       if (isSoundEnabled) playKitchenChime();
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setTickets((prev) =>
-        prev.map((t) =>
-          t.id === kotId
-            ? {
-                ...t,
-                status: 'Preparing',
-                cookingStartedAt: t.cookingStartedAt || nowTime,
-                items: t.items.map((it) => (it.status === 'New' ? { ...it, status: 'Preparing' } : it))
-              }
-            : t
-        )
-      );
+      commitTicketTransition(kotId, (t) => ({
+        ...t,
+        status: 'Preparing',
+        cookingStartedAt: t.cookingStartedAt || nowTime,
+        items: t.items.map((it) => (it.done ? { ...it, status: 'Ready' } : { ...it, status: 'Preparing' }))
+      }));
       notify?.(`KOT #${kotId} started`, 'info');
     },
-    [isSoundEnabled, notify]
+    [isSoundEnabled, commitTicketTransition, notify]
   );
 
   const handleMarkReady = useCallback(
     (kotId) => {
       if (isSoundEnabled) playReadyChime();
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setTickets((prev) =>
-        prev.map((t) =>
-          t.id === kotId
-            ? {
-                ...t,
-                status: 'Ready',
-                readyAt: t.readyAt || nowTime,
-                items: t.items.map((it) => ({ ...it, status: 'Ready', done: true }))
-              }
-            : t
-        )
-      );
+      commitTicketTransition(kotId, (t) => ({
+        ...t,
+        status: 'Ready',
+        readyAt: t.readyAt || nowTime,
+        items: t.items.map((it) => ({ ...it, status: 'Ready', done: true }))
+      }));
       notify?.(`KOT #${kotId} marked Ready`, 'success');
     },
-    [isSoundEnabled, notify]
+    [isSoundEnabled, commitTicketTransition, notify]
   );
 
   const handleDispatch = useCallback(
     (kotId) => {
       if (isSoundEnabled) playReadyChime();
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const targetTicket = tickets.find((t) => t.id === kotId);
-
-      setTickets((prev) =>
-        prev.map((t) =>
-          t.id === kotId
-            ? {
-                ...t,
-                status: 'Dispatched',
-                dispatchedAt: nowTime,
-                riderStatus: t.orderType === 'Delivery' ? 'Out for Delivery' : t.riderStatus
-              }
-            : t
-        )
-      );
-
-      // Sync Dine-In table status from 'Occupied' (Running) -> 'Served' in POS tables
-      if (targetTicket && (!targetTicket.orderType || /dine/i.test(targetTicket.orderType))) {
-        const rawTable = targetTicket.table || targetTicket.destination || '';
-        const match = rawTable.match(/(\d+)/);
-        const normTableId = match ? `T${match[1]}` : null;
-        if (normTableId) {
-          try {
-            const rawTables = localStorage.getItem('moliaan_pos_tables');
-            if (rawTables) {
-              const parsedTables = JSON.parse(rawTables);
-              if (Array.isArray(parsedTables)) {
-                const updatedTables = parsedTables.map((tb) =>
-                  tb.id === normTableId && tb.status !== 'Available' && tb.status !== 'Billed'
-                    ? { ...tb, status: 'Served' }
-                    : tb
-                );
-                safeSetItem('moliaan_pos_tables', updatedTables);
-                window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
-              }
-            }
-          } catch (e) {
-            console.warn('Failed to update POS table status to Served', e);
-          }
-        }
-      }
-
-      notify?.(`KOT #${kotId} dispatched & table marked Served`, 'success');
+      commitTicketTransition(kotId, (t) => ({
+        ...t,
+        status: 'Dispatched',
+        dispatchedAt: nowTime,
+        riderStatus: t.orderType === 'Delivery' ? 'Out for Delivery' : t.riderStatus,
+        items: t.items.map((it) => ({ ...it, status: 'Served', done: true }))
+      }));
+      notify?.(`KOT #${kotId} dispatched & items marked Served`, 'success');
     },
-    [isSoundEnabled, tickets, notify]
+    [isSoundEnabled, commitTicketTransition, notify]
   );
 
   const handleReopen = useCallback(
     (kotId) => {
-      const targetTicket = tickets.find((t) => t.id === kotId);
-      setTickets((prev) =>
-        prev.map((t) => (t.id === kotId ? { ...t, status: 'Preparing', dispatchedAt: null } : t))
-      );
-      if (targetTicket && (!targetTicket.orderType || /dine/i.test(targetTicket.orderType))) {
-        const rawTable = targetTicket.table || targetTicket.destination || '';
-        const match = rawTable.match(/(\d+)/);
-        const normTableId = match ? `T${match[1]}` : null;
-        if (normTableId) {
-          try {
-            const rawTables = localStorage.getItem('moliaan_pos_tables');
-            if (rawTables) {
-              const parsedTables = JSON.parse(rawTables);
-              if (Array.isArray(parsedTables)) {
-                const updatedTables = parsedTables.map((tb) =>
-                  tb.id === normTableId && tb.status === 'Served'
-                    ? { ...tb, status: 'Occupied' }
-                    : tb
-                );
-                safeSetItem('moliaan_pos_tables', updatedTables);
-                window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
-              }
-            }
-          } catch {}
-        }
-      }
+      commitTicketTransition(kotId, (t) => ({
+        ...t,
+        status: 'Preparing',
+        dispatchedAt: null,
+        items: t.items.map((it) => ({ ...it, status: 'Preparing', done: false }))
+      }));
       notify?.(`KOT #${kotId} reopened`, 'info');
     },
-    [tickets, notify]
+    [commitTicketTransition, notify]
   );
 
   const handleToggleItemDone = useCallback(
     (kotId, itemId) => {
       if (isSoundEnabled) playKitchenChime();
-      setTickets((prev) =>
-        prev.map((t) => {
-          if (t.id !== kotId) return t;
-          const updatedItems = t.items.map((it) =>
-            it.id === itemId
-              ? { ...it, done: !it.done, status: !it.done ? 'Ready' : 'Preparing' }
-              : it
-          );
-          const allDone = updatedItems.every((i) => i.done);
-          let nextStatus = t.status;
-          if (allDone && !isDispatchedStatus(t.status)) {
-            nextStatus = 'Ready';
-          } else if (!allDone && isReadyStatus(t.status)) {
-            nextStatus = 'Preparing';
-          } else if (isNewStatus(t.status) && updatedItems.some((i) => i.done)) {
-            nextStatus = 'Preparing';
-          }
-          return { ...t, status: nextStatus, items: updatedItems };
-        })
-      );
+      commitTicketTransition(kotId, (t) => {
+        const updatedItems = t.items.map((it) =>
+          it.id === itemId
+            ? { ...it, done: !it.done, status: !it.done ? 'Ready' : 'Preparing' }
+            : it
+        );
+        const allDone = updatedItems.every((i) => i.done);
+        let nextStatus = t.status;
+        if (allDone && !isDispatchedStatus(t.status)) {
+          nextStatus = 'Ready';
+        } else if (!allDone && isReadyStatus(t.status)) {
+          nextStatus = 'Preparing';
+        } else if (isNewStatus(t.status) && updatedItems.some((i) => i.done)) {
+          nextStatus = 'Preparing';
+        }
+        return { ...t, status: nextStatus, items: updatedItems };
+      });
     },
-    [isSoundEnabled]
+    [isSoundEnabled, commitTicketTransition]
   );
 
   const handleToggleHold = useCallback(
@@ -700,12 +653,26 @@ export const KitchenKOTModule = () => {
     (e) => {
       e?.preventDefault();
       if (!modalTicketId) return;
-      setTickets((prev) => prev.filter((t) => t.id !== modalTicketId));
+      const targetTicket = tickets.find((t) => t.id === modalTicketId);
+      setTickets((prev) => {
+        const next = prev.filter((t) => t.id !== modalTicketId);
+        safeSetItem(KOT_TICKETS_STORAGE_KEY, next);
+        return next;
+      });
+      if (targetTicket) {
+        syncKotTicketToPosStores(targetTicket, 'cancel');
+        try {
+          reverseOrderStockDeduction({
+            orderId: targetTicket.orderId || targetTicket.id,
+            user: 'Kitchen Display'
+          });
+        } catch {}
+      }
       notify?.(`KOT #${modalTicketId} cancelled (${cancelReason})`, 'error');
       setShowCancelModal(false);
       setModalTicketId(null);
     },
-    [modalTicketId, cancelReason, notify]
+    [modalTicketId, cancelReason, tickets, notify]
   );
 
   const handleClearDispatched = useCallback(() => {

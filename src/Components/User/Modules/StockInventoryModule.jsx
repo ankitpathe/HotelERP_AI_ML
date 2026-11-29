@@ -32,10 +32,205 @@ import {
   Percent,
   Truck,
   Edit2,
-  Trash2
+  Trash2,
+  Camera,
+  Upload,
+  Image as ImageIcon,
+  Printer,
+  ChevronDown
 } from 'lucide-react';
 import MoliaanSelect from '../../Common/MoliaanSelect';
 import { reconcileInventoryCatalog } from '../../../Services/stockTransactionService.js';
+
+const CATEGORY_THUMB_STYLE = {
+  Vegetables: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Dairy: 'bg-sky-50 text-sky-700 border-sky-200',
+  'Oil & Ghee': 'bg-amber-50 text-amber-700 border-amber-200',
+  Grains: 'bg-yellow-50 text-yellow-700 border-yellow-200',
+  'Grains & Pulses': 'bg-yellow-50 text-yellow-700 border-yellow-200',
+  Spices: 'bg-orange-50 text-orange-700 border-orange-200',
+  'Spices & Pastes': 'bg-orange-50 text-orange-700 border-orange-200',
+  'Non-Veg': 'bg-rose-50 text-rose-700 border-rose-200',
+  Bakery: 'bg-amber-50 text-amber-800 border-amber-200',
+  'Sauces & Condiments': 'bg-red-50 text-red-700 border-red-200',
+  'Beverages & Syrups': 'bg-purple-50 text-purple-700 border-purple-200',
+  'Bed Linen': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  'Guest Toiletries': 'bg-teal-50 text-teal-700 border-teal-200',
+  'Key Cards & Wallets': 'bg-slate-100 text-slate-700 border-slate-200'
+};
+
+const getDefaultLocation = (item) => {
+  if (item?.location && String(item.location).trim()) return item.location;
+  const cat = String(item?.category || '').toLowerCase();
+  const dept = String(item?.department || '').toLowerCase();
+  if (cat.includes('vegetable')) return 'Vegetable Bin';
+  if (cat.includes('dairy') || cat.includes('non-veg') || cat.includes('frozen')) return 'Cold Storage / Deep Freezer';
+  if (dept.includes('housekeeping')) return 'Linen Room Rack';
+  if (dept.includes('front')) return 'Front Office Store';
+  return 'Dry Pantry Shelf';
+};
+
+const resizeImageToDataUrl = (file, maxSize = 240) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const result = reader.result;
+      const img = new window.Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(result);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        } catch {
+          resolve(result);
+        }
+      };
+      img.onerror = () => resolve(result);
+      img.src = result;
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+const ItemThumbnail = ({ item }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [item?.image]);
+
+  if (item?.image && !imgFailed) {
+    return (
+      <img
+        src={item.image}
+        alt={item.name}
+        onError={() => setImgFailed(true)}
+        className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-slate-200 shadow-2xs bg-slate-50"
+      />
+    );
+  }
+
+  const badgeTone = CATEGORY_THUMB_STYLE[item?.category] || 'bg-slate-100 text-slate-700 border-slate-200';
+  const initials = String(item?.name || 'IT')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('') || 'IT';
+
+  return (
+    <div
+      className={`w-10 h-10 rounded-lg flex-shrink-0 border flex items-center justify-center font-extrabold text-xs tracking-tight shadow-2xs ${badgeTone}`}
+      aria-hidden="true"
+    >
+      {initials}
+    </div>
+  );
+};
+
+const ItemPhotoPicker = ({ image, onChange, onError }) => {
+  const fileInputRef = useRef(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  useEffect(() => {
+    setPreviewFailed(false);
+  }, [image]);
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onError?.('Please choose an image file (JPG, PNG, or WebP).');
+      return;
+    }
+    try {
+      const dataUrl = await resizeImageToDataUrl(file);
+      onChange(dataUrl);
+    } catch {
+      onError?.('Could not load the selected photo. Please try another image.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
+      <div className="relative w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+        {image && !previewFailed ? (
+          <img
+            src={image}
+            alt="Item preview"
+            onError={() => setPreviewFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center text-slate-400">
+            <Camera className="w-5 h-5" />
+            <span className="text-[9px] font-semibold mt-0.5">No Photo</span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+            data-testid="item-photo-file-input"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{image ? 'Change Photo' : 'Add Item Photo'}</span>
+          </button>
+
+          {image && (
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              className="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Remove</span>
+            </button>
+          )}
+        </div>
+
+        <input
+          type="url"
+          value={image && !image.startsWith('data:') ? image : ''}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Or paste image link (https://...) — optional"
+          className="w-full text-[11px] px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:ring-1 focus:ring-blue-500 outline-none text-slate-700 placeholder:text-slate-400"
+        />
+      </div>
+    </div>
+  );
+};
 
 /* =========================================================================
  * AUTHENTIC FOOD & INVENTORY ITEM PHOTOS
@@ -612,13 +807,51 @@ export const StockInventoryModule = () => {
     return 37450;
   });
 
-  // Table selection & search states
+  // Table selection & search states (synced with TopHeader Central Search)
   const [selectedItemId, setSelectedItemId] = useState(1);
   const [selectedCheckboxIds, setSelectedCheckboxIds] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('moliaan_inventory_search') || '';
+    } catch (e) {
+      return '';
+    }
+  });
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
   const [statusFilter, setStatusFilter] = useState('All Status');
+  const [sortBy, setSortBy] = useState('Attention First');
   const [tableRowIdx, setTableRowIdx] = useState(0);
+  const [showAdvancedNewItem, setShowAdvancedNewItem] = useState(false);
+
+  // Sync with TopHeader Central Search Bar
+  useEffect(() => {
+    const handleInventorySearch = (e) => {
+      setSearchQuery(typeof e.detail === 'string' ? e.detail : '');
+      setTableRowIdx(0);
+    };
+    const handleFocusTable = () => {
+      setTableRowIdx(0);
+      tableRowsRef.current[0]?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    };
+    window.addEventListener('moliaan:inventory-search', handleInventorySearch);
+    window.addEventListener('moliaan:inventory-focus-table', handleFocusTable);
+    return () => {
+      window.removeEventListener('moliaan:inventory-search', handleInventorySearch);
+      window.removeEventListener('moliaan:inventory-focus-table', handleFocusTable);
+    };
+  }, []);
+
+  const updateSearchQuery = useCallback((val) => {
+    setSearchQuery(val);
+    try {
+      if (val) {
+        sessionStorage.setItem('moliaan_inventory_search', val);
+      } else {
+        sessionStorage.removeItem('moliaan_inventory_search');
+      }
+    } catch (e) {}
+    window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: val }));
+  }, []);
 
   // Modals & Bottom Sheets State
   const [showStockInModal, setShowStockInModal] = useState(false);
@@ -670,7 +903,8 @@ export const StockInventoryModule = () => {
     barcode: '',
     isPerishable: false,
     shelfLifeDays: '7',
-    expiryBufferDays: '3'
+    expiryBufferDays: '3',
+    image: ''
   });
   const [auditSku, setAuditSku] = useState('');
   const [auditPhysicalCount, setAuditPhysicalCount] = useState('');
@@ -696,12 +930,15 @@ export const StockInventoryModule = () => {
     isPerishable: false,
     shelfLifeDays: '7',
     expiryBufferDays: '3',
-    supplier: SUPPLIERS_LIST[0]
+    supplier: SUPPLIERS_LIST[0],
+    image: ''
   });
 
   // Refs for keyboard management & focus control
-  const searchInputRef = useRef(null);
   const itemNameInputRef = useRef(null);
+  const stockOutQtyRef = useRef(null);
+  const editNameInputRef = useRef(null);
+  const auditCountInputRef = useRef(null);
   const tableRowsRef = useRef([]);
 
   // Auto-focus Item Name when Add Item Modal opens
@@ -713,6 +950,32 @@ export const StockInventoryModule = () => {
       return () => clearTimeout(timer);
     }
   }, [showAddItemModal]);
+
+  // Auto-focus Issue Quantity when Stock Out Modal opens
+  useEffect(() => {
+    if (showStockOutModal) {
+      const timer = setTimeout(() => {
+        stockOutQtyRef.current?.focus();
+        stockOutQtyRef.current?.select?.();
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [showStockOutModal]);
+
+  // Auto-focus Name or Physical Count when Edit / Audit Modal opens
+  useEffect(() => {
+    if (showEditModal) {
+      const timer = setTimeout(() => {
+        if (editModalTab === 'audit') {
+          auditCountInputRef.current?.focus();
+          auditCountInputRef.current?.select?.();
+        } else {
+          editNameInputRef.current?.focus();
+        }
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, [showEditModal, editModalTab]);
 
   // Support ?tab=stock-in or ?action=stock-in URL parameter
   useEffect(() => {
@@ -865,6 +1128,7 @@ export const StockInventoryModule = () => {
         return;
       }
       e.preventDefault();
+      e.stopPropagation();
       if (col < rowConfigs[row] - 1) {
         focusNavTarget(row, col + 1);
       } else if (row < rowConfigs.length - 1) {
@@ -900,18 +1164,20 @@ export const StockInventoryModule = () => {
     const totalItems = items.length;
     const lowStock = items.filter((i) => i.currentStock > 0 && i.currentStock <= i.minStock).length;
     const outOfStock = items.filter((i) => i.currentStock === 0).length;
+    const inStock = items.filter((i) => i.currentStock > i.minStock).length;
     const totalValuation = items.reduce((acc, it) => acc + (it.currentStock * it.cost), 0);
     return {
       totalItems,
       lowStock,
       outOfStock,
+      inStock,
       totalStockValue: `₹${Math.round(totalValuation).toLocaleString('en-IN')}`
     };
   }, [items]);
 
-  // Filtered Items for Master Table & Mobile Feed
+  // Filtered & Sorted Items for Master Table & Mobile Feed
   const filteredItems = useMemo(() => {
-    return items.filter((it) => {
+    const filtered = items.filter((it) => {
       // Category Filter
       if (categoryFilter !== 'All Categories' && it.category !== categoryFilter) {
         return false;
@@ -922,21 +1188,34 @@ export const StockInventoryModule = () => {
         if (statusFilter === 'Low Stock' && it.status !== 'Low Stock') return false;
         if (statusFilter === 'Out of Stock' && it.status !== 'Out of Stock') return false;
       }
-      // Search Query: Real-time search by Item Name, SKU, Category, or Location
+      // Search Query: Real-time search by Item Name, SKU, Category, Department, Supplier, or Location
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchName = it.name.toLowerCase().includes(q);
         const matchSku = it.sku.toLowerCase().includes(q);
-        const matchCat = it.category.toLowerCase().includes(q);
+        const matchCat = it.category?.toLowerCase().includes(q);
+        const matchDept = it.department?.toLowerCase().includes(q);
         const matchSupplier = it.supplier?.toLowerCase().includes(q);
-        const matchLocation = it.location?.toLowerCase().includes(q);
-        if (!matchName && !matchSku && !matchCat && !matchSupplier && !matchLocation) {
+        const matchLocation = getDefaultLocation(it).toLowerCase().includes(q);
+        if (!matchName && !matchSku && !matchCat && !matchDept && !matchSupplier && !matchLocation) {
           return false;
         }
       }
       return true;
     });
-  }, [items, categoryFilter, statusFilter, searchQuery]);
+
+    if (sortBy === 'Attention First') {
+      const rank = { 'Out of Stock': 0, 'Low Stock': 1, 'In Stock': 2 };
+      return [...filtered].sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
+    }
+    if (sortBy === 'Name (A-Z)') {
+      return [...filtered].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    }
+    if (sortBy === 'Stock Value (High-Low)') {
+      return [...filtered].sort((a, b) => (b.currentStock * b.cost) - (a.currentStock * a.cost));
+    }
+    return filtered;
+  }, [items, categoryFilter, statusFilter, searchQuery, sortBy]);
 
   // Synchronize selected item when table row index changes
   useEffect(() => {
@@ -1096,7 +1375,7 @@ export const StockInventoryModule = () => {
       setSelectedItemId(found.id);
       setCategoryFilter('All Categories');
       setStatusFilter('All Status');
-      setSearchQuery(found.name);
+      updateSearchQuery(found.name);
 
       const targetIdx = items.findIndex((it) => it.id === found.id);
       if (targetIdx >= 0) setTableRowIdx(targetIdx);
@@ -1162,7 +1441,8 @@ export const StockInventoryModule = () => {
       barcode: itemToUse.barcode || itemToUse.sku || '',
       isPerishable: Boolean(itemToUse.isPerishable),
       shelfLifeDays: String(itemToUse.shelfLifeDays ?? '7'),
-      expiryBufferDays: String(itemToUse.expiryBufferDays ?? '3')
+      expiryBufferDays: String(itemToUse.expiryBufferDays ?? '3'),
+      image: itemToUse.image || ''
     });
     setAuditSku(itemToUse.sku);
     setAuditPhysicalCount(String(itemToUse.currentStock ?? ''));
@@ -1208,8 +1488,10 @@ export const StockInventoryModule = () => {
       isPerishable: false,
       shelfLifeDays: '7',
       expiryBufferDays: '3',
-      supplier: SUPPLIERS_LIST[0]
+      supplier: SUPPLIERS_LIST[0],
+      image: ''
     });
+    setShowAdvancedNewItem(false);
     setShowAddItemModal(true);
   };
 
@@ -1417,6 +1699,7 @@ export const StockInventoryModule = () => {
           isPerishable: editForm.isPerishable,
           shelfLifeDays: editForm.shelfLifeDays,
           expiryBufferDays: editForm.expiryBufferDays,
+          image: editForm.image || '',
           status: newStatus
         };
       }
@@ -1442,6 +1725,7 @@ export const StockInventoryModule = () => {
     if (window.confirm(`Are you sure you want to delete SKU "${target.name}" (${target.sku})? This cannot be undone.`)) {
       const updated = items.filter((it) => it.id !== itemId);
       persistItems(updated);
+      setSelectedCheckboxIds((prev) => prev.filter((id) => id !== itemId));
       notify?.(`Item "${target.name}" deleted from inventory.`, 'info');
       setShowEditModal(false);
       if (selectedItemId === itemId && updated.length > 0) {
@@ -1529,19 +1813,21 @@ export const StockInventoryModule = () => {
     const optimalStock = parseFloat(newItemForm.optimalStock) || (minStock * 4);
     const newStatus = currentStock === 0 ? 'Out of Stock' : currentStock <= minStock ? 'Low Stock' : 'In Stock';
 
-    // Auto-select relevant photo or placeholder
-    let itemImg = ITEM_PHOTOS.tomato;
-    const lower = newItemForm.name.toLowerCase();
-    if (lower.includes('paneer') || lower.includes('cheese') || lower.includes('butter')) itemImg = ITEM_PHOTOS.paneer;
-    else if (lower.includes('milk') || lower.includes('curd') || lower.includes('yogurt')) itemImg = ITEM_PHOTOS.milk;
-    else if (lower.includes('onion')) itemImg = ITEM_PHOTOS.onion;
-    else if (lower.includes('oil') || lower.includes('ghee')) itemImg = ITEM_PHOTOS.oil;
-    else if (lower.includes('rice') || lower.includes('grain')) itemImg = ITEM_PHOTOS.rice;
-    else if (lower.includes('jeera') || lower.includes('masala') || lower.includes('spice')) itemImg = ITEM_PHOTOS.masala;
-    else if (lower.includes('chicken') || lower.includes('meat') || lower.includes('egg')) itemImg = ITEM_PHOTOS.chicken;
-    else if (lower.includes('bread') || lower.includes('bun') || lower.includes('toast')) itemImg = ITEM_PHOTOS.bread;
-    else if (lower.includes('towel') || lower.includes('napkin')) itemImg = ITEM_PHOTOS.towel;
-    else if (lower.includes('linen') || lower.includes('sheet') || lower.includes('pillow')) itemImg = ITEM_PHOTOS.linen;
+    // Use uploaded/pasted photo if provided, otherwise match known culinary photo when exact match exists (else clean category badge)
+    let itemImg = (newItemForm.image || '').trim();
+    if (!itemImg) {
+      const lower = newItemForm.name.toLowerCase();
+      if (lower.includes('paneer')) itemImg = ITEM_PHOTOS.paneer;
+      else if (lower.includes('milk')) itemImg = ITEM_PHOTOS.milk;
+      else if (lower.includes('onion')) itemImg = ITEM_PHOTOS.onion;
+      else if (lower.includes('tomato')) itemImg = ITEM_PHOTOS.tomato;
+      else if (lower.includes('cooking oil')) itemImg = ITEM_PHOTOS.oil;
+      else if (lower.includes('basmati')) itemImg = ITEM_PHOTOS.rice;
+      else if (lower.includes('chicken')) itemImg = ITEM_PHOTOS.chicken;
+      else if (lower.includes('bread')) itemImg = ITEM_PHOTOS.bread;
+      else if (lower.includes('towel')) itemImg = ITEM_PHOTOS.towel;
+      else if (lower.includes('linen') || lower.includes('sheet')) itemImg = ITEM_PHOTOS.linen;
+    }
 
     const newItem = {
       id: Date.now(),
@@ -1654,30 +1940,32 @@ export const StockInventoryModule = () => {
           return;
         }
         if (searchQuery) {
-          setSearchQuery('');
-          searchInputRef.current?.blur();
+          updateSearchQuery('');
           return;
         }
-      }
-
-      // Slash (/): Focus search input (when not already typing)
-      if (e.key === '/' && !isInput) {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        return;
+        if (selectedCheckboxIds.length > 0) {
+          setSelectedCheckboxIds([]);
+          return;
+        }
       }
 
       // If user is actively typing in an input, do not capture arrow keys or + / -
       if (isInput) return;
 
-      // Table Row Arrow Navigation
+      // Table Row Arrow Navigation & Mouse-Free Row Actions
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setTableRowIdx((prev) => Math.min(filteredItems.length - 1, prev + 1));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setTableRowIdx((prev) => Math.max(0, prev - 1));
+      } else if (e.key === 'Enter' && activeEl?.tagName !== 'BUTTON' && activeEl?.tagName !== 'A' && activeEl?.tagName !== 'SELECT') {
+        if (filteredItems[tableRowIdx]) {
+          e.preventDefault();
+          handleOpenEditItemModal(filteredItems[tableRowIdx], 'details');
+        }
       } else if (e.key === ' ' || e.code === 'Space') {
+        if (activeEl?.tagName === 'BUTTON') return;
         e.preventDefault();
         if (filteredItems[tableRowIdx]) {
           handleToggleRowCheckbox(filteredItems[tableRowIdx].id);
@@ -1705,18 +1993,19 @@ export const StockInventoryModule = () => {
     filteredItems,
     tableRowIdx,
     searchQuery,
+    selectedCheckboxIds,
     selectedItem,
     items
   ]);
 
   return (
-    <div className="w-full max-w-full overflow-x-hidden">
+    <div className="w-full max-w-full lg:h-[calc(100vh-5rem)] print:h-auto flex flex-col overflow-x-hidden">
       {/* =========================================================================
        * 1. DESKTOP TABULAR WORKSTATION (>= 1024px)
        * Complete wide zero-scroll workstation with compact metrics & sleek styling
        * ========================================================================= */}
-      <div className="hidden lg:flex flex-col justify-between h-full flex-1 overflow-hidden bg-[#f8fafc] select-none antialiased gap-2.5">
-        {/* Top Header Bar - Single Clean Icons (Zero Double-Plus Typos) */}
+      <div className="hidden lg:flex flex-col justify-between h-full flex-1 min-h-0 overflow-hidden print:overflow-visible bg-[#f8fafc] select-none antialiased gap-2">
+        {/* Top Header Bar */}
         <header className="h-12 bg-white border border-slate-200/90 rounded-2xl px-4 py-2 flex items-center justify-between shrink-0 z-20 shadow-2xs">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-2xs flex-shrink-0">
@@ -1725,20 +2014,29 @@ export const StockInventoryModule = () => {
             <div>
               <h1 className="text-sm font-extrabold text-slate-900 leading-tight tracking-tight flex items-center gap-2">
                 <span>Stock &amp; Inventory</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-bold">
-                  ERP WORKSTATION
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                  Store &amp; Kitchen Stock
                 </span>
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 select-none">
-            {/* Clean Single Plus Icon + Label + Hotkey Badge: New Item (F1) */}
+          <div className="flex items-center gap-2 select-none print:hidden">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+              title="Print Stock Sheet"
+            >
+              <Printer className="w-3.5 h-3.5 text-slate-500" />
+              <span>Print</span>
+            </button>
+
             <button
               type="button"
               onClick={handleOpenAddItemModal}
               className="h-8 px-3 rounded-lg bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-              title="Add New Inventory Item (Press F1 or Alt+N)"
+              title="Add New Stock Item (Press F1 or Alt+N)"
             >
               <Plus className="w-3.5 h-3.5 text-slate-600" />
               <span>New Item</span>
@@ -1747,102 +2045,123 @@ export const StockInventoryModule = () => {
               </span>
             </button>
 
-            {/* Clean Single Plus Icon + Label: Stock In (F2) */}
             <button
               type="button"
               onClick={() => handleOpenStockInModal()}
               className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+              title="Add Purchased Stock (F2)"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Stock In (F2)</span>
             </button>
 
-            {/* Clean Single Minus Icon + Label: Stock Out (F3) */}
             <button
               type="button"
               onClick={() => handleOpenStockOutModal()}
               className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+              title="Issue Stock for Kitchen / Use (F3)"
             >
               <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Stock Out (F3)</span>
             </button>
 
-            {/* Clean Sparkles Icon + Label: Physical Audit (F4) */}
             <button
               type="button"
               onClick={() => handleOpenEditItemModal(filteredItems[tableRowIdx] || selectedItem, 'audit')}
               className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+              title="Match Physical Count (F4)"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Physical Audit (F4)</span>
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>Stock Audit (F4)</span>
             </button>
           </div>
         </header>
 
         {/* Main Workstation Body */}
-        <main className="flex-1 min-h-0 overflow-hidden flex flex-col px-4 pt-1 pb-2 gap-2.5">
-          {/* COMPACT SINGLE-ROW METRICS TELEMETRY BAR (h-16, 40% reduction in vertical bloat) */}
-          <div className="grid grid-cols-6 gap-2.5 my-2.5 h-16 flex-shrink-0">
+        <main className="flex-1 min-h-0 overflow-hidden print:overflow-visible flex flex-col gap-2">
+          {/* CLICKABLE MERCHANT-FRIENDLY KPI CARDS */}
+          <div className="grid grid-cols-6 gap-2.5 flex-shrink-0">
             {/* Card 1: Total Items */}
-            <div className="bg-white border border-slate-200 p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('All Status')}
+              className={`bg-white border p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16 text-left cursor-pointer transition-all hover:border-blue-300 ${
+                statusFilter === 'All Status' ? 'border-blue-400 ring-1 ring-blue-200' : 'border-slate-200'
+              }`}
+              title="Show all items"
+            >
               <div>
                 <p className="text-base font-extrabold text-slate-900 leading-tight font-mono">{metrics.totalItems}</p>
-                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">Active SKUs</p>
+                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">Total Items</p>
               </div>
               <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 <Package className="w-3.5 h-3.5" />
               </div>
-            </div>
+            </button>
 
             {/* Card 2: Low Stock Alert */}
-            <div className="bg-amber-50/70 border border-amber-200 p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16">
+            <button
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === 'Low Stock' ? 'All Status' : 'Low Stock'))}
+              className={`bg-amber-50/70 border p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16 text-left cursor-pointer transition-all hover:border-amber-400 ${
+                statusFilter === 'Low Stock' ? 'border-amber-500 ring-2 ring-amber-200' : 'border-amber-200'
+              }`}
+              title="Click to show Low Stock items"
+            >
               <div>
                 <p className="text-base font-extrabold text-amber-800 leading-tight font-mono">{metrics.lowStock}</p>
-                <p className="text-[10px] text-amber-700 font-semibold mt-0.5">Below threshold</p>
+                <p className="text-[10px] text-amber-700 font-semibold mt-0.5">Low Stock</p>
               </div>
               <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-3.5 h-3.5" />
               </div>
-            </div>
+            </button>
 
             {/* Card 3: Out of Stock */}
-            <div className="bg-rose-50/70 border border-rose-200 p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16">
+            <button
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === 'Out of Stock' ? 'All Status' : 'Out of Stock'))}
+              className={`bg-rose-50/70 border p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16 text-left cursor-pointer transition-all hover:border-rose-400 ${
+                statusFilter === 'Out of Stock' ? 'border-rose-500 ring-2 ring-rose-200' : 'border-rose-200'
+              }`}
+              title="Click to show Out of Stock items"
+            >
               <div>
                 <p className="text-base font-extrabold text-rose-700 leading-tight font-mono">{metrics.outOfStock}</p>
-                <p className="text-[10px] text-rose-600 font-semibold mt-0.5">Needs Reorder</p>
+                <p className="text-[10px] text-rose-600 font-semibold mt-0.5">Out of Stock</p>
               </div>
               <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
                 <XCircle className="w-3.5 h-3.5" />
               </div>
-            </div>
+            </button>
 
-            {/* Card 4: Stock Valuation */}
+            {/* Card 4: Stock Value */}
             <div className="bg-emerald-50/60 border border-emerald-200 p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16">
               <div>
                 <p className="text-base font-extrabold text-emerald-950 leading-tight font-mono">{metrics.totalStockValue}</p>
-                <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">Live Assets</p>
+                <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">Total Stock Value</p>
               </div>
               <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                 <IndianRupee className="w-3.5 h-3.5" />
               </div>
             </div>
 
-            {/* Card 5: Purchases MTD */}
+            {/* Card 5: Purchased (This Month) */}
             <div className="bg-white border border-slate-200 p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16">
               <div>
                 <p className="text-base font-extrabold text-slate-900 leading-tight font-mono">₹{purchasesMTD.toLocaleString('en-IN')}</p>
-                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">This Month</p>
+                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">Bought This Month</p>
               </div>
               <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                 <ShoppingBag className="w-3.5 h-3.5" />
               </div>
             </div>
 
-            {/* Card 6: Kitchen Consumption */}
+            {/* Card 6: Kitchen Used */}
             <div className="bg-white border border-slate-200 p-2.5 rounded-xl flex items-center justify-between shadow-2xs h-16">
               <div>
                 <p className="text-base font-extrabold text-slate-900 leading-tight font-mono">₹{kitchenConsumption.toLocaleString('en-IN')}</p>
-                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">Issued to Kitchen</p>
+                <p className="text-[10px] text-slate-500 font-semibold mt-0.5">Kitchen Used</p>
               </div>
               <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 <TrendingDown className="w-3.5 h-3.5" />
@@ -1851,33 +2170,37 @@ export const StockInventoryModule = () => {
           </div>
 
           {/* 100% FULL-WIDTH STOCK TABLE CONTAINER */}
-          <div className="w-full flex-1 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden min-w-0 min-h-0">
-            {/* Filter Ribbon: h-11 flex items-center justify-between gap-3 bg-white p-2 border-b border-slate-200 */}
-            <div className="h-11 px-3 py-2 border-b border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2.5 flex-1">
-                {/* Search Input: w-80 */}
-                <div className="relative w-80">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search item, SKU, category... (Press /)"
-                    className="w-full bg-slate-50 text-xs pl-8 pr-7 py-1.5 rounded-xl border border-slate-300 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-800 placeholder-slate-400 transition-all shadow-2xs"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        searchInputRef.current?.focus();
-                      }}
-                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
+          <div className="w-full flex-1 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col overflow-hidden print:overflow-visible min-w-0 min-h-0">
+            {/* Filter Ribbon (Search handled centrally by TopHeader) */}
+            <div className="min-h-11 px-3 py-1.5 border-b border-slate-200 bg-white flex items-center justify-between gap-3 shrink-0 print:hidden">
+              <div className="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+                {/* 1-Click Quick Status Pills */}
+                <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/80">
+                  {[
+                    { label: 'All', val: 'All Status', count: metrics.totalItems },
+                    { label: 'Low Stock', val: 'Low Stock', count: metrics.lowStock },
+                    { label: 'Out of Stock', val: 'Out of Stock', count: metrics.outOfStock },
+                    { label: 'In Stock', val: 'In Stock', count: metrics.inStock }
+                  ].map((pill) => {
+                    const active = statusFilter === pill.val;
+                    return (
+                      <button
+                        key={pill.val}
+                        type="button"
+                        onClick={() => setStatusFilter(pill.val)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                          active
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <span>{pill.label}</span>
+                        <span className={`text-[10px] font-mono px-1 rounded ${active ? 'bg-slate-100 text-slate-700' : 'text-slate-400'}`}>
+                          {pill.count}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <MoliaanSelect
@@ -1889,12 +2212,26 @@ export const StockInventoryModule = () => {
                 />
 
                 <MoliaanSelect
-                  value={statusFilter}
-                  onChange={(val) => setStatusFilter(val)}
-                  options={['All Status', 'In Stock', 'Low Stock', 'Out of Stock']}
+                  value={sortBy}
+                  onChange={(val) => setSortBy(val)}
+                  options={['Attention First', 'Default Order', 'Name (A-Z)', 'Stock Value (High-Low)']}
                   size="sm"
-                  className="w-36"
+                  className="w-40"
                 />
+
+                {searchQuery && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-xl">
+                    <span>Search: &ldquo;{searchQuery}&rdquo;</span>
+                    <button
+                      type="button"
+                      onClick={() => updateSearchQuery('')}
+                      className="text-blue-500 hover:text-blue-800 cursor-pointer"
+                      title="Clear central search"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                )}
 
                 {(categoryFilter !== 'All Categories' || statusFilter !== 'All Status' || searchQuery) && (
                   <button
@@ -1902,32 +2239,50 @@ export const StockInventoryModule = () => {
                     onClick={() => {
                       setCategoryFilter('All Categories');
                       setStatusFilter('All Status');
-                      setSearchQuery('');
+                      updateSearchQuery('');
                     }}
                     className="text-xs font-semibold text-slate-600 hover:text-rose-600 bg-white border border-slate-200 px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-2xs cursor-pointer transition-colors"
                   >
                     <FilterX className="w-3.5 h-3.5" />
-                    <span>Clear</span>
+                    <span>Reset</span>
                   </button>
                 )}
               </div>
 
-              {/* Fast Pill Counters */}
-              <div className="flex items-center gap-2 text-xs font-mono text-slate-500 shrink-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-semibold text-slate-700">{filteredItems.length} SKUs Listed</span>
+              {/* Fast Pill Counters & Selection Actions */}
+              <div className="flex items-center gap-2 text-xs text-slate-500 shrink-0">
                 {selectedCheckboxIds.length > 0 && (
-                  <span className="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-lg border border-blue-200">
-                    {selectedCheckboxIds.length} Selected
-                  </span>
+                  <div className="flex items-center gap-1.5 bg-blue-50 text-blue-800 font-bold px-2.5 py-1 rounded-xl border border-blue-200">
+                    <span className="font-mono text-[11px]">{selectedCheckboxIds.length} Selected</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const firstSelected = items.find((it) => it.id === selectedCheckboxIds[0]);
+                        if (firstSelected) handleOpenStockInModal(firstSelected);
+                      }}
+                      className="text-[11px] bg-blue-600 hover:bg-blue-700 text-white px-2 py-0.5 rounded-lg cursor-pointer transition-colors"
+                    >
+                      + Stock In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCheckboxIds([])}
+                      className="text-blue-500 hover:text-blue-800 cursor-pointer"
+                      title="Clear selection"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-semibold text-slate-700 font-mono">{filteredItems.length} Items</span>
               </div>
             </div>
 
             {/* Table Container */}
             <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0">
               <table className="table-fixed w-full text-left border-collapse text-xs">
-                {/* Sticky Header: uppercase text-[10px] tracking-wider */}
+                {/* Sticky Header: merchant-clear column titles */}
                 <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] tracking-wider border-b border-slate-200 sticky top-0 z-10 backdrop-blur-xs">
                   <tr>
                     <th className="py-2 px-3 w-10 text-center">
@@ -1939,14 +2294,14 @@ export const StockInventoryModule = () => {
                       />
                     </th>
                     <th className="py-2 px-2 w-8 text-center">#</th>
-                    <th className="py-2 px-3 w-56">ITEM NAME</th>
+                    <th className="py-2 px-3 w-52">ITEM</th>
                     <th className="py-2 px-3 w-28">CATEGORY</th>
-                    <th className="py-2 px-3 w-16 text-center">UNIT</th>
-                    <th className="py-2 px-3 w-24 text-right">IN STOCK</th>
-                    <th className="py-2 px-3 w-24 text-right">MIN ALERT</th>
-                    <th className="py-2 px-3 w-24 text-right">BUY PRICE</th>
-                    <th className="py-2 px-3 w-28 text-center">STATUS</th>
-                    <th className="py-2 px-3 w-36 text-right pr-4">ACTIONS</th>
+                    <th className="py-2 px-3 w-28 text-right">IN STOCK</th>
+                    <th className="py-2 px-3 w-28 text-right">MIN LIMIT</th>
+                    <th className="py-2 px-3 w-20 text-right">BUY RATE</th>
+                    <th className="py-2 px-3 w-24 text-right">VALUE</th>
+                    <th className="py-2 px-3 w-32 text-center">STATUS</th>
+                    <th className="py-2 px-3 w-44 text-right pr-4">ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1954,8 +2309,8 @@ export const StockInventoryModule = () => {
                     <tr>
                       <td colSpan="10" className="py-14 text-center text-slate-400">
                         <Package className="w-9 h-9 text-slate-300 mx-auto mb-2" />
-                        <p className="font-bold text-slate-600 text-sm">No inventory items matched your filter</p>
-                        <p className="text-xs text-slate-400 mt-0.5">Try searching with a different SKU, name, or clear active filters.</p>
+                        <p className="font-bold text-slate-600 text-sm">No stock items match your filter</p>
+                        <p className="text-xs text-slate-400 mt-0.5">Try searching another item name in the top search bar, or reset filters.</p>
                       </td>
                     </tr>
                   ) : (
@@ -1963,6 +2318,10 @@ export const StockInventoryModule = () => {
                       const isSelected = item.id === selectedItemId;
                       const isChecked = selectedCheckboxIds.includes(item.id);
                       const isRowFocused = tableRowIdx === idx;
+                      const loc = getDefaultLocation(item);
+                      const optimal = Math.max(item.optimalStock || (item.minStock * 2) || 10, 1);
+                      const fillPct = Math.min(100, Math.max(4, Math.round((item.currentStock / optimal) * 100)));
+                      const itemValue = Math.round((item.currentStock || 0) * (item.cost || 0));
 
                       return (
                         <tr
@@ -1972,9 +2331,9 @@ export const StockInventoryModule = () => {
                             setSelectedItemId(item.id);
                             setTableRowIdx(idx);
                           }}
-                          className={`h-12 border-b border-slate-100 hover:bg-blue-50/40 transition-colors cursor-pointer ${
+                          className={`h-13 border-b border-slate-100 hover:bg-blue-50/40 transition-colors cursor-pointer ${
                             isRowFocused
-                              ? 'ring-1 ring-blue-500 bg-blue-50/50'
+                              ? 'ring-1 ring-inset ring-blue-500 bg-blue-50/50'
                               : isSelected
                               ? 'bg-blue-50/30'
                               : ''
@@ -1991,45 +2350,57 @@ export const StockInventoryModule = () => {
                           <td className="py-2 px-2 w-8 font-mono text-slate-400 text-[11px] text-center">
                             {idx + 1}
                           </td>
-                          <td className="py-2 px-3 w-56">
+                          <td className="py-2 px-3 w-52">
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <img
-                                src={item.image}
-                                alt={item.name}
-                                className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-slate-200 shadow-2xs"
-                              />
+                              <ItemThumbnail item={item} />
                               <div className="min-w-0">
                                 <p className="font-bold text-slate-900 leading-tight truncate">{item.name}</p>
-                                <p className="text-[10px] font-mono text-slate-400 truncate mt-0.5">{item.sku} • {item.location}</p>
+                                <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                                  <span className="font-mono">{item.sku}</span> • {loc}
+                                </p>
                               </div>
                             </div>
                           </td>
                           <td className="py-2 px-3 w-28 text-slate-700 font-medium truncate">
                             {item.category}
                           </td>
-                          <td className="py-2 px-3 w-16 font-medium text-slate-600 text-center">
-                            {item.unit}
+                          <td className="py-2 px-3 w-28 text-right whitespace-nowrap">
+                            <div className="flex flex-col items-end gap-1">
+                              <span
+                                className={`font-mono font-bold text-xs ${
+                                  item.status === 'Out of Stock'
+                                    ? 'text-rose-600'
+                                    : item.status === 'Low Stock'
+                                    ? 'text-amber-700'
+                                    : 'text-slate-900'
+                                }`}
+                              >
+                                {item.currentStock.toFixed(1)} <span className="font-sans text-[11px] font-semibold text-slate-500">{item.unit === 'Pieces / Nos' ? 'Pcs' : item.unit}</span>
+                              </span>
+                              <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    item.status === 'Out of Stock'
+                                      ? 'bg-rose-500'
+                                      : item.status === 'Low Stock'
+                                      ? 'bg-amber-500'
+                                      : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${item.currentStock === 0 ? 0 : fillPct}%` }}
+                                />
+                              </div>
+                            </div>
                           </td>
-                          <td className="py-2 px-3 w-24 text-right">
-                            <span
-                              className={`font-mono font-bold text-sm ${
-                                item.status === 'Out of Stock'
-                                  ? 'text-rose-600'
-                                  : item.status === 'Low Stock'
-                                  ? 'text-amber-700'
-                                  : 'text-slate-900'
-                              }`}
-                            >
-                              {item.currentStock.toFixed(1)}
-                            </span>
+                          <td className="py-2 px-3 w-28 text-right font-mono text-slate-500 whitespace-nowrap">
+                            {item.minStock.toFixed(1)} <span className="font-sans text-[10px] text-slate-400">{item.unit === 'Pieces / Nos' ? 'Pcs' : item.unit}</span>
                           </td>
-                          <td className="py-2 px-3 w-24 text-right font-mono text-slate-500">
-                            {item.minStock.toFixed(1)}
-                          </td>
-                          <td className="py-2 px-3 w-24 text-right font-mono text-slate-700">
+                          <td className="py-2 px-3 w-20 text-right font-mono text-slate-700 whitespace-nowrap">
                             ₹{item.cost.toLocaleString('en-IN')}
                           </td>
-                          <td className="py-2 px-3 w-28 text-center whitespace-nowrap">
+                          <td className="py-2 px-3 w-24 text-right font-mono font-semibold text-slate-800 whitespace-nowrap">
+                            ₹{itemValue.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2 px-3 w-32 text-center whitespace-nowrap">
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
                                 item.status === 'In Stock'
@@ -2051,13 +2422,13 @@ export const StockInventoryModule = () => {
                               <span>{item.status}</span>
                             </span>
                           </td>
-                          <td className="py-2 px-3 w-36 text-right pr-4" onClick={(e) => e.stopPropagation()}>
+                          <td className="py-2 px-3 w-44 text-right pr-4" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => handleOpenStockInModal(item)}
                                 className="h-7 px-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs active:scale-95"
-                                title={`Stock In ${item.name} (F2)`}
+                                title={`Add Stock for ${item.name} (F2)`}
                               >
                                 <Plus className="w-3 h-3 stroke-[3]" />
                                 <span>In</span>
@@ -2072,7 +2443,7 @@ export const StockInventoryModule = () => {
                                     ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed opacity-40'
                                     : 'bg-slate-900 hover:bg-slate-800 text-white border border-slate-900 cursor-pointer'
                                 }`}
-                                title={`Stock Out ${item.name} (F3)`}
+                                title={`Issue Stock for ${item.name} (F3)`}
                               >
                                 <Minus className="w-3 h-3 stroke-[3]" />
                                 <span>Out</span>
@@ -2082,9 +2453,10 @@ export const StockInventoryModule = () => {
                                 type="button"
                                 onClick={() => handleOpenEditItemModal(item, 'details')}
                                 className="h-7 px-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold rounded-lg text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs active:scale-95"
-                                title={`Edit / Audit ${item.name} (F4)`}
+                                title={`Edit Photo, Details or Audit ${item.name} (F4)`}
                               >
-                                <Wrench className="w-3 h-3" />
+                                <Edit2 className="w-3 h-3" />
+                                <span>Edit</span>
                               </button>
                             </div>
                           </td>
@@ -2097,9 +2469,9 @@ export const StockInventoryModule = () => {
             </div>
 
             {/* Footer */}
-            <div className="p-2 border-t border-slate-200 bg-slate-50/80 flex items-center justify-between text-xs text-slate-500 flex-shrink-0">
+            <div className="p-2 border-t border-slate-200 bg-slate-50/80 flex items-center justify-between text-xs text-slate-500 flex-shrink-0 print:hidden">
               <span>
-                Showing <b className="text-slate-800">{filteredItems.length}</b> of <b className="text-slate-800">{items.length}</b> inventory items
+                Showing <b className="text-slate-800">{filteredItems.length}</b> of <b className="text-slate-800">{items.length}</b> items
               </span>
               <div className="flex items-center gap-3 text-[11px] font-mono">
                 <span className="flex items-center gap-1">
@@ -2128,7 +2500,7 @@ export const StockInventoryModule = () => {
                 </span>
                 <span className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">/</kbd>
-                  <span>Search</span>
+                  <span>Top Search</span>
                 </span>
                 <span className="flex items-center gap-1">
                   <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">Esc</kbd>
@@ -2140,21 +2512,21 @@ export const StockInventoryModule = () => {
         </main>
 
         {/* Desktop Bottom Status Bar */}
-        <footer className="h-9 bg-white border-t border-slate-200 px-4 flex items-center justify-between flex-shrink-0 select-none shadow-xs z-20">
+        <footer className="h-9 bg-white border border-slate-200 rounded-xl px-4 flex items-center justify-between flex-shrink-0 select-none shadow-2xs z-20 print:hidden">
           <div className="flex items-center gap-2 text-xs">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="text-[11px] font-mono text-slate-600 font-medium">
-              Multi-Store Inventory Engine Active • Zero Horizontal Scroll
+            <span className="text-[11px] text-slate-600 font-medium">
+              Live Store &amp; Kitchen Stock Sync Active
             </span>
           </div>
 
           <div className="flex items-center gap-4 text-xs font-mono">
             <span className="text-slate-500">
-              Total Valuation: <b className="text-emerald-700 font-bold">{metrics.totalStockValue}</b>
+              Total Stock Value: <b className="text-emerald-700 font-bold">{metrics.totalStockValue}</b>
             </span>
             <span className="text-slate-300">|</span>
             <span className="text-slate-500">
-              Low Stock: <b className="text-amber-700 font-bold">{metrics.lowStock} Items</b>
+              Low / Out of Stock: <b className="text-amber-700 font-bold">{metrics.lowStock + metrics.outOfStock} Items</b>
             </span>
           </div>
         </footer>
@@ -2231,14 +2603,14 @@ export const StockInventoryModule = () => {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateSearchQuery(e.target.value)}
               placeholder="Search by SKU, item name, location..."
               className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 outline-none font-medium"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => updateSearchQuery('')}
                 className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -2273,14 +2645,10 @@ export const StockInventoryModule = () => {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 min-w-0">
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-10 h-10 rounded-lg object-cover flex-shrink-0 border border-slate-200 shadow-2xs"
-                    />
+                    <ItemThumbnail item={item} />
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 text-xs truncate">{item.name}</p>
-                      <p className="text-[10px] font-mono text-slate-400 truncate">{item.sku} • {item.location}</p>
+                      <p className="text-[10px] font-mono text-slate-400 truncate">{item.sku} • {getDefaultLocation(item)}</p>
                     </div>
                   </div>
                   <span
@@ -2360,14 +2728,14 @@ export const StockInventoryModule = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-white tracking-tight leading-tight">
-                      Register Inventory Item (Master SKU)
+                      Add New Stock Item
                     </h3>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-bold">
-                      HOSPITALITY ERP
+                      {newItemForm.sku}
                     </span>
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Create ingredient, housekeeping, or beverage asset with Indian GST &amp; storage rules
+                    Add item photo, name, price, opening stock and low-stock alert limit
                   </p>
                 </div>
               </div>
@@ -2385,18 +2753,26 @@ export const StockInventoryModule = () => {
               </div>
             </div>
 
-            {/* Form Body - 4 Structured Sections */}
+            {/* Form Body */}
             <form onSubmit={handleAddNewItem} className="p-4 sm:p-5 space-y-3.5 text-xs overflow-y-auto flex-1 min-h-0">
-              {/* SECTION 1: Basic Identity & Department Allocation */}
+              {/* SECTION 1: Item Photo & Basic Details */}
               <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-200">
                   <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-blue-600" />
-                    1. Basic Identity &amp; Department Allocation
+                    1. Item Photo &amp; Basic Details
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
-                    {newItemForm.sku}
-                  </span>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-800 block mb-1">
+                    Item Photo (Optional)
+                  </label>
+                  <ItemPhotoPicker
+                    image={newItemForm.image}
+                    onChange={(imgVal) => setNewItemForm((prev) => ({ ...prev, image: imgVal }))}
+                    onError={(msg) => notify?.(msg, 'warning')}
+                  />
                 </div>
 
                 <div>
@@ -2464,7 +2840,7 @@ export const StockInventoryModule = () => {
 
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">
-                      SKU Code <span className="text-rose-500">*</span>
+                      Item Code (SKU) <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -2478,19 +2854,19 @@ export const StockInventoryModule = () => {
                 </div>
               </div>
 
-              {/* SECTION 2: Measurement & Pricing Compliance (India Specific) */}
+              {/* SECTION 2: Price, Stock & Storage */}
               <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
                 <div className="pb-1.5 border-b border-slate-200">
                   <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                    2. Measurement &amp; Pricing Compliance (GST &amp; HSN)
+                    2. Price, Opening Stock &amp; Alert Limit
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">
-                      Measurement Unit <span className="text-rose-500">*</span>
+                      Unit <span className="text-rose-500">*</span>
                     </label>
                     <MoliaanSelect
                       value={newItemForm.unit}
@@ -2503,7 +2879,7 @@ export const StockInventoryModule = () => {
 
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">
-                      Unit Cost / Buy Price (₹) <span className="text-rose-500">*</span>
+                      Buy Price (₹) <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
                       <span className="absolute left-2.5 top-2 font-bold text-slate-400">₹</span>
@@ -2522,47 +2898,9 @@ export const StockInventoryModule = () => {
                   </div>
 
                   <div>
-                    <label className="font-bold text-slate-800 block mb-1">
-                      GST Tax Slab <span className="text-rose-500">*</span>
-                    </label>
-                    <MoliaanSelect
-                      value={newItemForm.gstSlab}
-                      onChange={(val) => setNewItemForm({ ...newItemForm, gstSlab: val })}
-                      options={GST_SLABS}
-                      size="md"
-                      className="w-full"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-800 block mb-1">
-                      HSN Code (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={newItemForm.hsnCode}
-                      onChange={(e) => setNewItemForm({ ...newItemForm, hsnCode: e.target.value })}
-                      placeholder="e.g. 0402, 0702, 6302"
-                      className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 shadow-2xs"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION 3: Stock Control & Safety Thresholds */}
-              <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
-                <div className="pb-1.5 border-b border-slate-200">
-                  <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-600" />
-                    3. Stock Control &amp; Safety Thresholds
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
                     <div className="flex justify-between items-center mb-1">
                       <label className="font-bold text-slate-800">
-                        Opening Stock Quantity
+                        Opening Stock
                       </label>
                       <span className="text-[10px] font-mono text-slate-500 font-semibold">
                         {newItemForm.unit}
@@ -2583,11 +2921,8 @@ export const StockInventoryModule = () => {
                   <div>
                     <div className="flex justify-between items-center mb-1">
                       <label className="font-bold text-slate-800">
-                        Min Reorder Level (Threshold) <span className="text-rose-500">*</span>
+                        Low Stock Alert <span className="text-rose-500">*</span>
                       </label>
-                      <span className="text-[10px] font-mono text-amber-700 font-bold">
-                        Low Alert
-                      </span>
                     </div>
                     <input
                       type="number"
@@ -2601,52 +2936,12 @@ export const StockInventoryModule = () => {
                       className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
-
-                  <div>
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="font-bold text-slate-800">
-                        Optimal Stock Capacity
-                      </label>
-                      <span className="text-[10px] font-mono text-slate-500 font-semibold">
-                        Max Storage
-                      </span>
-                    </div>
-                    <input
-                      type="number"
-                      step="1"
-                      min="1"
-                      value={newItemForm.optimalStock}
-                      onWheel={(e) => e.currentTarget.blur()}
-                      onChange={(e) => setNewItemForm({ ...newItemForm, optimalStock: e.target.value })}
-                      placeholder="50.0"
-                      className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION 4: Storage, Perishability & Expiry Alerts */}
-              <div className="space-y-3 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
-                <div className="pb-1.5 border-b border-slate-200 flex items-center justify-between">
-                  <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-purple-600" />
-                    4. Storage, Perishability &amp; Expiry Alerts
-                  </span>
-                  <label className="flex items-center gap-2 cursor-pointer bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
-                    <span className="text-[11px] font-bold text-slate-700">Perishable Item?</span>
-                    <input
-                      type="checkbox"
-                      checked={newItemForm.isPerishable}
-                      onChange={(e) => setNewItemForm({ ...newItemForm, isPerishable: e.target.checked })}
-                      className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
-                    />
-                  </label>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">
-                      Storage Area <span className="text-rose-500">*</span>
+                      Storage Location <span className="text-rose-500">*</span>
                     </label>
                     <MoliaanSelect
                       value={newItemForm.location}
@@ -2659,7 +2954,7 @@ export const StockInventoryModule = () => {
 
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">
-                      Primary Preferred Vendor
+                      Preferred Supplier
                     </label>
                     <MoliaanSelect
                       value={newItemForm.supplier}
@@ -2670,38 +2965,111 @@ export const StockInventoryModule = () => {
                     />
                   </div>
                 </div>
+              </div>
 
-                {newItemForm.isPerishable && (
-                  <div className="grid grid-cols-2 gap-3 p-2.5 bg-purple-50/70 border border-purple-200 rounded-xl animate-in fade-in">
-                    <div>
-                      <label className="font-bold text-purple-900 block mb-1">
-                        Shelf Life (Days)
-                      </label>
+              {/* SECTION 3: Collapsible Optional Tax (GST/HSN) & Expiry Details */}
+              <div className="bg-slate-50/70 rounded-xl border border-slate-200 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedNewItem((prev) => !prev)}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-slate-100/70 transition-colors cursor-pointer"
+                >
+                  <span className="font-bold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-purple-600" />
+                    3. Optional: GST Tax, HSN Code, Max Capacity &amp; Expiry
+                  </span>
+                  <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${showAdvancedNewItem ? 'rotate-180' : ''}`} />
+                </button>
+
+                {showAdvancedNewItem && (
+                  <div className="p-3.5 pt-2 border-t border-slate-200 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="font-bold text-slate-800 block mb-1">
+                          GST Tax Slab
+                        </label>
+                        <MoliaanSelect
+                          value={newItemForm.gstSlab}
+                          onChange={(val) => setNewItemForm({ ...newItemForm, gstSlab: val })}
+                          options={GST_SLABS}
+                          size="md"
+                          className="w-full"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-800 block mb-1">
+                          HSN Code
+                        </label>
+                        <input
+                          type="text"
+                          value={newItemForm.hsnCode}
+                          onChange={(e) => setNewItemForm({ ...newItemForm, hsnCode: e.target.value })}
+                          placeholder="e.g. 0402, 0702, 6302"
+                          className="w-full text-xs font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-slate-800 shadow-2xs"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-800 block mb-1">
+                          Max Storage Capacity
+                        </label>
+                        <input
+                          type="number"
+                          step="1"
+                          min="1"
+                          value={newItemForm.optimalStock}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onChange={(e) => setNewItemForm({ ...newItemForm, optimalStock: e.target.value })}
+                          placeholder="50.0"
+                          className="w-full text-xs font-bold font-mono px-3 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200">
+                      <span className="text-xs font-bold text-slate-700">Perishable / Short Shelf-Life Item?</span>
                       <input
-                        type="number"
-                        min="1"
-                        value={newItemForm.shelfLifeDays}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onChange={(e) => setNewItemForm({ ...newItemForm, shelfLifeDays: e.target.value })}
-                        placeholder="e.g. 7"
-                        className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        type="checkbox"
+                        checked={newItemForm.isPerishable}
+                        onChange={(e) => setNewItemForm({ ...newItemForm, isPerishable: e.target.checked })}
+                        className="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 cursor-pointer"
                       />
                     </div>
 
-                    <div>
-                      <label className="font-bold text-purple-900 block mb-1">
-                        Expiry Alert Buffer (Days)
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={newItemForm.expiryBufferDays}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onChange={(e) => setNewItemForm({ ...newItemForm, expiryBufferDays: e.target.value })}
-                        placeholder="e.g. 3"
-                        className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      />
-                    </div>
+                    {newItemForm.isPerishable && (
+                      <div className="grid grid-cols-2 gap-3 p-2.5 bg-purple-50/70 border border-purple-200 rounded-xl">
+                        <div>
+                          <label className="font-bold text-purple-900 block mb-1">
+                            Shelf Life (Days)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={newItemForm.shelfLifeDays}
+                            onWheel={(e) => e.currentTarget.blur()}
+                            onChange={(e) => setNewItemForm({ ...newItemForm, shelfLifeDays: e.target.value })}
+                            placeholder="e.g. 7"
+                            className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="font-bold text-purple-900 block mb-1">
+                            Expiry Alert Before (Days)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={newItemForm.expiryBufferDays}
+                            onWheel={(e) => e.currentTarget.blur()}
+                            onChange={(e) => setNewItemForm({ ...newItemForm, expiryBufferDays: e.target.value })}
+                            placeholder="e.g. 3"
+                            className="w-full text-xs font-bold font-mono px-3 py-1.5 bg-white border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-slate-900 shadow-2xs [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -2710,14 +3078,14 @@ export const StockInventoryModule = () => {
               <div className="bg-slate-900 text-white p-3 rounded-xl flex items-center justify-between text-xs font-medium shadow-sm">
                 <div className="flex items-center gap-3">
                   <div>
-                    <span className="text-[10px] text-slate-400 block uppercase font-mono">Opening Stock Valuation</span>
+                    <span className="text-[10px] text-slate-400 block uppercase font-mono">Opening Stock Value</span>
                     <span className="text-sm font-extrabold font-mono text-emerald-400">
                       ₹{((parseFloat(newItemForm.currentStock) || 0) * (parseFloat(newItemForm.cost) || 0)).toLocaleString('en-IN')}
                     </span>
                   </div>
                   <div className="h-6 w-px bg-slate-700" />
                   <div>
-                    <span className="text-[10px] text-slate-400 block uppercase font-mono">Calculated Status</span>
+                    <span className="text-[10px] text-slate-400 block uppercase font-mono">Stock Status</span>
                     <span
                       className={`font-bold font-mono text-xs ${
                         (parseFloat(newItemForm.currentStock) || 0) === 0
@@ -2737,7 +3105,7 @@ export const StockInventoryModule = () => {
                 </div>
 
                 <span className="text-[10px] text-slate-400 hidden sm:inline-block">
-                  Press <b>Enter</b> to register SKU
+                  Press <b>Enter</b> to save item
                 </span>
               </div>
 
@@ -2756,7 +3124,7 @@ export const StockInventoryModule = () => {
                   className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold flex-1 cursor-pointer shadow-xs transition-all active:scale-95 text-xs flex items-center justify-center gap-1.5"
                 >
                   <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>Register SKU (Enter)</span>
+                  <span>Save Item (Enter)</span>
                 </button>
               </div>
             </form>
@@ -3124,6 +3492,7 @@ export const StockInventoryModule = () => {
                 </div>
                 <div className="relative">
                   <input
+                    ref={stockOutQtyRef}
                     type="number"
                     step="0.1"
                     min="0.1"
@@ -3311,11 +3680,22 @@ export const StockInventoryModule = () => {
                   <div className="pb-1.5 border-b border-slate-200 flex items-center justify-between">
                     <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-indigo-600" />
-                      1. Item Identification &amp; Classification
+                      1. Item Photo &amp; Basic Details
                     </span>
                     <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
                       {editForm.sku || 'SKU'}
                     </span>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-800 block mb-1">
+                      Item Photo
+                    </label>
+                    <ItemPhotoPicker
+                      image={editForm.image}
+                      onChange={(imgVal) => setEditForm((prev) => ({ ...prev, image: imgVal }))}
+                      onError={(msg) => notify?.(msg, 'warning')}
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3324,6 +3704,7 @@ export const StockInventoryModule = () => {
                         Item Name <span className="text-rose-500">*</span>
                       </label>
                       <input
+                        ref={editNameInputRef}
                         type="text"
                         required
                         value={editForm.name}
@@ -3749,6 +4130,7 @@ export const StockInventoryModule = () => {
                     Actual Physical Count {currentAuditItem ? `(${currentAuditItem.unit})` : ''} <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    ref={auditCountInputRef}
                     type="number"
                     step="0.1"
                     min="0"
@@ -3832,6 +4214,71 @@ export const StockInventoryModule = () => {
           </div>
         </div>
       )}
+
+      {/* =========================================================================
+       * PRINTABLE STOCK & INVENTORY SHEET (#printable-inventory-sheet)
+       * ========================================================================= */}
+      <div id="printable-inventory-sheet" className="hidden">
+        <div className="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
+          <div>
+            <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
+              ABC Grand Hotel — Stock &amp; Inventory Sheet
+            </h1>
+            <p className="text-xs font-semibold text-slate-700 mt-0.5">
+              Filter: {statusFilter} • Category: {categoryFilter}
+              {searchQuery ? ` • Search: "${searchQuery}"` : ''}
+            </p>
+          </div>
+          <div className="text-right text-[11px] font-mono text-slate-700">
+            <p className="font-bold">Total Value: {metrics.totalStockValue}</p>
+            <p>
+              Items: {filteredItems.length} • Low: {metrics.lowStock} • Out: {metrics.outOfStock}
+            </p>
+            <p>
+              Printed: {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+            </p>
+          </div>
+        </div>
+
+        <table className="w-full text-[11px] border-collapse mb-6">
+          <thead>
+            <tr className="border-b-2 border-slate-800 bg-slate-100 text-slate-900 text-left font-bold">
+              <th className="py-1.5 px-2">#</th>
+              <th className="py-1.5 px-2">Item &amp; SKU</th>
+              <th className="py-1.5 px-2">Category</th>
+              <th className="py-1.5 px-2 text-right">In Stock</th>
+              <th className="py-1.5 px-2 text-right">Min Limit</th>
+              <th className="py-1.5 px-2 text-right">Buy Rate</th>
+              <th className="py-1.5 px-2 text-right">Value</th>
+              <th className="py-1.5 px-2">Status</th>
+              <th className="py-1.5 px-2">Physical Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredItems.map((item, idx) => (
+              <tr key={item.id} className="border-b border-slate-200">
+                <td className="py-1.5 px-2 font-mono">{idx + 1}</td>
+                <td className="py-1.5 px-2 font-semibold">
+                  {item.name} <span className="font-mono text-[10px] text-slate-500">({item.sku})</span>
+                </td>
+                <td className="py-1.5 px-2">{item.category}</td>
+                <td className="py-1.5 px-2 text-right font-mono font-bold">
+                  {item.currentStock.toFixed(1)} {item.unit === 'Pieces / Nos' ? 'Pcs' : item.unit}
+                </td>
+                <td className="py-1.5 px-2 text-right font-mono">
+                  {item.minStock.toFixed(1)} {item.unit === 'Pieces / Nos' ? 'Pcs' : item.unit}
+                </td>
+                <td className="py-1.5 px-2 text-right font-mono">₹{item.cost.toLocaleString('en-IN')}</td>
+                <td className="py-1.5 px-2 text-right font-mono font-semibold">
+                  ₹{Math.round((item.currentStock || 0) * (item.cost || 0)).toLocaleString('en-IN')}
+                </td>
+                <td className="py-1.5 px-2 font-semibold">{item.status}</td>
+                <td className="py-1.5 px-2 font-mono text-slate-400">__________</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };

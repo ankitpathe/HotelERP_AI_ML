@@ -8,10 +8,10 @@ import { expandRecipeToRawMaterials, findMatchingRecipeForPosItem, getStoredReci
 import { convertQuantity, roundDecimal } from './unitConversionService.js';
 import { INITIAL_RECIPES, MASTER_SPICE_ITEMS, isCulinaryInventoryItem } from '../data/recipeSeed.js';
 
-export const STOCK_MOVEMENTS_KEY = 'moliaan_stock_movements';
-export const RECIPE_DEDUCTION_LOGS_KEY = 'moliaan_recipe_deduction_logs_v1';
-export const WASTAGE_LOGS_KEY = 'moliaan_wastage_logs';
-export const PRODUCTION_LOGS_KEY = 'moliaan_production_batches';
+export const STOCK_MOVEMENTS_KEY = 'pench_stock_movements';
+export const RECIPE_DEDUCTION_LOGS_KEY = 'pench_recipe_deduction_logs_v1';
+export const WASTAGE_LOGS_KEY = 'pench_wastage_logs';
+export const PRODUCTION_LOGS_KEY = 'pench_production_batches';
 
 const LEGACY_SKU_ID_FIX = new Map([
   ['DAI003', 101],
@@ -115,21 +115,21 @@ export const reconcileInventoryCatalog = (items = []) => {
  */
 export const getStoredInventory = () => {
   try {
-    const saved = safeGetItem('moliaan_inventory_items') || safeGetItem('moliaan_inventory_stock');
+    const saved = safeGetItem('pench_inventory_items') || safeGetItem('pench_inventory_stock');
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const { items: reconciled, mutated } = reconcileInventoryCatalog(parsed);
         if (mutated) {
-          safeSetItem('moliaan_inventory_items', JSON.stringify(reconciled));
-          safeSetItem('moliaan_inventory_stock', JSON.stringify(reconciled));
+          safeSetItem('pench_inventory_items', JSON.stringify(reconciled));
+          safeSetItem('pench_inventory_stock', JSON.stringify(reconciled));
         }
         return reconciled;
       }
     }
   } catch (e) {}
-  safeSetItem('moliaan_inventory_items', JSON.stringify(MASTER_SPICE_ITEMS));
-  safeSetItem('moliaan_inventory_stock', JSON.stringify(MASTER_SPICE_ITEMS));
+  safeSetItem('pench_inventory_items', JSON.stringify(MASTER_SPICE_ITEMS));
+  safeSetItem('pench_inventory_stock', JSON.stringify(MASTER_SPICE_ITEMS));
   return MASTER_SPICE_ITEMS;
 };
 
@@ -138,12 +138,12 @@ export const getStoredInventory = () => {
  */
 export const saveStoredInventory = (items = []) => {
   try {
-    safeSetItem('moliaan_inventory_items', JSON.stringify(items));
-    safeSetItem('moliaan_inventory_stock', JSON.stringify(items));
+    safeSetItem('pench_inventory_items', JSON.stringify(items));
+    safeSetItem('pench_inventory_stock', JSON.stringify(items));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('storage'));
-      window.dispatchEvent(new CustomEvent('moliaan_inventory_update', { detail: items }));
-      window.dispatchEvent(new CustomEvent('moliaan_inventory_updated', { detail: items }));
+      window.dispatchEvent(new CustomEvent('pench_inventory_update', { detail: items }));
+      window.dispatchEvent(new CustomEvent('pench_inventory_updated', { detail: items }));
     }
   } catch (e) {
     console.error('Failed to save inventory:', e);
@@ -151,7 +151,7 @@ export const saveStoredInventory = (items = []) => {
 };
 
 /**
- * Loads order-level deduction logs from moliaan_recipe_deduction_logs_v1 sorted newest-first
+ * Loads order-level deduction logs from pench_recipe_deduction_logs_v1 sorted newest-first
  */
 export const getStoredDeductionLogs = () => {
   try {
@@ -199,8 +199,8 @@ const findCulinaryIndexForRawMaterial = (items = [], rm = {}) => {
 };
 
 /**
- * Deducts raw materials for an order atomically from inventory (`moliaan_inventory_items`)
- * and logs both an order-level record (`moliaan_recipe_deduction_logs_v1`) and raw movements (`moliaan_stock_movements`).
+ * Deducts raw materials for an order atomically from inventory (`pench_inventory_items`)
+ * and logs both an order-level record (`pench_recipe_deduction_logs_v1`) and raw movements (`pench_stock_movements`).
  */
 export const deductStockForOrder = ({
   orderId,
@@ -381,7 +381,7 @@ export const deductStockForOrder = ({
 
       // Append to individual inventory ledger for backwards compatibility
       try {
-        const ledgerKey = `moliaan_inventory_ledger_${current.id}`;
+        const ledgerKey = `pench_inventory_ledger_${current.id}`;
         const existing = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
         const ledgerEntry = {
           id: `LED-${Date.now()}-${Math.floor(Math.random() * 100)}`,
@@ -439,7 +439,7 @@ export const deductStockForOrder = ({
     }))
   };
 
-  // Save order-level deduction log (newest-first) to moliaan_recipe_deduction_logs_v1
+  // Save order-level deduction log (newest-first) to pench_recipe_deduction_logs_v1
   try {
     const existingLogs = getStoredDeductionLogs();
     safeSetItem(RECIPE_DEDUCTION_LOGS_KEY, JSON.stringify([orderLogEntry, ...existingLogs].slice(0, 500)));
@@ -460,7 +460,7 @@ export const deductStockForOrder = ({
   // Emit dedicated recipe deduction event for live React sync across components
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
-      new CustomEvent('moliaan:recipe-deducted', {
+      new CustomEvent('pench:recipe-deducted', {
         detail: {
           orderLog: orderLogEntry,
           deductedItems: deductedRecords,
@@ -530,7 +530,7 @@ export const reverseOrderStockDeduction = ({
       reversalMovements.push(revMov);
 
       try {
-        const ledgerKey = `moliaan_inventory_ledger_${current.id}`;
+        const ledgerKey = `pench_inventory_ledger_${current.id}`;
         const existing = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
         const ledgerEntry = {
           id: `LED-${Date.now()}-${Math.floor(Math.random() * 100)}`,
@@ -569,7 +569,7 @@ export const reverseOrderStockDeduction = ({
   }
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('moliaan:recipe-deducted', { detail: { reversedOrderId: orderId, updatedItems } }));
+    window.dispatchEvent(new CustomEvent('pench:recipe-deducted', { detail: { reversedOrderId: orderId, updatedItems } }));
   }
 
   return { success: true, reversedCount: relatedMovs.length };
@@ -633,7 +633,7 @@ export const recordWastageEntry = ({
   } catch (e) {}
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('moliaan:recipe-deducted', { detail: { wastageId: wastageRecord.id, updatedItems } }));
+    window.dispatchEvent(new CustomEvent('pench:recipe-deducted', { detail: { wastageId: wastageRecord.id, updatedItems } }));
   }
 
   return { success: true, wastageRecord };
@@ -708,7 +708,7 @@ export const recordProductionBatch = ({
     updateInventoryCallback(updatedItems);
   }
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('moliaan:recipe-deducted', { detail: { productionRecipeId: recipe.id, updatedItems } }));
+    window.dispatchEvent(new CustomEvent('pench:recipe-deducted', { detail: { productionRecipeId: recipe.id, updatedItems } }));
   }
 
   const yieldVariance = roundDecimal(actualYield - plannedYield, 2);

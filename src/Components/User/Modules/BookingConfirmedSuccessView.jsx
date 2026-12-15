@@ -940,7 +940,7 @@ export const BookingConfirmedSuccessView = ({
             <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div>
                 <div className="text-xs uppercase font-extrabold tracking-widest text-blue-700">
-                  Moliaan Hotel & Suites
+                  Pench Hotel & Suites
                 </div>
                 <h2 className="text-lg font-bold text-slate-900 mt-0.5">Booking Confirmation Voucher</h2>
                 <div className="text-xs text-slate-500 font-mono mt-0.5">

@@ -20,10 +20,10 @@ import {
   FileCheck,
   CheckCircle2
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const PRIORITY_OPTIONS = [
   { value: 'Critical', label: 'Critical (Immediate 1-Hour SLA)' },
@@ -161,7 +161,7 @@ export default function MaintenanceSettingsModule({ notify }) {
 
   const [maintSettings, setMaintSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_maintenance_settings');
+      const saved = localStorage.getItem('pench_maintenance_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_MAINTENANCE_SETTINGS, ...parsed };
@@ -193,13 +193,13 @@ export default function MaintenanceSettingsModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_maintenance_settings', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_maintenance_settings', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.maintenanceSettings) parsed.maintenanceSettings = {};
         parsed.maintenanceSettings.maintSettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving maintenance settings', e);
@@ -660,7 +660,7 @@ export default function MaintenanceSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Room AC Filter Chemical Wash Frequency</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -674,7 +674,7 @@ export default function MaintenanceSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Overhead Water Tank Disinfection Frequency</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={1}
@@ -688,7 +688,7 @@ export default function MaintenanceSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Diesel Generator Scheduled Load Test</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -702,7 +702,7 @@ export default function MaintenanceSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Property Pest Control & Fumigation</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={1}
@@ -1070,7 +1070,7 @@ export default function MaintenanceSettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Severity Priority</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingDefect.priority}
                     onChange={(val) => setEditingDefect({ ...editingDefect, priority: val })}
                     options={PRIORITY_OPTIONS}
@@ -1197,7 +1197,7 @@ export default function MaintenanceSettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Compliance Status</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingAmc.status}
                     onChange={(val) => setEditingAmc({ ...editingAmc, status: val })}
                     options={AMC_STATUS_OPTIONS}

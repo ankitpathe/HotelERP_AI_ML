@@ -1014,7 +1014,7 @@ const syncRoomMaintenanceState = ({
   if (!targetRoom) return;
   const stamp = formatMaintStamp();
 
-  // 1. Update Front Desk (moliaan_hotel_rooms)
+  // 1. Update Front Desk (pench_hotel_rooms)
   const applyHotelRoomUpdate = (list) => {
     if (!Array.isArray(list)) return list;
     return list.map((hr) => {
@@ -1045,17 +1045,17 @@ const syncRoomMaintenanceState = ({
     setContextHotelRooms((prev) => applyHotelRoomUpdate(prev));
   } else {
     try {
-      const raw = localStorage.getItem('moliaan_hotel_rooms');
+      const raw = localStorage.getItem('pench_hotel_rooms');
       if (raw) {
         const parsed = JSON.parse(raw);
-        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(applyHotelRoomUpdate(parsed)));
+        localStorage.setItem('pench_hotel_rooms', JSON.stringify(applyHotelRoomUpdate(parsed)));
       }
     } catch (e) {}
   }
 
-  // 2. Update Room Cleaning array (moliaan_erp_room_cleaning & moliaan_housekeeping_tasks)
+  // 2. Update Room Cleaning array (pench_erp_room_cleaning & pench_housekeeping_tasks)
   try {
-    const rawCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+    const rawCleaning = localStorage.getItem('pench_erp_room_cleaning');
     const parsedCleaning = rawCleaning ? JSON.parse(rawCleaning) : [];
     const cleaningList = Array.isArray(parsedCleaning) ? [...parsedCleaning] : [];
     const existingIdx = cleaningList.findIndex((c) => String(c.roomNo || c.id) === targetRoom);
@@ -1096,7 +1096,7 @@ const syncRoomMaintenanceState = ({
       };
     }
 
-    localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
+    localStorage.setItem('pench_erp_room_cleaning', JSON.stringify(cleaningList));
     const hkTasks = cleaningList.map((r) => ({
       id: `HK-${r.roomNo}`,
       roomNo: r.roomNo,
@@ -1105,7 +1105,7 @@ const syncRoomMaintenanceState = ({
       priority: r.priority,
       floor: r.floor
     }));
-    localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(hkTasks));
+    localStorage.setItem('pench_housekeeping_tasks', JSON.stringify(hkTasks));
   } catch (e) {
     console.warn('Room cleaning array sync failed:', e);
   }
@@ -1116,7 +1116,7 @@ const syncRoomMaintenanceState = ({
 
   try {
     window.dispatchEvent(new Event('storage'));
-    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated'));
+    window.dispatchEvent(new CustomEvent('pench:rooms-updated'));
   } catch (e) {}
 };
 
@@ -1127,7 +1127,7 @@ export default function MaintenanceModule() {
   // 1. Core State with LocalStorage Persistence
   const [requests, setRequests] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_maintenance_requests');
+      const saved = localStorage.getItem('pench_erp_maintenance_requests');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -1145,7 +1145,7 @@ export default function MaintenanceModule() {
     const next = typeof updaterOrNext === 'function' ? updaterOrNext(prev) : updaterOrNext;
     requestsRef.current = next;
     try {
-      localStorage.setItem('moliaan_erp_maintenance_requests', JSON.stringify(next));
+      localStorage.setItem('pench_erp_maintenance_requests', JSON.stringify(next));
     } catch (e) {}
     setRequests(next);
     return next;
@@ -1153,7 +1153,7 @@ export default function MaintenanceModule() {
 
   const [assets, setAssets] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_assets');
+      const saved = localStorage.getItem('pench_erp_assets');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -1164,7 +1164,7 @@ export default function MaintenanceModule() {
 
   const [pmSchedules, setPmSchedules] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_pm_schedules');
+      const saved = localStorage.getItem('pench_erp_pm_schedules');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -1175,7 +1175,7 @@ export default function MaintenanceModule() {
 
   const [pmHistory, setPmHistory] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_pm_history');
+      const saved = localStorage.getItem('pench_erp_pm_history');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
@@ -1187,7 +1187,7 @@ export default function MaintenanceModule() {
   // Persist core maintenance stores
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_erp_maintenance_requests', JSON.stringify(requests));
+      localStorage.setItem('pench_erp_maintenance_requests', JSON.stringify(requests));
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn('Could not persist maintenance requests', e);
@@ -1196,19 +1196,19 @@ export default function MaintenanceModule() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_erp_assets', JSON.stringify(assets));
+      localStorage.setItem('pench_erp_assets', JSON.stringify(assets));
     } catch (e) {}
   }, [assets]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_erp_pm_schedules', JSON.stringify(pmSchedules));
+      localStorage.setItem('pench_erp_pm_schedules', JSON.stringify(pmSchedules));
     } catch (e) {}
   }, [pmSchedules]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_erp_pm_history', JSON.stringify(pmHistory));
+      localStorage.setItem('pench_erp_pm_history', JSON.stringify(pmHistory));
     } catch (e) {}
   }, [pmHistory]);
 
@@ -1216,7 +1216,7 @@ export default function MaintenanceModule() {
   useEffect(() => {
     const syncFromStorage = () => {
       try {
-        const saved = localStorage.getItem('moliaan_erp_maintenance_requests');
+        const saved = localStorage.getItem('pench_erp_maintenance_requests');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
@@ -4003,7 +4003,7 @@ export default function MaintenanceModule() {
           <div className="flex justify-between items-start">
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                Moliaan Grand Hotel &amp; Resort
+                Pench Grand Hotel &amp; Resort
               </h1>
               <p className="text-xs font-semibold text-slate-700">
                 {printMode === 'pm' && printPmItem

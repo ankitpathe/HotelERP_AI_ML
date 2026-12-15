@@ -13,7 +13,7 @@ export const Loader = ({ message = 'Authenticating Desk Terminal Session...' }) 
       </div>
     </div>
     <div className="text-sm font-semibold tracking-wide text-white">{message}</div>
-    <div className="text-xs text-slate-400 font-mono mt-1">Moliaan Hotel & Restaurant ERP • Chhindwara Desk</div>
+    <div className="text-xs text-slate-400 font-mono mt-1">Pench Hotel & Restaurant ERP • Chhindwara Desk</div>
   </div>
 );
 

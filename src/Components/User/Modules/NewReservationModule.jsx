@@ -61,7 +61,7 @@ import {
   Briefcase
 } from 'lucide-react';
 import { handleFormKeyDown, scrollElementIntoSafeView } from '../../../Utils/formNavigation';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import GuestIdDocumentPicker from '../../Common/GuestIdDocumentPicker';
 import BookingConfirmedSuccessView from './BookingConfirmedSuccessView';
 import ReservationWizardHero from './ReservationWizardHero';
@@ -79,8 +79,8 @@ const STEP_DEFINITIONS = [
 
 const getStepTitle = (step) => STEP_DEFINITIONS[step - 1]?.label || '';
 
-const ROOMS_STORAGE_KEY = 'moliaan_hotel_rooms';
-const RESERVATIONS_STORAGE_KEY = 'moliaan_custom_reservations_v4';
+const ROOMS_STORAGE_KEY = 'pench_hotel_rooms';
+const RESERVATIONS_STORAGE_KEY = 'pench_custom_reservations_v4';
 
 const normalizeRoomIdValue = (val) =>
   String(val ?? '')
@@ -186,7 +186,7 @@ const readLiveRoomsFromStorage = (fallbackContextRooms) => {
       }
     }
   } catch (err) {
-    console.warn('Failed to parse moliaan_hotel_rooms from localStorage:', err);
+    console.warn('Failed to parse pench_hotel_rooms from localStorage:', err);
   }
   return Array.isArray(fallbackContextRooms)
     ? fallbackContextRooms.map(normalizeLiveWizardRoom).filter(Boolean)
@@ -203,7 +203,7 @@ const readLiveReservationsFromStorage = () => {
       }
     }
   } catch (err) {
-    console.warn('Failed to parse moliaan_custom_reservations_v4 from localStorage:', err);
+    console.warn('Failed to parse pench_custom_reservations_v4 from localStorage:', err);
   }
   return [];
 };
@@ -248,7 +248,7 @@ const computeAvailableRooms = (roomsList, reservationsList, checkInStr, checkOut
       return false;
     }
 
-    // 2. Date-range collision check against moliaan_custom_reservations_v4 [checkInDate, checkOutDate)
+    // 2. Date-range collision check against pench_custom_reservations_v4 [checkInDate, checkOutDate)
     if (reqStart !== null && effReqEnd !== null && Array.isArray(reservationsList) && reservationsList.length > 0) {
       const targetRoomNo = normalizeRoomIdValue(room.number);
       const hasCollision = reservationsList.some((res) => {
@@ -633,13 +633,13 @@ const MEAL_PLANS = [
 const CORPORATE_COMPANIES = [
   {
     id: 'CORP-01',
-    name: 'Moliaan Techno Services Pvt. Ltd.',
+    name: 'Pench Techno Services Pvt. Ltd.',
     gst: '23AAMCM1234K1Z6',
     pan: 'AAMCM1234K',
     address: '123, IT Park, Chhindwara, Madhya Pradesh - 480001',
     contactPerson: 'Sonu Pal',
     mobile: '+91 97558 99499',
-    email: 'accounts@moliaan.com',
+    email: 'accounts@pench.com',
     status: 'Active',
     creditLimit: 100000,
     outstanding: 32500,
@@ -756,7 +756,7 @@ const MOCK_GUEST_DATABASE = [
     address: '123, Civil Line, Chhindwara, Madhya Pradesh - 480001',
     nationality: 'Indian',
     vipStatus: true,
-    company: 'Moliaan Techno Services',
+    company: 'Pench Techno Services',
     roomPreference: 'Quiet room away from elevator',
     bedPreference: 'King Bed',
     specialNotes: 'Prefers non-smoking floor and extra mineral water.',
@@ -1072,7 +1072,7 @@ export const NewReservationModule = () => {
         return;
       }
 
-      if (e && e.type === 'moliaan:rooms-updated' && Array.isArray(e.detail)) {
+      if (e && e.type === 'pench:rooms-updated' && Array.isArray(e.detail)) {
         setLiveRooms(e.detail.map(normalizeLiveWizardRoom).filter(Boolean));
         setLiveReservations(readLiveReservationsFromStorage());
         return;
@@ -1087,18 +1087,18 @@ export const NewReservationModule = () => {
     };
 
     window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('moliaan:rooms-updated', handleStorageChange);
+    window.addEventListener('pench:rooms-updated', handleStorageChange);
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('moliaan:rooms-updated', handleStorageChange);
+      window.removeEventListener('pench:rooms-updated', handleStorageChange);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [contextRooms, syncLiveInventoryFromStorage]);
 
-  // Strict Availability Filter (Front Desk status + moliaan_custom_reservations_v4 date collisions)
+  // Strict Availability Filter (Front Desk status + pench_custom_reservations_v4 date collisions)
   const availableRooms = useMemo(() => {
     return computeAvailableRooms(liveRooms, liveReservations, checkInDate, checkOutDate);
   }, [liveRooms, liveReservations, checkInDate, checkOutDate]);
@@ -1364,7 +1364,7 @@ export const NewReservationModule = () => {
     gender: 'Male',
     specialRequests: '',
     vipStatus: true,
-    company: 'Moliaan Techno Services'
+    company: 'Pench Techno Services'
   });
 
   const [additionalGuests, setAdditionalGuests] = useState([
@@ -1815,7 +1815,7 @@ export const NewReservationModule = () => {
       };
       const nextCustomReservations = [newCustomRes, ...existingRes];
       localStorage.setItem(RESERVATIONS_STORAGE_KEY, JSON.stringify(nextCustomReservations));
-      localStorage.setItem('moliaan_reservations', JSON.stringify(nextCustomReservations));
+      localStorage.setItem('pench_reservations', JSON.stringify(nextCustomReservations));
       setLiveReservations(nextCustomReservations);
 
       const roomsSaved = localStorage.getItem(ROOMS_STORAGE_KEY);
@@ -1838,7 +1838,7 @@ export const NewReservationModule = () => {
         });
         localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(updatedRooms));
         setLiveRooms(updatedRooms.map(normalizeLiveWizardRoom).filter(Boolean));
-        window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updatedRooms }));
+        window.dispatchEvent(new CustomEvent('pench:rooms-updated', { detail: updatedRooms }));
       }
     } catch (e) {
       console.warn('LocalStorage reservation sync warning:', e);
@@ -2020,7 +2020,7 @@ export const NewReservationModule = () => {
         (activeEl.tagName === 'INPUT' ||
           activeEl.tagName === 'SELECT' ||
           activeEl.tagName === 'TEXTAREA' ||
-          activeEl.getAttribute('data-moliaan-select') === 'true');
+          activeEl.getAttribute('data-pench-select') === 'true');
 
       // Modal Trap Handling
       if (showSearchGuestModal || showAddGuestModal) {
@@ -2221,7 +2221,7 @@ export const NewReservationModule = () => {
           const inputs = container
             ? Array.from(
                 container.querySelectorAll(
-                  'input:not([type="hidden"]):not([disabled]):not([readonly]):not([type="checkbox"]):not([type="radio"]), select:not([disabled]), textarea:not([disabled]), [data-moliaan-select="true"]:not([disabled])'
+                  'input:not([type="hidden"]):not([disabled]):not([readonly]):not([type="checkbox"]):not([type="radio"]), select:not([disabled]), textarea:not([disabled]), [data-pench-select="true"]:not([disabled])'
                 )
               ).filter(
                 (el) =>
@@ -3157,7 +3157,7 @@ export const NewReservationModule = () => {
                               Mobile Number *
                             </label>
                             <div className="flex items-center gap-1.5">
-                              <MoliaanSelect
+                              <PenchSelect
                                 id="guest-mobile-code"
                                 nextFocusId="guest-mobile-input"
                                 value={primaryGuest.mobileCode}
@@ -3215,7 +3215,7 @@ export const NewReservationModule = () => {
                         <div className="grid grid-cols-12 gap-2">
                           <div className="col-span-3 sm:col-span-2">
                             <label className="block font-bold text-slate-700 text-[10px] uppercase mb-1">Title</label>
-                            <MoliaanSelect
+                            <PenchSelect
                               id="guest-title-select"
                               nextFocusId="guest-firstname-input"
                               value={primaryGuest.title}
@@ -3261,7 +3261,7 @@ export const NewReservationModule = () => {
                             <label className="block font-bold text-slate-700 text-[10px] uppercase mb-1">
                               ID Proof Type
                             </label>
-                            <MoliaanSelect
+                            <PenchSelect
                               id="guest-idtype-select"
                               nextFocusId="guest-idnumber-input"
                               value={primaryGuest.idProofType}
@@ -3381,7 +3381,7 @@ export const NewReservationModule = () => {
                           <label className="block font-bold text-blue-900 text-[10px] uppercase mb-1">
                             Registered Corporate Account
                           </label>
-                          <MoliaanSelect
+                          <PenchSelect
                             id="corp-company-select"
                             value={corporateData.companyName}
                             onChange={(val) => {
@@ -3496,7 +3496,7 @@ export const NewReservationModule = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
                             <label className="block font-bold text-slate-700 text-[10px] uppercase mb-1">ID Proof Type</label>
-                            <MoliaanSelect
+                            <PenchSelect
                               value={primaryGuest.idProofType}
                               onChange={(val) => setPrimaryGuest({ ...primaryGuest, idProofType: val })}
                               options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
@@ -3591,7 +3591,7 @@ export const NewReservationModule = () => {
                         <div className="grid grid-cols-12 gap-2">
                           <div className="col-span-3 sm:col-span-2">
                             <label className="block font-bold text-slate-700 text-[10px] uppercase mb-1">Title</label>
-                            <MoliaanSelect
+                            <PenchSelect
                               value={groupData.leaderTitle}
                               onChange={(val) => setGroupData({ ...groupData, leaderTitle: val })}
                               options={['Mr.', 'Ms.', 'Mrs.', 'Dr.']}
@@ -3745,7 +3745,7 @@ export const NewReservationModule = () => {
                         <label className="block font-bold text-slate-700 text-[10px] uppercase mb-1">
                           Rate Plan
                         </label>
-                        <MoliaanSelect
+                        <PenchSelect
                           id="step2-rate-plan"
                           nextFocusId="step2-nightly-rate"
                           value={selectedRatePlanId}
@@ -4307,7 +4307,7 @@ export const NewReservationModule = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                         <div>
                           <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">EDC Terminal</label>
-                          <MoliaanSelect
+                          <PenchSelect
                             value={edcTerminal}
                             onChange={(val) => setEdcTerminal(val)}
                             options={[
@@ -4330,7 +4330,7 @@ export const NewReservationModule = () => {
                         </div>
                         <div>
                           <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Card Network</label>
-                          <MoliaanSelect
+                          <PenchSelect
                             value={cardNetwork}
                             onChange={(val) => setCardNetwork(val)}
                             options={['Visa Signature', 'Mastercard World', 'RuPay Platinum', 'Amex Corporate']}
@@ -5227,7 +5227,7 @@ export const NewReservationModule = () => {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div className="sm:col-span-3">
                   <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Title</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newGuestForm.title}
                     onChange={(val) => setNewGuestForm({ ...newGuestForm, title: val })}
                     options={['Mr.', 'Ms.', 'Mrs.', 'Master']}
@@ -5289,7 +5289,7 @@ export const NewReservationModule = () => {
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                 <div className="sm:col-span-4">
                   <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">ID Proof Type</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newGuestForm.idProofType}
                     onChange={(val) => setNewGuestForm({ ...newGuestForm, idProofType: val })}
                     options={['Aadhaar Card', 'Passport', 'Voter ID', 'Driving License']}
@@ -5329,7 +5329,7 @@ export const NewReservationModule = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Nationality</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newGuestForm.nationality}
                     onChange={(val) => setNewGuestForm({ ...newGuestForm, nationality: val })}
                     options={['Indian', 'American', 'British', 'Other']}
@@ -5349,7 +5349,7 @@ export const NewReservationModule = () => {
 
                 <div>
                   <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Gender</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newGuestForm.gender}
                     onChange={(val) => setNewGuestForm({ ...newGuestForm, gender: val })}
                     options={['Male', 'Female', 'Other']}
@@ -5359,7 +5359,7 @@ export const NewReservationModule = () => {
 
                 <div>
                   <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Relationship</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newGuestForm.relationship}
                     onChange={(val) => setNewGuestForm({ ...newGuestForm, relationship: val })}
                     options={['Friend', 'Spouse', 'Child', 'Colleague', 'Other']}

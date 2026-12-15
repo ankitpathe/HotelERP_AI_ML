@@ -1,14 +1,14 @@
 /**
  * Recipe Management Core Service
  * Manages recipes, sub-recipes, scaling, circular dependency detection, and version history.
- * Primary storage key: moliaan_recipe_bom_v1
+ * Primary storage key: pench_recipe_bom_v1
  */
 
 import { roundDecimal } from './unitConversionService.js';
 
-export const RECIPE_STORAGE_KEY = 'moliaan_recipe_bom_v1';
-export const LEGACY_RECIPE_STORAGE_KEY = 'moliaan_recipes';
-export const RECIPE_AUDIT_LOG_KEY = 'moliaan_recipe_audit_log';
+export const RECIPE_STORAGE_KEY = 'pench_recipe_bom_v1';
+export const LEGACY_RECIPE_STORAGE_KEY = 'pench_recipes';
+export const RECIPE_AUDIT_LOG_KEY = 'pench_recipe_audit_log';
 
 const LEGACY_ID_REMAP = new Map([
   ['11:amul butter', 101],
@@ -275,7 +275,7 @@ const sanitizeRecipeList = (list = [], seedMap = new Map()) => {
 };
 
 /**
- * Load all active recipes from localStorage (`moliaan_recipe_bom_v1`),
+ * Load all active recipes from localStorage (`pench_recipe_bom_v1`),
  * automatically upgrading outdated seed recipes and stripping any non-food items.
  */
 export const getStoredRecipes = (seedRecipes = []) => {
@@ -319,7 +319,7 @@ export const getStoredRecipes = (seedRecipes = []) => {
 };
 
 /**
- * Saves recipes to localStorage (`moliaan_recipe_bom_v1`) and logs audit record
+ * Saves recipes to localStorage (`pench_recipe_bom_v1`) and logs audit record
  */
 export const saveStoredRecipes = (recipes = [], user = 'System Admin', action = 'UPDATE') => {
   try {

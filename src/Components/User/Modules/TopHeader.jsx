@@ -438,7 +438,7 @@ export default function TopHeader({
                   </div>
                   <div className="flex flex-col">
                     <h4 className="text-xs font-bold text-slate-900 leading-tight">Rahul Sharma</h4>
-                    <span className="text-[11px] text-slate-400">rahul.sharma@moliaan.com</span>
+                    <span className="text-[11px] text-slate-400">rahul.sharma@pench.com</span>
                     <span className="inline-block mt-1 text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded w-fit">
                       Super Admin / Master Role
                     </span>
@@ -489,7 +489,7 @@ export default function TopHeader({
                   onClick={() => {
                     setIsProfileOpen(false);
                     if (window.confirm('Are you sure you want to lock terminal and log out?')) {
-                      localStorage.removeItem('moliaan_auth_session');
+                      localStorage.removeItem('pench_auth_session');
                       nav('/login');
                     }
                   }}

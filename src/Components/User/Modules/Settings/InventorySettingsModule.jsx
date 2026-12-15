@@ -31,10 +31,10 @@ import {
   Phone,
   FileCheck
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const BASE_UNIT_TYPE_OPTIONS = [
   { value: 'Weight', label: 'Weight (Kilograms, Grams, MT)' },
@@ -231,7 +231,7 @@ export default function InventorySettingsModule({ notify }) {
   // Master State Load with localStorage fallback
   const [uomList, setUomList] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_settings');
+      const saved = localStorage.getItem('pench_inventory_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.uomList && Array.isArray(parsed.uomList)) return parsed.uomList;
@@ -244,7 +244,7 @@ export default function InventorySettingsModule({ notify }) {
 
   const [parAlertSettings, setParAlertSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_settings');
+      const saved = localStorage.getItem('pench_inventory_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.parAlertSettings) return { ...DEFAULT_PAR_ALERT_SETTINGS, ...parsed.parAlertSettings };
@@ -257,7 +257,7 @@ export default function InventorySettingsModule({ notify }) {
 
   const [vendorConfig, setVendorConfig] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_settings');
+      const saved = localStorage.getItem('pench_inventory_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.vendorConfig) return { ...DEFAULT_VENDOR_CONFIG, ...parsed.vendorConfig };
@@ -270,7 +270,7 @@ export default function InventorySettingsModule({ notify }) {
 
   const [vendorRegistry, setVendorRegistry] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_settings');
+      const saved = localStorage.getItem('pench_inventory_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.vendorRegistry && Array.isArray(parsed.vendorRegistry)) return parsed.vendorRegistry;
@@ -283,7 +283,7 @@ export default function InventorySettingsModule({ notify }) {
 
   const [stockCategories, setStockCategories] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_settings');
+      const saved = localStorage.getItem('pench_inventory_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.stockCategories && Array.isArray(parsed.stockCategories)) return parsed.stockCategories;
@@ -333,10 +333,10 @@ export default function InventorySettingsModule({ notify }) {
         stockCategories: sCat,
         lastUpdated: new Date().toISOString()
       };
-      localStorage.setItem('moliaan_inventory_settings', JSON.stringify(bundle));
+      localStorage.setItem('pench_inventory_settings', JSON.stringify(bundle));
 
       // Also sync to master settings data
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.inventorySettings) parsed.inventorySettings = {};
@@ -345,7 +345,7 @@ export default function InventorySettingsModule({ notify }) {
         parsed.inventorySettings.vendorConfig = vConf;
         parsed.inventorySettings.vendorRegistry = vReg;
         parsed.inventorySettings.stockCategories = sCat;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving inventory settings', e);
@@ -879,7 +879,7 @@ export default function InventorySettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Standard safety stock multiplier maintained above baseline daily consumption</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="PAR_ALERTS"
                   data-row={1}
                   data-col={0}
@@ -899,7 +899,7 @@ export default function InventorySettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Triggers emergency purchase requisition and sounds alert on store dashboard</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="PAR_ALERTS"
                   data-row={2}
                   data-col={0}
@@ -919,7 +919,7 @@ export default function InventorySettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Flags batches nearing expiry in dairy, produce, poultry and walk-in chiller</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="PAR_ALERTS"
                   data-row={3}
                   data-col={0}
@@ -939,7 +939,7 @@ export default function InventorySettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Minimum managerial role required to approve inventory shrinkage adjustments</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="PAR_ALERTS"
                   data-row={4}
                   data-col={0}
@@ -1114,7 +1114,7 @@ export default function InventorySettingsModule({ notify }) {
               <span className="text-[10px] text-slate-400 block">Standard contractual payment window for registered suppliers</span>
             </div>
             <div className="w-48">
-              <MoliaanSelect
+              <PenchSelect
                 data-nav-group="VENDORS"
                 data-row={1}
                 data-col={0}
@@ -1216,7 +1216,7 @@ export default function InventorySettingsModule({ notify }) {
             </div>
 
             <div className="w-48">
-              <MoliaanSelect
+              <PenchSelect
                 data-nav-group="VENDORS"
                 data-row={4}
                 data-col={1}
@@ -1740,7 +1740,7 @@ export default function InventorySettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Base Dimension</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingUom.baseUnit}
                     onChange={(val) => setEditingUom({ ...editingUom, baseUnit: val })}
                     options={BASE_UNIT_TYPE_OPTIONS}
@@ -1752,7 +1752,7 @@ export default function InventorySettingsModule({ notify }) {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Decimal Precision</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingUom.precision}
                     onChange={(val) => setEditingUom({ ...editingUom, precision: Number(val) })}
                     options={PRECISION_OPTIONS}
@@ -1761,7 +1761,7 @@ export default function InventorySettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Status</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingUom.status}
                     onChange={(val) => setEditingUom({ ...editingUom, status: val })}
                     options={UOM_STATUS_OPTIONS}
@@ -1837,7 +1837,7 @@ export default function InventorySettingsModule({ notify }) {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Category</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingVendor.category}
                     onChange={(val) => setEditingVendor({ ...editingVendor, category: val })}
                     options={VENDOR_CATEGORY_OPTIONS}
@@ -1872,7 +1872,7 @@ export default function InventorySettingsModule({ notify }) {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Payment Credit Terms</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingVendor.terms}
                     onChange={(val) => setEditingVendor({ ...editingVendor, terms: val })}
                     options={PAYMENT_TERMS_OPTIONS}
@@ -1881,7 +1881,7 @@ export default function InventorySettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Quality Rating</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingVendor.rating}
                     onChange={(val) => setEditingVendor({ ...editingVendor, rating: val })}
                     options={VENDOR_RATING_OPTIONS}
@@ -1892,7 +1892,7 @@ export default function InventorySettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Vendor Status</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingVendor.status}
                   onChange={(val) => setEditingVendor({ ...editingVendor, status: val })}
                   options={VENDOR_STATUS_OPTIONS}
@@ -1981,7 +1981,7 @@ export default function InventorySettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Physical Store Department</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingCategory.storeDepartment}
                   onChange={(val) => setEditingCategory({ ...editingCategory, storeDepartment: val })}
                   options={STORE_DEPARTMENT_OPTIONS}
@@ -1991,7 +1991,7 @@ export default function InventorySettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Cost Valuation Method (Ind AS 2)</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingCategory.valuationMethod}
                   onChange={(val) => setEditingCategory({ ...editingCategory, valuationMethod: val })}
                   options={VALUATION_METHOD_OPTIONS}

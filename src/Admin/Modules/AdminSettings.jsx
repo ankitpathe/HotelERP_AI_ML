@@ -12,7 +12,7 @@ const INITIAL_TEAM = [
   { 
     id: 'ADM-01', 
     name: 'Rahul Sharma', 
-    email: 'rahul@moliaan.com', 
+    email: 'rahul@pench.com', 
     phone: '+91 98200 11223',
     role: 'SUPER_ADMIN', 
     accessScope: 'Full Cluster Root (Unrestricted)',
@@ -22,7 +22,7 @@ const INITIAL_TEAM = [
   { 
     id: 'ADM-02', 
     name: 'Ankit Pathe', 
-    email: 'ankit@moliaan.com', 
+    email: 'ankit@pench.com', 
     phone: '+91 98110 44556',
     role: 'LEAD_ARCHITECT', 
     accessScope: 'Cloud VPC, RDS & Edge Proxies',
@@ -32,7 +32,7 @@ const INITIAL_TEAM = [
   { 
     id: 'ADM-03', 
     name: 'Pooja Verma', 
-    email: 'pooja.support@moliaan.com', 
+    email: 'pooja.support@pench.com', 
     phone: '+91 97200 77889',
     role: 'SUPPORT_EXECUTIVE', 
     accessScope: 'Merchant Support Tickets & Telemetry',
@@ -42,7 +42,7 @@ const INITIAL_TEAM = [
   { 
     id: 'ADM-04', 
     name: 'Vikas Singhal', 
-    email: 'vikas.finance@moliaan.com', 
+    email: 'vikas.finance@pench.com', 
     phone: '+91 98990 33221',
     role: 'FINANCE_MANAGER', 
     accessScope: 'B2B GST Billing & Invoicing',
@@ -53,15 +53,15 @@ const INITIAL_TEAM = [
 
 const DEFAULT_CONFIG = {
   // 1. Platform Legal & Identity
-  companyName: 'Moliaan Technologies Private Limited',
+  companyName: 'Pench Technologies Private Limited',
   cinNumber: 'U72900DL2024PTC398210',
   panNumber: 'AABCM9102P',
   gstin: '27AABCM9102P1Z4',
   sacCode: '997331',
   registeredAddress: 'Plot 42, Cyber City, Phase 4, Udyog Vihar, Gurugram, Haryana 122002',
   supportPhone: '+91 80000 12345',
-  supportEmail: 'support@moliaan.com',
-  complianceEmail: 'legal.compliance@moliaan.com',
+  supportEmail: 'support@pench.com',
+  complianceEmail: 'legal.compliance@pench.com',
   defaultTrialDays: 14,
   autoSuspendAfterGraceDays: 7,
   autoSuspendDelinquent: true,
@@ -75,8 +75,8 @@ const DEFAULT_CONFIG = {
   razorpayKeyId: 'rzp_live_k99120x881a',
   razorpayKeySecret: 'sec_live_99x110298a0021c44812f8a',
   webhookSecret: 'whsec_9918237190283401928301928301',
-  webhookEndpoint: 'https://api.moliaan.com/v1/webhooks/razorpay',
-  whatsAppApiToken: 'EAAG991208a_prod_token_sec_88192a00192b_moliaan',
+  webhookEndpoint: 'https://api.pench.com/v1/webhooks/razorpay',
+  whatsAppApiToken: 'EAAG991208a_prod_token_sec_88192a00192b_pench',
   whatsAppPhoneNumberId: '109283749102938',
   smsDltEntityId: '1101928374650012',
   smsHeader: 'MOLIAN',
@@ -84,9 +84,9 @@ const DEFAULT_CONFIG = {
   // 4. Backups & Maintenance
   backupFrequency: 'DAILY_02AM',
   backupRetentionDays: 30,
-  s3BucketName: 'moliaan-enterprise-backups-mumbai',
+  s3BucketName: 'pench-enterprise-backups-mumbai',
   maintenanceModeActive: false,
-  maintenanceNotice: 'Moliaan Central Cloud is currently undergoing scheduled infrastructure optimization. Front desk offline mode remains operational.'
+  maintenanceNotice: 'Pench Central Cloud is currently undergoing scheduled infrastructure optimization. Front desk offline mode remains operational.'
 };
 
 export default function AdminSettings() {
@@ -180,7 +180,7 @@ export default function AdminSettings() {
   };
 
   const handleDownloadSnapshot = () => {
-    const fakeDump = `-- Moliaan Central SaaS Database Snapshot
+    const fakeDump = `-- Pench Central SaaS Database Snapshot
 -- Generated: ${new Date().toISOString()}
 -- Cluster: PostgreSQL 16.4 Multi-AZ (ap-south-1)
 -- Tenants Preserved: 64 Active Properties
@@ -193,7 +193,7 @@ SET lock_timeout = 0;
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `moliaan_prod_snapshot_${new Date().toISOString().slice(0, 10)}.sql`);
+    link.setAttribute('download', `pench_prod_snapshot_${new Date().toISOString().slice(0, 10)}.sql`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -527,7 +527,7 @@ SET lock_timeout = 0;
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
               <div>
                 <h2 className="text-sm font-bold text-white tracking-tight">
-                  Moliaan Central Super Admins & Engineering Staff
+                  Pench Central Super Admins & Engineering Staff
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Authorized operators with elevated root, devops, support desk, or financial privileges.
@@ -990,7 +990,7 @@ SET lock_timeout = 0;
                   required
                   value={newMember.email}
                   onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
-                  placeholder="alok@moliaan.com"
+                  placeholder="alok@pench.com"
                   className="w-full h-9 px-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 outline-none focus:border-blue-500 font-medium"
                 />
               </div>

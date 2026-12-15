@@ -29,7 +29,7 @@ import {
   SlidersHorizontal,
   Table
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * AUTHENTIC FOOD DISH & PANTRY PHOTOS
@@ -651,7 +651,7 @@ export const StockInModule = () => {
                   + Add New
                 </button>
               </div>
-              <MoliaanSelect
+              <PenchSelect
                 value={supplier}
                 onChange={(val) => setSupplier(val)}
                 options={[
@@ -722,7 +722,7 @@ export const StockInModule = () => {
             {/* Field 5: Payment Terms */}
             <div>
               <label className="font-semibold text-slate-700 block mb-1">Payment Terms</label>
-              <MoliaanSelect
+              <PenchSelect
                 value={paymentTerms}
                 onChange={(val) => setPaymentTerms(val)}
                 options={[
@@ -740,7 +740,7 @@ export const StockInModule = () => {
             {/* Field 6: Warehouse / Store */}
             <div>
               <label className="font-semibold text-slate-700 block mb-1">Warehouse / Store</label>
-              <MoliaanSelect
+              <PenchSelect
                 value={warehouse}
                 onChange={(val) => setWarehouse(val)}
                 options={[
@@ -1082,7 +1082,7 @@ export const StockInModule = () => {
               {/* Payment Status */}
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Payment Status</label>
-                <MoliaanSelect
+                <PenchSelect
                   ref={(el) => (summaryInputsRef.current[1] = el)}
                   value={paymentStatus}
                   onChange={(val) => setPaymentStatus(val)}
@@ -1103,7 +1103,7 @@ export const StockInModule = () => {
               {/* Payment Mode */}
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Payment Mode</label>
-                <MoliaanSelect
+                <PenchSelect
                   ref={(el) => (summaryInputsRef.current[2] = el)}
                   value={paymentMode}
                   onChange={(val) => setPaymentMode(val)}
@@ -1300,7 +1300,7 @@ export const StockInModule = () => {
             <div className="flex-1 overflow-y-auto bg-[#fafafa] border border-dashed border-slate-300 p-5 font-mono text-xs text-slate-800 space-y-3 rounded-lg shadow-inner">
               <div className="text-center pb-3 border-b border-dashed border-slate-300">
                 <p className="font-bold text-base tracking-wider text-slate-900">
-                  MOLIAAN FINE-DINE & LUXURY HOTEL
+                  PENCH FINE-DINE & LUXURY HOTEL
                 </p>
                 <p className="text-[11px] text-slate-500 uppercase mt-0.5">
                   GOODS RECEIPT NOTE (GRN) / INWARD PURCHASE SLIP

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../Context/AuthProvider';
-import MoliaanSelect from '../Common/MoliaanSelect';
+import PenchSelect from '../Common/PenchSelect';
 
 const BRANCH_OPTIONS = [
   { value: 'HOTEL-ABC', label: 'ABC Grand Luxury Hotel & Suites (Chhindwara)' },
@@ -58,7 +58,7 @@ export default function Login() {
     setStaffPin((prev) => prev.slice(0, -1));
   };
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     if (e) e.preventDefault();
     setErrorMsg('');
 
@@ -68,11 +68,13 @@ export default function Login() {
         return;
       }
       setIsLoading(true);
-      login('operator@hotel.com', staffPin, 'STAFF');
-      setTimeout(() => {
-        setIsLoading(false);
-        navigate('/dashboard');
-      }, 350);
+      const result = await login({ propertyCode, method: 'PIN', pin: staffPin });
+      setIsLoading(false);
+      if (result && result.success === false) {
+        setErrorMsg(result.error || 'Invalid terminal PIN');
+        return;
+      }
+      navigate(result?.user?.role === 'STAFF' ? '/front-desk' : '/dashboard');
       return;
     }
 
@@ -82,11 +84,18 @@ export default function Login() {
     }
 
     setIsLoading(true);
-    login(staffEmail, staffPassword, 'OWNER');
-    setTimeout(() => {
-      setIsLoading(false);
-      navigate('/dashboard');
-    }, 350);
+    const result = await login({
+      propertyCode,
+      method: 'PASSWORD',
+      email: staffEmail.trim(),
+      password: staffPassword,
+    });
+    setIsLoading(false);
+    if (result && result.success === false) {
+      setErrorMsg(result.error || 'Invalid email or password');
+      return;
+    }
+    navigate(result?.user?.role === 'STAFF' ? '/front-desk' : '/dashboard');
   };
 
   return (
@@ -112,9 +121,9 @@ export default function Login() {
             M
           </div>
           <div>
-            <h1 className="text-lg font-black text-slate-900 tracking-tight">Moliaan ERP</h1>
+            <h1 className="text-lg font-black text-slate-900 tracking-tight">Pench ERP</h1>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Moliaan Enterprise PMS • Hotel Operations Suite
+              Pench Enterprise PMS • Hotel Operations Suite
             </p>
           </div>
         </div>
@@ -165,7 +174,7 @@ export default function Login() {
             <label className="text-[11px] font-bold text-slate-700 block mb-1">
               Hotel Branch / Property Code
             </label>
-            <MoliaanSelect
+            <PenchSelect
               value={propertyCode}
               onChange={(val) => setPropertyCode(val)}
               options={BRANCH_OPTIONS}

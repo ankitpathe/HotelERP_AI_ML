@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
-import mockApi from './Axios';
+import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import api, { getAuthToken } from './Axios';
 import { INITIAL_ROOMS } from '../Utils/initialRooms';
 import { deductStockForOrder, reverseOrderStockDeduction } from '../Services/stockTransactionService.js';
 
@@ -9,7 +9,7 @@ export const HotelProvider = ({ children }) => {
   // Shared Live Rooms Inventory across all modules (Room Rack, Front Desk, Housekeeping)
   const [rooms, setRoomsState] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      const saved = localStorage.getItem('pench_hotel_rooms');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -18,7 +18,7 @@ export const HotelProvider = ({ children }) => {
           if (missingRooms.length > 0) {
             const merged = [...parsed, ...missingRooms];
             try {
-              localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(merged));
+              localStorage.setItem('pench_hotel_rooms', JSON.stringify(merged));
             } catch (err) {}
             return merged;
           }
@@ -26,10 +26,10 @@ export const HotelProvider = ({ children }) => {
         }
       }
     } catch (e) {
-      console.warn('Failed to parse moliaan_hotel_rooms in HotelContext', e);
+      console.warn('Failed to parse pench_hotel_rooms in HotelContext', e);
     }
     try {
-      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(INITIAL_ROOMS));
+      localStorage.setItem('pench_hotel_rooms', JSON.stringify(INITIAL_ROOMS));
     } catch (err) {}
     return INITIAL_ROOMS;
   });
@@ -38,9 +38,9 @@ export const HotelProvider = ({ children }) => {
     setRoomsState(prev => {
       const updated = typeof newRoomsOrFn === 'function' ? newRoomsOrFn(prev) : newRoomsOrFn;
       try {
-        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updated));
+        localStorage.setItem('pench_hotel_rooms', JSON.stringify(updated));
       } catch (e) {
-        console.warn('Failed to save moliaan_hotel_rooms from HotelContext', e);
+        console.warn('Failed to save pench_hotel_rooms from HotelContext', e);
       }
       return updated;
     });
@@ -68,7 +68,7 @@ export const HotelProvider = ({ children }) => {
   });
 
   // Financials & Secondary Metrics
-  const [financials] = useState({
+  const [financials, setFinancials] = useState({
     roomRevenue: { amount: 26400, change: 12, label: "Today's Room Rev" },
     restaurantRevenue: { amount: 18750, change: 8, label: "Restaurant (POS)" },
     totalBilling: { amount: 47320, change: 10, label: "Total Billing" },
@@ -440,18 +440,21 @@ export const HotelProvider = ({ children }) => {
   // Update single room status across the entire system
   const updateRoomStatus = (roomId, newStatus, extraData = {}) => {
     setRooms(prev =>
-      prev.map(r => (r.id === String(roomId) ? { ...r, status: newStatus, ...extraData } : r))
+      prev.map(r => (r.id === String(roomId) || String(r.roomNumber) === String(roomId) ? { ...r, status: newStatus, ...extraData } : r))
     );
+    if (getAuthToken()) {
+      api.patch(`/api/rooms/${roomId}`, { status: newStatus, notes: extraData.notes }).catch(() => {});
+    }
   };
 
   // Swap Room Action
   const roomSwap = (fromRoomId, toRoomId, reason = 'Guest Request') => {
     setRooms(prev => {
-      const fromRoom = prev.find(r => r.id === String(fromRoomId));
+      const fromRoom = prev.find(r => r.id === String(fromRoomId) || String(r.roomNumber) === String(fromRoomId));
       if (!fromRoom) return prev;
 
       return prev.map(r => {
-        if (r.id === String(fromRoomId)) {
+        if (r.id === String(fromRoomId) || String(r.roomNumber) === String(fromRoomId)) {
           return {
             ...r,
             status: 'Dirty',
@@ -460,7 +463,7 @@ export const HotelProvider = ({ children }) => {
             notes: `Room swapped to Room ${toRoomId}. Reason: ${reason}`
           };
         }
-        if (r.id === String(toRoomId)) {
+        if (r.id === String(toRoomId) || String(r.roomNumber) === String(toRoomId)) {
           return {
             ...r,
             status: 'Occupied',
@@ -478,13 +481,26 @@ export const HotelProvider = ({ children }) => {
         return r;
       });
     });
+    if (getAuthToken()) {
+      api.post('/api/rooms/swap', {
+        fromRoomNumber: String(fromRoomId),
+        toRoomNumber: String(toRoomId),
+        reason,
+      }).catch(() => {});
+    }
     notify(`Room swap complete: Room ${fromRoomId} → Room ${toRoomId}`, 'success');
   };
 
   // Check In Guest Action (Synchronizes Arrivals, Occupancy Metrics & Live Rooms)
   const checkInGuest = async (arrivalId, targetRoomNumber = null, guestDetails = {}) => {
     try {
-      await mockApi.post(`/api/checkin/${arrivalId}`, { time: new Date().toISOString() });
+      if (getAuthToken()) {
+        await api.post(`/api/bookings/${arrivalId}/check-in`, {
+          roomNumber: targetRoomNumber || undefined,
+          guestName: guestDetails.guestName,
+          phone: guestDetails.phone,
+        }).catch(() => {});
+      }
       let assignedRoom = targetRoomNumber;
 
       setArrivals(prev =>
@@ -521,7 +537,9 @@ export const HotelProvider = ({ children }) => {
   // Check Out Guest Action (Marks room as Dirty for Housekeeping)
   const checkOutGuest = async (departureId, roomNumber = null) => {
     try {
-      await mockApi.post(`/api/checkout/${departureId}`, { time: new Date().toISOString() });
+      if (getAuthToken()) {
+        await api.post(`/api/bookings/${departureId}/check-out`, { settlementAmount: 0 }).catch(() => {});
+      }
       let targetRoom = roomNumber;
       
       setDepartures(prev => {
@@ -558,9 +576,26 @@ export const HotelProvider = ({ children }) => {
   // Add new booking action
   const addNewBooking = async (bookingData) => {
     try {
-      await mockApi.post('/api/bookings', bookingData);
+      let createdCode = `BK-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (getAuthToken()) {
+        const res = await api.post('/api/bookings', {
+          guestName: bookingData.guestName,
+          phone: bookingData.phone || '',
+          email: bookingData.email || '',
+          roomNumber: bookingData.roomNumber || 'Unassigned',
+          roomType: bookingData.roomType || 'Deluxe King',
+          checkInDate: bookingData.checkIn || new Date().toISOString().slice(0, 10),
+          checkOutDate: bookingData.checkOut || new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+          channel: bookingData.source || bookingData.channel || 'Front Desk Walk-in',
+          totalAmount: Number(bookingData.amount) || 4500,
+          paidAmount: Number(bookingData.paidAmount) || 0,
+        }).catch(() => null);
+        if (res?.data?.item?.bookingCode) {
+          createdCode = res.data.item.bookingCode;
+        }
+      }
       const newEntry = {
-        id: `BK-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: createdCode,
         guestName: bookingData.guestName,
         roomType: bookingData.roomType || 'Deluxe King',
         checkIn: bookingData.checkIn || 'Today',
@@ -592,6 +627,16 @@ export const HotelProvider = ({ children }) => {
       dept: 'Restaurant (POS)',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
+
+    if (getAuthToken()) {
+      api.post('/api/bookings/folios/charge', {
+        roomNumber: String(roomNumber),
+        amount: Number(amount),
+        billNo: chargeRecord.billNo,
+        items,
+        description: `POS / Service Charge (${chargeRecord.billNo})`,
+      }).catch(() => {});
+    }
 
     setRoomFolioCharges(prev => [chargeRecord, ...prev]);
 
@@ -830,8 +875,31 @@ export const HotelProvider = ({ children }) => {
 
   const fireKOTTicket = (newTicket) => {
     setKotOrders(prev => [newTicket, ...prev]);
+    if (getAuthToken()) {
+      api.post('/api/kot', {
+        kotNumber: newTicket.id,
+        orderNo: newTicket.orderNo || '',
+        orderType: newTicket.orderType || 'Dine-In',
+        destination: newTicket.destination || newTicket.table || 'POS Order',
+        tableCode: newTicket.table || null,
+        station: newTicket.station || 'Main Hot Kitchen',
+        outlet: newTicket.outlet || 'Main Kitchen',
+        steward: newTicket.steward || newTicket.server || 'POS',
+        guestName: newTicket.guestName || '',
+        instructions: newTicket.instructions || newTicket.specialNote || '',
+        skipStockDeduction: Boolean(newTicket.skipStockDeduction),
+        items: (newTicket.items || []).map((it) => ({
+          code: it.code || '',
+          name: it.name,
+          portion: it.portion || 'Standard',
+          qty: Number(it.qty) || 1,
+          isVeg: typeof it.isVeg === 'boolean' ? it.isVeg : true,
+          note: it.note || '',
+        })),
+      }).catch(() => {});
+    }
     try {
-      const raw = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      const raw = localStorage.getItem('pench_kitchen_kot_tickets');
       const existing = raw ? JSON.parse(raw) : [];
       if (!existing.some(t => t.id === newTicket.id)) {
         const nowStr = newTicket.orderTime || newTicket.timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -864,8 +932,8 @@ export const HotelProvider = ({ children }) => {
           })),
           instructions: newTicket.instructions || newTicket.specialNote || (newTicket.items || []).map(i => i.note).filter(Boolean).join(', ')
         };
-        localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify([syncedTicket, ...existing]));
-        window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: syncedTicket }));
+        localStorage.setItem('pench_kitchen_kot_tickets', JSON.stringify([syncedTicket, ...existing]));
+        window.dispatchEvent(new CustomEvent('pench_kot_created', { detail: syncedTicket }));
       }
     } catch (e) {
       console.warn('Failed to sync fired KOT to localStorage', e);
@@ -919,16 +987,28 @@ export const HotelProvider = ({ children }) => {
 
     if (advancedStatus === 'Completed' && targetKot) {
       setCompletedKotHistory(prev => [targetKot, ...prev.slice(0, 19)]);
+      if (getAuthToken()) {
+        api.patch(`/api/kot/${encodeURIComponent(kotId)}/status`, { status: 'Served' }).catch(() => {});
+      }
       notify(`✅ KOT #${kotId} cleared & handed over for pickup!`, 'success');
     } else if (advancedStatus === 'Ready') {
+      if (getAuthToken()) {
+        api.patch(`/api/kot/${encodeURIComponent(kotId)}/status`, { status: 'Ready' }).catch(() => {});
+      }
       notify(`🔔 KOT #${kotId} is READY! Steward notified.`, 'success');
     } else if (advancedStatus === 'Preparing') {
+      if (getAuthToken()) {
+        api.patch(`/api/kot/${encodeURIComponent(kotId)}/status`, { status: 'Preparing' }).catch(() => {});
+      }
       notify(`🍳 Chef started preparing KOT #${kotId}`, 'success');
     }
   };
 
   const cancelKOTTicket = (kotId, reason = 'Cancelled by Kitchen') => {
     setKotOrders(prev => prev.filter(k => k.id !== kotId));
+    if (getAuthToken()) {
+      api.post(`/api/kot/${encodeURIComponent(kotId)}/cancel`, { reason }).catch(() => {});
+    }
     try {
       reverseOrderStockDeduction({
         orderId: kotId,
@@ -964,6 +1044,66 @@ export const HotelProvider = ({ children }) => {
       return k;
     }));
   };
+
+  // Hydrate initial live data from backend when authenticated
+  useEffect(() => {
+    if (!getAuthToken()) return;
+    let cancelled = false;
+
+    Promise.allSettled([
+      api.get('/api/rooms'),
+      api.get('/api/finance/reports/dashboard'),
+      api.get('/api/kot'),
+    ]).then(([roomsRes, dashRes, kotRes]) => {
+      if (cancelled) return;
+      if (roomsRes.status === 'fulfilled' && Array.isArray(roomsRes.value?.data?.items) && roomsRes.value.data.items.length > 0) {
+        setRoomsState(roomsRes.value.data.items.map((r) => ({
+          ...r,
+          id: r.roomNumber || r.id,
+          guest: r.currentGuestName || undefined,
+          phone: r.currentGuestPhone || undefined,
+        })));
+      }
+      if (dashRes.status === 'fulfilled' && dashRes.value?.data?.roomMetrics) {
+        setRoomMetrics(dashRes.value.data.roomMetrics);
+        const f = dashRes.value.data.financials;
+        if (f) {
+          setFinancials((prev) => ({
+            ...prev,
+            roomRevenue: { ...prev.roomRevenue, amount: f.roomRevenue },
+            restaurantRevenue: { ...prev.restaurantRevenue, amount: f.restaurantRevenue },
+            totalBilling: { ...prev.totalBilling, amount: f.totalBilling },
+            pendingPayments: f.pendingPayments,
+            adr: f.adr || prev.adr,
+            revPAR: f.revPAR || prev.revPAR,
+          }));
+        }
+        if (Array.isArray(dashRes.value.data.lowStockAlerts) && dashRes.value.data.lowStockAlerts.length > 0) {
+          setLowStockAlerts(dashRes.value.data.lowStockAlerts.map((a) => ({
+            id: a.sku || a.id,
+            item: a.name,
+            category: a.category,
+            currentStock: a.currentStock,
+            reorderLevel: a.reorderLevel,
+            unit: a.unit,
+            severity: a.currentStock <= a.reorderLevel / 2 ? 'Critical' : 'Warning',
+            supplier: a.supplierName || 'Vendor',
+          })));
+        }
+      }
+      if (kotRes.status === 'fulfilled' && Array.isArray(kotRes.value?.data?.items) && kotRes.value.data.items.length > 0) {
+        setKotOrders(kotRes.value.data.items.map((k) => ({
+          ...k,
+          id: k.kotNumber || k.id,
+          status: k.status === 'New' ? 'Pending' : k.status,
+        })));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Global search filtering
   const searchResults = useMemo(() => {

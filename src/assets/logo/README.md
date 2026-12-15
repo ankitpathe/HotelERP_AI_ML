@@ -7,8 +7,8 @@ You can place imported logo files here:
 
 ### How to use in React components:
 ```jsx
-import moliaanLogo from '../../assets/logo/logo.png';
+import penchLogo from '../../assets/logo/logo.png';
 
 // Inside JSX:
-<img src={moliaanLogo} alt="Moliaan" className="w-8 h-8 object-contain" />
+<img src={penchLogo} alt="Pench" className="w-8 h-8 object-contain" />
 ```

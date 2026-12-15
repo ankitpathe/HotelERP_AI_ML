@@ -17,10 +17,10 @@ import {
   AlertCircle,
   Sliders
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const WHATSAPP_PROVIDER_OPTIONS = [
   { value: 'Gupshup Enterprise API', label: 'Gupshup Enterprise Official WhatsApp Business API' },
@@ -64,7 +64,7 @@ const DEFAULT_NOTIFICATION_SETTINGS = {
   // Tab 2: Email SMTP Alerts
   smtpHost: 'smtp.sendgrid.net',
   smtpPort: '587 (TLS)',
-  senderEmail: 'noreply@moliaanhotel.com',
+  senderEmail: 'noreply@penchhotel.com',
   smtpPassword: '••••••••••••••••••••',
   emailAlerts: true,
   sendDailyNightAuditReport: true,
@@ -128,7 +128,7 @@ export default function NotificationSettingsModule({ notify }) {
 
   const [notifSettings, setNotifSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_notification_settings');
+      const saved = localStorage.getItem('pench_notification_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_NOTIFICATION_SETTINGS, ...parsed };
@@ -152,13 +152,13 @@ export default function NotificationSettingsModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_notification_settings', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_notification_settings', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.notificationSettings) parsed.notificationSettings = {};
         parsed.notificationSettings.notifSettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving notification settings', e);
@@ -317,7 +317,7 @@ export default function NotificationSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">WhatsApp Cloud Gateway Partner</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -419,7 +419,7 @@ export default function NotificationSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">SMTP Outbound Host</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -433,7 +433,7 @@ export default function NotificationSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">SMTP Port / Encryption</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={1}
@@ -563,7 +563,7 @@ export default function NotificationSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">High Occupancy Surge Alert Threshold</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={3}
               data-col={1}
@@ -625,7 +625,7 @@ export default function NotificationSettingsModule({ notify }) {
           />
 
           <LuxuryToggle
-            label="VIP & Moliaan Club Member Arrival Paging Alert"
+            label="VIP & Pench Club Member Arrival Paging Alert"
             description="Sends instant alert to Duty Manager when VIP guest reservation is checked in"
             checked={notifSettings.vipArrivalPagingAlert}
             onChange={(val) => updateField('vipArrivalPagingAlert', val)}

@@ -57,7 +57,7 @@ import {
   Boxes,
   ShieldPlus
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * 15 HOTEL ERP MODULES PERMISSIONS REGISTRY
@@ -405,7 +405,7 @@ const INITIAL_STAFF = [
     id: 1,
     name: 'Amit Gupta',
     username: 'amit.gupta',
-    email: 'amit.gupta@moliaanhotel.com',
+    email: 'amit.gupta@penchhotel.com',
     role: 'Admin',
     department: 'Management',
     phone: '9755899499',
@@ -420,7 +420,7 @@ const INITIAL_STAFF = [
     id: 2,
     name: 'Rahul Sharma',
     username: 'rahul.sharma',
-    email: 'rahul.sharma@moliaanhotel.com',
+    email: 'rahul.sharma@penchhotel.com',
     role: 'Front Office',
     department: 'Front Desk',
     phone: '9826012345',
@@ -435,7 +435,7 @@ const INITIAL_STAFF = [
     id: 3,
     name: 'Pooja Jain',
     username: 'pooja.jain',
-    email: 'pooja.jain@moliaanhotel.com',
+    email: 'pooja.jain@penchhotel.com',
     role: 'Receptionist',
     department: 'Front Desk',
     phone: '9304512345',
@@ -450,7 +450,7 @@ const INITIAL_STAFF = [
     id: 4,
     name: 'Neha Gupta',
     username: 'neha.gupta',
-    email: 'neha.gupta@moliaanhotel.com',
+    email: 'neha.gupta@penchhotel.com',
     role: 'Restaurant',
     department: 'Restaurant',
     phone: '9102345678',
@@ -465,7 +465,7 @@ const INITIAL_STAFF = [
     id: 5,
     name: 'Suresh Kumar',
     username: 'suresh.kumar',
-    email: 'suresh.kumar@moliaanhotel.com',
+    email: 'suresh.kumar@penchhotel.com',
     role: 'Chef',
     department: 'Kitchen',
     phone: '9826512345',
@@ -480,7 +480,7 @@ const INITIAL_STAFF = [
     id: 6,
     name: 'Vikram Singh',
     username: 'vikram.singh',
-    email: 'vikram.singh@moliaanhotel.com',
+    email: 'vikram.singh@penchhotel.com',
     role: 'Housekeeping',
     department: 'Housekeeping',
     phone: '9174512345',
@@ -495,7 +495,7 @@ const INITIAL_STAFF = [
     id: 7,
     name: 'Rekha Yadav',
     username: 'rekha.yadav',
-    email: 'rekha.yadav@moliaanhotel.com',
+    email: 'rekha.yadav@penchhotel.com',
     role: 'Accounts',
     department: 'Accounts',
     phone: '9306512345',
@@ -510,7 +510,7 @@ const INITIAL_STAFF = [
     id: 8,
     name: 'Mahesh Patel',
     username: 'mahesh.patel',
-    email: 'mahesh.patel@moliaanhotel.com',
+    email: 'mahesh.patel@penchhotel.com',
     role: 'Maintenance',
     department: 'Maintenance',
     phone: '9425012345',
@@ -525,7 +525,7 @@ const INITIAL_STAFF = [
     id: 9,
     name: 'Karan Mehta',
     username: 'karan.mehta',
-    email: 'karan.mehta@moliaanhotel.com',
+    email: 'karan.mehta@penchhotel.com',
     role: 'Inventory',
     department: 'Store',
     phone: '9754412345',
@@ -540,7 +540,7 @@ const INITIAL_STAFF = [
     id: 10,
     name: 'Simran Kaur',
     username: 'simran.kaur',
-    email: 'simran.kaur@moliaanhotel.com',
+    email: 'simran.kaur@penchhotel.com',
     role: 'Restaurant',
     department: 'Restaurant',
     phone: '9348512345',
@@ -555,7 +555,7 @@ const INITIAL_STAFF = [
     id: 11,
     name: 'Anil Verma (GM)',
     username: 'anil.verma',
-    email: 'anil.verma@moliaanhotel.com',
+    email: 'anil.verma@penchhotel.com',
     role: 'Admin',
     department: 'Management',
     phone: '9826145001',
@@ -570,7 +570,7 @@ const INITIAL_STAFF = [
     id: 12,
     name: 'Rohit Mehra',
     username: 'rohit.mehra',
-    email: 'rohit.mehra@moliaanhotel.com',
+    email: 'rohit.mehra@penchhotel.com',
     role: 'Front Office',
     department: 'Front Desk',
     phone: '9425123890',
@@ -585,7 +585,7 @@ const INITIAL_STAFF = [
     id: 13,
     name: 'Divya Saxena',
     username: 'divya.saxena',
-    email: 'divya.saxena@moliaanhotel.com',
+    email: 'divya.saxena@penchhotel.com',
     role: 'Front Office',
     department: 'Front Desk',
     phone: '9893044122',
@@ -600,7 +600,7 @@ const INITIAL_STAFF = [
     id: 14,
     name: 'Ankit Joshi',
     username: 'ankit.joshi',
-    email: 'ankit.joshi@moliaanhotel.com',
+    email: 'ankit.joshi@penchhotel.com',
     role: 'Front Office',
     department: 'Front Desk',
     phone: '9755123990',
@@ -615,7 +615,7 @@ const INITIAL_STAFF = [
     id: 15,
     name: 'Deepak Rawat',
     username: 'deepak.rawat',
-    email: 'deepak.rawat@moliaanhotel.com',
+    email: 'deepak.rawat@penchhotel.com',
     role: 'Restaurant',
     department: 'Restaurant',
     phone: '9424112233',
@@ -630,7 +630,7 @@ const INITIAL_STAFF = [
     id: 16,
     name: 'Manisha Sen',
     username: 'manisha.sen',
-    email: 'manisha.sen@moliaanhotel.com',
+    email: 'manisha.sen@penchhotel.com',
     role: 'Restaurant',
     department: 'Restaurant',
     phone: '9826334455',
@@ -645,7 +645,7 @@ const INITIAL_STAFF = [
     id: 17,
     name: 'Kunal Kapoor',
     username: 'kunal.kapoor',
-    email: 'kunal.kapoor@moliaanhotel.com',
+    email: 'kunal.kapoor@penchhotel.com',
     role: 'Restaurant',
     department: 'Restaurant',
     phone: '9926445566',
@@ -660,7 +660,7 @@ const INITIAL_STAFF = [
     id: 18,
     name: 'Priya Sharma',
     username: 'priya.sharma',
-    email: 'priya.sharma@moliaanhotel.com',
+    email: 'priya.sharma@penchhotel.com',
     role: 'Restaurant',
     department: 'Restaurant',
     phone: '9755667788',
@@ -675,7 +675,7 @@ const INITIAL_STAFF = [
     id: 19,
     name: 'Chef Sanjeev Roy',
     username: 'sanjeev.roy',
-    email: 'sanjeev.roy@moliaanhotel.com',
+    email: 'sanjeev.roy@penchhotel.com',
     role: 'Chef',
     department: 'Kitchen',
     phone: '9826001122',
@@ -690,7 +690,7 @@ const INITIAL_STAFF = [
     id: 20,
     name: 'Govind Das',
     username: 'govind.das',
-    email: 'govind.das@moliaanhotel.com',
+    email: 'govind.das@penchhotel.com',
     role: 'Chef',
     department: 'Kitchen',
     phone: '9425889900',
@@ -705,7 +705,7 @@ const INITIAL_STAFF = [
     id: 21,
     name: 'Geeta Bai',
     username: 'geeta.bai',
-    email: 'geeta.bai@moliaanhotel.com',
+    email: 'geeta.bai@penchhotel.com',
     role: 'Housekeeping',
     department: 'Housekeeping',
     phone: '9174001122',
@@ -720,7 +720,7 @@ const INITIAL_STAFF = [
     id: 22,
     name: 'Ramesh Shrivas',
     username: 'ramesh.shrivas',
-    email: 'ramesh.shrivas@moliaanhotel.com',
+    email: 'ramesh.shrivas@penchhotel.com',
     role: 'Housekeeping',
     department: 'Housekeeping',
     phone: '9304112233',
@@ -735,7 +735,7 @@ const INITIAL_STAFF = [
     id: 23,
     name: 'Sunita Bai',
     username: 'sunita.bai',
-    email: 'sunita.bai@moliaanhotel.com',
+    email: 'sunita.bai@penchhotel.com',
     role: 'Housekeeping',
     department: 'Housekeeping',
     phone: '9826778899',
@@ -750,7 +750,7 @@ const INITIAL_STAFF = [
     id: 24,
     name: 'Sunil Verma',
     username: 'sunil.verma',
-    email: 'sunil.verma@moliaanhotel.com',
+    email: 'sunil.verma@penchhotel.com',
     role: 'Maintenance',
     department: 'Maintenance',
     phone: '9425110022',
@@ -765,7 +765,7 @@ const INITIAL_STAFF = [
     id: 25,
     name: 'Vinod Chouhan',
     username: 'vinod.chouhan',
-    email: 'vinod.chouhan@moliaanhotel.com',
+    email: 'vinod.chouhan@penchhotel.com',
     role: 'Inventory',
     department: 'Store',
     phone: '9755002233',
@@ -780,7 +780,7 @@ const INITIAL_STAFF = [
     id: 26,
     name: 'Rohan Gupta',
     username: 'rohan.gupta',
-    email: 'rohan.gupta@moliaanhotel.com',
+    email: 'rohan.gupta@penchhotel.com',
     role: 'Accounts',
     department: 'Accounts',
     phone: '9306003344',
@@ -795,7 +795,7 @@ const INITIAL_STAFF = [
     id: 27,
     name: 'Ajay Chaurasia',
     username: 'ajay.chaurasia',
-    email: 'ajay.chaurasia@moliaanhotel.com',
+    email: 'ajay.chaurasia@penchhotel.com',
     role: 'Other',
     department: 'Management',
     phone: '9826998877',
@@ -810,7 +810,7 @@ const INITIAL_STAFF = [
     id: 28,
     name: 'Dilip Malviya',
     username: 'dilip.malviya',
-    email: 'dilip.malviya@moliaanhotel.com',
+    email: 'dilip.malviya@penchhotel.com',
     role: 'Other',
     department: 'Front Desk',
     phone: '9754112299',
@@ -1663,11 +1663,11 @@ export default function StaffUsersModule() {
   };
 
   const printStaffList = () => {
-    const existingFrame = document.getElementById('moliaan-print-frame');
+    const existingFrame = document.getElementById('pench-print-frame');
     if (existingFrame) existingFrame.remove();
 
     const iframe = document.createElement('iframe');
-    iframe.id = 'moliaan-print-frame';
+    iframe.id = 'pench-print-frame';
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
@@ -2390,12 +2390,12 @@ export default function StaffUsersModule() {
                     />
                   </div>
 
-                  {/* Department (MoliaanSelect) */}
+                  {/* Department (PenchSelect) */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       Hotel Department <span className="text-rose-500">*</span>
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roleForm.department}
                       onChange={(val) => setRoleForm((p) => ({ ...p, department: val }))}
                       options={DEPARTMENT_SELECT_OPTIONS}
@@ -2404,12 +2404,12 @@ export default function StaffUsersModule() {
                     />
                   </div>
 
-                  {/* Reporting Authority Head (MoliaanSelect) */}
+                  {/* Reporting Authority Head (PenchSelect) */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       Reports To (Role Head)
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roleForm.roleHead}
                       onChange={(val) => setRoleForm((p) => ({ ...p, roleHead: val }))}
                       options={ROLE_HEAD_OPTIONS}
@@ -2418,12 +2418,12 @@ export default function StaffUsersModule() {
                     />
                   </div>
 
-                  {/* Base Template (MoliaanSelect) */}
+                  {/* Base Template (PenchSelect) */}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       Copy Permissions From (Template)
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roleForm.defaultRoleTemplate}
                       onChange={(val) => handleApplyTemplate(val)}
                       options={TEMPLATE_OPTIONS}
@@ -3293,7 +3293,7 @@ export default function StaffUsersModule() {
             </div>
           </div>
 
-          {/* Compact Filter Ribbon with MoliaanSelect Engine */}
+          {/* Compact Filter Ribbon with PenchSelect Engine */}
           <div className="p-2 bg-white rounded-xl border border-slate-200/90 shadow-2xs mb-2 flex items-center gap-2 text-xs shrink-0">
             <div className="relative flex-1 max-w-sm">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -3311,7 +3311,7 @@ export default function StaffUsersModule() {
             </div>
 
             <div className="w-44 shrink-0">
-              <MoliaanSelect
+              <PenchSelect
                 value={filterDepartment}
                 onChange={(v) => {
                   setFilterDepartment(v);
@@ -3324,7 +3324,7 @@ export default function StaffUsersModule() {
             </div>
 
             <div className="w-36 shrink-0">
-              <MoliaanSelect
+              <PenchSelect
                 value={filterRole}
                 onChange={(v) => {
                   setFilterRole(v);
@@ -3337,7 +3337,7 @@ export default function StaffUsersModule() {
             </div>
 
             <div className="w-32 shrink-0">
-              <MoliaanSelect
+              <PenchSelect
                 value={filterStatus}
                 onChange={(v) => {
                   setFilterStatus(v);
@@ -3350,7 +3350,7 @@ export default function StaffUsersModule() {
             </div>
 
             <div className="w-36 shrink-0">
-              <MoliaanSelect
+              <PenchSelect
                 value={sortBy}
                 onChange={(v) => setSortBy(v)}
                 options={SORT_OPTIONS}
@@ -3544,7 +3544,7 @@ export default function StaffUsersModule() {
 
                 <div className="flex items-center gap-3">
                   <div className="w-36 shrink-0">
-                    <MoliaanSelect
+                    <PenchSelect
                       value={pageSize}
                       onChange={(v) => {
                         setPageSize(Number(v));
@@ -3814,7 +3814,7 @@ export default function StaffUsersModule() {
           )}
         </div>
         <div className="text-slate-400 font-mono">
-          Moliaan Hotel ERP • Role-Based Access Control (RBAC)
+          Pench Hotel ERP • Role-Based Access Control (RBAC)
         </div>
       </div>
 
@@ -3890,7 +3890,7 @@ export default function StaffUsersModule() {
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Starting Permission Template</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newRoleForm.template}
                     onChange={(v) => setNewRoleForm((p) => ({ ...p, template: v }))}
                     options={[
@@ -4029,7 +4029,7 @@ export default function StaffUsersModule() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">User Role *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={formData.role}
                       onChange={(v) => setFormData((p) => ({ ...p, role: v }))}
                       options={rolesData.map((r) => ({ value: r.name, label: r.name }))}
@@ -4039,7 +4039,7 @@ export default function StaffUsersModule() {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Assigned Department *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={formData.department}
                       onChange={(v) => setFormData((p) => ({ ...p, department: v }))}
                       options={DEPARTMENT_OPTIONS.filter((d) => d.value !== 'ALL')}

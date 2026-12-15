@@ -6,10 +6,10 @@
 
 import { safeGetItem, safeSetItem } from '../Utils/safeStorage.js';
 
-export const POS_TABLES_STORAGE_KEY = 'moliaan_pos_tables';
-export const KOT_TICKETS_STORAGE_KEY = 'moliaan_kitchen_kot_tickets';
-export const ROOM_ORDERS_STORAGE_KEY = 'moliaan_room_service_orders';
-export const LIVE_ORDERS_STORAGE_KEY = 'moliaan_pos_live_orders';
+export const POS_TABLES_STORAGE_KEY = 'pench_pos_tables';
+export const KOT_TICKETS_STORAGE_KEY = 'pench_kitchen_kot_tickets';
+export const ROOM_ORDERS_STORAGE_KEY = 'pench_room_service_orders';
+export const LIVE_ORDERS_STORAGE_KEY = 'pench_pos_live_orders';
 
 const ITEM_STATUS_RANK = {
   Draft: 0,
@@ -273,9 +273,9 @@ export const deriveOrderStatusFromItems = (items = [], fallback = 'New') => {
 
 /**
  * Syncs a Kitchen KDS ticket update (or cancellation) back into:
- * - moliaan_pos_tables (keeping running tables 'Occupied', never flipping table status to 'Served')
- * - moliaan_room_service_orders
- * - moliaan_pos_live_orders
+ * - pench_pos_tables (keeping running tables 'Occupied', never flipping table status to 'Served')
+ * - pench_room_service_orders
+ * - pench_pos_live_orders
  */
 export const syncKotTicketToPosStores = (ticket, mode = 'sync') => {
   if (!ticket || !ticket.id) return;
@@ -344,7 +344,7 @@ export const syncKotTicketToPosStores = (ticket, mode = 'sync') => {
         if (touched) {
           safeSetItem(POS_TABLES_STORAGE_KEY, updatedTables);
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
+            window.dispatchEvent(new CustomEvent('pench_pos_tables_updated', { detail: updatedTables }));
             window.dispatchEvent(new Event('storage'));
           }
         }
@@ -398,7 +398,7 @@ export const syncKotTicketToPosStores = (ticket, mode = 'sync') => {
         if (touched) {
           safeSetItem(ROOM_ORDERS_STORAGE_KEY, nextOrders);
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('moliaan_room_order_updated', { detail: nextOrders }));
+            window.dispatchEvent(new CustomEvent('pench_room_order_updated', { detail: nextOrders }));
             window.dispatchEvent(new Event('storage'));
           }
         }
@@ -448,7 +448,7 @@ export const syncKotTicketToPosStores = (ticket, mode = 'sync') => {
       if (touched) {
         safeSetItem(LIVE_ORDERS_STORAGE_KEY, updatedOrders);
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('moliaan_live_orders_updated', { detail: updatedOrders }));
+          window.dispatchEvent(new CustomEvent('pench_live_orders_updated', { detail: updatedOrders }));
         }
       }
     }
@@ -479,7 +479,7 @@ export const reassignTicketsForTableMove = (kotIds = [], toTableId, toTableLabel
     if (touched) {
       safeSetItem(KOT_TICKETS_STORAGE_KEY, updated);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: updated[0] }));
+        window.dispatchEvent(new CustomEvent('pench_kot_created', { detail: updated[0] }));
       }
     }
   } catch (e) {

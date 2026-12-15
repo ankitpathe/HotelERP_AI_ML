@@ -246,7 +246,7 @@ export default function BillingInvoices() {
             ₹ {totalCollectedAllTime.toLocaleString('en-IN')}
           </span>
           <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1 mt-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Cleared in Moliaan Escrow
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Cleared in Pench Escrow
           </span>
         </div>
 
@@ -534,7 +534,7 @@ export default function BillingInvoices() {
             <div className="grid grid-cols-2 gap-3 p-3.5 bg-slate-900/60 border border-slate-800 rounded-2xl text-xs">
               <div>
                 <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block font-mono">Service Provider</span>
-                <span className="font-bold text-white block mt-0.5">Moliaan Technologies Pvt Ltd</span>
+                <span className="font-bold text-white block mt-0.5">Pench Technologies Pvt Ltd</span>
                 <span className="text-[10px] text-slate-400 block font-mono">GSTIN: 27AABCM9102P1Z4</span>
                 <span className="text-[10px] text-slate-500 block">Pune, Maharashtra, India</span>
               </div>
@@ -550,7 +550,7 @@ export default function BillingInvoices() {
             <div className="space-y-2 p-3.5 bg-slate-900/40 border border-slate-800 rounded-2xl text-xs font-medium">
               <div className="flex justify-between py-1 border-b border-slate-800 text-slate-400">
                 <span>Description:</span>
-                <span className="font-bold text-slate-200">Moliaan ERP SaaS Platform License ({selectedInvoice.plan} - {selectedInvoice.billingCycle})</span>
+                <span className="font-bold text-slate-200">Pench ERP SaaS Platform License ({selectedInvoice.plan} - {selectedInvoice.billingCycle})</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800 text-slate-400">
                 <span>Taxable Base Value:</span>

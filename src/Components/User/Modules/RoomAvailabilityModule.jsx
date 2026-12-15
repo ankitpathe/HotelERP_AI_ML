@@ -27,7 +27,7 @@ import {
 import { FOCUS_RING_CLASS, FocusBadge } from '../../../Utils/focusTokens';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
 import { handleFormKeyDown, useFormEnterNavigation, scrollElementIntoSafeView } from '../../../Utils/formNavigation';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 
 
@@ -552,7 +552,7 @@ export const RoomAvailabilityModule = () => {
           {/* Room Type */}
           <div className="relative">
             <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Room Type</label>
-            <MoliaanSelect
+            <PenchSelect
               value={selectedTypeFilter}
               onChange={(val) => setSelectedTypeFilter(val)}
               options={[
@@ -574,7 +574,7 @@ export const RoomAvailabilityModule = () => {
           {/* Rate Plan */}
           <div className="relative">
             <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Rate Plan</label>
-            <MoliaanSelect
+            <PenchSelect
               value={selectedRatePlan}
               onChange={(val) => setSelectedRatePlan(val)}
               options={[

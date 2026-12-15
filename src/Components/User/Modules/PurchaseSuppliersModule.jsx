@@ -53,7 +53,7 @@ import {
   ArrowDownRight,
   Tag
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 const HOTEL_DEPARTMENTS = [
   'Kitchen & F&B',
@@ -516,7 +516,7 @@ export const PurchaseSuppliersModule = () => {
   // Persistent State: Suppliers Directory
   const [suppliers, setSuppliers] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_suppliers');
+      const saved = localStorage.getItem('pench_erp_suppliers');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
@@ -527,7 +527,7 @@ export const PurchaseSuppliersModule = () => {
   // Persistent State: Purchase Bills Ledger
   const [bills, setBills] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_purchase_bills');
+      const saved = localStorage.getItem('pench_erp_purchase_bills');
       if (saved) {
         // Automatically sanitize legacy Hindi text from browser localStorage
         const sanitized = saved
@@ -545,13 +545,13 @@ export const PurchaseSuppliersModule = () => {
   // Auto-clean any lingering Hindi text in browser localStorage on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_purchase_bills');
+      const saved = localStorage.getItem('pench_erp_purchase_bills');
       if (saved && /[\u0900-\u097F]/.test(saved)) {
         const sanitized = saved
           .replace(/\s*\([\u0900-\u097F\s\/]+\)/g, '')
           .replace(/[\u0900-\u097F]+/g, '')
           .trim();
-        localStorage.setItem('moliaan_erp_purchase_bills', sanitized);
+        localStorage.setItem('pench_erp_purchase_bills', sanitized);
         setBills(JSON.parse(sanitized));
       }
     } catch (e) {
@@ -704,7 +704,7 @@ export const PurchaseSuppliersModule = () => {
   const persistSuppliers = useCallback((updated) => {
     setSuppliers(updated);
     try {
-      localStorage.setItem('moliaan_erp_suppliers', JSON.stringify(updated));
+      localStorage.setItem('pench_erp_suppliers', JSON.stringify(updated));
     } catch (e) {
       console.error(e);
     }
@@ -713,7 +713,7 @@ export const PurchaseSuppliersModule = () => {
   const persistBills = useCallback((updated) => {
     setBills(updated);
     try {
-      localStorage.setItem('moliaan_erp_purchase_bills', JSON.stringify(updated));
+      localStorage.setItem('pench_erp_purchase_bills', JSON.stringify(updated));
     } catch (e) {
       console.error(e);
     }
@@ -1254,7 +1254,7 @@ export const PurchaseSuppliersModule = () => {
 
     // Synchronize received inward items directly into Stock & Inventory
     try {
-      const invSaved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      const invSaved = localStorage.getItem('pench_inventory_items') || localStorage.getItem('pench_inventory_stock');
       if (invSaved) {
         let invItems = JSON.parse(invSaved);
         let updatedCount = 0;
@@ -1281,8 +1281,8 @@ export const PurchaseSuppliersModule = () => {
           }
         });
         if (updatedCount > 0) {
-          localStorage.setItem('moliaan_inventory_items', JSON.stringify(invItems));
-          localStorage.setItem('moliaan_inventory_stock', JSON.stringify(invItems));
+          localStorage.setItem('pench_inventory_items', JSON.stringify(invItems));
+          localStorage.setItem('pench_inventory_stock', JSON.stringify(invItems));
           try {
             window.dispatchEvent(new Event('storage'));
           } catch (e) {}
@@ -3386,7 +3386,7 @@ export const PurchaseSuppliersModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Select Supplier <span className="text-rose-500">*</span>
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newBillForm.supplierName}
                     onChange={(val) => setNewBillForm({ ...newBillForm, supplierName: val })}
                     options={suppliers.map((s) => s.name)}
@@ -3440,7 +3440,7 @@ export const PurchaseSuppliersModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Department / Cost Center <span className="text-rose-500">*</span>
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={newBillForm.department}
                     onChange={(val) => setNewBillForm({ ...newBillForm, department: val })}
                     options={HOTEL_DEPARTMENTS}
@@ -3563,7 +3563,7 @@ export const PurchaseSuppliersModule = () => {
                             placeholder="Qty"
                             className="w-full text-xs font-mono px-2 py-1.5 bg-white border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-emerald-500 text-right"
                           />
-                          <MoliaanSelect
+                          <PenchSelect
                             value={it.unit || 'Kg'}
                             onChange={(val) => handleItemRowChange(idx, 'unit', val)}
                             options={['Kg', 'Ltr', 'Pcs', 'Pack', 'Box', 'Tin', 'Bags']}
@@ -3585,7 +3585,7 @@ export const PurchaseSuppliersModule = () => {
                           />
                         </div>
 
-                        <MoliaanSelect
+                        <PenchSelect
                           value={String(it.gstPct || '5')}
                           onChange={(val) => handleItemRowChange(idx, 'gstPct', val)}
                           options={[
@@ -3712,7 +3712,7 @@ export const PurchaseSuppliersModule = () => {
                 <label className="font-bold text-slate-800 block mb-1">
                   Supplier / Vendor Name <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={payFormData.supplierName}
                   onChange={(val) => {
                     setPayFormData({ ...payFormData, supplierName: val });
@@ -3834,7 +3834,7 @@ export const PurchaseSuppliersModule = () => {
                 <label className="font-bold text-slate-800 block mb-1">
                   Payment Mode <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={payFormData.paymentMode}
                   onChange={(val) => setPayFormData({ ...payFormData, paymentMode: val })}
                   options={[
@@ -4531,7 +4531,7 @@ export const PurchaseSuppliersModule = () => {
 
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">Business Category</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       ref={(el) => (supplierRefs.current['category'] = el)}
                       value={newSupplierForm.category}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, category: val })}
@@ -4633,7 +4633,7 @@ export const PurchaseSuppliersModule = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">Tax / Vendor Type</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       ref={(el) => (supplierRefs.current['vendorType'] = el)}
                       value={newSupplierForm.vendorType}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, vendorType: val })}
@@ -4817,7 +4817,7 @@ export const PurchaseSuppliersModule = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">Payment Terms</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       ref={(el) => (supplierRefs.current['paymentTerms'] = el)}
                       value={newSupplierForm.paymentTerms}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, paymentTerms: val })}
@@ -4901,7 +4901,7 @@ export const PurchaseSuppliersModule = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-bold text-slate-800 block mb-1">State</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       ref={(el) => (supplierRefs.current['state'] = el)}
                       value={newSupplierForm.state}
                       onChange={(val) => setNewSupplierForm({ ...newSupplierForm, state: val })}

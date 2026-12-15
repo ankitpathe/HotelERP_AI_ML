@@ -1,14 +1,14 @@
 /**
  * Enterprise Role-Based Access Control (RBAC) Configuration
  * Defines multi-tenant merchant and staff authorization tiers.
- * Super Admin is hidden from standard client rosters and solely maps to /moliaan-central-console.
+ * Super Admin is hidden from standard client rosters and solely maps to /pench-central-console.
  */
 
 export const USER_ROLES = {
   STAFF: 'STAFF',           // Tier 1: Front desk, Waiter, Chef, Housekeeper, Maintenance
   MANAGER: 'MANAGER',       // Tier 2: Shift supervisor, Front office manager, Operations
   OWNER: 'OWNER',           // Tier 3: Hotel Owner / Merchant / General Manager
-  SUPER_ADMIN: 'SUPER_ADMIN'// Hidden Tier 4: Moliaan Central Platform Ops
+  SUPER_ADMIN: 'SUPER_ADMIN'// Hidden Tier 4: Pench Central Platform Ops
 };
 
 // Route-level permission map defining exact access tiers
@@ -48,7 +48,7 @@ export const ROUTE_ACCESS_MAP = [
   { path: '/settings/rooms', roles: [USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN, USER_ROLES.MANAGER], fallback: '/settings' },
 
   // HIDDEN SUPER-ADMIN CENTRAL ROUTE ONLY
-  { path: '/moliaan-central-console', roles: [USER_ROLES.SUPER_ADMIN], fallback: '/dashboard' }
+  { path: '/pench-central-console', roles: [USER_ROLES.SUPER_ADMIN], fallback: '/dashboard' }
 ];
 
 // Helper: Check path permission
@@ -57,7 +57,7 @@ export const checkPermission = (userRole, currentPath) => {
   if (userRole === USER_ROLES.SUPER_ADMIN) return true;
   
   // Specific check for hidden central console - only super admin allowed
-  if (currentPath === '/moliaan-central-console' || currentPath.startsWith('/moliaan-central-console/')) {
+  if (currentPath === '/pench-central-console' || currentPath.startsWith('/pench-central-console/')) {
     return userRole === USER_ROLES.SUPER_ADMIN;
   }
 

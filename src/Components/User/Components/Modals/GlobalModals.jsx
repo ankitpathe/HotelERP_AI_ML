@@ -28,7 +28,7 @@ import {
   Lock,
   Coins
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 export const GlobalModals = () => {
   const navigate = useNavigate();
@@ -177,7 +177,7 @@ export const GlobalModals = () => {
           {activeModal === 'HELP' && (
             <div className="space-y-4">
               <p className="text-xs text-slate-600">
-                Moliaan Hotel ERP is engineered for ultra-fast, 100% mouse-free front-desk operations. Function keys directly trigger core operational modules with zero native browser disruption:
+                Pench Hotel ERP is engineered for ultra-fast, 100% mouse-free front-desk operations. Function keys directly trigger core operational modules with zero native browser disruption:
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {[
@@ -257,7 +257,7 @@ export const GlobalModals = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Room Category</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={bookingForm.roomType}
                     onChange={(val) => setBookingForm({ ...bookingForm, roomType: val })}
                     options={[
@@ -290,7 +290,7 @@ export const GlobalModals = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Booking Channel</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={bookingForm.source}
                     onChange={(val) => setBookingForm({ ...bookingForm, source: val })}
                     options={[
@@ -567,7 +567,7 @@ export const GlobalModals = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Payment Method</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={paymentForm.mode}
                     onChange={(val) => setPaymentForm({ ...paymentForm, mode: val })}
                     options={[

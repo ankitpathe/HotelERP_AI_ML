@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
 import { useAuthContext } from '../../../Context/AuthProvider';
 import { checkPermission } from '../../../Config/rbacConfig';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import {
   ArrowLeft,
   Search,
@@ -977,7 +977,7 @@ export const MobileFrontDeskApp = ({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <span className="text-[11px] font-semibold text-slate-700 block mb-1">ID Document Type</span>
-                          <MoliaanSelect
+                          <PenchSelect
                             value={idDocType}
                             onChange={setIdDocType}
                             options={[
@@ -1004,7 +1004,7 @@ export const MobileFrontDeskApp = ({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <span className="text-[11px] font-semibold text-slate-700 block mb-1">Adults</span>
-                          <MoliaanSelect
+                          <PenchSelect
                             value={adultCount}
                             onChange={setAdultCount}
                             options={[
@@ -1016,7 +1016,7 @@ export const MobileFrontDeskApp = ({
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-700 block mb-1">Children</span>
-                          <MoliaanSelect
+                          <PenchSelect
                             value={childCount}
                             onChange={setChildCount}
                             options={[

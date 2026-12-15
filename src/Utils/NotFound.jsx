@@ -14,7 +14,7 @@ export const NotFound = () => {
       </div>
       <h1 className="text-2xl font-black tracking-tight mb-2">404 - Page Not Found</h1>
       <p className="text-xs text-slate-400 max-w-sm mb-6">
-        The destination URL does not exist or has been relocated within the Moliaan Hotel ERP platform.
+        The destination URL does not exist or has been relocated within the Pench Hotel ERP platform.
       </p>
       <Link
         to="/dashboard"

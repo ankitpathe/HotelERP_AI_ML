@@ -38,7 +38,7 @@ import {
   Send,
   MessageSquare
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * 15 REALISTIC HOTEL PAYMENTS & INVOICES DATASET
@@ -939,12 +939,12 @@ export default function PaymentsModule() {
     if (!invoiceData) return;
 
     // 1. Remove existing print iframe if any
-    const existingFrame = document.getElementById('moliaan-print-frame');
+    const existingFrame = document.getElementById('pench-print-frame');
     if (existingFrame) existingFrame.remove();
 
     // 2. Create isolated hidden iframe
     const iframe = document.createElement('iframe');
-    iframe.id = 'moliaan-print-frame';
+    iframe.id = 'pench-print-frame';
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
@@ -1239,11 +1239,11 @@ export default function PaymentsModule() {
    * ISOLATED PRINT SERVICE FOR CASHIER SHIFT REPORT
    * ------------------------------------------------------------------------- */
   const printCashierReport = () => {
-    const existingFrame = document.getElementById('moliaan-print-frame');
+    const existingFrame = document.getElementById('pench-print-frame');
     if (existingFrame) existingFrame.remove();
 
     const iframe = document.createElement('iframe');
-    iframe.id = 'moliaan-print-frame';
+    iframe.id = 'pench-print-frame';
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
@@ -1604,7 +1604,7 @@ export default function PaymentsModule() {
         </div>
       </div>
 
-      {/* COMPACT FILTER RIBBON (MoliaanSelect Engine) */}
+      {/* COMPACT FILTER RIBBON (PenchSelect Engine) */}
       <div className="p-2.5 bg-white rounded-xl border border-slate-200/90 shadow-2xs mb-2.5 flex items-center gap-2.5 text-xs">
         {/* Date Range Datepicker */}
         <div className="w-52 relative shrink-0">
@@ -1614,9 +1614,9 @@ export default function PaymentsModule() {
           </div>
         </div>
 
-        {/* Payment Type MoliaanSelect */}
+        {/* Payment Type PenchSelect */}
         <div className="w-48 shrink-0">
-          <MoliaanSelect
+          <PenchSelect
             value={filterType}
             onChange={setFilterType}
             options={PAYMENT_TYPE_FILTER_OPTIONS}
@@ -1625,9 +1625,9 @@ export default function PaymentsModule() {
           />
         </div>
 
-        {/* Status MoliaanSelect */}
+        {/* Status PenchSelect */}
         <div className="w-40 shrink-0">
-          <MoliaanSelect
+          <PenchSelect
             value={filterStatus}
             onChange={setFilterStatus}
             options={STATUS_FILTER_OPTIONS}
@@ -2238,7 +2238,7 @@ export default function PaymentsModule() {
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Payment Time *
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={collectForm.paymentTime}
                         onChange={(v) => setCollectForm((prev) => ({ ...prev, paymentTime: v }))}
                         options={TIME_OPTIONS}
@@ -2253,7 +2253,7 @@ export default function PaymentsModule() {
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Payment Mode *
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={collectForm.paymentMode}
                         onChange={(v) => setCollectForm((prev) => ({ ...prev, paymentMode: v }))}
                         options={PAYMENT_MODE_OPTIONS}
@@ -2276,7 +2276,7 @@ export default function PaymentsModule() {
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Received By *
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={collectForm.receivedBy}
                         onChange={(v) => setCollectForm((prev) => ({ ...prev, receivedBy: v }))}
                         options={RECEIVED_BY_OPTIONS}
@@ -2743,7 +2743,7 @@ export default function PaymentsModule() {
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Booking Type
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={advanceForm.bookingType}
                         onChange={(v) => setAdvanceForm((prev) => ({ ...prev, bookingType: v }))}
                         options={BOOKING_TYPE_OPTIONS}
@@ -2753,7 +2753,7 @@ export default function PaymentsModule() {
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Room / Area
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={advanceForm.room}
                         onChange={(v) => setAdvanceForm((prev) => ({ ...prev, room: v }))}
                         options={ROOM_OPTIONS}
@@ -2797,7 +2797,7 @@ export default function PaymentsModule() {
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Payment Mode *
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={advanceForm.paymentMode}
                         onChange={(v) => setAdvanceForm((prev) => ({ ...prev, paymentMode: v }))}
                         options={PAYMENT_MODE_OPTIONS}
@@ -3090,7 +3090,7 @@ export default function PaymentsModule() {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">Refund Mode *</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={refundForm.refundMode}
                         onChange={(v) => setRefundForm((prev) => ({ ...prev, refundMode: v }))}
                         options={REFUND_MODE_OPTIONS}
@@ -3110,7 +3110,7 @@ export default function PaymentsModule() {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Refund Reason *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={refundForm.reason}
                       onChange={(v) => setRefundForm((prev) => ({ ...prev, reason: v }))}
                       options={REFUND_REASON_OPTIONS}

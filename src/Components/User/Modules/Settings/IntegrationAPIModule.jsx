@@ -32,10 +32,10 @@ import {
   HardDrive,
   Activity
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const CHANNEL_MANAGER_OPTIONS = [
   { value: 'Staah Max Channel Manager', label: 'STAAH Max Channel Manager (2-Way Full Sync)' },
@@ -155,7 +155,7 @@ const DEFAULT_INTEGRATION_SETTINGS = {
 
   // Webhooks & Zapier
   outgoingWebhooksEnabled: true,
-  endpointURL: 'https://api.moliaanhotel.com/v1/webhooks/pms-events',
+  endpointURL: 'https://api.penchhotel.com/v1/webhooks/pms-events',
   subscribedEvents: 'Reservation Created, Checked-In, Check-Out, Folio Settled',
   hmacSecretKey: 'whsec_9a8f7c6e5d4b3a210fedcba',
   retryFailedWebhookCount: '3',
@@ -184,7 +184,7 @@ const DEFAULT_CONNECTED_OTAS = [
 
 const DEFAULT_WEBHOOK_LOGS = [
   { id: 101, event: 'reservation.created', target: 'Zapier Webhook Node', status: '200 OK', latency: '82 ms', time: '10:48 AM', payloadId: 'evt_991823' },
-  { id: 102, event: 'guest.checked_in', target: 'Moliaan WhatsApp Bot', status: '200 OK', latency: '95 ms', time: '10:15 AM', payloadId: 'evt_991824' },
+  { id: 102, event: 'guest.checked_in', target: 'Pench WhatsApp Bot', status: '200 OK', latency: '95 ms', time: '10:15 AM', payloadId: 'evt_991824' },
   { id: 103, event: 'folio.settled', target: 'Tally Accounting Sync', status: '200 OK', latency: '114 ms', time: '09:30 AM', payloadId: 'evt_991825' },
 ];
 
@@ -233,7 +233,7 @@ export default function IntegrationAPIModule({ notify }) {
 
   const [apiSettings, setApiSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_integration_api');
+      const saved = localStorage.getItem('pench_integration_api');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_INTEGRATION_SETTINGS, ...parsed };
@@ -260,8 +260,8 @@ export default function IntegrationAPIModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_integration_api', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_integration_api', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.integrationAPI) parsed.integrationAPI = {};
@@ -294,7 +294,7 @@ export default function IntegrationAPIModule({ notify }) {
           barcodeScannerMode: stateToSave.barcodeScannerMode,
           poleDisplayComPort: stateToSave.poleDisplayComPort,
         };
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving Integration & API settings', e);
@@ -561,7 +561,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Channel Manager Gateway Engine <span className="text-rose-500">*</span>
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={CHANNEL_MANAGER_OPTIONS}
                 value={apiSettings.channelManagerEngine}
                 onChange={(val) => updateField('channelManagerEngine', val)}
@@ -624,7 +624,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Dynamic OTA Rate Parity Multiplier
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={RATE_MULTIPLIER_OPTIONS}
                 value={apiSettings.rateMultiplierOta}
                 onChange={(val) => updateField('rateMultiplierOta', val)}
@@ -785,7 +785,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Keycard Lock Brand & SDK Protocol <span className="text-rose-500">*</span>
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={DOOR_LOCK_PROTOCOLS}
                 value={apiSettings.keycardEncoderProtocol}
                 onChange={(val) => updateField('keycardEncoderProtocol', val)}
@@ -800,7 +800,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Serial COM Port / Virtual USB <span className="text-rose-500">*</span>
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={COM_PORT_OPTIONS}
                 value={apiSettings.comPortSetting}
                 onChange={(val) => updateField('comPortSetting', val)}
@@ -893,7 +893,7 @@ export default function IntegrationAPIModule({ notify }) {
                 <label className="text-[11px] font-bold text-slate-700 block mb-1">
                   Checkout Expiration Grace Window
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   options={KEYCARD_EXPIRATION_GRACE}
                   value={apiSettings.keycardExpirationGraceMinutes}
                   onChange={(val) => updateField('keycardExpirationGraceMinutes', val)}
@@ -1048,7 +1048,7 @@ export default function IntegrationAPIModule({ notify }) {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-[11px] font-bold text-slate-700">
-                HMAC Secret Key (Header: <code className="font-mono text-violet-700 font-bold">X-Moliaan-Signature</code>)
+                HMAC Secret Key (Header: <code className="font-mono text-violet-700 font-bold">X-Pench-Signature</code>)
               </label>
               <button
                 type="button"
@@ -1093,7 +1093,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Failed Delivery Retry Policy
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={WEBHOOK_RETRY_OPTIONS}
                 value={apiSettings.retryFailedWebhookCount}
                 onChange={(val) => updateField('retryFailedWebhookCount', val)}
@@ -1108,7 +1108,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 HTTP Request Timeout Window
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={WEBHOOK_TIMEOUT_OPTIONS}
                 value={apiSettings.webhookTimeoutSeconds}
                 onChange={(val) => updateField('webhookTimeoutSeconds', val)}
@@ -1274,7 +1274,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Port Number
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={THERMAL_PORT_OPTIONS}
                 value={apiSettings.thermalPrinterPort}
                 onChange={(val) => updateField('thermalPrinterPort', val)}
@@ -1291,7 +1291,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Thermal Paper Roll Width
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={RECEIPT_PAPER_WIDTH_OPTIONS}
                 value={apiSettings.receiptPaperWidth}
                 onChange={(val) => updateField('receiptPaperWidth', val)}
@@ -1306,7 +1306,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Default Kitchen KOT Printer Destination
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={KOT_PRINTER_OPTIONS}
                 value={apiSettings.defaultKOTPrinter}
                 onChange={(val) => updateField('defaultKOTPrinter', val)}
@@ -1355,7 +1355,7 @@ export default function IntegrationAPIModule({ notify }) {
             <label className="text-[11px] font-bold text-slate-700 block mb-1">
               Cash Drawer Trigger Command Protocol
             </label>
-            <MoliaanSelect
+            <PenchSelect
               options={CASH_DRAWER_OPTIONS}
               value={apiSettings.cashDrawerProtocol}
               onChange={(val) => updateField('cashDrawerProtocol', val)}
@@ -1381,7 +1381,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Barcode Scanner Mode
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={BARCODE_SCANNER_OPTIONS}
                 value={apiSettings.barcodeScannerMode}
                 onChange={(val) => updateField('barcodeScannerMode', val)}
@@ -1396,7 +1396,7 @@ export default function IntegrationAPIModule({ notify }) {
               <label className="text-[11px] font-bold text-slate-700 block mb-1">
                 Guest Pole Display COM Port
               </label>
-              <MoliaanSelect
+              <PenchSelect
                 options={POLE_DISPLAY_OPTIONS}
                 value={apiSettings.poleDisplayComPort}
                 onChange={(val) => updateField('poleDisplayComPort', val)}

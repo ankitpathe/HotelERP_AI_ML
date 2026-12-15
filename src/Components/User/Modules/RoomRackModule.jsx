@@ -59,7 +59,7 @@ import {
 import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 import { FOCUS_RING_CLASS, FocusBadge } from '../../../Utils/focusTokens';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import GuestIdDocumentPicker, { CoGuestIdsSection, validateCheckInGuestIds } from '../../Common/GuestIdDocumentPicker';
 import MobileFrontDeskApp from '../Mobile/MobileFrontDeskApp';
 
@@ -84,7 +84,7 @@ export const HOTEL_CHARGE_CATEGORIES = [
   { id: 'misc', label: 'Miscellaneous / Other Service', defaultDesc: 'General Hotel Service / Incidentals' }
 ];
 
-// Floor Options for MoliaanSelect (Zero Native Selects)
+// Floor Options for PenchSelect (Zero Native Selects)
 export const FLOOR_SELECT_OPTIONS = [
   { value: 'Ground Floor', label: 'Ground Floor (Floor 1)' },
   { value: 'First Floor', label: 'First Floor (Floor 2)' },
@@ -93,7 +93,7 @@ export const FLOOR_SELECT_OPTIONS = [
   { value: 'Fourth Floor', label: 'Fourth Floor (Floor 5)' }
 ];
 
-// Room Type Options for MoliaanSelect (Zero Native Selects)
+// Room Type Options for PenchSelect (Zero Native Selects)
 export const ROOM_TYPE_SELECT_OPTIONS = [
   { value: 'Deluxe King', label: 'Deluxe King' },
   { value: 'Standard Twin', label: 'Standard Twin' },
@@ -105,7 +105,7 @@ export const ROOM_TYPE_SELECT_OPTIONS = [
   { value: 'Presidential Suite', label: 'Presidential Suite' }
 ];
 
-// Bed Setup Options for MoliaanSelect (Zero Native Selects)
+// Bed Setup Options for PenchSelect (Zero Native Selects)
 export const BED_SELECT_OPTIONS = [
   { value: '1 King Bed', label: '1 King Bed' },
   { value: '2 Single Beds', label: '2 Single Beds' },
@@ -116,7 +116,7 @@ export const BED_SELECT_OPTIONS = [
   { value: 'Master Penthouse King', label: 'Master Penthouse King' }
 ];
 
-// Capacity Options for MoliaanSelect (Zero Native Selects)
+// Capacity Options for PenchSelect (Zero Native Selects)
 export const MAX_GUESTS_OPTIONS = [
   { value: '1', label: '1 Guest (Single)' },
   { value: '2', label: '2 Guests (Standard Double)' },
@@ -125,7 +125,7 @@ export const MAX_GUESTS_OPTIONS = [
   { value: '6', label: '6 Guests (Presidential)' }
 ];
 
-// Status Options for MoliaanSelect (Zero Native Selects - 5 Industry Standard Statuses)
+// Status Options for PenchSelect (Zero Native Selects - 5 Industry Standard Statuses)
 export const STATUS_SELECT_OPTIONS = [
   { value: 'Available', label: 'Available (Ready to Sell)' },
   { value: 'Occupied', label: 'Staying (In-House Guest)' },
@@ -642,7 +642,7 @@ export const RoomRackModule = () => {
   // Rooms Data State (Synchronized with localStorage and HotelContext)
   const [localRooms, setLocalRooms] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      const saved = localStorage.getItem('pench_hotel_rooms');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -651,7 +651,7 @@ export const RoomRackModule = () => {
           if (missingRooms.length > 0) {
             const merged = [...parsed, ...missingRooms];
             try {
-              localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(merged));
+              localStorage.setItem('pench_hotel_rooms', JSON.stringify(merged));
             } catch (err) {}
             return merged.map(normalizeRoom);
           }
@@ -659,11 +659,11 @@ export const RoomRackModule = () => {
         }
       }
     } catch (e) {
-      console.warn('Failed to parse moliaan_hotel_rooms from localStorage', e);
+      console.warn('Failed to parse pench_hotel_rooms from localStorage', e);
     }
     const initial = INITIAL_ROOMS.map(normalizeRoom);
     try {
-      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(initial));
+      localStorage.setItem('pench_hotel_rooms', JSON.stringify(initial));
     } catch (err) {}
     return initial;
   });
@@ -671,12 +671,12 @@ export const RoomRackModule = () => {
   const rooms = (sharedRooms || localRooms).map(normalizeRoom);
   const setRooms = setSharedRooms || setLocalRooms;
 
-  // Sync rooms across other tabs or modules if moliaan_hotel_rooms changes
+  // Sync rooms across other tabs or modules if pench_hotel_rooms changes
   useEffect(() => {
     const handleStorageChange = (e) => {
-      if (!e || e.type === 'moliaan:rooms-updated' || !e.key || e.key === 'moliaan_hotel_rooms') {
+      if (!e || e.type === 'pench:rooms-updated' || !e.key || e.key === 'pench_hotel_rooms') {
         try {
-          const raw = (e && e.key === 'moliaan_hotel_rooms' && e.newValue) ? e.newValue : localStorage.getItem('moliaan_hotel_rooms');
+          const raw = (e && e.key === 'pench_hotel_rooms' && e.newValue) ? e.newValue : localStorage.getItem('pench_hotel_rooms');
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
@@ -687,7 +687,7 @@ export const RoomRackModule = () => {
             }
           }
         } catch (err) {
-          console.warn('Error syncing moliaan_hotel_rooms from storage event', err);
+          console.warn('Error syncing pench_hotel_rooms from storage event', err);
         }
       }
     };
@@ -713,9 +713,9 @@ export const RoomRackModule = () => {
       const rawUpdated = typeof newRoomsOrFn === 'function' ? newRoomsOrFn(prev) : newRoomsOrFn;
       const updated = Array.isArray(rawUpdated) ? rawUpdated.map(normalizeRoom) : rawUpdated;
       try {
-        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updated));
+        localStorage.setItem('pench_hotel_rooms', JSON.stringify(updated));
         queueMicrotask(() => {
-          window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+          window.dispatchEvent(new CustomEvent('pench:rooms-updated', { detail: updated }));
         });
       } catch (e) {
         console.warn('Failed to save rooms to localStorage', e);
@@ -910,7 +910,7 @@ export const RoomRackModule = () => {
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_frontdesk_search') || '';
+      return sessionStorage.getItem('pench_frontdesk_search') || '';
     } catch (e) {
       return '';
     }
@@ -922,9 +922,9 @@ export const RoomRackModule = () => {
       setSearchQuery(e.detail !== undefined ? e.detail : '');
       setFocusedRoomIndex(0);
     };
-    window.addEventListener('moliaan:frontdesk-search', handleFrontDeskSearch);
+    window.addEventListener('pench:frontdesk-search', handleFrontDeskSearch);
     return () => {
-      window.removeEventListener('moliaan:frontdesk-search', handleFrontDeskSearch);
+      window.removeEventListener('pench:frontdesk-search', handleFrontDeskSearch);
     };
   }, []);
   const [viewMode, setViewMode] = useState('RACK'); // 'RACK' | 'LIST'
@@ -994,7 +994,7 @@ export const RoomRackModule = () => {
 
   const getManagerPinHash = useCallback(() => {
     try {
-      const raw = localStorage.getItem('moliaan_hotel_master_settings');
+      const raw = localStorage.getItem('pench_hotel_master_settings');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed.staffSecurity?.managerPinHash) return parsed.staffSecurity.managerPinHash;
@@ -1837,9 +1837,9 @@ export const RoomRackModule = () => {
         }
       }
     };
-    window.addEventListener('moliaan:frontdesk-focus-room', handleFocusFirstRoom);
+    window.addEventListener('pench:frontdesk-focus-room', handleFocusFirstRoom);
     return () => {
-      window.removeEventListener('moliaan:frontdesk-focus-room', handleFocusFirstRoom);
+      window.removeEventListener('pench:frontdesk-focus-room', handleFocusFirstRoom);
     };
   }, [filteredRooms, selectedRoom, isAddFoodBillModalOpen, isGuestDetailsModalOpen, isExtendStayModalOpen]);
 
@@ -1851,7 +1851,7 @@ export const RoomRackModule = () => {
       (
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
         activeEl.isContentEditable ||
-        activeEl.getAttribute?.('data-moliaan-select') === 'true' ||
+        activeEl.getAttribute?.('data-pench-select') === 'true' ||
         activeEl.id === 'top-omni-search-input' ||
         activeEl.closest?.('[role="dialog"]')
       )
@@ -2011,14 +2011,14 @@ export const RoomRackModule = () => {
 
     // FIX 2: Atomic Pre-Commit Check against fresh localStorage to prevent double-booking
     try {
-      const freshRoomsRaw = localStorage.getItem('moliaan_hotel_rooms');
+      const freshRoomsRaw = localStorage.getItem('pench_hotel_rooms');
       const freshRooms = freshRoomsRaw ? JSON.parse(freshRoomsRaw) : [];
       const freshTarget = freshRooms.find(r => String(r.id) === String(targetRoomId) || String(r.roomNumber) === String(roomNumDisplay));
       if (freshTarget && (freshTarget.status === 'Occupied' || freshTarget.status === 'Staying')) {
         notify(`Conflict: Room ${roomNumDisplay} was just booked by another terminal.`, 'error');
         return;
       }
-      const freshResRaw = localStorage.getItem('moliaan_custom_reservations_v4') || localStorage.getItem('moliaan_hotel_reservations');
+      const freshResRaw = localStorage.getItem('pench_custom_reservations_v4') || localStorage.getItem('pench_hotel_reservations');
       if (freshResRaw) {
         const freshRes = JSON.parse(freshResRaw);
         const parseCollisionDateMs = (val) => {
@@ -2135,10 +2135,10 @@ export const RoomRackModule = () => {
 
     handleUpdateRoomStatus(selectedRoom.id, 'Occupied', updatedRoomData);
 
-    // If payment collected, push transaction to moliaan_shift_cash in localStorage
+    // If payment collected, push transaction to pench_shift_cash in localStorage
     if (advancePaid > 0) {
       try {
-        const existingCash = JSON.parse(localStorage.getItem('moliaan_shift_cash') || '[]');
+        const existingCash = JSON.parse(localStorage.getItem('pench_shift_cash') || '[]');
         const transaction = {
           id: `TXN-${Date.now()}`,
           roomNo: roomNumDisplay,
@@ -2150,9 +2150,9 @@ export const RoomRackModule = () => {
           timestamp: new Date().toISOString()
         };
         existingCash.push(transaction);
-        localStorage.setItem('moliaan_shift_cash', JSON.stringify(existingCash));
+        localStorage.setItem('pench_shift_cash', JSON.stringify(existingCash));
       } catch (err) {
-        console.warn('Failed to record transaction in moliaan_shift_cash', err);
+        console.warn('Failed to record transaction in pench_shift_cash', err);
       }
     }
 
@@ -2239,10 +2239,10 @@ export const RoomRackModule = () => {
     const guestName = targetRoom.guest || targetRoom.guestName || 'In-House Guest';
     const wasPinAuthorized = checkoutLockModal.pinVerified;
 
-    // If corporate override with PIN, log to moliaan_rbac_audit_logs
+    // If corporate override with PIN, log to pench_rbac_audit_logs
     if (wasPinAuthorized) {
       try {
-        const existingLogs = JSON.parse(localStorage.getItem('moliaan_rbac_audit_logs') || '[]');
+        const existingLogs = JSON.parse(localStorage.getItem('pench_rbac_audit_logs') || '[]');
         const auditLog = {
           id: `AUDIT-OVERRIDE-${Date.now()}`,
           timestamp: new Date().toISOString(),
@@ -2254,7 +2254,7 @@ export const RoomRackModule = () => {
           authorizedBy: 'Manager (PIN Verified)',
           notes: `Checkout authorized with outstanding folio of ₹${checkoutLockModal.pendingBalance.toLocaleString('en-IN')}`
         };
-        localStorage.setItem('moliaan_rbac_audit_logs', JSON.stringify([auditLog, ...existingLogs]));
+        localStorage.setItem('pench_rbac_audit_logs', JSON.stringify([auditLog, ...existingLogs]));
       } catch (e) {
         console.warn('Failed to log checkout override audit', e);
       }
@@ -2282,8 +2282,8 @@ export const RoomRackModule = () => {
           items: [{ name: `Room ${roomNum} Stay Folio Final Settlement`, qty: 1, price: checkoutAmount, amount: checkoutAmount }],
           notes: `Check-out settlement for ${guestName}`
         };
-        const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
-        localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+        const existingInvoices = JSON.parse(localStorage.getItem('pench_sales_invoices') || '[]');
+        localStorage.setItem('pench_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
         window.dispatchEvent(new Event('storage'));
       } catch (e) {}
     }
@@ -2327,7 +2327,7 @@ export const RoomRackModule = () => {
     const nowFormatted = '13 Nov 2026, ' + nowTimeStr;
     const lastUpdatedLabel = `${nowTimeStr} • 13 Nov`;
 
-    // 1. Room status immediately transitions to 'Dirty' in moliaan_hotel_rooms
+    // 1. Room status immediately transitions to 'Dirty' in pench_hotel_rooms
     const updatedRoomData = {
       ...roomToMark,
       status: 'Dirty',
@@ -2350,9 +2350,9 @@ export const RoomRackModule = () => {
 
     handleUpdateRoomStatus(roomId, 'Dirty', updatedRoomData);
 
-    // 2. Dispatch turnaround cleaning task to Housekeeping (moliaan_erp_room_cleaning & moliaan_housekeeping_tasks)
+    // 2. Dispatch turnaround cleaning task to Housekeeping (pench_erp_room_cleaning & pench_housekeeping_tasks)
     try {
-      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      const savedCleaning = localStorage.getItem('pench_erp_room_cleaning');
       let cleaningList = savedCleaning ? JSON.parse(savedCleaning) : [];
 
       const existingIndex = cleaningList.findIndex(
@@ -2393,7 +2393,7 @@ export const RoomRackModule = () => {
       }
       cleaningList.unshift(cleaningTask);
 
-      localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
+      localStorage.setItem('pench_erp_room_cleaning', JSON.stringify(cleaningList));
 
       const hkTasks = cleaningList.map((r) => ({
         id: `HK-${r.roomNo}`,
@@ -2404,7 +2404,7 @@ export const RoomRackModule = () => {
         assignedTo: r.assignedTo,
         floor: r.floor
       }));
-      localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(hkTasks));
+      localStorage.setItem('pench_housekeeping_tasks', JSON.stringify(hkTasks));
 
       window.dispatchEvent(new Event('storage'));
     } catch (err) {
@@ -2431,9 +2431,9 @@ export const RoomRackModule = () => {
       cleaningRequestedAt: nowStr
     });
 
-    // 2. Cross-module sync with Housekeeping (moliaan_erp_room_cleaning & moliaan_housekeeping_tasks)
+    // 2. Cross-module sync with Housekeeping (pench_erp_room_cleaning & pench_housekeeping_tasks)
     try {
-      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      const savedCleaning = localStorage.getItem('pench_erp_room_cleaning');
       let cleaningList = savedCleaning ? JSON.parse(savedCleaning) : [];
 
       const existingIndex = cleaningList.findIndex(
@@ -2471,7 +2471,7 @@ export const RoomRackModule = () => {
       }
       cleaningList.unshift(makeUpTask);
 
-      localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
+      localStorage.setItem('pench_erp_room_cleaning', JSON.stringify(cleaningList));
 
       const hkTasks = cleaningList.map((r) => ({
         id: `HK-${r.roomNo}`,
@@ -2486,7 +2486,7 @@ export const RoomRackModule = () => {
         guest: r.guest,
         securityInstruction: r.staffSecurityInstruction
       }));
-      localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(hkTasks));
+      localStorage.setItem('pench_housekeeping_tasks', JSON.stringify(hkTasks));
 
       window.dispatchEvent(new Event('storage'));
     } catch (err) {
@@ -2518,9 +2518,9 @@ export const RoomRackModule = () => {
       notes: `Daily make-up completed at ${todayStr}. Room is Staying (Fresh / Ready).`
     });
 
-    // 2. Sync to moliaan_erp_room_cleaning & moliaan_housekeeping_tasks
+    // 2. Sync to pench_erp_room_cleaning & pench_housekeeping_tasks
     try {
-      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      const savedCleaning = localStorage.getItem('pench_erp_room_cleaning');
       if (savedCleaning) {
         let cleaningList = JSON.parse(savedCleaning);
         cleaningList = cleaningList.map((c) => {
@@ -2537,7 +2537,7 @@ export const RoomRackModule = () => {
           }
           return c;
         });
-        localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(cleaningList));
+        localStorage.setItem('pench_erp_room_cleaning', JSON.stringify(cleaningList));
 
         const hkTasks = cleaningList.map((r) => ({
           id: `HK-${r.roomNo}`,
@@ -2550,7 +2550,7 @@ export const RoomRackModule = () => {
           assignedTo: r.assignedTo,
           floor: r.floor
         }));
-        localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(hkTasks));
+        localStorage.setItem('pench_housekeeping_tasks', JSON.stringify(hkTasks));
 
         window.dispatchEvent(new Event('storage'));
       }
@@ -4334,7 +4334,7 @@ export const RoomRackModule = () => {
                         <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           ID Proof Document Type
                         </label>
-                        <MoliaanSelect
+                        <PenchSelect
                           value={instantForm.idProofType}
                           onChange={(val) => setInstantForm((prev) => ({ ...prev, idProofType: val }))}
                           options={ID_PROOF_OPTIONS}
@@ -4378,7 +4378,7 @@ export const RoomRackModule = () => {
                         <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Adults
                         </label>
-                        <MoliaanSelect
+                        <PenchSelect
                           value={instantForm.adults}
                           onChange={(val) => setInstantForm((prev) => ({ ...prev, adults: val }))}
                           options={['1 Adult', '2 Adults', '3 Adults', '4 Adults', '5 Adults', '6 Adults']}
@@ -4389,7 +4389,7 @@ export const RoomRackModule = () => {
                         <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Children
                         </label>
-                        <MoliaanSelect
+                        <PenchSelect
                           value={instantForm.children}
                           onChange={(val) => setInstantForm((prev) => ({ ...prev, children: val }))}
                           options={['0 Children', '1 Child', '2 Children']}
@@ -4518,7 +4518,7 @@ export const RoomRackModule = () => {
                         <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                           Payment Status
                         </label>
-                        <MoliaanSelect
+                        <PenchSelect
                           value={instantForm.paymentStatus}
                           onChange={(val) => setInstantForm((prev) => ({ ...prev, paymentStatus: val }))}
                           options={[
@@ -4535,7 +4535,7 @@ export const RoomRackModule = () => {
                           <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                             Payment Mode
                           </label>
-                          <MoliaanSelect
+                          <PenchSelect
                             value={instantForm.paymentMode}
                             onChange={(val) => setInstantForm((prev) => ({ ...prev, paymentMode: val }))}
                             options={[
@@ -5276,7 +5276,7 @@ export const RoomRackModule = () => {
                       <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                         ID Proof Document Type
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={extraGuestForm.idProofType}
                         onChange={(val) => setExtraGuestForm((prev) => ({ ...prev, idProofType: val }))}
                         options={ID_PROOF_OPTIONS}
@@ -5391,7 +5391,7 @@ export const RoomRackModule = () => {
                       <label className="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                         Schedule
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={extraGuestForm.billingType}
                         onChange={(val) => setExtraGuestForm((prev) => ({ ...prev, billingType: val }))}
                         options={BILLING_TYPE_OPTIONS}
@@ -5603,7 +5603,7 @@ export const RoomRackModule = () => {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Floor Level</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roomFormData.floor}
                       onChange={(val) => setRoomFormData({ ...roomFormData, floor: val })}
                       options={FLOOR_SELECT_OPTIONS}
@@ -5613,7 +5613,7 @@ export const RoomRackModule = () => {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Room Category</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roomFormData.type}
                       onChange={(val) => setRoomFormData({ ...roomFormData, type: val })}
                       options={ROOM_TYPE_SELECT_OPTIONS}
@@ -5623,7 +5623,7 @@ export const RoomRackModule = () => {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Bed Configuration</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roomFormData.bed}
                       onChange={(val) => setRoomFormData({ ...roomFormData, bed: val })}
                       options={BED_SELECT_OPTIONS}
@@ -5633,7 +5633,7 @@ export const RoomRackModule = () => {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Max Guests Capacity</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={String(roomFormData.maxGuests)}
                       onChange={(val) => setRoomFormData({ ...roomFormData, maxGuests: Number(val) || 2 })}
                       options={MAX_GUESTS_OPTIONS}
@@ -5643,7 +5643,7 @@ export const RoomRackModule = () => {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Operational Status</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={roomFormData.status}
                       onChange={(val) => setRoomFormData({ ...roomFormData, status: val })}
                       options={STATUS_SELECT_OPTIONS}
@@ -5928,7 +5928,7 @@ export const RoomRackModule = () => {
                   Destination Clean Room <span className="text-rose-500">*</span>
                 </label>
                 {availableTargetOptions.length > 0 ? (
-                  <MoliaanSelect
+                  <PenchSelect
                     value={shiftTargetRoomId}
                     onChange={(val) => setShiftTargetRoomId(val)}
                     options={availableTargetOptions}
@@ -5948,7 +5948,7 @@ export const RoomRackModule = () => {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Reason for Shifting <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={shiftReason}
                   onChange={(val) => setShiftReason(val)}
                   options={SHIFT_REASONS}

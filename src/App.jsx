@@ -22,7 +22,7 @@ export const ScrollToTop = () => {
 
 /**
  * KeyboardListener: Top-level interceptor canceling native browser function keys
- * and dispatching Moliaan Hotel ERP operations
+ * and dispatching Pench Hotel ERP operations
  */
 export const KeyboardListener = ({ children }) => {
   const { setActiveModal } = useHotelContext();

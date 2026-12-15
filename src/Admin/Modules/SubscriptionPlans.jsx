@@ -72,7 +72,7 @@ const INITIAL_PLANS = [
       { name: 'Kitchen KOT Module', included: true },
       { name: 'Stock & Inventory Ledger', included: true },
       { name: 'Daily Reports & Tax Audit', included: true },
-      { name: 'Dedicated Moliaan Account Manager', included: true }
+      { name: 'Dedicated Pench Account Manager', included: true }
     ]
   },
   {

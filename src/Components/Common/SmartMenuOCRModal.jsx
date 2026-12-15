@@ -18,7 +18,7 @@ import {
   Layers,
   ChefHat
 } from 'lucide-react';
-import MoliaanSelect from './MoliaanSelect';
+import PenchSelect from './PenchSelect';
 
 /* =========================================================================
  * AUTHENTIC PRE-LOADED SAMPLE OCR DETECTED DISHES (Fallback & Instant Test)
@@ -597,9 +597,9 @@ export const SmartMenuOCRModal = ({
                           </div>
                         </td>
 
-                        {/* Category Dropdown (STRICT MoliaanSelect) */}
+                        {/* Category Dropdown (STRICT PenchSelect) */}
                         <td className="py-2 px-3">
-                          <MoliaanSelect
+                          <PenchSelect
                             value={item.category}
                             onChange={(val) => handleUpdateItem(item.id, 'category', val)}
                             options={availableCategories}
@@ -622,9 +622,9 @@ export const SmartMenuOCRModal = ({
                           </div>
                         </td>
 
-                        {/* KDS Kitchen Station Dropdown (STRICT MoliaanSelect) */}
+                        {/* KDS Kitchen Station Dropdown (STRICT PenchSelect) */}
                         <td className="py-2 px-3">
-                          <MoliaanSelect
+                          <PenchSelect
                             value={item.station}
                             onChange={(val) => handleUpdateItem(item.id, 'station', val)}
                             options={availableStations}
@@ -633,9 +633,9 @@ export const SmartMenuOCRModal = ({
                           />
                         </td>
 
-                        {/* Tax Rate (STRICT MoliaanSelect) */}
+                        {/* Tax Rate (STRICT PenchSelect) */}
                         <td className="py-2 px-2">
-                          <MoliaanSelect
+                          <PenchSelect
                             value={item.taxRate}
                             onChange={(val) => handleUpdateItem(item.id, 'taxRate', val)}
                             options={TAX_RATE_OPTIONS}
@@ -713,7 +713,7 @@ export const SmartMenuOCRModal = ({
           ) : (
             <>
               <div className="text-xs text-slate-400">
-                Moliaan AI Menu Vision Engine • Powered by Edge OCR Parser
+                Pench AI Menu Vision Engine • Powered by Edge OCR Parser
               </div>
               <button
                 type="button"

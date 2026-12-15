@@ -134,7 +134,7 @@ export default function RecipeManagementModule() {
   const [activeRecipeFilter, setActiveRecipeFilter] = useState('all'); // 'all' | 'sub_recipes' | 'high_cost' | 'archived'
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_recipes_search') || '';
+      return sessionStorage.getItem('pench_recipes_search') || '';
     } catch (e) {
       return '';
     }
@@ -145,12 +145,12 @@ export default function RecipeManagementModule() {
     setSearchQuery(val);
     try {
       if (val) {
-        sessionStorage.setItem('moliaan_recipes_search', val);
+        sessionStorage.setItem('pench_recipes_search', val);
       } else {
-        sessionStorage.removeItem('moliaan_recipes_search');
+        sessionStorage.removeItem('pench_recipes_search');
       }
     } catch (e) {}
-    window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: val }));
+    window.dispatchEvent(new CustomEvent('pench:recipes-search', { detail: val }));
   }, []);
 
   // Modals & Drawers
@@ -220,11 +220,11 @@ export default function RecipeManagementModule() {
       setSelectedRowIndex(0);
       setTimeout(() => tableRowRefs.current[0]?.focus(), 30);
     };
-    window.addEventListener('moliaan:recipes-search', handleRecipesSearch);
-    window.addEventListener('moliaan:recipes-focus-table', handleFocusTable);
+    window.addEventListener('pench:recipes-search', handleRecipesSearch);
+    window.addEventListener('pench:recipes-focus-table', handleFocusTable);
     return () => {
-      window.removeEventListener('moliaan:recipes-search', handleRecipesSearch);
-      window.removeEventListener('moliaan:recipes-focus-table', handleFocusTable);
+      window.removeEventListener('pench:recipes-search', handleRecipesSearch);
+      window.removeEventListener('pench:recipes-focus-table', handleFocusTable);
     };
   }, []);
 
@@ -251,14 +251,14 @@ export default function RecipeManagementModule() {
       } catch (e) {}
     };
     window.addEventListener('storage', handleStorage);
-    window.addEventListener('moliaan_inventory_update', handleStorage);
-    window.addEventListener('moliaan_inventory_updated', handleStorage);
-    window.addEventListener('moliaan:recipe-deducted', handleStorage);
+    window.addEventListener('pench_inventory_update', handleStorage);
+    window.addEventListener('pench_inventory_updated', handleStorage);
+    window.addEventListener('pench:recipe-deducted', handleStorage);
     return () => {
       window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('moliaan_inventory_update', handleStorage);
-      window.removeEventListener('moliaan_inventory_updated', handleStorage);
-      window.removeEventListener('moliaan:recipe-deducted', handleStorage);
+      window.removeEventListener('pench_inventory_update', handleStorage);
+      window.removeEventListener('pench_inventory_updated', handleStorage);
+      window.removeEventListener('pench:recipe-deducted', handleStorage);
     };
   }, []);
 
@@ -617,6 +617,9 @@ export default function RecipeManagementModule() {
   }, [
     isEditorOpen,
     isScaleModalOpen,
+    editingRecipe,
+    recipes,
+    inventoryItems,
     inspectedRecipe,
     filteredRecipes,
     selectedRowIndex,

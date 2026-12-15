@@ -1,14 +1,14 @@
 /**
- * Default Partner Showcase & Photo-Rich Commercial Ads for Moliaan ERP Dashboard
- * Stored in localStorage under 'moliaan_dashboard_ads' and synced with Settings.
+ * Default Partner Showcase & Photo-Rich Commercial Ads for Pench ERP Dashboard
+ * Stored in localStorage under 'pench_dashboard_ads' and synced with Settings.
  */
 import { safeSetItem } from './safeStorage';
 
-export const ADS_STORAGE_KEY = 'moliaan_dashboard_ads';
-export const ADS_UPDATED_EVENT = 'moliaan:ads-updated';
+export const ADS_STORAGE_KEY = 'pench_dashboard_ads';
+export const ADS_UPDATED_EVENT = 'pench:ads-updated';
 
 // High-craft inline SVG data URL fallback (ensures naturalWidth > 0 under any network condition)
-export const FALLBACK_AD_BANNER_SVG = 'data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22500%22%20viewBox%3D%220%200%20800%20500%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230f172a%22%2F%3E%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%231e1b4b%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23020617%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22500%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%22400%22%20cy%3D%22200%22%20r%3D%2280%22%20fill%3D%22%234338ca%22%20opacity%3D%220.25%22%2F%3E%3Ctext%20x%3D%22400%22%20y%3D%22240%22%20fill%3D%22%23ffffff%22%20font-size%3D%2228%22%20font-weight%3D%22800%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2C%20sans-serif%22%3EMOLIAAN%20COMMERCIAL%20PARTNER%3C%2Ftext%3E%3Ctext%20x%3D%22400%22%20y%3D%22280%22%20fill%3D%22%2338bdf8%22%20font-size%3D%2218%22%20font-weight%3D%22600%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2C%20sans-serif%22%3EOfficial%20Hospitality%20Offer%20%E2%80%A2%20Verified%3C%2Ftext%3E%3C%2Fsvg%3E';
+export const FALLBACK_AD_BANNER_SVG = 'data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22500%22%20viewBox%3D%220%200%20800%20500%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230f172a%22%2F%3E%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%231e1b4b%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23020617%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22500%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%22400%22%20cy%3D%22200%22%20r%3D%2280%22%20fill%3D%22%234338ca%22%20opacity%3D%220.25%22%2F%3E%3Ctext%20x%3D%22400%22%20y%3D%22240%22%20fill%3D%22%23ffffff%22%20font-size%3D%2228%22%20font-weight%3D%22800%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2C%20sans-serif%22%3EPENCH%20COMMERCIAL%20PARTNER%3C%2Ftext%3E%3Ctext%20x%3D%22400%22%20y%3D%22280%22%20fill%3D%22%2338bdf8%22%20font-size%3D%2218%22%20font-weight%3D%22600%22%20text-anchor%3D%22middle%22%20font-family%3D%22system-ui%2C%20sans-serif%22%3EOfficial%20Hospitality%20Offer%20%E2%80%A2%20Verified%3C%2Ftext%3E%3C%2Fsvg%3E';
 
 export const DEFAULT_DASHBOARD_ADS = [
   {
@@ -39,7 +39,7 @@ export const DEFAULT_DASHBOARD_ADS = [
     title: 'Direct OTA Weekend Visibility Boost',
     subtitle: 'Direct 2-way live rate parity push. Gain top 3 featured placement in city hotel search listings for weekend leisure guests.',
     metric: 'Save ₹18,500/mo on OTA Commissions',
-    roi: '+35% higher weekend occupancy + automated rate push direct from Moliaan calendar.',
+    roi: '+35% higher weekend occupancy + automated rate push direct from Pench calendar.',
     ctaText: 'Boost Ranking →',
     code: 'MMT-GROWTH-VIP',
     imageUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80',
@@ -71,7 +71,7 @@ export const DEFAULT_DASHBOARD_ADS = [
     active: true,
     category: 'Software Upgrade',
     badge: 'AI BOT READY',
-    sponsor: 'Moliaan Cloud Concierge',
+    sponsor: 'Pench Cloud Concierge',
     title: 'WhatsApp Automated Check-In & E-Bill',
     subtitle: 'Deliver digital room keys, contactless QR registration & automated GST invoices directly to guest WhatsApp with 98% open rates.',
     metric: 'Reduce Front Desk Wait by 80%',

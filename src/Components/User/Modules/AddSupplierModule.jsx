@@ -24,7 +24,7 @@ import {
   Hash,
   AlertCircle
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * INDIAN STATES LIST
@@ -406,7 +406,7 @@ export const AddSupplierModule = () => {
                 <label className="font-semibold text-slate-700 block mb-1">
                   Supplier Type <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   ref={el => (fieldRefs.current['supplierType'] = el)}
                   value={formData.supplierType}
                   onChange={val => handleChange('supplierType', val)}
@@ -639,7 +639,7 @@ export const AddSupplierModule = () => {
                 <label className="font-semibold text-slate-700 block mb-1">
                   State <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   ref={el => (fieldRefs.current['state'] = el)}
                   value={formData.state}
                   onChange={val => handleChange('state', val)}
@@ -716,7 +716,7 @@ export const AddSupplierModule = () => {
                 {/* Payment Terms */}
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Payment Terms</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     ref={el => (fieldRefs.current['paymentTerms'] = el)}
                     value={formData.paymentTerms}
                     onChange={val => handleChange('paymentTerms', val)}

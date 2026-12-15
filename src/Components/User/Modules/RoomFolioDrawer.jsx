@@ -11,7 +11,7 @@ import {
   Receipt,
   ArrowRight
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 export default function RoomFolioDrawer({
   isOpen,
@@ -250,7 +250,7 @@ export default function RoomFolioDrawer({
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                     Settlement Mode
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={paymentMode}
                     onChange={(val) => setPaymentMode(val)}
                     options={[

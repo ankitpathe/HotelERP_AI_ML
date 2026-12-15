@@ -425,7 +425,7 @@ export default function ReportsModule() {
   const [isNightAuditOpen, setIsNightAuditOpen] = useState(false);
   const [isFlashReportOpen, setIsFlashReportOpen] = useState(false);
   const [lastAuditTimestamp, setLastAuditTimestamp] = useState(() => {
-    return localStorage.getItem('moliaan_last_audit_time') || '13 Nov 2026, 02:30 AM';
+    return localStorage.getItem('pench_last_audit_time') || '13 Nov 2026, 02:30 AM';
   });
 
   // Dynamic Stores State
@@ -443,9 +443,9 @@ export default function ReportsModule() {
    * ========================================================================= */
   const syncAllStores = useCallback(() => {
     try {
-      // 1. Sales & Invoices: Combine moliaan_sales_invoices with reservations & POS
+      // 1. Sales & Invoices: Combine pench_sales_invoices with reservations & POS
       let invoices = [];
-      const savedInvoices = localStorage.getItem('moliaan_sales_invoices');
+      const savedInvoices = localStorage.getItem('pench_sales_invoices');
       if (savedInvoices) {
         try {
           const parsed = JSON.parse(savedInvoices);
@@ -460,8 +460,8 @@ export default function ReportsModule() {
         invoices = [...INITIAL_SALES_INVOICES];
       }
 
-      // Complement with any new reservations from moliaan_custom_reservations_v4
-      const savedRes = localStorage.getItem('moliaan_custom_reservations_v4');
+      // Complement with any new reservations from pench_custom_reservations_v4
+      const savedRes = localStorage.getItem('pench_custom_reservations_v4');
       if (savedRes) {
         try {
           const resList = JSON.parse(savedRes);
@@ -501,9 +501,9 @@ export default function ReportsModule() {
       });
       setSalesInvoices(invoices);
 
-      // 2. Staff & Housekeeping: moliaan_erp_room_cleaning & moliaan_housekeeping_tasks synced with Front Desk rooms
+      // 2. Staff & Housekeeping: pench_erp_room_cleaning & pench_housekeeping_tasks synced with Front Desk rooms
       let cleaning = [];
-      const savedCleaning = localStorage.getItem('moliaan_erp_room_cleaning');
+      const savedCleaning = localStorage.getItem('pench_erp_room_cleaning');
       if (savedCleaning) {
         try {
           const parsed = JSON.parse(savedCleaning);
@@ -530,9 +530,9 @@ export default function ReportsModule() {
         } catch (e) {}
       }
 
-      // Check moliaan_housekeeping_tasks store for direct task dispatches
+      // Check pench_housekeeping_tasks store for direct task dispatches
       try {
-        const savedHkTasks = localStorage.getItem('moliaan_housekeeping_tasks');
+        const savedHkTasks = localStorage.getItem('pench_housekeeping_tasks');
         if (savedHkTasks) {
           const parsedHk = JSON.parse(savedHkTasks);
           if (Array.isArray(parsedHk)) {
@@ -572,7 +572,7 @@ export default function ReportsModule() {
       // Check live hotel rooms for any room marked Dirty or requiring Make-Up on Front Desk
       let liveRoomsForSync = [];
       try {
-        const rawLiveRooms = localStorage.getItem('moliaan_hotel_rooms');
+        const rawLiveRooms = localStorage.getItem('pench_hotel_rooms');
         if (rawLiveRooms) liveRoomsForSync = JSON.parse(rawLiveRooms);
       } catch (e) {}
 
@@ -644,9 +644,9 @@ export default function ReportsModule() {
 
       setHkTasks(cleaning);
 
-      // 3. Maintenance: moliaan_erp_maintenance_requests
+      // 3. Maintenance: pench_erp_maintenance_requests
       let maint = [];
-      const savedMaint = localStorage.getItem('moliaan_erp_maintenance_requests');
+      const savedMaint = localStorage.getItem('pench_erp_maintenance_requests');
       if (savedMaint) {
         try {
           const parsed = JSON.parse(savedMaint);
@@ -674,9 +674,9 @@ export default function ReportsModule() {
       });
       setMaintTickets(maint);
 
-      // 4. Rooms Inventory: context or moliaan_hotel_rooms
+      // 4. Rooms Inventory: context or pench_hotel_rooms
       let roomsList = [];
-      const savedRooms = localStorage.getItem('moliaan_hotel_rooms');
+      const savedRooms = localStorage.getItem('pench_hotel_rooms');
       if (savedRooms) {
         try {
           const parsed = JSON.parse(savedRooms);
@@ -688,9 +688,9 @@ export default function ReportsModule() {
       }
       setRoomsData(roomsList);
 
-      // 5. Daily Expenses: moliaan_erp_daily_expenses
+      // 5. Daily Expenses: pench_erp_daily_expenses
       let expList = [];
-      const savedExpenses = localStorage.getItem('moliaan_erp_daily_expenses');
+      const savedExpenses = localStorage.getItem('pench_erp_daily_expenses');
       if (savedExpenses) {
         try {
           const parsed = JSON.parse(savedExpenses);
@@ -717,9 +717,9 @@ export default function ReportsModule() {
       }
       setExpenses(expList);
 
-      // 6. Inventory Items: moliaan_inventory_items
+      // 6. Inventory Items: pench_inventory_items
       let invList = [];
-      const savedInventory = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      const savedInventory = localStorage.getItem('pench_inventory_items') || localStorage.getItem('pench_inventory_stock');
       if (savedInventory) {
         try {
           const parsed = JSON.parse(savedInventory);
@@ -747,8 +747,8 @@ export default function ReportsModule() {
       }
       setInventoryItems(invList);
 
-      // 7. Kitchen KOT Tickets: moliaan_kitchen_kot_tickets
-      const savedKots = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      // 7. Kitchen KOT Tickets: pench_kitchen_kot_tickets
+      const savedKots = localStorage.getItem('pench_kitchen_kot_tickets');
       if (savedKots) {
         try {
           const parsed = JSON.parse(savedKots);
@@ -766,14 +766,14 @@ export default function ReportsModule() {
       syncAllStores();
     };
     window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('moliaan_inventory_update', handleStorageChange);
-    window.addEventListener('moliaan_inventory_updated', handleStorageChange);
+    window.addEventListener('pench_inventory_update', handleStorageChange);
+    window.addEventListener('pench_inventory_updated', handleStorageChange);
     // 1-second reactive poll to ensure same-tab Front Desk and Housekeeping changes reflect immediately
     const pollInterval = setInterval(syncAllStores, 1000);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('moliaan_inventory_update', handleStorageChange);
-      window.removeEventListener('moliaan_inventory_updated', handleStorageChange);
+      window.removeEventListener('pench_inventory_update', handleStorageChange);
+      window.removeEventListener('pench_inventory_updated', handleStorageChange);
       clearInterval(pollInterval);
     };
   }, [syncAllStores]);
@@ -1150,7 +1150,7 @@ export default function ReportsModule() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `Moliaan_Report_${activeCategory.toUpperCase()}_${TODAY_STR.replace(/ /g, '_')}.csv`;
+    link.download = `Pench_Report_${activeCategory.toUpperCase()}_${TODAY_STR.replace(/ /g, '_')}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1171,7 +1171,7 @@ export default function ReportsModule() {
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
     const auditStamp = `${TODAY_STR}, ${nowTimeStr}`;
     setLastAuditTimestamp(auditStamp);
-    localStorage.setItem('moliaan_last_audit_time', auditStamp);
+    localStorage.setItem('pench_last_audit_time', auditStamp);
     setIsNightAuditOpen(false);
     notify?.(`Night Audit completed successfully for ${TODAY_STR}! Accounts & balances reconciled.`, 'success');
   };

@@ -50,7 +50,7 @@ export const SuperAdminPlaceholder = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-black tracking-tight text-white uppercase font-mono">
-                Moliaan Central Platform Ops Console
+                Pench Central Platform Ops Console
               </h1>
               <span className="bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-mono px-2 py-0.5 rounded font-bold">
                 TIER-4 RESTRICTED
@@ -126,7 +126,7 @@ export const SuperAdminPlaceholder = () => {
             <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 text-[11px] space-y-1 font-mono text-slate-400">
               <div className="flex justify-between">
                 <span>TLS/SSL Cert:</span>
-                <span className="text-slate-200">Wildcard (*.moliaan.com)</span>
+                <span className="text-slate-200">Wildcard (*.pench.com)</span>
               </div>
               <div className="flex justify-between">
                 <span>Valid Days Left:</span>
@@ -246,7 +246,7 @@ export const SuperAdminPlaceholder = () => {
             </div>
 
             <div className="p-2.5 bg-rose-950/20 border border-rose-900/40 rounded-lg text-[10px] text-rose-300 leading-snug">
-              <span className="font-bold">CAUTION:</span> Actions executed here impact the global Moliaan cluster across all licensed merchant hotels.
+              <span className="font-bold">CAUTION:</span> Actions executed here impact the global Pench cluster across all licensed merchant hotels.
             </div>
           </div>
         </div>

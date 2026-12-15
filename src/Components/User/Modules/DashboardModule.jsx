@@ -6,7 +6,7 @@ import MobileDashboardApp from '../Mobile/MobileDashboardApp';
  * DashboardModule: Viewport Adaptive Orchestrator
  *
  * 1. Desktop Workstation (>= 1024px):
- *    Strictly preserves the 5-star Moliaan workstation zero-scroll standard
+ *    Strictly preserves the 5-star Pench workstation zero-scroll standard
  *    with keyboard-driven fast operations (Level 0-4 arrow/tab keys).
  *
  * 2. Native Mobile App (< 1024px):

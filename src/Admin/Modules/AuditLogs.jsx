@@ -25,7 +25,7 @@ const INITIAL_LOGS = [
     location: 'Jaipur, Rajasthan (IN)',
     status: 'FLAGGED',
     macAddress: '7A:3F:92:4B:C1:20',
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0 MoliaanDesktop/4.2.1',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/128.0 PenchDesktop/4.2.1',
     tamperHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     metadata: {
       invoiceId: 'INV-9921',
@@ -139,7 +139,7 @@ const INITIAL_LOGS = [
     location: 'Shimla, HP (IN) - Local LAN',
     status: 'ACKNOWLEDGED',
     macAddress: '00:1B:44:11:3A:B7',
-    userAgent: 'MoliaanHardwareAgent/1.4.0 (ARM Linux)',
+    userAgent: 'PenchHardwareAgent/1.4.0 (ARM Linux)',
     tamperHash: '11a8a237604f1109f2732f69717015e291d736a65e71e8211a72f99a35e99c47',
     metadata: {
       deviceModel: 'Epson TM-T88VI Thermal',
@@ -211,7 +211,7 @@ const INITIAL_LOGS = [
     relativeTime: '2.3 hrs ago',
     severity: 'INFO',
     category: 'SYSTEM_INFRA',
-    hotelName: 'Moliaan Multi-Tenant Cluster',
+    hotelName: 'Pench Multi-Tenant Cluster',
     propertyCode: 'CLOUD-MOL-01',
     terminalId: 'RDS-PRIMARY-01',
     terminalType: 'Cloud PostgreSQL Cluster',
@@ -222,13 +222,13 @@ const INITIAL_LOGS = [
     location: 'Internal VPC Subnet (ap-south-1)',
     status: 'VERIFIED',
     macAddress: 'INTERNAL_VPC_VETH',
-    userAgent: 'MoliaanDatabaseWorker/2.4 (Go runtime)',
+    userAgent: 'PenchDatabaseWorker/2.4 (Go runtime)',
     tamperHash: '5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8',
     metadata: {
       snapshotSize: '4.82 GB (Compressed zstd)',
       tablesSnapshotted: 68,
       tenantsPreserved: 6,
-      s3Bucket: 'moliaan-enterprise-backups-mumbai',
+      s3Bucket: 'pench-enterprise-backups-mumbai',
       s3Key: 'snapshots/2026-11-02/pg_cluster_123000.tar.zst',
       snapshotDurationSec: 42.1
     }
@@ -267,13 +267,13 @@ const INITIAL_LOGS = [
     relativeTime: '4.8 hrs ago',
     severity: 'INFO',
     category: 'SYSTEM_INFRA',
-    hotelName: 'Moliaan Edge Gateway',
+    hotelName: 'Pench Edge Gateway',
     propertyCode: 'CLOUD-MOL-EDGE',
     terminalId: 'EDGE-IN-01',
     terminalType: 'Cloudflare Zero Trust Edge',
     operator: 'Cloudflare Cert Manager',
     role: 'SYSTEM_SERVICE',
-    actionSummary: 'Automated 90-day wildcard SSL certificate renewal for *.moliaan.com verified and deployed to edge proxies.',
+    actionSummary: 'Automated 90-day wildcard SSL certificate renewal for *.pench.com verified and deployed to edge proxies.',
     clientIp: '172.64.80.1',
     location: 'Cloudflare Global Edge Anycast',
     status: 'VERIFIED',
@@ -285,7 +285,7 @@ const INITIAL_LOGS = [
       validFrom: '2026-11-02 00:00:00 UTC',
       validUntil: '2027-01-31 23:59:59 UTC',
       keyAlgorithm: 'ECDSA P-384 with SHA-384',
-      domainsCovered: ['*.moliaan.com', 'admin.moliaan.com', 'api.moliaan.com']
+      domainsCovered: ['*.pench.com', 'admin.pench.com', 'api.pench.com']
     }
   }
 ];
@@ -409,7 +409,7 @@ export default function AuditLogs() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `moliaan_audit_log_${new Date().toISOString().slice(0,10)}.csv`);
+    link.setAttribute('download', `pench_audit_log_${new Date().toISOString().slice(0,10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1053,7 +1053,7 @@ export default function AuditLogs() {
             <div className="px-6 py-4 border-t border-slate-800 bg-slate-950 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Audited by Moliaan Super Admin Root Cluster</span>
+                <span>Audited by Pench Super Admin Root Cluster</span>
               </div>
 
               <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">

@@ -19,10 +19,10 @@ import {
   Sliders,
   DollarSign
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const ID_TYPE_OPTIONS = [
   { value: 'Aadhaar, Passport, DL, Voter ID', label: 'All Standard Govt IDs (Aadhaar, Passport, DL, Voter ID)' },
@@ -84,7 +84,7 @@ const DEFAULT_GUEST_SETTINGS = {
   noshowRetentionHours: '24 Hours',
 
   // Tab 3: Guest Loyalty & VIP
-  enableMoliaanClubRewards: true,
+  enablePenchClubRewards: true,
   pointsPer100Spent: '10',
   silverTierThreshold: '25000',
   goldTierThreshold: '75000',
@@ -146,7 +146,7 @@ export default function GuestReservationSettingsModule({ notify }) {
 
   const [guestSettings, setGuestSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_guest_reservation_settings');
+      const saved = localStorage.getItem('pench_guest_reservation_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_GUEST_SETTINGS, ...parsed };
@@ -174,13 +174,13 @@ export default function GuestReservationSettingsModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_guest_reservation_settings', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_guest_reservation_settings', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.guestReservation) parsed.guestReservation = {};
         parsed.guestReservation.guestSettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving guest settings', e);
@@ -337,7 +337,7 @@ export default function GuestReservationSettingsModule({ notify }) {
         <div className="space-y-2.5">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Permitted Govt Photo Identification Documents</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -427,7 +427,7 @@ export default function GuestReservationSettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Hours prior to check-in time (12:00 PM) for 100% penalty-free cancellation</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="CONTENT_FORM"
                   data-row={1}
                   data-col={0}
@@ -446,7 +446,7 @@ export default function GuestReservationSettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Tariff percentage retained when cancelled after courtesy window</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="CONTENT_FORM"
                   data-row={2}
                   data-col={0}
@@ -578,7 +578,7 @@ export default function GuestReservationSettingsModule({ notify }) {
         <div className="flex items-center gap-2 pb-2 mb-2 border-b border-slate-100">
           <Crown className="w-4 h-4 text-cyan-600" />
           <div>
-            <h3 className="text-xs font-bold text-slate-800">Moliaan Club Loyalty & VIP Privileges</h3>
+            <h3 className="text-xs font-bold text-slate-800">Pench Club Loyalty & VIP Privileges</h3>
             <p className="text-[10px] text-slate-400">Configure point accruals, tier qualifications and VIP complimentary upgrades</p>
           </div>
         </div>
@@ -627,10 +627,10 @@ export default function GuestReservationSettingsModule({ notify }) {
           </div>
 
           <LuxuryToggle
-            label="Enable Moliaan Club Loyalty Program"
+            label="Enable Pench Club Loyalty Program"
             description="Tracks guest visits, auto-accumulates reward points and triggers birthday greetings"
-            checked={guestSettings.enableMoliaanClubRewards}
-            onChange={(val) => updateField('enableMoliaanClubRewards', val)}
+            checked={guestSettings.enablePenchClubRewards}
+            onChange={(val) => updateField('enablePenchClubRewards', val)}
             navGroup="CONTENT_FORM"
             row={2}
             col={0}
@@ -677,7 +677,7 @@ export default function GuestReservationSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">OTA Channel Sync Mode</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -691,7 +691,7 @@ export default function GuestReservationSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Direct Walk-In Courtesy Discount</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={1}
@@ -705,7 +705,7 @@ export default function GuestReservationSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Overbooking Safety Margin</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={2}
@@ -897,7 +897,7 @@ export default function GuestReservationSettingsModule({ notify }) {
           <span>•</span>
           <span>Sync: <strong className="text-slate-800">{guestSettings.channelSyncMode}</strong></span>
           <span>•</span>
-          <span>Loyalty: <strong className="text-emerald-700">{guestSettings.enableMoliaanClubRewards ? 'Active' : 'Off'}</strong></span>
+          <span>Loyalty: <strong className="text-emerald-700">{guestSettings.enablePenchClubRewards ? 'Active' : 'Off'}</strong></span>
         </div>
       </div>
 

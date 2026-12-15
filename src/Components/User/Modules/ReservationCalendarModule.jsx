@@ -47,7 +47,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { useSpatialNavigation } from '../../../Hooks/useSpatialNavigation';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import { INITIAL_ROOMS } from '../../../Utils/initialRooms';
 
 // Lazy-loaded heavy offscreen subcomponents for instant workstation mounting
@@ -1295,7 +1295,7 @@ const MOCK_RESERVATIONS_TEMPLATE = [
 // Backwards-compatible placeholder
 const INITIAL_RESERVATIONS_DATA = [];
 
-const LOCAL_STORAGE_KEY = 'moliaan_reservations_data_v3';
+const LOCAL_STORAGE_KEY = 'pench_reservations_data_v3';
 
 // Navigation Levels State (Ordered Vertical Linear Map)
 const LEVEL_0_ACTIONS = 0;
@@ -1392,13 +1392,13 @@ export default function ReservationCalendarModule() {
   // Local rooms inventory state synchronized with localStorage
   const [localRooms, setLocalRooms] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      const saved = localStorage.getItem('pench_hotel_rooms');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) {
-      console.warn('Failed to parse moliaan_hotel_rooms', e);
+      console.warn('Failed to parse pench_hotel_rooms', e);
     }
     return INITIAL_ROOMS;
   });
@@ -1409,14 +1409,14 @@ export default function ReservationCalendarModule() {
   // Cross-tab/window storage synchronization
   useEffect(() => {
     const handleStorageChange = (e) => {
-      if (e.key === 'moliaan_hotel_rooms' && e.newValue) {
+      if (e.key === 'pench_hotel_rooms' && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setLocalRooms(parsed);
           }
         } catch (err) {
-          console.warn('Error syncing moliaan_hotel_rooms from storage event', err);
+          console.warn('Error syncing pench_hotel_rooms from storage event', err);
         }
       }
     };
@@ -1467,7 +1467,7 @@ export default function ReservationCalendarModule() {
   // Custom User-Created Reservations (Walk-ins, Group, Custom Blocks)
   const [customReservations, setCustomReservations] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_custom_reservations_v4');
+      const saved = localStorage.getItem('pench_custom_reservations_v4');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
@@ -1515,7 +1515,7 @@ export default function ReservationCalendarModule() {
     setModifiedMocks(newOverrides);
     setCustomReservations(newCustom);
     try {
-      localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(newCustom));
+      localStorage.setItem('pench_custom_reservations_v4', JSON.stringify(newCustom));
     } catch (e) {
       console.warn('Storage save error:', e);
     }
@@ -1546,7 +1546,7 @@ export default function ReservationCalendarModule() {
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [showWalkInModal, setShowWalkInModal] = useState(() => {
     try {
-      const draft = JSON.parse(sessionStorage.getItem('moliaan_reservation_form_draft') || '{}');
+      const draft = JSON.parse(sessionStorage.getItem('pench_reservation_form_draft') || '{}');
       if (draft.showWalkInModal) return true;
     } catch (e) {}
     return false;
@@ -1561,7 +1561,7 @@ export default function ReservationCalendarModule() {
   // Forms State (with sessionStorage draft restoration)
   const [walkInForm, setWalkInForm] = useState(() => {
     try {
-      const draft = JSON.parse(sessionStorage.getItem('moliaan_reservation_form_draft') || '{}');
+      const draft = JSON.parse(sessionStorage.getItem('pench_reservation_form_draft') || '{}');
       if (draft.walkInForm) return draft.walkInForm;
     } catch (e) {}
     return {
@@ -1589,9 +1589,9 @@ export default function ReservationCalendarModule() {
           walkInForm,
           timestamp: Date.now()
         };
-        sessionStorage.setItem('moliaan_reservation_form_draft', JSON.stringify(draft));
+        sessionStorage.setItem('pench_reservation_form_draft', JSON.stringify(draft));
       } else {
-        sessionStorage.removeItem('moliaan_reservation_form_draft');
+        sessionStorage.removeItem('pench_reservation_form_draft');
       }
     } catch (e) {
       console.warn('Failed to save reservation draft', e);
@@ -2206,8 +2206,8 @@ export default function ReservationCalendarModule() {
     setCustomReservations((prev) => {
       const updated = prev.map((b) => (b.id === selectedBooking.id ? { ...b, status: 'Checked-in' } : b));
       try {
-        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(updated));
-        localStorage.setItem('moliaan_reservations', JSON.stringify(updated));
+        localStorage.setItem('pench_custom_reservations_v4', JSON.stringify(updated));
+        localStorage.setItem('pench_reservations', JSON.stringify(updated));
       } catch (e) {
         console.warn(e);
       }
@@ -2218,9 +2218,9 @@ export default function ReservationCalendarModule() {
       prev.map((b) => (b.id === selectedBooking.id ? { ...b, status: 'Checked-in' } : b))
     );
 
-    // Update moliaan_hotel_rooms in localStorage so Front Desk & Room Rack sync
+    // Update pench_hotel_rooms in localStorage so Front Desk & Room Rack sync
     try {
-      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      const roomsSaved = localStorage.getItem('pench_hotel_rooms');
       const parsedRooms = roomsSaved ? JSON.parse(roomsSaved) : rooms;
       const updatedRooms = parsedRooms.map((r) => {
         if (String(r.id) === String(roomNo) || String(r.roomNumber) === String(roomNo)) {
@@ -2234,7 +2234,7 @@ export default function ReservationCalendarModule() {
         }
         return r;
       });
-      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      localStorage.setItem('pench_hotel_rooms', JSON.stringify(updatedRooms));
       setLocalRooms(updatedRooms);
       if (setSharedRooms) setSharedRooms(updatedRooms);
     } catch (e) {
@@ -2258,8 +2258,8 @@ export default function ReservationCalendarModule() {
         b.id === selectedBooking.id ? { ...b, status: 'Checked-out', balance: 0, balanceDue: 0 } : b
       );
       try {
-        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(updated));
-        localStorage.setItem('moliaan_reservations', JSON.stringify(updated));
+        localStorage.setItem('pench_custom_reservations_v4', JSON.stringify(updated));
+        localStorage.setItem('pench_reservations', JSON.stringify(updated));
       } catch (e) {
         console.warn(e);
       }
@@ -2272,9 +2272,9 @@ export default function ReservationCalendarModule() {
       )
     );
 
-    // 2. Mark room status as Dirty in moliaan_hotel_rooms (Amber for housekeeping)
+    // 2. Mark room status as Dirty in pench_hotel_rooms (Amber for housekeeping)
     try {
-      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      const roomsSaved = localStorage.getItem('pench_hotel_rooms');
       const parsedRooms = roomsSaved ? JSON.parse(roomsSaved) : rooms;
       const updatedRooms = parsedRooms.map((r) => {
         if (String(r.id) === String(roomNo) || String(r.roomNumber) === String(roomNo)) {
@@ -2289,7 +2289,7 @@ export default function ReservationCalendarModule() {
         }
         return r;
       });
-      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      localStorage.setItem('pench_hotel_rooms', JSON.stringify(updatedRooms));
       setLocalRooms(updatedRooms);
       if (setSharedRooms) setSharedRooms(updatedRooms);
     } catch (e) {
@@ -2361,8 +2361,8 @@ export default function ReservationCalendarModule() {
     setCustomReservations((prev) => {
       const list = prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b));
       try {
-        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(list));
-        localStorage.setItem('moliaan_reservations', JSON.stringify(list));
+        localStorage.setItem('pench_custom_reservations_v4', JSON.stringify(list));
+        localStorage.setItem('pench_reservations', JSON.stringify(list));
       } catch (e) {
         console.warn(e);
       }
@@ -2397,8 +2397,8 @@ export default function ReservationCalendarModule() {
     setCustomReservations((prev) => {
       const list = prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b));
       try {
-        localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify(list));
-        localStorage.setItem('moliaan_reservations', JSON.stringify(list));
+        localStorage.setItem('pench_custom_reservations_v4', JSON.stringify(list));
+        localStorage.setItem('pench_reservations', JSON.stringify(list));
       } catch (e) {
         console.warn(e);
       }
@@ -2409,9 +2409,9 @@ export default function ReservationCalendarModule() {
       prev.map((b) => (b.id === selectedBooking.id ? updatedBooking : b))
     );
 
-    // Record cash/bank transaction in moliaan_shift_cash
+    // Record cash/bank transaction in pench_shift_cash
     try {
-      const existingCash = JSON.parse(localStorage.getItem('moliaan_shift_cash') || '[]');
+      const existingCash = JSON.parse(localStorage.getItem('pench_shift_cash') || '[]');
       existingCash.push({
         id: `TXN-FOLIO-${Date.now()}`,
         roomNo,
@@ -2422,7 +2422,7 @@ export default function ReservationCalendarModule() {
         description: `Direct Folio settlement for Room ${roomNo} (${guestName})`,
         timestamp: new Date().toISOString()
       });
-      localStorage.setItem('moliaan_shift_cash', JSON.stringify(existingCash));
+      localStorage.setItem('pench_shift_cash', JSON.stringify(existingCash));
     } catch (e) {
       console.warn(e);
     }
@@ -2522,14 +2522,14 @@ export default function ReservationCalendarModule() {
 
     // FIX 2: Pre-commit atomic conflict verification against fresh localStorage
     try {
-      const freshRooms = JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const freshRooms = JSON.parse(localStorage.getItem('pench_hotel_rooms') || '[]');
       const targetRoomEntity = freshRooms.find(r => String(r.id) === String(roomNum) || String(r.roomNumber) === String(roomNum));
       if (targetRoomEntity && (targetRoomEntity.status === 'Occupied' || targetRoomEntity.status === 'Staying')) {
         notify?.(`Conflict: Room ${roomNum} was just booked by another terminal.`, 'error');
         triggerNotice(`Conflict: Room ${roomNum} was just booked by another terminal.`);
         return;
       }
-      const freshReservations = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || localStorage.getItem('moliaan_reservations') || '[]');
+      const freshReservations = JSON.parse(localStorage.getItem('pench_custom_reservations_v4') || localStorage.getItem('pench_reservations') || '[]');
       const inDate = new Date(data.checkInDate || Date.now());
       const outDate = new Date(data.checkOutDate || (Date.now() + 86400000));
       const hasConflict = freshReservations.some(res => {
@@ -2550,7 +2550,7 @@ export default function ReservationCalendarModule() {
 
     // 1. Update rooms in localStorage & context
     try {
-      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      const roomsSaved = localStorage.getItem('pench_hotel_rooms');
       const parsedRooms = roomsSaved ? JSON.parse(roomsSaved) : rooms;
       const updatedRooms = parsedRooms.map((r) => {
         if (String(r.id) === String(roomNum) || String(r.roomNumber) === String(roomNum)) {
@@ -2575,11 +2575,11 @@ export default function ReservationCalendarModule() {
         }
         return r;
       });
-      localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+      localStorage.setItem('pench_hotel_rooms', JSON.stringify(updatedRooms));
       setLocalRooms(updatedRooms);
       if (setSharedRooms) setSharedRooms(updatedRooms);
     } catch (e) {
-      console.warn('Failed to update moliaan_hotel_rooms', e);
+      console.warn('Failed to update pench_hotel_rooms', e);
     }
 
     // 2. Create / update reservation in localStorage & state
@@ -2627,11 +2627,11 @@ export default function ReservationCalendarModule() {
     setReservationsData((prev) => [newBooking, ...prev]);
 
     try {
-      const existingCustom = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
-      localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newBooking, ...existingCustom]));
-      localStorage.setItem('moliaan_reservations', JSON.stringify([newBooking, ...existingCustom]));
+      const existingCustom = JSON.parse(localStorage.getItem('pench_custom_reservations_v4') || '[]');
+      localStorage.setItem('pench_custom_reservations_v4', JSON.stringify([newBooking, ...existingCustom]));
+      localStorage.setItem('pench_reservations', JSON.stringify([newBooking, ...existingCustom]));
 
-      // Also record invoice to moliaan_sales_invoices
+      // Also record invoice to pench_sales_invoices
       const invNo = `INV-RES-${newBookingId.replace('RES-', '')}`;
       const now = new Date();
       const nowStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -2653,15 +2653,15 @@ export default function ReservationCalendarModule() {
         items: [{ name: `${data.roomType} (${data.nights} Nights)`, qty: data.nights, price: data.tariffPerNight, amount: data.tariffTotal || data.totalAmount }],
         notes: `Channel: ${data.channel || 'Direct Desk'}`
       };
-      const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
-      localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+      const existingInvoices = JSON.parse(localStorage.getItem('pench_sales_invoices') || '[]');
+      localStorage.setItem('pench_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
-      console.warn('Failed to update moliaan_custom_reservations_v4', e);
+      console.warn('Failed to update pench_custom_reservations_v4', e);
     }
 
     // 3. Close drawer, update selection, and toast
-    sessionStorage.removeItem('moliaan_reservation_form_draft');
+    sessionStorage.removeItem('pench_reservation_form_draft');
     setExpressDrawerRoom(null);
     setSelectedBookingId(newBookingId);
     setActiveRowNo(roomNum);
@@ -2751,7 +2751,7 @@ export default function ReservationCalendarModule() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `moliaan_tape_chart_reservations_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `pench_tape_chart_reservations_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -2775,14 +2775,14 @@ export default function ReservationCalendarModule() {
     triggerNotice(`🖨️ Preparing Folio Voucher ${booking.bookingNo || booking.id} for A4 print...`);
 
     // Remove any previous print frame
-    const existingFrame = document.getElementById('moliaan-print-frame');
+    const existingFrame = document.getElementById('pench-print-frame');
     if (existingFrame) {
       try { existingFrame.remove(); } catch (e) {}
     }
 
     // Create a real-dimensioned iframe (A4: 210mm x 297mm) so Chromium computes full layout tree
     const iframe = document.createElement('iframe');
-    iframe.id = 'moliaan-print-frame';
+    iframe.id = 'pench-print-frame';
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
@@ -3071,7 +3071,7 @@ export default function ReservationCalendarModule() {
 
     const cleanupFrame = () => {
       try {
-        const frame = document.getElementById('moliaan-print-frame');
+        const frame = document.getElementById('pench-print-frame');
         if (frame && frame.parentNode) {
           frame.parentNode.removeChild(frame);
         }
@@ -3114,14 +3114,14 @@ export default function ReservationCalendarModule() {
 
     // FIX 2: Pre-commit atomic conflict verification against fresh localStorage
     try {
-      const freshRooms = JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const freshRooms = JSON.parse(localStorage.getItem('pench_hotel_rooms') || '[]');
       const targetRoomEntity = freshRooms.find(r => String(r.id) === String(walkInForm.roomNo) || String(r.roomNumber) === String(walkInForm.roomNo));
       if (targetRoomEntity && (targetRoomEntity.status === 'Occupied' || targetRoomEntity.status === 'Staying')) {
         notify?.(`Conflict: Room ${walkInForm.roomNo} was just booked by another terminal.`, 'error');
         triggerNotice(`Conflict: Room ${walkInForm.roomNo} was just booked by another terminal.`);
         return;
       }
-      const freshReservations = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || localStorage.getItem('moliaan_reservations') || '[]');
+      const freshReservations = JSON.parse(localStorage.getItem('pench_custom_reservations_v4') || localStorage.getItem('pench_reservations') || '[]');
       const inDate = new Date('2026-09-18');
       const outDate = new Date('2026-09-20');
       const hasConflict = freshReservations.some(res => {
@@ -3179,11 +3179,11 @@ export default function ReservationCalendarModule() {
 
     // Update custom reservations in localStorage
     try {
-      const existingRes = JSON.parse(localStorage.getItem('moliaan_custom_reservations_v4') || '[]');
-      localStorage.setItem('moliaan_custom_reservations_v4', JSON.stringify([newBooking, ...existingRes]));
-      localStorage.setItem('moliaan_reservations', JSON.stringify([newBooking, ...existingRes]));
+      const existingRes = JSON.parse(localStorage.getItem('pench_custom_reservations_v4') || '[]');
+      localStorage.setItem('pench_custom_reservations_v4', JSON.stringify([newBooking, ...existingRes]));
+      localStorage.setItem('pench_reservations', JSON.stringify([newBooking, ...existingRes]));
 
-      // Also record invoice to moliaan_sales_invoices
+      // Also record invoice to pench_sales_invoices
       const invNo = `INV-RES-${newBooking.id.replace('RES-', '')}`;
       const now = new Date();
       const nowStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -3205,16 +3205,16 @@ export default function ReservationCalendarModule() {
         items: [{ name: `${newBooking.roomType} (${newBooking.nights} Nights)`, qty: newBooking.nights, price: newBooking.tariffPerNight, amount: newBooking.totalAmount }],
         notes: `Channel: ${newBooking.channel || newBooking.source || 'Direct Walk-in'}`
       };
-      const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
-      localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+      const existingInvoices = JSON.parse(localStorage.getItem('pench_sales_invoices') || '[]');
+      localStorage.setItem('pench_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn(e);
     }
 
-    // Update moliaan_hotel_rooms in localStorage
+    // Update pench_hotel_rooms in localStorage
     try {
-      const roomsSaved = localStorage.getItem('moliaan_hotel_rooms');
+      const roomsSaved = localStorage.getItem('pench_hotel_rooms');
       if (roomsSaved) {
         const parsedRooms = JSON.parse(roomsSaved);
         const updatedRooms = parsedRooms.map((r) => {
@@ -3229,7 +3229,7 @@ export default function ReservationCalendarModule() {
           }
           return r;
         });
-        localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedRooms));
+        localStorage.setItem('pench_hotel_rooms', JSON.stringify(updatedRooms));
       }
     } catch (e) {
       console.warn(e);
@@ -3237,7 +3237,7 @@ export default function ReservationCalendarModule() {
 
     setSelectedBookingId(newId);
     setActiveRowNo(walkInForm.roomNo);
-    sessionStorage.removeItem('moliaan_reservation_form_draft');
+    sessionStorage.removeItem('pench_reservation_form_draft');
     setShowWalkInModal(false);
     triggerNotice(`Walk-in guest ${newBooking.guestName} checked in to Room ${newBooking.roomNo}!`);
     notify?.(`Room ${newBooking.roomNo} (${newBooking.guestName}) checked in successfully as In-House Guest`, 'success');
@@ -3418,7 +3418,7 @@ export default function ReservationCalendarModule() {
         (
           ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
           activeEl.isContentEditable ||
-          activeEl.getAttribute?.('data-moliaan-select') === 'true' ||
+          activeEl.getAttribute?.('data-pench-select') === 'true' ||
           activeEl.closest?.('[role="dialog"]')
         )
       );
@@ -5279,7 +5279,7 @@ export default function ReservationCalendarModule() {
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Target Floor</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={groupForm.floor}
                     onChange={(val) => setGroupForm({ ...groupForm, floor: val })}
                     options={['All Floors', 'Ground Floor', 'First Floor', 'Second Floor']}
@@ -5288,7 +5288,7 @@ export default function ReservationCalendarModule() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Room Category</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={groupForm.roomType}
                     onChange={(val) => setGroupForm({ ...groupForm, roomType: val })}
                     options={['All Types', 'Deluxe', 'Executive', 'Suite', 'Standard', 'Family Room']}
@@ -5297,7 +5297,7 @@ export default function ReservationCalendarModule() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Rooms Count</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={String(groupForm.roomCount)}
                     onChange={(val) => setGroupForm({ ...groupForm, roomCount: Number(val) })}
                     options={[
@@ -5385,7 +5385,7 @@ export default function ReservationCalendarModule() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Target Room</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={blockForm.roomNo}
                     onChange={(val) => setBlockForm({ ...blockForm, roomNo: val })}
                     options={HOTEL_ROOMS_CATALOG.map((r) => ({
@@ -5397,7 +5397,7 @@ export default function ReservationCalendarModule() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Block Status Type</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={blockForm.status}
                     onChange={(val) => setBlockForm({ ...blockForm, status: val })}
                     options={[
@@ -5411,7 +5411,7 @@ export default function ReservationCalendarModule() {
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Maintenance Reason / Purpose</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={blockForm.reason}
                   onChange={(val) => setBlockForm({ ...blockForm, reason: val })}
                   options={[
@@ -5428,7 +5428,7 @@ export default function ReservationCalendarModule() {
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Duration (Nights)</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={String(blockForm.nights)}
                   onChange={(val) => setBlockForm({ ...blockForm, nights: Number(val) })}
                   options={[
@@ -5520,7 +5520,7 @@ export default function ReservationCalendarModule() {
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Destination Room *</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={swapForm.targetRoomNo}
                   onChange={(val) => setSwapForm({ ...swapForm, targetRoomNo: val })}
                   options={HOTEL_ROOMS_CATALOG.filter((r) => r.roomNo !== selectedBooking.roomNo).map(
@@ -5535,7 +5535,7 @@ export default function ReservationCalendarModule() {
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Reason for Room Shift</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={swapForm.reason}
                   onChange={(val) => setSwapForm({ ...swapForm, reason: val })}
                   options={[
@@ -5594,7 +5594,7 @@ export default function ReservationCalendarModule() {
                 <Layers className="w-5 h-5 text-amber-400" />
                 <div>
                   <h3 className="text-base font-bold">Tape Chart Color Map & Status Standards</h3>
-                  <p className="text-xs text-slate-400">Enterprise Moliaan ERP Reservation Status Matrix</p>
+                  <p className="text-xs text-slate-400">Enterprise Pench ERP Reservation Status Matrix</p>
                 </div>
               </div>
               <button

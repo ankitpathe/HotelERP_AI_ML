@@ -21,10 +21,10 @@ import {
   CheckCircle2,
   AlertCircle
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const BACKUP_FREQ_OPTIONS = [
   { value: 'Daily at 03:00 AM IST', label: 'Daily at 03:00 AM IST (Automated Nightly Snapshot)' },
@@ -164,7 +164,7 @@ export default function SystemPreferencesModule({ notify }) {
 
   const [sysSettings, setSysSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_system_preferences');
+      const saved = localStorage.getItem('pench_system_preferences');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_SYSTEM_PREFERENCES, ...parsed };
@@ -189,13 +189,13 @@ export default function SystemPreferencesModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_system_preferences', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_system_preferences', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.systemPreferences) parsed.systemPreferences = {};
         parsed.systemPreferences.sysSettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving system preferences', e);
@@ -360,7 +360,7 @@ export default function SystemPreferencesModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Scheduled Backup Frequency</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -374,7 +374,7 @@ export default function SystemPreferencesModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Target Cloud Storage Destination</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={1}
@@ -388,7 +388,7 @@ export default function SystemPreferencesModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Archive Retention Period</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={2}
@@ -475,7 +475,7 @@ export default function SystemPreferencesModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Primary Display Language</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -489,7 +489,7 @@ export default function SystemPreferencesModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">System Date Display Format</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={1}
@@ -503,7 +503,7 @@ export default function SystemPreferencesModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Time Presentation Format</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -546,7 +546,7 @@ export default function SystemPreferencesModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">System Operational Timezone</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -560,7 +560,7 @@ export default function SystemPreferencesModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Base Currency Symbol</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={1}
@@ -574,7 +574,7 @@ export default function SystemPreferencesModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 md:col-span-2">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Financial Numbering Delimiter Style</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -622,7 +622,7 @@ export default function SystemPreferencesModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
           <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-center">
             <span className="text-[10px] text-slate-400 block font-mono">Environment Build</span>
-            <strong className="text-xs text-slate-900 block font-mono mt-1">Moliaan ERP v2.6.4 (Stable)</strong>
+            <strong className="text-xs text-slate-900 block font-mono mt-1">Pench ERP v2.6.4 (Stable)</strong>
           </div>
 
           <div className="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200/70 text-center">

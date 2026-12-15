@@ -245,28 +245,28 @@ const DEFAULT_RBAC_PERMISSIONS = {
  * ========================================================================= */
 const INITIAL_STAFF_MEMBERS = [
   // Admin (2)
-  { id: 1, name: 'Amit Gupta', code: 'EMP-101', role: 'Admin', department: 'Management', phone: '+91 97558 99499', email: 'amit.gupta@moliaanhotel.com', shift: 'General (09:00 - 18:00)', terminal: 'ADMIN-DESK-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces' },
-  { id: 2, name: 'Rajesh Singhania', code: 'EMP-102', role: 'Admin', department: 'Management', phone: '+91 98260 99881', email: 'rajesh.singhania@moliaanhotel.com', shift: 'Executive Shift', terminal: 'ADMIN-DESK-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces' },
+  { id: 1, name: 'Amit Gupta', code: 'EMP-101', role: 'Admin', department: 'Management', phone: '+91 97558 99499', email: 'amit.gupta@penchhotel.com', shift: 'General (09:00 - 18:00)', terminal: 'ADMIN-DESK-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces' },
+  { id: 2, name: 'Rajesh Singhania', code: 'EMP-102', role: 'Admin', department: 'Management', phone: '+91 98260 99881', email: 'rajesh.singhania@penchhotel.com', shift: 'Executive Shift', terminal: 'ADMIN-DESK-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=faces' },
   // Front Office (5)
-  { id: 3, name: 'Rahul Sharma', code: 'EMP-201', role: 'Front Office', department: 'Front Desk', phone: '+91 98260 12345', email: 'rahul.sharma@moliaanhotel.com', shift: 'Morning (07:00 - 15:30)', terminal: 'FD-STATION-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&crop=faces' },
-  { id: 4, name: 'Pooja Jain', code: 'EMP-202', role: 'Front Office', department: 'Front Desk', phone: '+91 93045 12345', email: 'pooja.jain@moliaanhotel.com', shift: 'Evening (15:00 - 23:30)', terminal: 'FD-STATION-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=faces' },
-  { id: 5, name: 'Priya Mehra', code: 'EMP-203', role: 'Front Office', department: 'Front Desk', phone: '+91 94250 88214', email: 'priya.mehra@moliaanhotel.com', shift: 'Morning (07:00 - 15:30)', terminal: 'FD-STATION-03', isActive: true, avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces' },
-  { id: 6, name: 'Arjun Nair', code: 'EMP-204', role: 'Front Office', department: 'Front Desk', phone: '+91 98765 43210', email: 'arjun.nair@moliaanhotel.com', shift: 'Night (23:00 - 07:30)', terminal: 'FD-STATION-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&h=100&fit=crop&crop=faces' },
-  { id: 7, name: 'Kavita Sen', code: 'EMP-205', role: 'Front Office', department: 'Front Desk', phone: '+91 97112 33445', email: 'kavita.sen@moliaanhotel.com', shift: 'General (10:00 - 18:30)', terminal: 'FD-STATION-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&h=100&fit=crop&crop=faces' },
+  { id: 3, name: 'Rahul Sharma', code: 'EMP-201', role: 'Front Office', department: 'Front Desk', phone: '+91 98260 12345', email: 'rahul.sharma@penchhotel.com', shift: 'Morning (07:00 - 15:30)', terminal: 'FD-STATION-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&crop=faces' },
+  { id: 4, name: 'Pooja Jain', code: 'EMP-202', role: 'Front Office', department: 'Front Desk', phone: '+91 93045 12345', email: 'pooja.jain@penchhotel.com', shift: 'Evening (15:00 - 23:30)', terminal: 'FD-STATION-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=faces' },
+  { id: 5, name: 'Priya Mehra', code: 'EMP-203', role: 'Front Office', department: 'Front Desk', phone: '+91 94250 88214', email: 'priya.mehra@penchhotel.com', shift: 'Morning (07:00 - 15:30)', terminal: 'FD-STATION-03', isActive: true, avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces' },
+  { id: 6, name: 'Arjun Nair', code: 'EMP-204', role: 'Front Office', department: 'Front Desk', phone: '+91 98765 43210', email: 'arjun.nair@penchhotel.com', shift: 'Night (23:00 - 07:30)', terminal: 'FD-STATION-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&h=100&fit=crop&crop=faces' },
+  { id: 7, name: 'Kavita Sen', code: 'EMP-205', role: 'Front Office', department: 'Front Desk', phone: '+91 97112 33445', email: 'kavita.sen@penchhotel.com', shift: 'General (10:00 - 18:30)', terminal: 'FD-STATION-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&h=100&fit=crop&crop=faces' },
   // Restaurant POS (4)
-  { id: 8, name: 'Neha Gupta', code: 'EMP-301', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 91023 45678', email: 'neha.gupta@moliaanhotel.com', shift: 'Lunch (11:00 - 19:30)', terminal: 'POS-TABLE-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop&crop=faces' },
-  { id: 9, name: 'Rohit Joshi', code: 'EMP-302', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 98114 77221', email: 'rohit.joshi@moliaanhotel.com', shift: 'Dinner (17:00 - 01:00)', terminal: 'POS-BAR-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=100&h=100&fit=crop&crop=faces' },
-  { id: 10, name: 'Sunil Kapoor', code: 'EMP-303', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 99231 44556', email: 'sunil.kapoor@moliaanhotel.com', shift: 'Breakfast (06:30 - 15:00)', terminal: 'POS-TABLE-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=100&h=100&fit=crop&crop=faces' },
-  { id: 11, name: 'Anita Roy', code: 'EMP-304', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 98334 55667', email: 'anita.roy@moliaanhotel.com', shift: 'Dinner (18:00 - 02:00)', terminal: 'POS-TABLE-03', isActive: true, avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=100&h=100&fit=crop&crop=faces' },
+  { id: 8, name: 'Neha Gupta', code: 'EMP-301', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 91023 45678', email: 'neha.gupta@penchhotel.com', shift: 'Lunch (11:00 - 19:30)', terminal: 'POS-TABLE-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop&crop=faces' },
+  { id: 9, name: 'Rohit Joshi', code: 'EMP-302', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 98114 77221', email: 'rohit.joshi@penchhotel.com', shift: 'Dinner (17:00 - 01:00)', terminal: 'POS-BAR-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=100&h=100&fit=crop&crop=faces' },
+  { id: 10, name: 'Sunil Kapoor', code: 'EMP-303', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 99231 44556', email: 'sunil.kapoor@penchhotel.com', shift: 'Breakfast (06:30 - 15:00)', terminal: 'POS-TABLE-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=100&h=100&fit=crop&crop=faces' },
+  { id: 11, name: 'Anita Roy', code: 'EMP-304', role: 'Restaurant POS', department: 'Restaurant', phone: '+91 98334 55667', email: 'anita.roy@penchhotel.com', shift: 'Dinner (18:00 - 02:00)', terminal: 'POS-TABLE-03', isActive: true, avatar: 'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=100&h=100&fit=crop&crop=faces' },
   // Kitchen / Chef (3)
-  { id: 12, name: 'Suresh Verma', code: 'EMP-401', role: 'Kitchen / Chef', department: 'Kitchen', phone: '+91 98930 11223', email: 'suresh.verma@moliaanhotel.com', shift: 'Head Chef (08:00 - 17:00)', terminal: 'KDS-MAIN-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=100&h=100&fit=crop&crop=faces' },
-  { id: 13, name: 'Manoj Kumar', code: 'EMP-402', role: 'Kitchen / Chef', department: 'Kitchen', phone: '+91 97551 22334', email: 'manoj.kumar@moliaanhotel.com', shift: 'Line Cook (12:00 - 21:00)', terminal: 'KDS-PANTRY-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=faces' },
-  { id: 14, name: 'Ramesh Patel', code: 'EMP-403', role: 'Kitchen / Chef', department: 'Kitchen', phone: '+91 98223 66778', email: 'ramesh.patel@moliaanhotel.com', shift: 'Pastry & Prep (06:00 - 15:00)', terminal: 'KDS-BAKERY-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?w=100&h=100&fit=crop&crop=faces' },
+  { id: 12, name: 'Suresh Verma', code: 'EMP-401', role: 'Kitchen / Chef', department: 'Kitchen', phone: '+91 98930 11223', email: 'suresh.verma@penchhotel.com', shift: 'Head Chef (08:00 - 17:00)', terminal: 'KDS-MAIN-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=100&h=100&fit=crop&crop=faces' },
+  { id: 13, name: 'Manoj Kumar', code: 'EMP-402', role: 'Kitchen / Chef', department: 'Kitchen', phone: '+91 97551 22334', email: 'manoj.kumar@penchhotel.com', shift: 'Line Cook (12:00 - 21:00)', terminal: 'KDS-PANTRY-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=faces' },
+  { id: 14, name: 'Ramesh Patel', code: 'EMP-403', role: 'Kitchen / Chef', department: 'Kitchen', phone: '+91 98223 66778', email: 'ramesh.patel@penchhotel.com', shift: 'Pastry & Prep (06:00 - 15:00)', terminal: 'KDS-BAKERY-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?w=100&h=100&fit=crop&crop=faces' },
   // Housekeeping Supervisor (4)
-  { id: 15, name: 'Sunita Rao', code: 'EMP-501', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 98450 11229', email: 'sunita.rao@moliaanhotel.com', shift: 'Morning (07:30 - 16:00)', terminal: 'HK-DESK-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=100&h=100&fit=crop&crop=faces' },
-  { id: 16, name: 'Mohan Lal', code: 'EMP-502', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 98711 22334', email: 'mohan.lal@moliaanhotel.com', shift: 'Day Shift (08:00 - 16:30)', terminal: 'HK-MOBILE-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100&h=100&fit=crop&crop=faces' },
-  { id: 17, name: 'Geeta Devi', code: 'EMP-503', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 97120 44556', email: 'geeta.devi@moliaanhotel.com', shift: 'Evening (14:00 - 22:30)', terminal: 'HK-MOBILE-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1534751516642-a171edd270f9?w=100&h=100&fit=crop&crop=faces' },
-  { id: 18, name: 'Deepak Yadav', code: 'EMP-504', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 99881 22334', email: 'deepak.yadav@moliaanhotel.com', shift: 'Night Linen (22:00 - 06:30)', terminal: 'HK-LINEN-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=100&h=100&fit=crop&crop=faces' }
+  { id: 15, name: 'Sunita Rao', code: 'EMP-501', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 98450 11229', email: 'sunita.rao@penchhotel.com', shift: 'Morning (07:30 - 16:00)', terminal: 'HK-DESK-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=100&h=100&fit=crop&crop=faces' },
+  { id: 16, name: 'Mohan Lal', code: 'EMP-502', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 98711 22334', email: 'mohan.lal@penchhotel.com', shift: 'Day Shift (08:00 - 16:30)', terminal: 'HK-MOBILE-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=100&h=100&fit=crop&crop=faces' },
+  { id: 17, name: 'Geeta Devi', code: 'EMP-503', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 97120 44556', email: 'geeta.devi@penchhotel.com', shift: 'Evening (14:00 - 22:30)', terminal: 'HK-MOBILE-02', isActive: true, avatar: 'https://images.unsplash.com/photo-1534751516642-a171edd270f9?w=100&h=100&fit=crop&crop=faces' },
+  { id: 18, name: 'Deepak Yadav', code: 'EMP-504', role: 'Housekeeping Supervisor', department: 'Housekeeping', phone: '+91 99881 22334', email: 'deepak.yadav@penchhotel.com', shift: 'Night Linen (22:00 - 06:30)', terminal: 'HK-LINEN-01', isActive: true, avatar: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?w=100&h=100&fit=crop&crop=faces' }
 ];
 
 /* =========================================================================
@@ -325,7 +325,7 @@ export default function StaffRolesModule() {
   // Roles Catalog State
   const [rolesData, setRolesData] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_roles_data') || localStorage.getItem('moliaan_roles_data_v2');
+      const saved = localStorage.getItem('pench_roles_data') || localStorage.getItem('pench_roles_data_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load roles data', e);
@@ -335,8 +335,8 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_roles_data', JSON.stringify(rolesData));
-      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(rolesData));
+      localStorage.setItem('pench_roles_data', JSON.stringify(rolesData));
+      localStorage.setItem('pench_roles_data_v2', JSON.stringify(rolesData));
     } catch (e) {
       console.warn('Could not save roles data', e);
     }
@@ -345,7 +345,7 @@ export default function StaffRolesModule() {
   // All Roles Permissions Matrix
   const [allRolesPermissions, setAllRolesPermissions] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_rbac_roles') || localStorage.getItem('moliaan_rbac_roles_v2');
+      const saved = localStorage.getItem('pench_rbac_roles') || localStorage.getItem('pench_rbac_roles_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load permissions matrix', e);
@@ -355,8 +355,8 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(allRolesPermissions));
-      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(allRolesPermissions));
+      localStorage.setItem('pench_rbac_roles', JSON.stringify(allRolesPermissions));
+      localStorage.setItem('pench_rbac_roles_v2', JSON.stringify(allRolesPermissions));
     } catch (e) {
       console.warn('Could not save permissions matrix', e);
     }
@@ -365,7 +365,7 @@ export default function StaffRolesModule() {
   // Staff Members State
   const [staffMembers, setStaffMembers] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_staff_directory') || localStorage.getItem('moliaan_staff_directory_v2');
+      const saved = localStorage.getItem('pench_staff_directory') || localStorage.getItem('pench_staff_directory_v2');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load staff directory', e);
@@ -375,8 +375,8 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_staff_directory', JSON.stringify(staffMembers));
-      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(staffMembers));
+      localStorage.setItem('pench_staff_directory', JSON.stringify(staffMembers));
+      localStorage.setItem('pench_staff_directory_v2', JSON.stringify(staffMembers));
     } catch (e) {
       console.warn('Could not save staff directory', e);
     }
@@ -385,7 +385,7 @@ export default function StaffRolesModule() {
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_rbac_audit_logs');
+      const saved = localStorage.getItem('pench_rbac_audit_logs');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load audit logs', e);
@@ -395,7 +395,7 @@ export default function StaffRolesModule() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_rbac_audit_logs', JSON.stringify(auditLogs));
+      localStorage.setItem('pench_rbac_audit_logs', JSON.stringify(auditLogs));
     } catch (e) {
       console.warn('Could not save audit logs', e);
     }
@@ -729,10 +729,10 @@ export default function StaffRolesModule() {
     };
     setAllRolesPermissions(nextAll);
     try {
-      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(nextAll));
-      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(nextAll));
+      localStorage.setItem('pench_rbac_roles', JSON.stringify(nextAll));
+      localStorage.setItem('pench_rbac_roles_v2', JSON.stringify(nextAll));
     } catch (e) {
-      console.warn('Could not save moliaan_rbac_roles', e);
+      console.warn('Could not save pench_rbac_roles', e);
     }
     setRoleBufferHasChanges(false);
     playSuccessChime();
@@ -919,7 +919,7 @@ export default function StaffRolesModule() {
   const handleInlineRoleChange = useCallback((staffId, newRole) => {
     setStaffMembers(prev => {
       const updated = prev.map(s => s.id === staffId ? { ...s, role: newRole } : s);
-      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(updated));
+      localStorage.setItem('pench_staff_directory_v2', JSON.stringify(updated));
       return updated;
     });
     const staff = staffMembers.find(s => s.id === staffId);
@@ -1031,10 +1031,10 @@ export default function StaffRolesModule() {
     };
     setAllRolesPermissions(nextAllRoles);
     try {
-      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(nextAllRoles));
-      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(nextAllRoles));
+      localStorage.setItem('pench_rbac_roles', JSON.stringify(nextAllRoles));
+      localStorage.setItem('pench_rbac_roles_v2', JSON.stringify(nextAllRoles));
     } catch (e) {
-      console.warn('Could not save moliaan_rbac_roles', e);
+      console.warn('Could not save pench_rbac_roles', e);
     }
 
     const permMap = {};
@@ -1056,9 +1056,9 @@ export default function StaffRolesModule() {
     };
 
     try {
-      localStorage.setItem('moliaan_rbac_permissions', JSON.stringify(restPayload));
+      localStorage.setItem('pench_rbac_permissions', JSON.stringify(restPayload));
     } catch (e) {
-      console.warn('Could not save moliaan_rbac_permissions', e);
+      console.warn('Could not save pench_rbac_permissions', e);
     }
 
     const activeCount = HOTEL_MODULES.filter(m => {
@@ -1129,10 +1129,10 @@ export default function StaffRolesModule() {
     };
     setAllRolesPermissions(updatedPerms);
     try {
-      localStorage.setItem('moliaan_roles_data', JSON.stringify(nextRoles));
-      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(nextRoles));
-      localStorage.setItem('moliaan_rbac_roles', JSON.stringify(updatedPerms));
-      localStorage.setItem('moliaan_rbac_roles_v2', JSON.stringify(updatedPerms));
+      localStorage.setItem('pench_roles_data', JSON.stringify(nextRoles));
+      localStorage.setItem('pench_roles_data_v2', JSON.stringify(nextRoles));
+      localStorage.setItem('pench_rbac_roles', JSON.stringify(updatedPerms));
+      localStorage.setItem('pench_rbac_roles_v2', JSON.stringify(updatedPerms));
     } catch (err) {
       console.warn('Could not save new role', err);
     }
@@ -1189,7 +1189,7 @@ export default function StaffRolesModule() {
       role: newStaffForm.role,
       department: inferDepartmentFromRole(newStaffForm.role) || newStaffForm.department || 'Front Desk',
       phone: newStaffForm.phone.trim(),
-      email: newStaffForm.email.trim() || (newStaffForm.name.toLowerCase().replace(/\s+/g, '.') + '@moliaanhotel.com'),
+      email: newStaffForm.email.trim() || (newStaffForm.name.toLowerCase().replace(/\s+/g, '.') + '@penchhotel.com'),
       shift: newStaffForm.shift,
       terminal: newStaffForm.terminal || 'FD-STATION-01',
       posPin: newStaffForm.pin || '4821',
@@ -1202,10 +1202,10 @@ export default function StaffRolesModule() {
     const nextRoles = rolesData.map(r => r.name === newStaff.role ? { ...r, users: r.users + 1 } : r);
     setRolesData(nextRoles);
     try {
-      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
-      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
-      localStorage.setItem('moliaan_roles_data', JSON.stringify(nextRoles));
-      localStorage.setItem('moliaan_roles_data_v2', JSON.stringify(nextRoles));
+      localStorage.setItem('pench_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('pench_staff_directory_v2', JSON.stringify(nextStaffList));
+      localStorage.setItem('pench_roles_data', JSON.stringify(nextRoles));
+      localStorage.setItem('pench_roles_data_v2', JSON.stringify(nextRoles));
     } catch (err) {
       console.warn('Could not save new staff member', err);
     }
@@ -1252,8 +1252,8 @@ export default function StaffRolesModule() {
     });
     setStaffMembers(nextStaffList);
     try {
-      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
-      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
+      localStorage.setItem('pench_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('pench_staff_directory_v2', JSON.stringify(nextStaffList));
     } catch (err) {
       console.warn('Could not save staff status', err);
     }
@@ -1288,8 +1288,8 @@ export default function StaffRolesModule() {
     });
     setStaffMembers(nextStaffList);
     try {
-      localStorage.setItem('moliaan_staff_directory', JSON.stringify(nextStaffList));
-      localStorage.setItem('moliaan_staff_directory_v2', JSON.stringify(nextStaffList));
+      localStorage.setItem('pench_staff_directory', JSON.stringify(nextStaffList));
+      localStorage.setItem('pench_staff_directory_v2', JSON.stringify(nextStaffList));
     } catch (err) {
       console.warn('Could not save staff PIN', err);
     }
@@ -2821,7 +2821,7 @@ export default function StaffRolesModule() {
                   type="email"
                   value={newStaffForm.email}
                   onChange={(e) => setNewStaffForm(prev => ({ ...prev, email: e.target.value }))}
-                  placeholder="Defaults to firstname.lastname@moliaanhotel.com"
+                  placeholder="Defaults to firstname.lastname@penchhotel.com"
                   className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>

@@ -130,7 +130,7 @@ export const Dashboard = () => {
 
   const computeLiveStockAlerts = () => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      const saved = localStorage.getItem('pench_inventory_items') || localStorage.getItem('pench_inventory_stock');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -186,12 +186,12 @@ export const Dashboard = () => {
   useEffect(() => {
     const syncAlerts = () => setLocalStockAlerts(computeLiveStockAlerts());
     window.addEventListener('storage', syncAlerts);
-    window.addEventListener('moliaan_inventory_update', syncAlerts);
-    window.addEventListener('moliaan_inventory_updated', syncAlerts);
+    window.addEventListener('pench_inventory_update', syncAlerts);
+    window.addEventListener('pench_inventory_updated', syncAlerts);
     return () => {
       window.removeEventListener('storage', syncAlerts);
-      window.removeEventListener('moliaan_inventory_update', syncAlerts);
-      window.removeEventListener('moliaan_inventory_updated', syncAlerts);
+      window.removeEventListener('pench_inventory_update', syncAlerts);
+      window.removeEventListener('pench_inventory_updated', syncAlerts);
     };
   }, []);
 
@@ -203,7 +203,7 @@ export const Dashboard = () => {
     sponsor: 'Bombay Dyeing Hospitality Div.',
     metric: 'Guaranteed 35% Laundry Replacement Savings',
     roi: 'Hotels switching save avg ₹42,000/quarter in linen replacement and earn higher guest TripAdvisor reviews.',
-    code: 'MOLIAAN-LINEN-30',
+    code: 'PENCH-LINEN-30',
     imageUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
     category: 'Linens & Bedding'
   }), []);
@@ -526,7 +526,7 @@ export const Dashboard = () => {
         return;
       } else if (e.key === '/') {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent('moliaan_open_omni_search'));
+        window.dispatchEvent(new CustomEvent('pench_open_omni_search'));
         return;
       }
     };
@@ -2338,13 +2338,13 @@ export const Dashboard = () => {
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Exclusive Voucher Code</span>
-                  <span className="text-sm font-mono font-black text-indigo-700">{activePromoModal.code || 'MOLIAAN-PARTNER-VIP'}</span>
+                  <span className="text-sm font-mono font-black text-indigo-700">{activePromoModal.code || 'PENCH-PARTNER-VIP'}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(activePromoModal.code || 'MOLIAAN-PARTNER-VIP');
-                    notify(`Promo code ${activePromoModal.code || 'MOLIAAN-PARTNER-VIP'} copied to clipboard!`, 'success');
+                    navigator.clipboard?.writeText(activePromoModal.code || 'PENCH-PARTNER-VIP');
+                    notify(`Promo code ${activePromoModal.code || 'PENCH-PARTNER-VIP'} copied to clipboard!`, 'success');
                   }}
                   className="h-7 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs active:scale-95 cursor-pointer"
                 >

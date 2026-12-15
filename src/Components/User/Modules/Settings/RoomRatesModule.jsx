@@ -41,7 +41,7 @@ import {
   Tv,
   Wind
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 import { FOCUS_RING_CLASS } from '../../../../Utils/focusTokens';
 
 /* =========================================================================
@@ -375,7 +375,7 @@ export const RoomRatesModule = () => {
   // Master Data with LocalStorage Persistence
   const [roomTypesData, setRoomTypesData] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_room_types_data') || localStorage.getItem('hotel_room_rates_data');
+      const saved = localStorage.getItem('pench_room_types_data') || localStorage.getItem('hotel_room_rates_data');
       return saved ? JSON.parse(saved) : INITIAL_ROOM_TYPES;
     } catch {
       return INITIAL_ROOM_TYPES;
@@ -517,7 +517,7 @@ export const RoomRatesModule = () => {
   // Save All state to LocalStorage
   const handleSaveAll = () => {
     try {
-      localStorage.setItem('moliaan_room_types_data', JSON.stringify(roomTypesData));
+      localStorage.setItem('pench_room_types_data', JSON.stringify(roomTypesData));
       localStorage.setItem('hotel_room_rates_data', JSON.stringify(roomTypesData));
       localStorage.setItem('hotel_rate_plans_data', JSON.stringify(ratePlansData));
       localStorage.setItem('hotel_ota_plans_data', JSON.stringify(otaPlansData));
@@ -768,7 +768,7 @@ export const RoomRatesModule = () => {
     }
 
     try {
-      localStorage.setItem('moliaan_room_types_data', JSON.stringify(updatedList));
+      localStorage.setItem('pench_room_types_data', JSON.stringify(updatedList));
       localStorage.setItem('hotel_room_rates_data', JSON.stringify(updatedList));
     } catch (err) {
       console.error('Storage save error', err);
@@ -783,7 +783,7 @@ export const RoomRatesModule = () => {
       setRoomTypesData((prev) => {
         const updated = prev.filter((r) => r.id !== id);
         try {
-          localStorage.setItem('moliaan_room_types_data', JSON.stringify(updated));
+          localStorage.setItem('pench_room_types_data', JSON.stringify(updated));
           localStorage.setItem('hotel_room_rates_data', JSON.stringify(updated));
         } catch {}
         return updated;
@@ -797,7 +797,7 @@ export const RoomRatesModule = () => {
     setRoomTypesData((prev) => {
       const updated = prev.map((r) => (r.id === id ? { ...r, status: r.status === 'Active' ? 'Inactive' : 'Active' } : r));
       try {
-        localStorage.setItem('moliaan_room_types_data', JSON.stringify(updated));
+        localStorage.setItem('pench_room_types_data', JSON.stringify(updated));
         localStorage.setItem('hotel_room_rates_data', JSON.stringify(updated));
       } catch {}
       return updated;
@@ -1031,9 +1031,9 @@ export const RoomRatesModule = () => {
                   </kbd>
                 </div>
 
-                {/* Status Dropdown (MoliaanSelect) */}
+                {/* Status Dropdown (PenchSelect) */}
                 <div className="w-36">
-                  <MoliaanSelect
+                  <PenchSelect
                     value={statusFilter}
                     onChange={(val) => setStatusFilter(val)}
                     options={[
@@ -1045,9 +1045,9 @@ export const RoomRatesModule = () => {
                   />
                 </div>
 
-                {/* Bed Filter Dropdown (MoliaanSelect) */}
+                {/* Bed Filter Dropdown (PenchSelect) */}
                 <div className="w-36">
-                  <MoliaanSelect
+                  <PenchSelect
                     value={bedFilter}
                     onChange={(val) => setBedFilter(val)}
                     options={[
@@ -1278,7 +1278,7 @@ export const RoomRatesModule = () => {
                   Weekend Surge (Fri/Sat)
                 </span>
                 <div className="w-full">
-                  <MoliaanSelect
+                  <PenchSelect
                     value={weekendMarkup}
                     onChange={(val) => {
                       setWeekendMarkup(val);
@@ -1674,7 +1674,7 @@ export const RoomRatesModule = () => {
                         className="w-1/2 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white"
                       />
                       <div className="w-1/2">
-                        <MoliaanSelect
+                        <PenchSelect
                           value={editRoomForm.sizeUnit}
                           onChange={(val) => setEditRoomForm({ ...editRoomForm, sizeUnit: val })}
                           options={SIZE_UNIT_OPTIONS}
@@ -1699,7 +1699,7 @@ export const RoomRatesModule = () => {
                         className="w-20 px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white"
                       />
                       <div className="flex-1">
-                        <MoliaanSelect
+                        <PenchSelect
                           value={editRoomForm.bedType}
                           onChange={(val) => setEditRoomForm({ ...editRoomForm, bedType: val })}
                           options={BED_TYPE_OPTIONS}
@@ -1715,7 +1715,7 @@ export const RoomRatesModule = () => {
                   <label className="font-bold text-slate-700 block text-[11px] uppercase tracking-wider">
                     Room Category Status
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editRoomForm.status}
                     onChange={(val) => setEditRoomForm({ ...editRoomForm, status: val })}
                     options={STATUS_OPTIONS}
@@ -1963,9 +1963,9 @@ export const RoomRatesModule = () => {
                               </span>
                             </div>
 
-                            {/* Markup Dropdown (MoliaanSelect) */}
+                            {/* Markup Dropdown (PenchSelect) */}
                             <div className="w-36">
-                              <MoliaanSelect
+                              <PenchSelect
                                 value={channelState.markup || '0%'}
                                 onChange={(val) => handleUpdateOTAMarkup(ota.key, val)}
                                 options={MARKUP_OPTIONS}

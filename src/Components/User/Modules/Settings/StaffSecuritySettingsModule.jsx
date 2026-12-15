@@ -22,10 +22,10 @@ import {
   AlertCircle,
   Sliders
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const BACKDATED_OPTIONS = [
   { value: '0', label: '0 Hours (Strict Real-time Entries Only)' },
@@ -164,7 +164,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
   const [securitySettings, setSecuritySettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_security_settings');
+      const saved = localStorage.getItem('pench_security_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_SECURITY_SETTINGS, ...parsed };
@@ -190,13 +190,13 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_security_settings', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_security_settings', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.staffSecurity) parsed.staffSecurity = {};
         parsed.staffSecurity.securitySettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving security settings', e);
@@ -350,7 +350,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Owner Master PIN Required for Discounts Over</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={1}
@@ -384,7 +384,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70 md:col-span-2">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Permitted Backdated Entry Window (Audit Policy)</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={3}
               data-col={0}
@@ -417,7 +417,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Auto Inactivity Screen Lockout Duration</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -471,7 +471,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Max Failed PIN Attempts Before Terminal Lock</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={3}
               data-col={0}
@@ -485,7 +485,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Temporary Security Lockout Period</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={3}
               data-col={1}
@@ -528,7 +528,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Primary 2FA Delivery Channel</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={1}
@@ -542,7 +542,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Remember Trusted Hardware Browser</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -604,7 +604,7 @@ export default function StaffSecuritySettingsModule({ notify }) {
             </div>
 
             <div className="w-48">
-              <MoliaanSelect
+              <PenchSelect
                 data-nav-group="CONTENT_FORM"
                 data-row={1}
                 data-col={1}

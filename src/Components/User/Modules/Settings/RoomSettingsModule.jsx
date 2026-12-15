@@ -44,10 +44,10 @@ import {
   BadgePercent,
   Globe
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const ROOM_STATUS_OPTIONS = [
   { value: 'Active', label: 'Active & Bookable' },
@@ -224,7 +224,7 @@ export default function RoomSettingsModule() {
   // Master State with LocalStorage Persistence
   const [roomTypes, setRoomTypes] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_room_settings');
+      const saved = localStorage.getItem('pench_room_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.roomTypes && Array.isArray(parsed.roomTypes)) return parsed.roomTypes;
@@ -237,7 +237,7 @@ export default function RoomSettingsModule() {
 
   const [pricingRules, setPricingRules] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_room_settings');
+      const saved = localStorage.getItem('pench_room_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.pricingRules) return { ...DEFAULT_PRICING_RULES, ...parsed.pricingRules };
@@ -250,7 +250,7 @@ export default function RoomSettingsModule() {
 
   const [amenitiesList, setAmenitiesList] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_room_settings');
+      const saved = localStorage.getItem('pench_room_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.amenitiesList && Array.isArray(parsed.amenitiesList)) return parsed.amenitiesList;
@@ -263,7 +263,7 @@ export default function RoomSettingsModule() {
 
   const [floorWingMapping, setFloorWingMapping] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_room_settings');
+      const saved = localStorage.getItem('pench_room_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.floorWingMapping && Array.isArray(parsed.floorWingMapping)) return parsed.floorWingMapping;
@@ -310,16 +310,16 @@ export default function RoomSettingsModule() {
         floorWingMapping: fList,
         lastUpdated: new Date().toISOString()
       };
-      localStorage.setItem('moliaan_room_settings', JSON.stringify(bundle));
+      localStorage.setItem('pench_room_settings', JSON.stringify(bundle));
 
       // Also sync to master settings data
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.roomSettings) parsed.roomSettings = {};
         parsed.roomSettings.roomTypesList = rTypes;
         parsed.roomSettings.pricingRules = pRules;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving room settings', e);
@@ -774,7 +774,7 @@ export default function RoomSettingsModule() {
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="w-32">
-                        <MoliaanSelect
+                        <PenchSelect
                           data-nav-group="ROOM_TYPES"
                           data-row={2 + idx}
                           data-col={2}
@@ -962,7 +962,7 @@ export default function RoomSettingsModule() {
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">
                     Occupancy Surge Threshold
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     data-nav-group="PRICING_RULES"
                     data-row={3}
                     data-col={0}
@@ -1094,7 +1094,7 @@ export default function RoomSettingsModule() {
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">
                     Free Cancellation Deadline
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     data-nav-group="PRICING_RULES"
                     data-row={5}
                     data-col={1}
@@ -1115,7 +1115,7 @@ export default function RoomSettingsModule() {
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">
                     Seasonal Rate Multiplier Preset
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     data-nav-group="PRICING_RULES"
                     data-row={6}
                     data-col={0}
@@ -1152,7 +1152,7 @@ export default function RoomSettingsModule() {
               <div className="space-y-2.5">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Select Room Tier</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     data-nav-group="PRICING_RULES"
                     data-row={7}
                     data-col={0}
@@ -1203,7 +1203,7 @@ export default function RoomSettingsModule() {
 
                   <div>
                     <label className="text-[10px] font-bold text-slate-600 block mb-1">Simulated Occupancy</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       data-nav-group="PRICING_RULES"
                       data-row={8}
                       data-col={2}
@@ -1833,7 +1833,7 @@ export default function RoomSettingsModule() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Adult Capacity</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={String(editingRoomType.capacityAdults)}
                     onChange={(val) => setEditingRoomType({ ...editingRoomType, capacityAdults: Number(val) || 2 })}
                     options={ADULT_CAPACITY_OPTIONS}
@@ -1843,7 +1843,7 @@ export default function RoomSettingsModule() {
 
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Child Capacity</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={String(editingRoomType.capacityKids)}
                     onChange={(val) => setEditingRoomType({ ...editingRoomType, capacityKids: Number(val) || 0 })}
                     options={CHILD_CAPACITY_OPTIONS}
@@ -1865,7 +1865,7 @@ export default function RoomSettingsModule() {
 
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Operational Status</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingRoomType.status}
                     onChange={(val) => setEditingRoomType({ ...editingRoomType, status: val })}
                     options={ROOM_STATUS_OPTIONS}
@@ -2031,7 +2031,7 @@ export default function RoomSettingsModule() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Category</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingAmenity.category}
                     onChange={(val) => setEditingAmenity({ ...editingAmenity, category: val })}
                     options={AMENITY_CATEGORY_OPTIONS}
@@ -2041,7 +2041,7 @@ export default function RoomSettingsModule() {
 
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Icon Graphic</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingAmenity.icon}
                     onChange={(val) => setEditingAmenity({ ...editingAmenity, icon: val })}
                     options={AMENITY_ICON_OPTIONS}
@@ -2052,7 +2052,7 @@ export default function RoomSettingsModule() {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Applicable Room Types</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingAmenity.assignedRooms}
                   onChange={(val) => setEditingAmenity({ ...editingAmenity, assignedRooms: val })}
                   options={ASSIGNED_ROOMS_OPTIONS}
@@ -2151,7 +2151,7 @@ export default function RoomSettingsModule() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Floor Level</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingFloor.floorNumber}
                     onChange={(val) => setEditingFloor({ ...editingFloor, floorNumber: val })}
                     options={FLOOR_OPTIONS}
@@ -2184,7 +2184,7 @@ export default function RoomSettingsModule() {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Electronic Lock Hardware Type</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingFloor.lockType}
                   onChange={(val) => setEditingFloor({ ...editingFloor, lockType: val })}
                   options={LOCK_TYPE_OPTIONS}
@@ -2194,7 +2194,7 @@ export default function RoomSettingsModule() {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Operational Status</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingFloor.status}
                   onChange={(val) => setEditingFloor({ ...editingFloor, status: val })}
                   options={FLOOR_STATUS_OPTIONS}

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Upload, Eye, Trash2, CheckCircle2, FileText, X, ShieldCheck, Users } from 'lucide-react';
-import MoliaanSelect from './MoliaanSelect';
+import PenchSelect from './PenchSelect';
 
 const DEFAULT_ID_OPTIONS = [
   'Aadhaar Card',
@@ -457,7 +457,7 @@ export function CoGuestIdsSection({
                   placeholder={`Adult ${idx + 2} Full Name *`}
                   className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-900 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
-                <MoliaanSelect
+                <PenchSelect
                   value={row.idProofType || idOptions[0]}
                   onChange={(val) => updateRow(idx, { idProofType: val })}
                   options={idOptions}

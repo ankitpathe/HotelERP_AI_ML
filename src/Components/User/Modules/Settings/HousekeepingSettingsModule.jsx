@@ -19,10 +19,10 @@ import {
   Sliders,
   CheckCircle2
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const LINEN_FREQUENCY_OPTIONS = [
   { value: 'Every 2 Days (Daily on Request)', label: 'Every 2 Days (Standard Eco-Friendly / Daily on Request)' },
@@ -159,7 +159,7 @@ export default function HousekeepingSettingsModule({ notify }) {
 
   const [hkSettings, setHkSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_housekeeping_settings');
+      const saved = localStorage.getItem('pench_housekeeping_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_HOUSEKEEPING_SETTINGS, ...parsed };
@@ -188,13 +188,13 @@ export default function HousekeepingSettingsModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_housekeeping_settings', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_housekeeping_settings', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.housekeepingSettings) parsed.housekeepingSettings = {};
         parsed.housekeepingSettings.hkSettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving housekeeping settings', e);
@@ -503,7 +503,7 @@ export default function HousekeepingSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Max Daily Rooms per Attendant</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -574,7 +574,7 @@ export default function HousekeepingSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Standard Deluxe Room Target Time (Mins)</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -641,7 +641,7 @@ export default function HousekeepingSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Standard Linen Change Frequency</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -940,7 +940,7 @@ export default function HousekeepingSettingsModule({ notify }) {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Inspection Type</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingStep.type}
                     onChange={(val) => setEditingStep({ ...editingStep, type: val })}
                     options={CHECKLIST_TYPE_OPTIONS}
@@ -949,7 +949,7 @@ export default function HousekeepingSettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Severity Priority</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingStep.priority}
                     onChange={(val) => setEditingStep({ ...editingStep, priority: val })}
                     options={CHECKLIST_PRIORITY_OPTIONS}

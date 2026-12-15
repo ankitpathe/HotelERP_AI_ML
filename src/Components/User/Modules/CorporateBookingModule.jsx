@@ -30,7 +30,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { handleFormKeyDown, scrollElementIntoSafeView, useFormEnterNavigation } from '../../../Utils/formNavigation';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 
 /* =========================================================================
@@ -39,13 +39,13 @@ import MoliaanSelect from '../../Common/MoliaanSelect';
 const CORPORATE_COMPANIES = [
   {
     id: 'CORP-01',
-    name: 'Moliaan Techno Services Pvt. Ltd.',
+    name: 'Pench Techno Services Pvt. Ltd.',
     gst: '23AAMCM1234K1Z6',
     pan: 'AAMCM1234K',
     address: '123, IT Park, Chhindwara, Madhya Pradesh - 480001',
     contactPerson: 'Sonu Pal',
     mobile: '+91 97558 99499',
-    email: 'accounts@moliaan.com',
+    email: 'accounts@pench.com',
     status: 'Active',
     creditLimit: 100000,
     outstanding: 32500,
@@ -141,9 +141,9 @@ export const CorporateBookingModule = () => {
 
   // Section 4: Guest List State
   const [guests, setGuests] = useState([
-    { id: 1, name: 'Amit Sharma', mobile: '+91 98221 44100', email: 'amit.s@moliaan.com', idProof: 'Aadhaar Card', idNumber: '4920 1829 4412', department: 'IT Core' },
-    { id: 2, name: 'Neha Verma', mobile: '+91 94220 88123', email: 'neha.v@moliaan.com', idProof: 'Passport', idNumber: 'P8829104', department: 'QA Lead' },
-    { id: 3, name: 'Rohit Sahu', mobile: '+91 97110 56214', email: 'rohit.s@moliaan.com', idProof: 'Driving License', idNumber: 'MP28-2021-99', department: 'DevOps' }
+    { id: 1, name: 'Amit Sharma', mobile: '+91 98221 44100', email: 'amit.s@pench.com', idProof: 'Aadhaar Card', idNumber: '4920 1829 4412', department: 'IT Core' },
+    { id: 2, name: 'Neha Verma', mobile: '+91 94220 88123', email: 'neha.v@pench.com', idProof: 'Passport', idNumber: 'P8829104', department: 'QA Lead' },
+    { id: 3, name: 'Rohit Sahu', mobile: '+91 97110 56214', email: 'rohit.s@pench.com', idProof: 'Driving License', idNumber: 'MP28-2021-99', department: 'DevOps' }
   ]);
 
   // Right Sidebar: Billing & Financial Controls
@@ -776,7 +776,7 @@ export const CorporateBookingModule = () => {
               {/* 5. Booking Source */}
               <div>
                 <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Source</label>
-                <MoliaanSelect
+                <PenchSelect
                   ref={(el) => (controlRefs.current['booking-field-5'] = el)}
                   value={bookingSource}
                   onChange={(val) => setBookingSource(val)}
@@ -790,7 +790,7 @@ export const CorporateBookingModule = () => {
               {/* 6. Rate Plan */}
               <div>
                 <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Rate Plan</label>
-                <MoliaanSelect
+                <PenchSelect
                   ref={(el) => (controlRefs.current['booking-field-6'] = el)}
                   value={ratePlan}
                   onChange={(val) => setRatePlan(val)}
@@ -936,7 +936,7 @@ export const CorporateBookingModule = () => {
 
                         {/* Room Type Selector */}
                         <td className="py-3 px-4">
-                          <MoliaanSelect
+                          <PenchSelect
                             value={room.type}
                             onChange={(val) => handleUpdateRoomRow(room.id, 'type', val)}
                             options={AVAILABLE_ROOM_TYPES.map((t) => t.type)}
@@ -1132,7 +1132,7 @@ export const CorporateBookingModule = () => {
                           />
                         </td>
                         <td className="py-3 px-3">
-                          <MoliaanSelect
+                          <PenchSelect
                             value={g.idProof}
                             onChange={(val) => {
                               setGuests((prev) => prev.map((item) => (item.id === g.id ? { ...item, idProof: val } : item)));
@@ -1192,7 +1192,7 @@ export const CorporateBookingModule = () => {
               <span>Clear All</span>
               <ShortcutBadge variant="default" size="xs">F2</ShortcutBadge>
             </button>
-            <span className="text-xs text-slate-400 font-mono">Moliaan Corporate Reservation Engine v2.4</span>
+            <span className="text-xs text-slate-400 font-mono">Pench Corporate Reservation Engine v2.4</span>
           </div>
         </div>
 
@@ -1256,7 +1256,7 @@ export const CorporateBookingModule = () => {
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 text-[11px] uppercase mb-1">Payment Terms</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={paymentTerms}
                   onChange={(val) => setPaymentTerms(val)}
                   options={['Immediate', '15 Days', '30 Days', '45 Days', '60 Days']}

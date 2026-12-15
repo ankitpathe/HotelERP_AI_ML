@@ -28,7 +28,7 @@ export const DEFAULT_ROOM_QRS = [
   { roomId: '204', label: 'Room 204', type: 'Deluxe King', active: true }
 ];
 
-const ROOM_QR_STORAGE_KEY = 'moliaan_room_qr_config';
+const ROOM_QR_STORAGE_KEY = 'pench_room_qr_config';
 
 export default function RoomServiceQRPanel({ notify }) {
   const [roomQrList, setRoomQrList] = useState(() => {

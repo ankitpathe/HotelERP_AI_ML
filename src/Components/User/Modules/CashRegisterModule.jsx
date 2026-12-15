@@ -162,7 +162,7 @@ export default function CashRegisterModule() {
   // 1. Transactions State with LocalStorage Persistence
   const [transactions, setTransactions] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_cash_register_transactions_v2');
+      const saved = localStorage.getItem('pench_cash_register_transactions_v2');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -174,13 +174,13 @@ export default function CashRegisterModule() {
   });
 
   useEffect(() => {
-    safeSetItem('moliaan_cash_register_transactions_v2', transactions);
+    safeSetItem('pench_cash_register_transactions_v2', transactions);
   }, [transactions]);
 
   // 2. Petty Payouts State with LocalStorage Persistence
   const [payouts, setPayouts] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_cash_register_payouts');
+      const saved = localStorage.getItem('pench_cash_register_payouts');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -192,13 +192,13 @@ export default function CashRegisterModule() {
   });
 
   useEffect(() => {
-    safeSetItem('moliaan_cash_register_payouts', payouts);
+    safeSetItem('pench_cash_register_payouts', payouts);
   }, [payouts]);
 
   // 3. Denomination Counts State
   const [denominations, setDenominations] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_cash_register_denominations');
+      const saved = localStorage.getItem('pench_cash_register_denominations');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.warn('Could not load denominations', e);
@@ -211,7 +211,7 @@ export default function CashRegisterModule() {
   });
 
   useEffect(() => {
-    safeSetItem('moliaan_cash_register_denominations', denominations);
+    safeSetItem('pench_cash_register_denominations', denominations);
   }, [denominations]);
 
   // 4. Modals State

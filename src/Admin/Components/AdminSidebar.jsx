@@ -25,12 +25,12 @@ export default function AdminSidebar({ onClose }) {
         {/* Brand Header */}
         <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
           <img 
-            src="/logo/Moliaanlogo.svg" 
-            alt="Moliaan" 
+            src="/logo/Penchlogo.svg" 
+            alt="Pench" 
             className="h-8 w-auto object-contain max-w-[180px]" 
             onError={(e) => {
               e.currentTarget.onerror = null;
-              e.currentTarget.src = "/Moliaanlogo.svg";
+              e.currentTarget.src = "/Penchlogo.svg";
             }}
           />
           {onClose && (

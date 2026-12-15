@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import api from '../Context/Axios';
 import {
   UtensilsCrossed, Search, Plus, Minus, ShoppingBag,
   CheckCircle2, BedDouble, MessageSquare, Sparkles
@@ -33,7 +34,7 @@ export default function RoomMenuPage() {
 
   const roomConfigs = useMemo(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('moliaan_room_qr_config') || 'null');
+      const saved = JSON.parse(localStorage.getItem('pench_room_qr_config') || 'null');
       if (Array.isArray(saved) && saved.length > 0) {
         return saved.map((r) => ({
           roomId: String(r.roomId),
@@ -56,6 +57,22 @@ export default function RoomMenuPage() {
   const [cart, setCart] = useState([]);
   const [note, setNote] = useState('');
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [remoteMenuItems, setRemoteMenuItems] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get(`/api/public/room-menu/${encodeURIComponent(selectedRoom)}`)
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.data?.menuItems) && res.data.menuItems.length > 0) {
+          setRemoteMenuItems(res.data.menuItems);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRoom]);
 
   const selectedRoomConfig = useMemo(
     () => roomConfigs.find((r) => r.roomId === String(selectedRoom)) || { roomId: selectedRoom, type: '', active: true },
@@ -64,7 +81,7 @@ export default function RoomMenuPage() {
 
   const existingRoomOrder = useMemo(() => {
     try {
-      const all = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+      const all = JSON.parse(localStorage.getItem('pench_room_service_orders') || '{}');
       return all[selectedRoom] || null;
     } catch (e) {
       return null;
@@ -72,8 +89,11 @@ export default function RoomMenuPage() {
   }, [selectedRoom, placedOrder]);
 
   const menuItems = useMemo(() => {
+    if (Array.isArray(remoteMenuItems) && remoteMenuItems.length > 0) {
+      return remoteMenuItems;
+    }
     try {
-      const raw = localStorage.getItem('moliaan_pos_menu_master') || localStorage.getItem('moliaan_pos_menu_items');
+      const raw = localStorage.getItem('pench_pos_menu_master') || localStorage.getItem('pench_pos_menu_items');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -91,7 +111,7 @@ export default function RoomMenuPage() {
       }
     } catch (e) {}
     return DEFAULT_MENU_ITEMS;
-  }, []);
+  }, [remoteMenuItems]);
 
   const categories = useMemo(() => {
     const cats = Array.from(new Set(menuItems.map(i => i.category).filter(Boolean)));
@@ -140,14 +160,27 @@ export default function RoomMenuPage() {
   const subtotal = cart.reduce((s, it) => s + it.rate * it.qty, 0);
   const totalCount = cart.reduce((s, it) => s + it.qty, 0);
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
-    const orderId = `RM-${Math.floor(1000 + Math.random() * 9000)}`;
+    let orderId = `RM-${Math.floor(1000 + Math.random() * 9000)}`;
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     try {
-      // 1. Save to moliaan_room_service_orders & fire KOT ticket with matching kotId/kotItemId
-      const existingRoomOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+      const res = await api.post(`/api/public/room-menu/${encodeURIComponent(selectedRoom)}/orders`, {
+        guestName: guestName.trim(),
+        instructions: note.trim(),
+        items: cart,
+      });
+      if (res?.data?.orderNo) {
+        orderId = res.data.orderNo;
+      }
+    } catch {
+      // Fallback to local storage sync when backend is offline
+    }
+
+    try {
+      // 1. Save to pench_room_service_orders & fire KOT ticket with matching kotId/kotItemId
+      const existingRoomOrders = JSON.parse(localStorage.getItem('pench_room_service_orders') || '{}');
       const prevItems = Array.isArray(existingRoomOrders[selectedRoom]?.items) ? existingRoomOrders[selectedRoom].items : [];
       const kotId = `KOT-${Math.floor(1000 + Math.random() * 9000)}`;
       const stampedItems = cart.map((item, i) => {
@@ -170,10 +203,10 @@ export default function RoomMenuPage() {
         updatedAt: Date.now(),
         time: nowTime
       };
-      localStorage.setItem('moliaan_room_service_orders', JSON.stringify(existingRoomOrders));
+      localStorage.setItem('pench_room_service_orders', JSON.stringify(existingRoomOrders));
 
       // 2. Also fire KOT ticket for Kitchen Display
-      const existingKot = JSON.parse(localStorage.getItem('moliaan_kitchen_kot_tickets') || '[]');
+      const existingKot = JSON.parse(localStorage.getItem('pench_kitchen_kot_tickets') || '[]');
       const kotTicket = {
         id: kotId,
         orderNo: orderId,
@@ -199,9 +232,9 @@ export default function RoomMenuPage() {
           completed: false
         }))
       };
-      localStorage.setItem('moliaan_kitchen_kot_tickets', JSON.stringify([kotTicket, ...existingKot]));
+      localStorage.setItem('pench_kitchen_kot_tickets', JSON.stringify([kotTicket, ...existingKot]));
       window.dispatchEvent(new Event('storage'));
-      window.dispatchEvent(new CustomEvent('moliaan_room_order_created', { detail: { roomId: selectedRoom, orderId } }));
+      window.dispatchEvent(new CustomEvent('pench_room_order_created', { detail: { roomId: selectedRoom, orderId } }));
     } catch (e) {
       console.warn('Could not save QR room order', e);
     }
@@ -272,7 +305,7 @@ export default function RoomMenuPage() {
                 <UtensilsCrossed className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm font-black text-slate-900 truncate">Moliaan In-Room Dining</h1>
+                <h1 className="text-sm font-black text-slate-900 truncate">Pench In-Room Dining</h1>
                 <p className="text-[11px] text-slate-500 flex items-center gap-1">
                   <Sparkles className="w-3 h-3 text-amber-500" />
                   <span>Direct Room Service Menu</span>

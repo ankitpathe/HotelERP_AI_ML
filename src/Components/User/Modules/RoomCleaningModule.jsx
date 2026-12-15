@@ -24,7 +24,7 @@ import {
   Package,
   Lock
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import { getStoredInventory, saveStoredInventory } from '../../../Services/stockTransactionService.js';
 
 /* =========================================================================
@@ -479,11 +479,11 @@ export const RoomCleaningModule = () => {
   const navigate = useNavigate();
   const { notify, updateRoomCleaning, setRooms: setContextHotelRooms } = useHotelContext?.() || {};
 
-  // Load and merge rooms with Front Desk moliaan_hotel_rooms & moliaan_erp_room_cleaning
+  // Load and merge rooms with Front Desk pench_hotel_rooms & pench_erp_room_cleaning
   const loadMergedRooms = useCallback(() => {
     try {
       let cleaningList = [];
-      const saved = localStorage.getItem('moliaan_erp_room_cleaning');
+      const saved = localStorage.getItem('pench_erp_room_cleaning');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -501,8 +501,8 @@ export const RoomCleaningModule = () => {
         });
       }
 
-      // Check moliaan_hotel_rooms for any rooms marked Dirty, Maintenance, or In-House Make-Up on Front Desk
-      const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+      // Check pench_hotel_rooms for any rooms marked Dirty, Maintenance, or In-House Make-Up on Front Desk
+      const rawHotelRooms = localStorage.getItem('pench_hotel_rooms');
       if (rawHotelRooms) {
         const hotelRooms = JSON.parse(rawHotelRooms);
         hotelRooms.forEach((hr) => {
@@ -667,7 +667,7 @@ export const RoomCleaningModule = () => {
     notes: ''
   });
 
-  // Persist Helper (syncing moliaan_erp_room_cleaning, moliaan_housekeeping_tasks, and Front Desk moliaan_hotel_rooms)
+  // Persist Helper (syncing pench_erp_room_cleaning, pench_housekeeping_tasks, and Front Desk pench_hotel_rooms)
   const persistRooms = useCallback((updated) => {
     const stamp = formatCurrentStamp();
 
@@ -682,7 +682,7 @@ export const RoomCleaningModule = () => {
 
     setRooms(stampedRooms);
     try {
-      localStorage.setItem('moliaan_erp_room_cleaning', JSON.stringify(stampedRooms));
+      localStorage.setItem('pench_erp_room_cleaning', JSON.stringify(stampedRooms));
       const tasks = stampedRooms.map((r) => ({
         id: `HK-${r.roomNo}`,
         roomNo: r.roomNo,
@@ -698,22 +698,22 @@ export const RoomCleaningModule = () => {
         lastUpdatedLabel: r.lastUpdatedLabel,
         updatedAtFormatted: r.updatedAtFormatted
       }));
-      localStorage.setItem('moliaan_housekeeping_tasks', JSON.stringify(tasks));
+      localStorage.setItem('pench_housekeeping_tasks', JSON.stringify(tasks));
 
       if (typeof setContextHotelRooms === 'function') {
         setContextHotelRooms((prev) => applyHkUpdatesToHotelRooms(prev, stampedRooms, stamp));
       } else {
-        const rawHotelRooms = localStorage.getItem('moliaan_hotel_rooms');
+        const rawHotelRooms = localStorage.getItem('pench_hotel_rooms');
         if (rawHotelRooms) {
           const hotelRooms = JSON.parse(rawHotelRooms);
           const updatedHotelRooms = applyHkUpdatesToHotelRooms(hotelRooms, stampedRooms, stamp);
-          localStorage.setItem('moliaan_hotel_rooms', JSON.stringify(updatedHotelRooms));
+          localStorage.setItem('pench_hotel_rooms', JSON.stringify(updatedHotelRooms));
         }
       }
 
       try {
         window.dispatchEvent(new Event('storage'));
-        window.dispatchEvent(new CustomEvent('moliaan:rooms-updated'));
+        window.dispatchEvent(new CustomEvent('pench:rooms-updated'));
       } catch (err) {}
     } catch (e) {
       console.error('Failed saving to localStorage', e);
@@ -1133,9 +1133,9 @@ export const RoomCleaningModule = () => {
     const reasonText = `${maintenanceForm.category}: ${cleanDesc}`;
     const ticketCode = `#MR-${Date.now().toString().slice(-6)}`;
 
-    // Create real ticket in moliaan_erp_maintenance_requests for Maintenance & Notification bell
+    // Create real ticket in pench_erp_maintenance_requests for Maintenance & Notification bell
     try {
-      const savedMaint = localStorage.getItem('moliaan_erp_maintenance_requests');
+      const savedMaint = localStorage.getItem('pench_erp_maintenance_requests');
       const existingTickets = savedMaint ? JSON.parse(savedMaint) : [];
       const ticketList = Array.isArray(existingTickets) ? existingTickets : [];
       const newTicket = {
@@ -1168,7 +1168,7 @@ export const RoomCleaningModule = () => {
         timeTaken: '',
         partsUsed: []
       };
-      localStorage.setItem('moliaan_erp_maintenance_requests', JSON.stringify([newTicket, ...ticketList]));
+      localStorage.setItem('pench_erp_maintenance_requests', JSON.stringify([newTicket, ...ticketList]));
     } catch (err) {
       console.warn('Failed creating maintenance ticket', err);
     }
@@ -1198,7 +1198,7 @@ export const RoomCleaningModule = () => {
 
     // Mark open maintenance tickets for this room Completed
     try {
-      const savedMaint = localStorage.getItem('moliaan_erp_maintenance_requests');
+      const savedMaint = localStorage.getItem('pench_erp_maintenance_requests');
       if (savedMaint) {
         const parsed = JSON.parse(savedMaint);
         if (Array.isArray(parsed)) {
@@ -1207,7 +1207,7 @@ export const RoomCleaningModule = () => {
               ? { ...t, status: 'Completed', completionNotes: 'Marked resolved from Room Cleaning.' }
               : t
           );
-          localStorage.setItem('moliaan_erp_maintenance_requests', JSON.stringify(nextTickets));
+          localStorage.setItem('pench_erp_maintenance_requests', JSON.stringify(nextTickets));
         }
       }
     } catch (err) {
@@ -2405,7 +2405,7 @@ export const RoomCleaningModule = () => {
           <div className="flex justify-between items-start">
             <div>
               <h1 className="text-xl font-black tracking-tight text-slate-950 uppercase">
-                Moliaan Grand Hotel &amp; Resort
+                Pench Grand Hotel &amp; Resort
               </h1>
               <p className="text-xs font-semibold text-slate-700">
                 Daily Housekeeping Turnaround &amp; Attendant Duty Roster
@@ -2723,7 +2723,7 @@ export const RoomCleaningModule = () => {
                 <label className="font-bold text-slate-800 block mb-1">
                   Select Housekeeping Staff <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={assignForm.staff}
                   onChange={(val) => setAssignForm({ ...assignForm, staff: val })}
                   options={STAFF_MEMBERS}
@@ -2735,7 +2735,7 @@ export const RoomCleaningModule = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-800 block mb-1">Turnaround Estimate</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={assignForm.turnaround}
                     onChange={(val) => setAssignForm({ ...assignForm, turnaround: val })}
                     options={[
@@ -2751,7 +2751,7 @@ export const RoomCleaningModule = () => {
 
                 <div>
                   <label className="font-bold text-slate-800 block mb-1">Turnover Priority</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={assignForm.priority}
                     onChange={(val) => setAssignForm({ ...assignForm, priority: val })}
                     options={PRIORITY_OPTIONS}
@@ -2835,7 +2835,7 @@ export const RoomCleaningModule = () => {
                 <label className="font-bold text-slate-800 block mb-1">
                   Issue Category <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={maintenanceForm.category}
                   onChange={(val) => setMaintenanceForm({ ...maintenanceForm, category: val })}
                   options={[
@@ -2868,7 +2868,7 @@ export const RoomCleaningModule = () => {
 
               <div>
                 <label className="font-bold text-slate-800 block mb-1">Repair Urgency</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={maintenanceForm.priority}
                   onChange={(val) => setMaintenanceForm({ ...maintenanceForm, priority: val })}
                   options={[

@@ -92,7 +92,7 @@ export const ShortcutFooter = ({ lastKeyStroke, className = '' }) => {
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
         <span className="text-slate-300 font-semibold">100% KEYBOARD READY</span>
         <span className="text-slate-600">|</span>
-        <span className="text-blue-400 font-mono text-[9px]">MOLIAAN v2.4</span>
+        <span className="text-blue-400 font-mono text-[9px]">PENCH v2.4</span>
       </div>
     </footer>
   );

@@ -64,7 +64,7 @@ import {
   Copy,
   ShieldCheck
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import MobileRestaurantPOSApp from '../Mobile/MobileRestaurantPOSApp';
 import SmartMenuOCRModal from '../../Common/SmartMenuOCRModal';
 import { deductStockForOrder, reverseOrderStockDeduction } from '../../../Services/stockTransactionService.js';
@@ -85,7 +85,7 @@ import {
   ROOM_ORDERS_STORAGE_KEY
 } from '../../../Services/posKotSyncService.js';
 
-const POS_DEDUCTED_TRACKER_KEY = 'moliaan_pos_deducted_orders_v1';
+const POS_DEDUCTED_TRACKER_KEY = 'pench_pos_deducted_orders_v1';
 
 const loadDeductedTracker = () => {
   try {
@@ -911,7 +911,7 @@ const INITIAL_LIVE_ORDERS = [
     serviceCharge: 31,
     taxes: 33,
     grandTotal: 684,
-    customerDetails: { email: 'amit.verma@corpmail.com', address: 'Suite 101, Moliaan Luxury Wing', loyalty: 'Gold VIP Member', stays: 14, preferences: 'Prefers quiet corner room, extra warm water, less spicy food' },
+    customerDetails: { email: 'amit.verma@corpmail.com', address: 'Suite 101, Pench Luxury Wing', loyalty: 'Gold VIP Member', stays: 14, preferences: 'Prefers quiet corner room, extra warm water, less spicy food' },
     timeline: [
       { step: 'Order Placed', time: '04:05 PM', desc: 'Placed via In-Room Dining Ext 101', done: true },
       { step: 'KOT Fired', time: '04:06 PM', desc: 'Sent to Main Hot Kitchen & Tandoor', done: true },
@@ -1326,7 +1326,7 @@ export const RestaurantPOSModule = () => {
   const [isKotModalOpen, setIsKotModalOpen] = useState(false);
   const [orderMode, setOrderMode] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_order_mode');
+      const saved = localStorage.getItem('pench_pos_order_mode');
       if (['dine-in', 'room-service', 'takeaway', 'delivery', 'orders'].includes(saved)) return saved;
     } catch (e) {}
     return 'dine-in';
@@ -1355,7 +1355,7 @@ export const RestaurantPOSModule = () => {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_pos_order_mode', orderMode);
+      localStorage.setItem('pench_pos_order_mode', orderMode);
     } catch (e) {}
   }, [orderMode]);
   const isDelivery = orderMode === 'delivery';
@@ -1388,7 +1388,7 @@ export const RestaurantPOSModule = () => {
   const posStaffList = useMemo(() => {
     const hardcoded = ['Unassigned', 'Ramesh', 'Suresh', 'Amit', 'Neha', 'Vikram'];
     try {
-      const raw = localStorage.getItem('moliaan_staff_directory_v2') || localStorage.getItem('moliaan_staff_directory');
+      const raw = localStorage.getItem('pench_staff_directory_v2') || localStorage.getItem('pench_staff_directory');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -1424,7 +1424,7 @@ export const RestaurantPOSModule = () => {
   // Rooms State for In-Room Dining (Room Service)
   const [roomsList, setRoomsList] = useState(() => {
     try {
-      const qrOrders = JSON.parse(localStorage.getItem('moliaan_room_service_orders') || '{}');
+      const qrOrders = JSON.parse(localStorage.getItem('pench_room_service_orders') || '{}');
       const mapped = INITIAL_ROOMS_DATA.map(r => {
         const incoming = qrOrders[r.id];
         if (incoming && Array.isArray(incoming.items) && incoming.items.length > 0) {
@@ -1465,14 +1465,14 @@ export const RestaurantPOSModule = () => {
   });
   const [selectedRoomId, setSelectedRoomId] = useState(() => {
     try {
-      return localStorage.getItem('moliaan_pos_selected_room') || '101';
+      return localStorage.getItem('pench_pos_selected_room') || '101';
     } catch (e) {
       return '101';
     }
   });
   useEffect(() => {
     try {
-      if (selectedRoomId) localStorage.setItem('moliaan_pos_selected_room', selectedRoomId);
+      if (selectedRoomId) localStorage.setItem('pench_pos_selected_room', selectedRoomId);
     } catch (e) {}
   }, [selectedRoomId]);
   const [roomFilter, setRoomFilter] = useState('All'); // 'All' | 'Occupied' | 'Vacant'
@@ -1494,7 +1494,7 @@ export const RestaurantPOSModule = () => {
   const [deliveryRider, setDeliveryRider] = useState('Deepak (Rider)');
   const [savedDeliveryCustomers, setSavedDeliveryCustomers] = useState(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem('moliaan_pos_delivery_customers') || '[]');
+      const stored = JSON.parse(localStorage.getItem('pench_pos_delivery_customers') || '[]');
       if (Array.isArray(stored) && stored.length > 0) {
         const seenPhones = new Set(stored.map(c => c.phone));
         return [...stored, ...SAVED_CUSTOMERS.filter(c => !seenPhones.has(c.phone))];
@@ -1680,7 +1680,7 @@ export const RestaurantPOSModule = () => {
         ? prev.map(c => ((c.phone || '').replace(/\D/g, '').slice(-10) === digits ? { ...c, ...entry } : c))
         : [entry, ...prev];
       try {
-        localStorage.setItem('moliaan_pos_delivery_customers', JSON.stringify(updated));
+        localStorage.setItem('pench_pos_delivery_customers', JSON.stringify(updated));
       } catch (e) {}
       return updated;
     });
@@ -1721,15 +1721,15 @@ export const RestaurantPOSModule = () => {
       }
       notify?.(`🔔 Incoming ${ch === 'ZOMATO' ? 'Zomato' : 'Swiggy'} Order #${payload.externalOrderId || ''} loaded!`, 'success');
     };
-    window.addEventListener('moliaan_incoming_aggregator_order', handleIncomingAggregator);
-    return () => window.removeEventListener('moliaan_incoming_aggregator_order', handleIncomingAggregator);
+    window.addEventListener('pench_incoming_aggregator_order', handleIncomingAggregator);
+    return () => window.removeEventListener('pench_incoming_aggregator_order', handleIncomingAggregator);
   }, [notify]);
 
   // Food Catalog Search & Filter (Connected to Page-Aware Central Top Header Search)
   const [activeCategory, setActiveCategory] = useState('All Items');
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_pos_search') || '';
+      return sessionStorage.getItem('pench_pos_search') || '';
     } catch (e) {
       return '';
     }
@@ -1739,8 +1739,8 @@ export const RestaurantPOSModule = () => {
     const handlePosSearch = (e) => {
       setSearchQuery(e.detail || '');
     };
-    window.addEventListener('moliaan:pos-search', handlePosSearch);
-    return () => window.removeEventListener('moliaan:pos-search', handlePosSearch);
+    window.addEventListener('pench:pos-search', handlePosSearch);
+    return () => window.removeEventListener('pench:pos-search', handlePosSearch);
   }, []);
 
   const [selectedPortions, setSelectedPortions] = useState({}); // { [code]: 'H' | 'F' }
@@ -1753,7 +1753,7 @@ export const RestaurantPOSModule = () => {
     }
     const baseItems = normalizeOrderItems(defaultTableOnInit.items || []);
     try {
-      const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
+      const draftsRaw = sessionStorage.getItem('pench_pos_unsaved_drafts');
       if (draftsRaw) {
         const drafts = JSON.parse(draftsRaw);
         const targetDraft = drafts[defaultTableOnInit.id];
@@ -1787,7 +1787,7 @@ export const RestaurantPOSModule = () => {
   useEffect(() => {
     if (orderMode !== 'dine-in') return;
     try {
-      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      const drafts = JSON.parse(sessionStorage.getItem('pench_pos_unsaved_drafts') || '{}');
       const draftOnly = (cartItems || []).filter(isDraftItem);
       if (draftOnly.length > 0) {
         drafts[selectedTableId] = {
@@ -1798,7 +1798,7 @@ export const RestaurantPOSModule = () => {
       } else {
         delete drafts[selectedTableId];
       }
-      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+      sessionStorage.setItem('pench_pos_unsaved_drafts', JSON.stringify(drafts));
     } catch (e) {
       console.warn('Failed to auto-save POS draft', e);
     }
@@ -1808,14 +1808,14 @@ export const RestaurantPOSModule = () => {
   useEffect(() => {
     if (!selectedTableId || orderMode !== 'dine-in') return;
     try {
-      const raw = localStorage.getItem('moliaan_pos_guest_details');
+      const raw = localStorage.getItem('pench_pos_guest_details');
       const map = raw ? JSON.parse(raw) : {};
       map[selectedTableId] = { name: guestName, phone: guestPhone, waiter: tableWaiter };
-      localStorage.setItem('moliaan_pos_guest_details', JSON.stringify(map));
+      localStorage.setItem('pench_pos_guest_details', JSON.stringify(map));
     } catch (e) {}
   }, [guestName, guestPhone, tableWaiter, selectedTableId, orderMode]);
 
-  // Multi-tab & KDS live synchronization of moliaan_pos_tables, moliaan_kitchen_kot_tickets & menu
+  // Multi-tab & KDS live synchronization of pench_pos_tables, pench_kitchen_kot_tickets & menu
   useEffect(() => {
     const syncTablesFromStorage = () => {
       try {
@@ -1861,7 +1861,7 @@ export const RestaurantPOSModule = () => {
       if (!e.key || e.key === POS_TABLES_STORAGE_KEY || e.key === KOT_TICKETS_STORAGE_KEY) {
         syncTablesFromStorage();
       }
-      if ((e.key === 'moliaan_pos_menu_master' || e.key === 'moliaan_pos_menu_items') && e.newValue) {
+      if ((e.key === 'pench_pos_menu_master' || e.key === 'pench_pos_menu_items') && e.newValue) {
         try {
           const freshMenu = JSON.parse(e.newValue);
           if (Array.isArray(freshMenu)) {
@@ -1878,18 +1878,18 @@ export const RestaurantPOSModule = () => {
     };
 
     window.addEventListener('storage', handleStorage);
-    window.addEventListener('moliaan_pos_tables_updated', handleTablesCustomUpdate);
-    window.addEventListener('moliaan_kot_created', handleTablesCustomUpdate);
+    window.addEventListener('pench_pos_tables_updated', handleTablesCustomUpdate);
+    window.addEventListener('pench_kot_created', handleTablesCustomUpdate);
     window.addEventListener('focus', syncTablesFromStorage);
     return () => {
       window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('moliaan_pos_tables_updated', handleTablesCustomUpdate);
-      window.removeEventListener('moliaan_kot_created', handleTablesCustomUpdate);
+      window.removeEventListener('pench_pos_tables_updated', handleTablesCustomUpdate);
+      window.removeEventListener('pench_kot_created', handleTablesCustomUpdate);
       window.removeEventListener('focus', syncTablesFromStorage);
     };
   }, [selectedTableId, orderMode]);
 
-  // Sync incoming QR Room Service Orders (moliaan_room_service_orders) & live KDS status
+  // Sync incoming QR Room Service Orders (pench_room_service_orders) & live KDS status
   useEffect(() => {
     const syncRoomOrders = () => {
       try {
@@ -1959,13 +1959,13 @@ export const RestaurantPOSModule = () => {
 
     window.addEventListener('storage', syncRoomOrders);
     window.addEventListener('focus', syncRoomOrders);
-    window.addEventListener('moliaan_room_order_created', handleRoomOrderEvent);
-    window.addEventListener('moliaan_room_order_updated', syncRoomOrders);
+    window.addEventListener('pench_room_order_created', handleRoomOrderEvent);
+    window.addEventListener('pench_room_order_updated', syncRoomOrders);
     return () => {
       window.removeEventListener('storage', syncRoomOrders);
       window.removeEventListener('focus', syncRoomOrders);
-      window.removeEventListener('moliaan_room_order_created', handleRoomOrderEvent);
-      window.removeEventListener('moliaan_room_order_updated', syncRoomOrders);
+      window.removeEventListener('pench_room_order_created', handleRoomOrderEvent);
+      window.removeEventListener('pench_room_order_updated', syncRoomOrders);
     };
   }, [selectedRoomId, orderMode, notify]);
 
@@ -1989,7 +1989,7 @@ export const RestaurantPOSModule = () => {
   // Held Orders Memory with localStorage persistence
   const [heldOrders, setHeldOrders] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('moliaan_pos_held_orders')) || [];
+      return JSON.parse(localStorage.getItem('pench_pos_held_orders')) || [];
     } catch {
       return [];
     }
@@ -2053,10 +2053,10 @@ export const RestaurantPOSModule = () => {
     const onStorage = (e) => {
       if (!e.key || e.key === LIVE_ORDERS_STORAGE_KEY) syncLiveOrders();
     };
-    window.addEventListener('moliaan_live_orders_updated', syncLiveOrders);
+    window.addEventListener('pench_live_orders_updated', syncLiveOrders);
     window.addEventListener('storage', onStorage);
     return () => {
-      window.removeEventListener('moliaan_live_orders_updated', syncLiveOrders);
+      window.removeEventListener('pench_live_orders_updated', syncLiveOrders);
       window.removeEventListener('storage', onStorage);
     };
   }, []);
@@ -2198,7 +2198,7 @@ export const RestaurantPOSModule = () => {
         return t;
       });
       try {
-        safeSetItem('moliaan_pos_tables', updated);
+        safeSetItem('pench_pos_tables', updated);
       } catch (e) {
         console.error(e);
       }
@@ -2244,12 +2244,12 @@ export const RestaurantPOSModule = () => {
   // Smart Menu OCR Custom Items & Merged Catalog
   const [customMenuItems, setCustomMenuItems] = useState(() => {
     try {
-      const master = localStorage.getItem('moliaan_pos_menu_master');
+      const master = localStorage.getItem('pench_pos_menu_master');
       if (master) {
         const parsed = JSON.parse(master);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-      const saved = localStorage.getItem('moliaan_pos_menu_items');
+      const saved = localStorage.getItem('pench_pos_menu_items');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       console.error(e);
@@ -2325,7 +2325,7 @@ export const RestaurantPOSModule = () => {
     setCustomMenuItems(prev => {
       const updated = [...prev, ...importedItems];
       try {
-        safeSetItem('moliaan_pos_menu_items', updated);
+        safeSetItem('pench_pos_menu_items', updated);
       } catch (e) {
         console.error(e);
       }
@@ -2598,7 +2598,7 @@ export const RestaurantPOSModule = () => {
 
     // Restore per-table guest details from localStorage
     try {
-      const guestMap = JSON.parse(localStorage.getItem('moliaan_pos_guest_details') || '{}');
+      const guestMap = JSON.parse(localStorage.getItem('pench_pos_guest_details') || '{}');
       const details = guestMap[table.id] || {};
       setGuestName(details.name || '');
       setGuestPhone(details.phone || '');
@@ -2629,7 +2629,7 @@ export const RestaurantPOSModule = () => {
 
     // Merge only unsent Draft items from sessionStorage onto the live reconciled table items
     try {
-      const draftsRaw = sessionStorage.getItem('moliaan_pos_unsaved_drafts');
+      const draftsRaw = sessionStorage.getItem('pench_pos_unsaved_drafts');
       if (draftsRaw) {
         const drafts = JSON.parse(draftsRaw);
         const draftEntry = drafts[table.id];
@@ -2981,7 +2981,7 @@ export const RestaurantPOSModule = () => {
     const updated = [holdTicket, ...heldOrders];
     setHeldOrders(updated);
     try {
-      safeSetItem('moliaan_pos_held_orders', updated);
+      safeSetItem('pench_pos_held_orders', updated);
     } catch (e) {
       console.error(e);
     }
@@ -3063,7 +3063,7 @@ export const RestaurantPOSModule = () => {
     const updated = [holdTicket, ...heldOrders];
     setHeldOrders(updated);
     try {
-      safeSetItem('moliaan_pos_held_orders', updated);
+      safeSetItem('pench_pos_held_orders', updated);
     } catch (e) {
       console.error(e);
     }
@@ -3105,14 +3105,14 @@ export const RestaurantPOSModule = () => {
     setTableWaiter('Unassigned');
     // Clear unsaved drafts & guest details map
     try {
-      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      const drafts = JSON.parse(sessionStorage.getItem('pench_pos_unsaved_drafts') || '{}');
       delete drafts[selectedTableId];
-      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+      sessionStorage.setItem('pench_pos_unsaved_drafts', JSON.stringify(drafts));
     } catch {}
     try {
-      const guestMap = JSON.parse(localStorage.getItem('moliaan_pos_guest_details') || '{}');
+      const guestMap = JSON.parse(localStorage.getItem('pench_pos_guest_details') || '{}');
       delete guestMap[selectedTableId];
-      localStorage.setItem('moliaan_pos_guest_details', JSON.stringify(guestMap));
+      localStorage.setItem('pench_pos_guest_details', JSON.stringify(guestMap));
     } catch (e) {}
     notify?.(`Table ${selectedTableId} cleared and marked Available!`, 'success');
   }, [selectedTableId, clearOrderDeductionTracker, notify]);
@@ -3385,7 +3385,7 @@ export const RestaurantPOSModule = () => {
     const updatedHeld = [newHeldOrder, ...heldOrders];
     setHeldOrders(updatedHeld);
     try {
-      safeSetItem('moliaan_pos_held_orders', updatedHeld);
+      safeSetItem('pench_pos_held_orders', updatedHeld);
     } catch (e) {
       console.error(e);
     }
@@ -3437,7 +3437,7 @@ export const RestaurantPOSModule = () => {
     const filtered = heldOrders.filter(o => o.id !== orderToResume.id);
     setHeldOrders(filtered);
     try {
-      safeSetItem('moliaan_pos_held_orders', filtered);
+      safeSetItem('pench_pos_held_orders', filtered);
     } catch (e) {
       console.error(e);
     }
@@ -3452,7 +3452,7 @@ export const RestaurantPOSModule = () => {
     const filtered = heldOrders.filter(o => o.id !== orderId);
     setHeldOrders(filtered);
     try {
-      safeSetItem('moliaan_pos_held_orders', filtered);
+      safeSetItem('pench_pos_held_orders', filtered);
     } catch (e) {
       console.error(e);
     }
@@ -3497,7 +3497,7 @@ export const RestaurantPOSModule = () => {
       const stored = localStorage.getItem(POS_TABLES_STORAGE_KEY);
       if (stored) freshTables = JSON.parse(stored);
     } catch (e) {
-      console.warn('Failed to re-read moliaan_pos_tables', e);
+      console.warn('Failed to re-read pench_pos_tables', e);
     }
 
     const targetTable = freshTables.find(t => t.id === targetTableId) || {};
@@ -3524,7 +3524,7 @@ export const RestaurantPOSModule = () => {
 
     try {
       safeSetItem(POS_TABLES_STORAGE_KEY, updatedTables);
-      window.dispatchEvent(new CustomEvent('moliaan_pos_tables_updated', { detail: updatedTables }));
+      window.dispatchEvent(new CustomEvent('pench_pos_tables_updated', { detail: updatedTables }));
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.error('Error saving merged tables:', e);
@@ -3532,9 +3532,9 @@ export const RestaurantPOSModule = () => {
 
     // Clear unsaved draft for this table since changes are now safely committed
     try {
-      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      const drafts = JSON.parse(sessionStorage.getItem('pench_pos_unsaved_drafts') || '{}');
       delete drafts[targetTableId];
-      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+      sessionStorage.setItem('pench_pos_unsaved_drafts', JSON.stringify(drafts));
     } catch (e) {}
 
     setTables(updatedTables);
@@ -3705,10 +3705,10 @@ export const RestaurantPOSModule = () => {
         const existing = rawTickets ? JSON.parse(rawTickets) : [];
         if (!existing.some(t => t.id === kotNo)) {
           safeSetItem(KOT_TICKETS_STORAGE_KEY, [ticketPayload, ...existing]);
-          window.dispatchEvent(new CustomEvent('moliaan_kot_created', { detail: ticketPayload }));
+          window.dispatchEvent(new CustomEvent('pench_kot_created', { detail: ticketPayload }));
         }
       } catch (e) {
-        console.warn('Failed to sync to moliaan_kitchen_kot_tickets', e);
+        console.warn('Failed to sync to pench_kitchen_kot_tickets', e);
       }
     }
 
@@ -3890,7 +3890,7 @@ export const RestaurantPOSModule = () => {
   // Helper to retrieve live outstanding folio balance for in-house rooms
   const getRoomFolioBalance = useCallback((roomNumber) => {
     try {
-      const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('pench_hotel_rooms') || '[]');
       const target = (sourceRooms || []).find(r => String(r.roomNumber || r.id) === String(roomNumber));
       if (target) {
         if (typeof target.folio === 'object' && target.folio !== null) {
@@ -3916,12 +3916,12 @@ export const RestaurantPOSModule = () => {
     return fallbackMap[String(roomNumber)] || 7500;
   }, [rooms]);
 
-  // Occupied Rooms Options for Enhanced MoliaanSelect Folio Posting
+  // Occupied Rooms Options for Enhanced PenchSelect Folio Posting
   const occupiedRoomSelectOptions = useMemo(() => {
     const inHouseStatuses = ['occupied', 'staying', 'in-house', 'checked-in'];
     let liveOccupied = [];
     try {
-      const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('moliaan_hotel_rooms') || '[]');
+      const sourceRooms = (rooms && rooms.length > 0) ? rooms : JSON.parse(localStorage.getItem('pench_hotel_rooms') || '[]');
       if (sourceRooms && sourceRooms.length > 0) {
         liveOccupied = sourceRooms
           .filter(r => {
@@ -4040,9 +4040,9 @@ export const RestaurantPOSModule = () => {
     const itemNamesSummary = cartItems.map(i => `${i.qty}x ${i.name}`).slice(0, 3).join(', ') + (cartItems.length > 3 ? '...' : '');
     const ledgerDesc = `Food Bill Transfer — Table ${currentTable} (${itemNamesSummary})`;
 
-    // 1. Update localStorage ('moliaan_hotel_rooms') & rooms state
+    // 1. Update localStorage ('pench_hotel_rooms') & rooms state
     try {
-      const raw = localStorage.getItem('moliaan_hotel_rooms');
+      const raw = localStorage.getItem('pench_hotel_rooms');
       let roomsData = raw ? JSON.parse(raw) : (rooms && rooms.length > 0 ? rooms : []);
 
       roomsData = roomsData.map(rm => {
@@ -4090,12 +4090,12 @@ export const RestaurantPOSModule = () => {
         return rm;
       });
 
-      safeSetItem('moliaan_hotel_rooms', roomsData);
+      safeSetItem('pench_hotel_rooms', roomsData);
       if (setRooms) {
         setRooms(roomsData);
       }
     } catch (err) {
-      console.warn('Error updating moliaan_hotel_rooms for POS folio charge:', err);
+      console.warn('Error updating pench_hotel_rooms for POS folio charge:', err);
     }
 
     // 2. Call postRoomCharge from useHotelContext()
@@ -4137,9 +4137,9 @@ export const RestaurantPOSModule = () => {
       setOrdersList(prev => prev.map(o => (o.id === settledTableOrderId ? { ...o, status: 'Completed' } : o)));
     }
     try {
-      const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+      const drafts = JSON.parse(sessionStorage.getItem('pench_pos_unsaved_drafts') || '{}');
       delete drafts[currentTable];
-      sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+      sessionStorage.setItem('pench_pos_unsaved_drafts', JSON.stringify(drafts));
     } catch {}
     if (orderMode === 'room-service') {
       try {
@@ -4359,7 +4359,7 @@ export const RestaurantPOSModule = () => {
         const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
         syncPosOrderDeduction('Pay & Print (F8)', { kotId: invId, clearTrackerAfter: true });
         try {
-          const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
+          const existingInvoices = JSON.parse(localStorage.getItem('pench_sales_invoices') || '[]');
           const invoiceEntry = {
             id: invId,
             invoiceNo: invId,
@@ -4381,7 +4381,7 @@ export const RestaurantPOSModule = () => {
             }),
             notes: `${channelLabel} Prepaid (${deliveryTxnRef || 'Online'})`
           };
-          localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+          localStorage.setItem('pench_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
           window.dispatchEvent(new Event('storage'));
         } catch (e) {}
         recordDeliveryLiveOrder('Completed', invId);
@@ -4419,10 +4419,10 @@ export const RestaurantPOSModule = () => {
 
   const printSettledThermalReceipt = useCallback((receiptData) => {
     try {
-      const existingFrame = document.getElementById('moliaan-pos-print-frame');
+      const existingFrame = document.getElementById('pench-pos-print-frame');
       if (existingFrame) existingFrame.remove();
       const iframe = document.createElement('iframe');
-      iframe.id = 'moliaan-pos-print-frame';
+      iframe.id = 'pench-pos-print-frame';
       iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:80mm;height:297mm;border:none;z-index:-9999;opacity:0.01;pointer-events:none;';
       document.body.appendChild(iframe);
       const doc = iframe.contentWindow.document;
@@ -4450,7 +4450,7 @@ export const RestaurantPOSModule = () => {
         .bold{font-weight:bold;}
       </style></head><body>
         <div class="center">
-          <div class="bold" style="font-size:13px;">MOLIAAN HOTEL & RESTAURANT</div>
+          <div class="bold" style="font-size:13px;">PENCH HOTEL & RESTAURANT</div>
           <div style="font-size:10px;">${receiptData.paymentMode === 'Room' ? 'ROOM FOLIO CHARGE SLIP' : 'TAX INVOICE · PAID'}</div>
           <div style="font-size:10px;">${receiptData.invoiceNo} · ${receiptData.timestamp}</div>
           <div style="font-size:10px;">${receiptData.source} · ${receiptData.guestName}</div>
@@ -4531,7 +4531,7 @@ export const RestaurantPOSModule = () => {
       const ledgerDesc = `Food Bill Transfer — ${targetSource} (${itemNamesSummary})`;
 
       try {
-        const raw = localStorage.getItem('moliaan_hotel_rooms');
+        const raw = localStorage.getItem('pench_hotel_rooms');
         let roomsData = raw ? JSON.parse(raw) : (rooms && rooms.length > 0 ? rooms : []);
         roomsData = roomsData.map(rm => {
           const rmNum = String(rm.roomNumber || rm.id);
@@ -4571,10 +4571,10 @@ export const RestaurantPOSModule = () => {
           }
           return rm;
         });
-        safeSetItem('moliaan_hotel_rooms', roomsData);
+        safeSetItem('pench_hotel_rooms', roomsData);
         if (setRooms) setRooms(roomsData);
       } catch (err) {
-        console.warn('Error updating moliaan_hotel_rooms from Pay & Print Room tab:', err);
+        console.warn('Error updating pench_hotel_rooms from Pay & Print Room tab:', err);
       }
 
       if (postRoomCharge) {
@@ -4624,8 +4624,8 @@ export const RestaurantPOSModule = () => {
       notes: paymentNote
     };
     try {
-      const existingInvoices = JSON.parse(localStorage.getItem('moliaan_sales_invoices') || '[]');
-      localStorage.setItem('moliaan_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
+      const existingInvoices = JSON.parse(localStorage.getItem('pench_sales_invoices') || '[]');
+      localStorage.setItem('pench_sales_invoices', JSON.stringify([invoiceEntry, ...existingInvoices]));
       window.dispatchEvent(new Event('storage'));
     } catch (e) {
       console.warn('Failed saving POS invoice', e);
@@ -4707,9 +4707,9 @@ export const RestaurantPOSModule = () => {
         setOrdersList(prev => prev.map(o => (o.id === settledOrderId ? { ...o, status: 'Completed' } : o)));
       }
       try {
-        const drafts = JSON.parse(sessionStorage.getItem('moliaan_pos_unsaved_drafts') || '{}');
+        const drafts = JSON.parse(sessionStorage.getItem('pench_pos_unsaved_drafts') || '{}');
         delete drafts[selectedTableId];
-        sessionStorage.setItem('moliaan_pos_unsaved_drafts', JSON.stringify(drafts));
+        sessionStorage.setItem('pench_pos_unsaved_drafts', JSON.stringify(drafts));
       } catch {}
       notify?.(
         activeMode === 'Room'
@@ -5203,8 +5203,8 @@ export const RestaurantPOSModule = () => {
           setOrderSearchQuery('');
           setActiveCategory('All Items');
           try {
-            sessionStorage.removeItem('moliaan_pos_search');
-            window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+            sessionStorage.removeItem('pench_pos_search');
+            window.dispatchEvent(new CustomEvent('pench:pos-search', { detail: '' }));
           } catch (err) {}
           setActiveZone(ZONE_MENU);
           setFocusedItemIndex(0);
@@ -5884,7 +5884,7 @@ export const RestaurantPOSModule = () => {
 
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   {/* Date Dropdown */}
-                  <MoliaanSelect
+                  <PenchSelect
                     value={orderDateFilter}
                     onChange={(val) => setOrderDateFilter(val)}
                     options={[
@@ -6132,7 +6132,7 @@ export const RestaurantPOSModule = () => {
                   </button>
                 </div>
 
-                <MoliaanSelect
+                <PenchSelect
                   value={ordersPerPage}
                   onChange={(val) => {
                     setOrdersPerPage(Number(val));
@@ -7227,7 +7227,7 @@ export const RestaurantPOSModule = () => {
                             H: ₹{dish.halfRate}
                           </button>
 
-                          {/* Full Price Button - Moliaan Brand Blue */}
+                          {/* Full Price Button - Pench Brand Blue */}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -7411,7 +7411,7 @@ export const RestaurantPOSModule = () => {
                       onClick={() => {
                         const ch = deliveryChannel;
                         const sampleId = `${ch === 'ZOMATO' ? 'ZOM' : 'SWG'}-${Math.floor(1000 + Math.random() * 9000)}`;
-                        window.dispatchEvent(new CustomEvent('moliaan_incoming_aggregator_order', {
+                        window.dispatchEvent(new CustomEvent('pench_incoming_aggregator_order', {
                           detail: {
                             channel: ch,
                             externalOrderId: sampleId,
@@ -8034,7 +8034,7 @@ export const RestaurantPOSModule = () => {
                 <span className="text-[10px] font-mono text-amber-100 font-bold ml-0.5">F3</span>
               </button>
 
-              {/* 2. Send to Kitchen (F4) - Moliaan Brand Blue */}
+              {/* 2. Send to Kitchen (F4) - Pench Brand Blue */}
               <button
                 type="button"
                 data-pos-zone="footer"
@@ -8424,13 +8424,13 @@ export const RestaurantPOSModule = () => {
                   <div className="flex-1 min-w-0 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900">Moliaan Hotel UPI</p>
-                        <p className="text-[11px] font-mono text-slate-500 truncate">moliaan.hotel@icici</p>
+                        <p className="text-xs font-bold text-slate-900">Pench Hotel UPI</p>
+                        <p className="text-[11px] font-mono text-slate-500 truncate">pench.hotel@icici</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          try { navigator.clipboard?.writeText('moliaan.hotel@icici'); } catch (e) {}
+                          try { navigator.clipboard?.writeText('pench.hotel@icici'); } catch (e) {}
                           setUpiCopied(true);
                           setTimeout(() => setUpiCopied(false), 1800);
                         }}
@@ -8688,7 +8688,7 @@ export const RestaurantPOSModule = () => {
 
             <div id="printable-pos-bill" className="bg-[#fffef0] border border-dashed border-slate-300 p-4 font-mono text-xs text-slate-800 space-y-2 rounded shadow-inner">
               <div className="text-center pb-2 border-b border-dashed border-slate-300">
-                <p className="font-bold text-sm">MOLIAAN HOTEL & RESTAURANT</p>
+                <p className="font-bold text-sm">PENCH HOTEL & RESTAURANT</p>
                 <p className="text-[10px] text-slate-500 uppercase">
                   {orderMode === 'room-service'
                     ? 'IN-ROOM DINING (IRD) TAX INVOICE'
@@ -8800,10 +8800,10 @@ export const RestaurantPOSModule = () => {
                   const receiptEl = document.getElementById('printable-pos-bill');
                   if (receiptEl) {
                     try {
-                      const existingFrame = document.getElementById('moliaan-pos-print-frame');
+                      const existingFrame = document.getElementById('pench-pos-print-frame');
                       if (existingFrame) existingFrame.remove();
                       const iframe = document.createElement('iframe');
-                      iframe.id = 'moliaan-pos-print-frame';
+                      iframe.id = 'pench-pos-print-frame';
                       iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:80mm;height:297mm;border:none;z-index:-9999;opacity:0.01;pointer-events:none;';
                       document.body.appendChild(iframe);
                       const doc = iframe.contentWindow.document;
@@ -9434,7 +9434,7 @@ export const RestaurantPOSModule = () => {
                 </div>
               </div>
 
-              {/* Custom MoliaanSelect Keyboard-Wired Room Selector */}
+              {/* Custom PenchSelect Keyboard-Wired Room Selector */}
               <div className="relative">
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Select Guest Room (In-House) *
@@ -9708,7 +9708,7 @@ export const RestaurantPOSModule = () => {
                   Destination Available Table <span className="text-rose-500">*</span>
                 </label>
                 {availableTargetTables.length > 0 ? (
-                  <MoliaanSelect
+                  <PenchSelect
                     value={targetMoveTableId}
                     onChange={(val) => setTargetMoveTableId(val)}
                     options={availableTargetTables}

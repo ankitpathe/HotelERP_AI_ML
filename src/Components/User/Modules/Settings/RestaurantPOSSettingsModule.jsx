@@ -36,12 +36,12 @@ import {
   Copy,
   BedDouble
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 import SmartMenuOCRModal from '../../../Common/SmartMenuOCRModal';
 import RoomServiceQRPanel from './RoomServiceQRPanel';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const SECTION_FLOOR_OPTIONS = [
   { value: 'Ground Floor', label: 'Ground Floor (Level 0)' },
@@ -225,7 +225,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   const [aggregatorSettings, setAggregatorSettings] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('moliaan_pos_aggregator_settings') || 'null');
+      const saved = JSON.parse(localStorage.getItem('pench_pos_aggregator_settings') || 'null');
       if (saved && typeof saved === 'object') return saved;
     } catch (e) {}
     return {
@@ -237,14 +237,14 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem('moliaan_pos_aggregator_settings', JSON.stringify(aggregatorSettings));
+      localStorage.setItem('pench_pos_aggregator_settings', JSON.stringify(aggregatorSettings));
     } catch (e) {}
   }, [aggregatorSettings]);
 
   // Master State Load with localStorage fallback
   const [sections, setSections] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_settings');
+      const saved = localStorage.getItem('pench_pos_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.sections && Array.isArray(parsed.sections)) return parsed.sections;
@@ -257,7 +257,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   const [tablesList, setTablesList] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_settings');
+      const saved = localStorage.getItem('pench_pos_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.tablesList && Array.isArray(parsed.tablesList)) return parsed.tablesList;
@@ -270,7 +270,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   const [kdsStations, setKdsStations] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_settings');
+      const saved = localStorage.getItem('pench_pos_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.kdsStations && Array.isArray(parsed.kdsStations)) return parsed.kdsStations;
@@ -283,7 +283,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   const [categoriesList, setCategoriesList] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_settings');
+      const saved = localStorage.getItem('pench_pos_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.categoriesList && Array.isArray(parsed.categoriesList)) return parsed.categoriesList;
@@ -296,7 +296,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   const [taxCharges, setTaxCharges] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_settings');
+      const saved = localStorage.getItem('pench_pos_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.taxCharges) return { ...DEFAULT_TAX_CHARGES, ...parsed.taxCharges };
@@ -309,7 +309,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
   const [kitchenSettings, setKitchenSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_settings');
+      const saved = localStorage.getItem('pench_pos_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.kitchenSettings) return { ...DEFAULT_KITCHEN_SETTINGS, ...parsed.kitchenSettings };
@@ -374,8 +374,8 @@ export default function RestaurantPOSSettingsModule({ notify }) {
     });
 
     try {
-      const existing = JSON.parse(localStorage.getItem('moliaan_pos_menu_items') || '[]');
-      localStorage.setItem('moliaan_pos_menu_items', JSON.stringify([...existing, ...importedItems]));
+      const existing = JSON.parse(localStorage.getItem('pench_pos_menu_items') || '[]');
+      localStorage.setItem('pench_pos_menu_items', JSON.stringify([...existing, ...importedItems]));
     } catch (e) {
       console.error(e);
     }
@@ -405,10 +405,10 @@ export default function RestaurantPOSSettingsModule({ notify }) {
         kitchenSettings: kset,
         lastUpdated: new Date().toISOString()
       };
-      localStorage.setItem('moliaan_pos_settings', JSON.stringify(bundle));
+      localStorage.setItem('pench_pos_settings', JSON.stringify(bundle));
 
       // Also sync to master settings data
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.restaurantPOS) parsed.restaurantPOS = {};
@@ -417,7 +417,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
         parsed.restaurantPOS.kdsStations = kds;
         parsed.restaurantPOS.categoriesList = cat;
         parsed.restaurantPOS.taxCharges = tax;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving POS settings', e);
@@ -871,7 +871,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
     };
   }, [simFoodAmount, simLiquorAmount, simOrderType, taxCharges]);
 
-  // Section options for MoliaanSelect in Tab 1
+  // Section options for PenchSelect in Tab 1
   const sectionFilterOptions = useMemo(() => {
     return [
       { value: 'ALL', label: 'All Dining Sections' },
@@ -1021,9 +1021,9 @@ export default function RestaurantPOSSettingsModule({ notify }) {
               />
             </div>
 
-            {/* Filter by Section (MoliaanSelect) */}
+            {/* Filter by Section (PenchSelect) */}
             <div className="w-44">
-              <MoliaanSelect
+              <PenchSelect
                 data-nav-group="TABLE_SECTIONS"
                 data-row={6}
                 data-col={1}
@@ -1333,7 +1333,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
               <span className="text-[10px] text-slate-400 block">Flashes red alert on chef screen when order crosses threshold</span>
             </div>
             <div className="w-48">
-              <MoliaanSelect
+              <PenchSelect
                 data-nav-group="KDS_STATIONS"
                 data-row={7}
                 data-col={0}
@@ -1553,7 +1553,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Standard 5% non-ITC restaurant tax slab (Section 9(1) CGST)</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="TAX_CHARGES"
                   data-row={1}
                   data-col={0}
@@ -1573,7 +1573,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">State-mandated liquor tax rate (exempt from regular GST)</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="TAX_CHARGES"
                   data-row={2}
                   data-col={0}
@@ -1593,7 +1593,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
                 <span className="text-[10px] text-slate-400 block">Discretionary gratuity distributed among floor stewards and kitchen</span>
               </div>
               <div className="w-56">
-                <MoliaanSelect
+                <PenchSelect
                   data-nav-group="TAX_CHARGES"
                   data-row={3}
                   data-col={0}
@@ -1721,7 +1721,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
           <div className="space-y-2 mb-3">
             <div>
               <label className="text-[10px] font-bold text-slate-600 block mb-1">Order Dining Type</label>
-              <MoliaanSelect
+              <PenchSelect
                 data-nav-group="TAX_CHARGES"
                 data-row={9}
                 data-col={0}
@@ -1766,7 +1766,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
           {/* Receipt Preview Card */}
           <div className="bg-slate-50 rounded-xl border border-slate-200/80 p-3 space-y-2 font-mono text-xs">
             <div className="text-center pb-2 border-b border-dashed border-slate-300">
-              <span className="font-bold text-slate-800 uppercase block">Grand Moliaan Hotel & Resort</span>
+              <span className="font-bold text-slate-800 uppercase block">Grand Pench Hotel & Resort</span>
               <span className="text-[10px] text-slate-400">F&B POS Guest Check Estimate</span>
             </div>
 
@@ -2222,7 +2222,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Floor Level</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingSection.floor}
                   onChange={(val) => setEditingSection({ ...editingSection, floor: val })}
                   options={SECTION_FLOOR_OPTIONS}
@@ -2232,7 +2232,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Status</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingSection.status}
                   onChange={(val) => setEditingSection({ ...editingSection, status: val })}
                   options={SECTION_STATUS_OPTIONS}
@@ -2297,7 +2297,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Seating Capacity</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingTable.seats}
                     onChange={(val) => setEditingTable({ ...editingTable, seats: Number(val) })}
                     options={TABLE_SEAT_OPTIONS}
@@ -2308,7 +2308,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Assigned Dining Section</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingTable.section}
                   onChange={(val) => setEditingTable({ ...editingTable, section: val })}
                   options={sections.map((s) => ({ value: s.name, label: s.name }))}
@@ -2318,7 +2318,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Initial Status</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingTable.status}
                   onChange={(val) => setEditingTable({ ...editingTable, status: val })}
                   options={TABLE_STATUS_OPTIONS}
@@ -2404,7 +2404,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-600 block mb-1">Target Prep Time</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={editingStation.targetPrepTime}
                     onChange={(val) => setEditingStation({ ...editingStation, targetPrepTime: val })}
                     options={KDS_PREP_TIME_OPTIONS}
@@ -2438,7 +2438,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Station Status</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingStation.status}
                   onChange={(val) => setEditingStation({ ...editingStation, status: val })}
                   options={KDS_STATUS_OPTIONS}
@@ -2536,7 +2536,7 @@ export default function RestaurantPOSSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Assigned Kitchen Station</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingCategory.station}
                   onChange={(val) => setEditingCategory({ ...editingCategory, station: val })}
                   options={kdsStationSelectOptions}

@@ -168,7 +168,7 @@ export const DashboardLayout = () => {
                   </svg>
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 leading-tight">MOLIAAN</h3>
+                  <h3 className="text-xs font-bold text-slate-900 leading-tight">PENCH</h3>
                   <span className="text-[10px] text-blue-600 font-semibold flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
                     Hotel ERP
@@ -915,9 +915,9 @@ export const UserRoute = [
       }
     />
 
-    {/* HIDDEN TIER-4: Moliaan Central Platform Ops Console (Dedicated Super Admin only) */}
+    {/* HIDDEN TIER-4: Pench Central Platform Ops Console (Dedicated Super Admin only) */}
     <Route
-      path="moliaan-central-console"
+      path="pench-central-console"
       element={
         <ProtectedRoute
           allowedRoles={[USER_ROLES.SUPER_ADMIN]}

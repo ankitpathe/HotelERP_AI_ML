@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, forwardRef } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 
-export const MoliaanSelect = forwardRef(({
+export const PenchSelect = forwardRef(({
   label,
   value,
   onChange,
@@ -68,7 +68,7 @@ export const MoliaanSelect = forwardRef(({
         }
       }
       if (containerRef.current) {
-        const btn = containerRef.current.querySelector('button[data-moliaan-select="true"]');
+        const btn = containerRef.current.querySelector('button[data-pench-select="true"]');
         if (btn) {
           const form =
             btn.closest('form') ||
@@ -77,7 +77,7 @@ export const MoliaanSelect = forwardRef(({
             btn.closest('[role="dialog"]') ||
             document;
           const focusableSelector =
-            'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), [data-moliaan-select="true"]:not([disabled]), button[type="submit"], [data-submit-btn="true"]';
+            'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), [data-pench-select="true"]:not([disabled]), button[type="submit"], [data-submit-btn="true"]';
           const focusable = Array.from(form.querySelectorAll(focusableSelector)).filter((el) => {
             return (
               (el.offsetParent !== null || el.getClientRects().length > 0) &&
@@ -205,7 +205,7 @@ export const MoliaanSelect = forwardRef(({
         tabIndex={tabIndex}
         aria-expanded={isOpen}
         disabled={disabled}
-        data-moliaan-select="true"
+        data-pench-select="true"
         onClick={() => !disabled && setIsOpen(!isOpen)}
         onKeyDown={handleKeyDown}
         onFocus={onFocus}
@@ -311,6 +311,6 @@ export const MoliaanSelect = forwardRef(({
   );
 });
 
-MoliaanSelect.displayName = 'MoliaanSelect';
+PenchSelect.displayName = 'PenchSelect';
 
-export default MoliaanSelect;
+export default PenchSelect;

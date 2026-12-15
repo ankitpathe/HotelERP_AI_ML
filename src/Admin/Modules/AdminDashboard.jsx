@@ -185,7 +185,7 @@ export default function AdminDashboard() {
           <div>
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-400 border border-blue-500/30 font-mono text-[10px] font-bold">
-                MOLIAAN ENTERPRISE SAAS
+                PENCH ENTERPRISE SAAS
               </span>
               <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Multi-Tenant Fleet Live
@@ -519,7 +519,7 @@ export default function AdminDashboard() {
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-white truncate">Wildcard SSL Certificate</p>
-                <p className="text-[10px] text-slate-400 font-mono">*.moliaan.com &bull; Auto-renews via Let's Encrypt</p>
+                <p className="text-[10px] text-slate-400 font-mono">*.pench.com &bull; Auto-renews via Let's Encrypt</p>
               </div>
             </div>
             <span className="text-emerald-400 font-mono font-bold text-xs shrink-0 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">

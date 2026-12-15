@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../Context/AuthProvider';
-import MoliaanSelect from '../Common/MoliaanSelect';
+import PenchSelect from '../Common/PenchSelect';
 
 const PROPERTY_TYPE_OPTIONS = [
   { value: 'Luxury Hotel', label: 'Luxury Hotel & Suites' },
@@ -30,7 +30,7 @@ const PROPERTY_TYPE_OPTIONS = [
 
 export default function Signup() {
   const navigate = useNavigate();
-  const { login, setUser } = useAuth();
+  const { signup } = useAuth();
 
   // Form State
   const [propertyName, setPropertyName] = useState('');
@@ -61,7 +61,7 @@ export default function Signup() {
     return { level: 3, text: 'Strong', color: 'bg-emerald-500', textClass: 'text-emerald-600' };
   }, [password]);
 
-  const handleSignupSubmit = (e) => {
+  const handleSignupSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -86,24 +86,24 @@ export default function Signup() {
     }
 
     setIsLoading(true);
+    const result = await signup({
+      propertyName: propertyName.trim(),
+      propertyType,
+      roomCount: Number(roomCount) || 40,
+      cityLocation: cityLocation.trim(),
+      gmName: gmName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      password,
+    });
+    setIsLoading(false);
 
-    if (setUser) {
-      setUser((prev) => ({
-        ...prev,
-        name: gmName,
-        hotel: propertyName,
-        location: cityLocation || 'Headquarters',
-        email: email,
-        phone: phone,
-      }));
+    if (result && result.success === false) {
+      setErrorMsg(result.error || 'Could not provision property.');
+      return;
     }
 
-    login(email, password, 'OWNER');
-
-    setTimeout(() => {
-      setIsLoading(false);
-      navigate('/dashboard');
-    }, 450);
+    navigate('/dashboard');
   };
 
   return (
@@ -131,7 +131,7 @@ export default function Signup() {
           <div>
             <h1 className="text-lg font-black text-slate-900 tracking-tight">Register Property</h1>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Moliaan Enterprise PMS • Hotel Operations Suite
+              Pench Enterprise PMS • Hotel Operations Suite
             </p>
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function Signup() {
                   <label className="text-[11px] font-bold text-slate-700 block mb-1">
                     Property Type
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={propertyType}
                     onChange={(val) => setPropertyType(val)}
                     options={PROPERTY_TYPE_OPTIONS}

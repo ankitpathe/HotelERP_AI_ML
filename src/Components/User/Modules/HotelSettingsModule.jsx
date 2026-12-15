@@ -259,7 +259,7 @@ const DEFAULT_CONFIG = {
 
 /* =========================================================================
  * 2. INITIAL RESTAURANT TABLES (12 TABLES)
- * Synced with moliaan_pos_tables
+ * Synced with pench_pos_tables
  * ========================================================================= */
 const DEFAULT_RESTAURANT_TABLES = [
   { id: 'T-01', code: 'T-01', name: 'Table 1', section: 'Main Dining Hall', capacity: '2-Seater', seats: 2, shape: 'Square', floor: 'Ground Floor', minSpend: 0, isVip: false, status: 'Available', active: true, items: [] },
@@ -278,7 +278,7 @@ const DEFAULT_RESTAURANT_TABLES = [
 
 /* =========================================================================
  * 3. INITIAL F&B MENU CATALOG
- * Synced with moliaan_pos_menu_master & moliaan_pos_menu_items
+ * Synced with pench_pos_menu_master & pench_pos_menu_items
  * ========================================================================= */
 const DEFAULT_MENU_MASTER = [
   { id: 'menu-1', code: '001', barcode: 'DOSA001', name: 'Masala Dosa', description: 'Crispy fermented rice crepe filled with fragrant spiced potato masala', category: 'Breakfast', diet: 'Pure Veg', isVeg: true, station: 'Hot Kitchen', rate: 120, halfRate: 75, packagingRate: 15, gstSlab: '5%', inStock: true, isAvailable: true, modifiers: [{ id: 'm-1', name: 'Extra Butter', price: 20 }] },
@@ -388,7 +388,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
   // 1. Core Config State
   const [config, setConfig] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_master_settings');
+      const saved = localStorage.getItem('pench_hotel_master_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         const deserialized = deserializeSettingsFromStorage(parsed);
@@ -410,15 +410,15 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         };
       }
     } catch (e) {
-      console.warn('Could not parse moliaan_hotel_master_settings', e);
+      console.warn('Could not parse pench_hotel_master_settings', e);
     }
     return DEFAULT_CONFIG;
   });
 
-  // 2. Physical Dining Tables State (moliaan_pos_tables)
+  // 2. Physical Dining Tables State (pench_pos_tables)
   const [tables, setTables] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_pos_tables');
+      const saved = localStorage.getItem('pench_pos_tables');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -437,15 +437,15 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         }
       }
     } catch (e) {
-      console.warn('Could not parse moliaan_pos_tables', e);
+      console.warn('Could not parse pench_pos_tables', e);
     }
     return DEFAULT_RESTAURANT_TABLES;
   });
 
-  // 3. F&B Menu Catalog State (moliaan_pos_menu_master & moliaan_pos_menu_items)
+  // 3. F&B Menu Catalog State (pench_pos_menu_master & pench_pos_menu_items)
   const [menuDishes, setMenuDishes] = useState(() => {
     try {
-      const savedMaster = localStorage.getItem('moliaan_pos_menu_master');
+      const savedMaster = localStorage.getItem('pench_pos_menu_master');
       if (savedMaster) {
         const parsed = JSON.parse(savedMaster);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -460,7 +460,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
           }));
         }
       }
-      const savedItems = localStorage.getItem('moliaan_pos_menu_items');
+      const savedItems = localStorage.getItem('pench_pos_menu_items');
       if (savedItems) {
         const parsed = JSON.parse(savedItems);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -485,21 +485,21 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
         }
       }
     } catch (e) {
-      console.warn('Could not parse moliaan_pos_menu_master', e);
+      console.warn('Could not parse pench_pos_menu_master', e);
     }
     return DEFAULT_MENU_MASTER;
   });
 
-  // 4. Physical Rooms Inventory State (moliaan_hotel_rooms)
+  // 4. Physical Rooms Inventory State (pench_hotel_rooms)
   const [rooms, setRooms] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_rooms');
+      const saved = localStorage.getItem('pench_hotel_rooms');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) {
-      console.warn('Could not parse moliaan_hotel_rooms', e);
+      console.warn('Could not parse pench_hotel_rooms', e);
     }
     return INITIAL_ROOMS;
   });
@@ -526,20 +526,20 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
   // Seed storage once on mount
   useEffect(() => {
     try {
-      if (!localStorage.getItem('moliaan_hotel_master_settings')) {
+      if (!localStorage.getItem('pench_hotel_master_settings')) {
         const sanitized = sanitizeSettingsForStorage(config);
-        safeSetItem('moliaan_hotel_master_settings', sanitized);
-        safeSetItem('moliaan_master_settings', sanitized);
+        safeSetItem('pench_hotel_master_settings', sanitized);
+        safeSetItem('pench_master_settings', sanitized);
       }
-      if (!localStorage.getItem('moliaan_pos_tables')) {
-        safeSetItem('moliaan_pos_tables', tables);
+      if (!localStorage.getItem('pench_pos_tables')) {
+        safeSetItem('pench_pos_tables', tables);
       }
-      if (!localStorage.getItem('moliaan_pos_menu_master')) {
-        safeSetItem('moliaan_pos_menu_master', menuDishes);
-        safeSetItem('moliaan_pos_menu_items', menuDishes);
+      if (!localStorage.getItem('pench_pos_menu_master')) {
+        safeSetItem('pench_pos_menu_master', menuDishes);
+        safeSetItem('pench_pos_menu_items', menuDishes);
       }
-      if (!localStorage.getItem('moliaan_hotel_rooms')) {
-        safeSetItem('moliaan_hotel_rooms', rooms);
+      if (!localStorage.getItem('pench_hotel_rooms')) {
+        safeSetItem('pench_hotel_rooms', rooms);
       }
     } catch (e) {
       console.warn('Could not seed initial storage', e);
@@ -707,9 +707,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     }
 
     setTables(updated);
-    safeSetItem('moliaan_pos_tables', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:tables-updated', { detail: updated }));
+    safeSetItem('pench_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_tables', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:tables-updated', { detail: updated }));
     setShowAddTableModal(false);
     setEditingTableId(null);
   };
@@ -754,9 +754,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     const updated = Array.from(existingMap.values());
 
     setTables(updated);
-    safeSetItem('moliaan_pos_tables', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:tables-updated', { detail: updated }));
+    safeSetItem('pench_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_tables', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:tables-updated', { detail: updated }));
     notify(`Generated ${generated.length} tables (${prefix}${start < 10 ? '0' + start : start} to ${prefix}${end}) in "${bulkTableForm.section}"!`, 'success');
     setShowBulkTableModal(false);
   };
@@ -775,9 +775,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
     const updated = tables.filter(t => (t.id !== idOrCode && t.code !== idOrCode));
     setTables(updated);
-    safeSetItem('moliaan_pos_tables', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:tables-updated', { detail: updated }));
+    safeSetItem('pench_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_tables', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:tables-updated', { detail: updated }));
     notify(`Table removed from restaurant layout.`, 'info');
   };
 
@@ -789,8 +789,8 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
       return t;
     });
     setTables(updated);
-    safeSetItem('moliaan_pos_tables', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(updated) }));
+    safeSetItem('pench_pos_tables', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_tables', newValue: JSON.stringify(updated) }));
   };
 
   /* =========================================================================
@@ -956,10 +956,10 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     });
 
     setMenuDishes(updated);
-    safeSetItem('moliaan_pos_menu_master', updated);
-    safeSetItem('moliaan_pos_menu_items', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_items', newValue: JSON.stringify(updated) }));
+    safeSetItem('pench_pos_menu_master', updated);
+    safeSetItem('pench_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_master', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_items', newValue: JSON.stringify(updated) }));
 
     if (nextStatus) {
       notify(`Dish "${dishName}" is now IN-STOCK! Accepting orders in POS.`, 'success');
@@ -982,10 +982,10 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     };
     const updated = [...menuDishes, duplicated];
     setMenuDishes(updated);
-    safeSetItem('moliaan_pos_menu_master', updated);
-    safeSetItem('moliaan_pos_menu_items', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_items', newValue: JSON.stringify(updated) }));
+    safeSetItem('pench_pos_menu_master', updated);
+    safeSetItem('pench_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_master', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_items', newValue: JSON.stringify(updated) }));
     notify(`Duplicated "${d.name}" as "${duplicated.name}" (Code #${newCode})!`, 'success');
   };
 
@@ -1091,10 +1091,10 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     }
 
     setMenuDishes(updated);
-    safeSetItem('moliaan_pos_menu_master', updated);
-    safeSetItem('moliaan_pos_menu_items', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_items', newValue: JSON.stringify(updated) }));
+    safeSetItem('pench_pos_menu_master', updated);
+    safeSetItem('pench_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_master', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_items', newValue: JSON.stringify(updated) }));
     setShowAddDishModal(false);
     setEditingDishId(null);
   };
@@ -1102,9 +1102,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
   const handleDeleteDish = (idOrCode) => {
     const updated = menuDishes.filter(d => d.id !== idOrCode && d.code !== idOrCode);
     setMenuDishes(updated);
-    safeSetItem('moliaan_pos_menu_master', updated);
-    safeSetItem('moliaan_pos_menu_items', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(updated) }));
+    safeSetItem('pench_pos_menu_master', updated);
+    safeSetItem('pench_pos_menu_items', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_master', newValue: JSON.stringify(updated) }));
     notify(`Dish removed from menu.`, 'info');
   };
 
@@ -1374,9 +1374,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     }
 
     setRooms(updated);
-    safeSetItem('moliaan_hotel_rooms', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+    safeSetItem('pench_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:rooms-updated', { detail: updated }));
     setShowAddRoomModal(false);
     setEditingRoomId(null);
   };
@@ -1402,9 +1402,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     });
 
     setRooms(updated);
-    safeSetItem('moliaan_hotel_rooms', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+    safeSetItem('pench_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:rooms-updated', { detail: updated }));
     notify(`Room ${roomNum} status changed to "${newStatus}"`, 'info');
   };
 
@@ -1417,9 +1417,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
 
     const updated = rooms.filter(r => r.roomNumber !== roomNum && r.id !== roomNum);
     setRooms(updated);
-    safeSetItem('moliaan_hotel_rooms', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+    safeSetItem('pench_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:rooms-updated', { detail: updated }));
     notify(`Room ${roomNum} permanently removed from inventory.`, 'info');
   };
 
@@ -1481,9 +1481,9 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     const updated = Array.from(existingMap.values()).sort((a, b) => parseInt(a.roomNumber, 10) - parseInt(b.roomNumber, 10));
 
     setRooms(updated);
-    safeSetItem('moliaan_hotel_rooms', updated);
-    window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(updated) }));
-    window.dispatchEvent(new CustomEvent('moliaan:rooms-updated', { detail: updated }));
+    safeSetItem('pench_hotel_rooms', updated);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'pench_hotel_rooms', newValue: JSON.stringify(updated) }));
+    window.dispatchEvent(new CustomEvent('pench:rooms-updated', { detail: updated }));
     notify(`Generated ${generated.length} rooms (${start} to ${end}) on ${bulkRoomForm.floor}!`, 'success');
     setShowBulkRoomModal(false);
   };
@@ -1494,17 +1494,17 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
   const handleSaveAllChanges = useCallback(() => {
     try {
       const sanitized = sanitizeSettingsForStorage(config);
-      safeSetItem('moliaan_hotel_master_settings', sanitized);
-      safeSetItem('moliaan_master_settings', sanitized);
-      safeSetItem('moliaan_pos_tables', tables);
-      safeSetItem('moliaan_pos_menu_master', menuDishes);
-      safeSetItem('moliaan_pos_menu_items', menuDishes);
-      safeSetItem('moliaan_hotel_rooms', rooms);
+      safeSetItem('pench_hotel_master_settings', sanitized);
+      safeSetItem('pench_master_settings', sanitized);
+      safeSetItem('pench_pos_tables', tables);
+      safeSetItem('pench_pos_menu_master', menuDishes);
+      safeSetItem('pench_pos_menu_items', menuDishes);
+      safeSetItem('pench_hotel_rooms', rooms);
 
-      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_master_settings', newValue: JSON.stringify(sanitized) }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_tables', newValue: JSON.stringify(tables) }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_pos_menu_master', newValue: JSON.stringify(menuDishes) }));
-      window.dispatchEvent(new StorageEvent('storage', { key: 'moliaan_hotel_rooms', newValue: JSON.stringify(rooms) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'pench_hotel_master_settings', newValue: JSON.stringify(sanitized) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_tables', newValue: JSON.stringify(tables) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'pench_pos_menu_master', newValue: JSON.stringify(menuDishes) }));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'pench_hotel_rooms', newValue: JSON.stringify(rooms) }));
 
       setHasUnsavedChanges(false);
       notify('All 5 Master Configurations & Real-Time Data successfully saved to local database!', 'success');
@@ -1521,7 +1521,7 @@ export default function HotelSettingsModule({ notify: externalNotify }) {
     try {
       const backupData = {
         meta: {
-          app: 'Moliaan Hotel ERP Enterprise Workstation',
+          app: 'Pench Hotel ERP Enterprise Workstation',
           version: '2.4.0',
           exportedAt: new Date().toISOString(),
           hotelName: config.hotelProperty.tradeName,

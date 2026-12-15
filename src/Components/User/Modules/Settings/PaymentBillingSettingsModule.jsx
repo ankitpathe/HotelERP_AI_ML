@@ -23,10 +23,10 @@ import {
   CheckCircle2,
   AlertCircle
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const GATEWAY_OPTIONS = [
   { value: 'Razorpay Enterprise', label: 'Razorpay Enterprise (Webhooks + PG + Dynamic UPI)' },
@@ -145,7 +145,7 @@ export default function PaymentBillingSettingsModule({ notify }) {
 
   const [paymentSettings, setPaymentSettings] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_payment_settings');
+      const saved = localStorage.getItem('pench_payment_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         return { ...DEFAULT_PAYMENT_SETTINGS, ...parsed };
@@ -171,13 +171,13 @@ export default function PaymentBillingSettingsModule({ notify }) {
 
   const persistAll = useCallback((stateToSave) => {
     try {
-      localStorage.setItem('moliaan_payment_settings', JSON.stringify(stateToSave));
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      localStorage.setItem('pench_payment_settings', JSON.stringify(stateToSave));
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         if (!parsed.paymentBilling) parsed.paymentBilling = {};
         parsed.paymentBilling.paymentSettings = stateToSave;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {
       console.warn('Error saving payment settings', e);
@@ -358,7 +358,7 @@ export default function PaymentBillingSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Active Gateway Engine</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -495,7 +495,7 @@ export default function PaymentBillingSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">SAC Code: Room Accommodation</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={0}
@@ -509,7 +509,7 @@ export default function PaymentBillingSettingsModule({ notify }) {
 
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">SAC Code: F&B Dining</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={2}
               data-col={1}
@@ -705,7 +705,7 @@ export default function PaymentBillingSettingsModule({ notify }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/70">
             <label className="text-[10px] font-bold text-slate-600 block mb-1">Minimum Mandatory Advance Deposit Rate</label>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="CONTENT_FORM"
               data-row={1}
               data-col={0}
@@ -1037,7 +1037,7 @@ export default function PaymentBillingSettingsModule({ notify }) {
 
               <div>
                 <label className="text-[10px] font-bold text-slate-600 block mb-1">Surcharge Rate (%)</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={editingMode.surcharge}
                   onChange={(val) => setEditingMode({ ...editingMode, surcharge: val })}
                   options={SURCHARGE_OPTIONS}

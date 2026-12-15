@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useHotelContext } from '../../../Context/HotelContext';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 const MENU_ITEMS = [
   { 
@@ -760,12 +760,12 @@ export default function MobileRestaurantPOSApp() {
                 </button>
               </div>
 
-              {/* Room Selection with MoliaanSelect (Zero Native Selects) */}
+              {/* Room Selection with PenchSelect (Zero Native Selects) */}
               <div>
                 <label className="text-[11px] font-semibold text-slate-700 block mb-1">
                   Select In-House Room
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={selectedRoomFolio}
                   onChange={setSelectedRoomFolio}
                   options={IN_HOUSE_ROOMS}

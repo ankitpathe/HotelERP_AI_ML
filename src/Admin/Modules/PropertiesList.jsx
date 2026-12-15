@@ -251,7 +251,7 @@ export default function PropertiesList() {
       city: newProp.city,
       owner: newProp.owner,
       phone: newProp.phone,
-      email: newProp.email || `${generatedId.toLowerCase()}@hotel.moliaan.com`,
+      email: newProp.email || `${generatedId.toLowerCase()}@hotel.pench.com`,
       rooms: Number(newProp.rooms) || 20,
       staffCount: Math.max(2, Math.round(Number(newProp.rooms) * 0.4)),
       plan: newProp.plan,

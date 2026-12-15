@@ -31,10 +31,10 @@ import {
   FileCheck,
   SlidersHorizontal
 } from 'lucide-react';
-import MoliaanSelect from '../../../Common/MoliaanSelect';
+import PenchSelect from '../../../Common/PenchSelect';
 
 /* =========================================================================
- * MOLIAANSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
+ * PENCHSELECT DROPDOWN OPTIONS DATA (STRICT ZERO NATIVE SELECTS)
  * ========================================================================= */
 const STAR_RATING_OPTIONS = [
   { value: '3 Star', label: '3-Star Standard Hotel' },
@@ -174,7 +174,7 @@ const DEFAULT_HOTEL_DATA = {
   pincode: '480001',
   country: 'India',
   gpsCoordinates: '22.0574° N, 78.9382° E',
-  logoUrl: '/Moliaanlogo.svg',
+  logoUrl: '/Penchlogo.svg',
 
   // Tab 2: Currency & Tax Settings
   currencyCode: 'INR',
@@ -296,7 +296,7 @@ export default function HotelPropertySettingsModule() {
   // Master Property State
   const [hotelData, setHotelData] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_hotel_property_settings');
+      const saved = localStorage.getItem('pench_hotel_property_settings');
       if (saved) {
         return { ...DEFAULT_HOTEL_DATA, ...JSON.parse(saved) };
       }
@@ -318,7 +318,7 @@ export default function HotelPropertySettingsModule() {
     setHotelData((prev) => {
       const next = { ...prev, [field]: val };
       try {
-        localStorage.setItem('moliaan_hotel_property_settings', JSON.stringify(next));
+        localStorage.setItem('pench_hotel_property_settings', JSON.stringify(next));
       } catch (e) {}
       return next;
     });
@@ -327,9 +327,9 @@ export default function HotelPropertySettingsModule() {
   // Save All Settings
   const handleSaveAll = useCallback(() => {
     try {
-      localStorage.setItem('moliaan_hotel_property_settings', JSON.stringify(hotelData));
+      localStorage.setItem('pench_hotel_property_settings', JSON.stringify(hotelData));
       // Also sync top-level keys into master settings data
-      const masterSettings = localStorage.getItem('moliaan_settings_data');
+      const masterSettings = localStorage.getItem('pench_settings_data');
       if (masterSettings) {
         const parsed = JSON.parse(masterSettings);
         parsed.hotelName = hotelData.hotelName;
@@ -340,7 +340,7 @@ export default function HotelPropertySettingsModule() {
         parsed.currency = hotelData.currencyCode;
         parsed.checkInTime = hotelData.standardCheckInTime;
         parsed.checkOutTime = hotelData.standardCheckOutTime;
-        localStorage.setItem('moliaan_settings_data', JSON.stringify(parsed));
+        localStorage.setItem('pench_settings_data', JSON.stringify(parsed));
       }
     } catch (e) {}
     showToast('✓ Hotel & Property settings successfully saved and deployed!');
@@ -350,7 +350,7 @@ export default function HotelPropertySettingsModule() {
   const handleResetDefaults = () => {
     setHotelData(DEFAULT_HOTEL_DATA);
     try {
-      localStorage.setItem('moliaan_hotel_property_settings', JSON.stringify(DEFAULT_HOTEL_DATA));
+      localStorage.setItem('pench_hotel_property_settings', JSON.stringify(DEFAULT_HOTEL_DATA));
     } catch (e) {}
     showToast('Reverted all hotel property settings to initial defaults.');
   };
@@ -554,7 +554,7 @@ export default function HotelPropertySettingsModule() {
 
         <div className="grid grid-cols-2 gap-3">
           <FormInputRow label="Star Classification">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="HOTEL_INFO"
               data-row={4}
               data-col={0}
@@ -567,7 +567,7 @@ export default function HotelPropertySettingsModule() {
           </FormInputRow>
 
           <FormInputRow label="Property Classification">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="HOTEL_INFO"
               data-row={4}
               data-col={1}
@@ -683,7 +683,7 @@ export default function HotelPropertySettingsModule() {
           </FormInputRow>
 
           <FormInputRow label="State / Province" required>
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="HOTEL_INFO"
               data-row={6}
               data-col={1}
@@ -743,7 +743,7 @@ export default function HotelPropertySettingsModule() {
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shadow-2xs">
-              <img src="/Moliaanlogo.svg" alt="Hotel Logo" className="max-h-full max-w-full object-contain" />
+              <img src="/Penchlogo.svg" alt="Hotel Logo" className="max-h-full max-w-full object-contain" />
             </div>
             <div>
               <span className="text-xs font-bold text-slate-800 block">Active Property Logo</span>
@@ -769,7 +769,7 @@ export default function HotelPropertySettingsModule() {
             <span>Master Property Synchronization</span>
           </div>
           <p className="text-[11px] text-blue-800/80 leading-relaxed">
-            These credentials are synchronized with the <strong>Moliaan Core PMS Engine</strong>, guest registration cards, digital check-in web links, and government Form-C arrival logs.
+            These credentials are synchronized with the <strong>Pench Core PMS Engine</strong>, guest registration cards, digital check-in web links, and government Form-C arrival logs.
           </p>
         </div>
       </SectionCard>
@@ -784,7 +784,7 @@ export default function HotelPropertySettingsModule() {
       {/* Currency & Financial Standards */}
       <SectionCard title="Base Currency & Financial Formatting" description="Functional accounting currency and number display standards" icon={CreditCard}>
         <FormInputRow label="Functional Base Currency" required>
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="TAX_CURRENCY"
             data-row={1}
             data-col={0}
@@ -818,7 +818,7 @@ export default function HotelPropertySettingsModule() {
           </FormInputRow>
 
           <FormInputRow label="Number Grouping Standard">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="TAX_CURRENCY"
               data-row={2}
               data-col={1}
@@ -864,7 +864,7 @@ export default function HotelPropertySettingsModule() {
           </FormInputRow>
 
           <FormInputRow label="Taxation Regime">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="TAX_CURRENCY"
               data-row={2}
               data-col={3}
@@ -891,7 +891,7 @@ export default function HotelPropertySettingsModule() {
       {/* Hospitality Tax Slabs */}
       <SectionCard title="Accommodation & Dining Tax Slabs" description="Standard statutory GST percentages applied to reservations and POS" icon={Receipt}>
         <FormInputRow label="Room Accommodation Standard Tax Slab (SAC 996311)" required>
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="TAX_CURRENCY"
             data-row={3}
             data-col={1}
@@ -904,7 +904,7 @@ export default function HotelPropertySettingsModule() {
         </FormInputRow>
 
         <FormInputRow label="Restaurant & Dining F&B GST Rate (SAC 996331)" required>
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="TAX_CURRENCY"
             data-row={4}
             data-col={0}
@@ -917,7 +917,7 @@ export default function HotelPropertySettingsModule() {
         </FormInputRow>
 
         <FormInputRow label="Hospitality Service Charge Percentage (%)">
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="TAX_CURRENCY"
             data-row={4}
             data-col={1}
@@ -972,7 +972,7 @@ export default function HotelPropertySettingsModule() {
       {/* Output Engine & Layout */}
       <SectionCard title="Print Layout & Output Engine" description="Select primary folio rendering engine and paper sizing" icon={Printer}>
         <FormInputRow label="Primary Printing Engine" required>
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="PRINT_TEMPLATES"
             data-row={1}
             data-col={0}
@@ -999,7 +999,7 @@ export default function HotelPropertySettingsModule() {
 
         <div className="grid grid-cols-2 gap-3">
           <FormInputRow label="Kitchen KOT Slip Paper Width">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="PRINT_TEMPLATES"
               data-row={3}
               data-col={0}
@@ -1012,7 +1012,7 @@ export default function HotelPropertySettingsModule() {
           </FormInputRow>
 
           <FormInputRow label="Default Print Copies Count">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="PRINT_TEMPLATES"
               data-row={3}
               data-col={1}
@@ -1142,7 +1142,7 @@ export default function HotelPropertySettingsModule() {
 
         <div className="grid grid-cols-2 gap-3">
           <FormInputRow label="Early Arrival Grace Window">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="BUSINESS_HOURS"
               data-row={2}
               data-col={0}
@@ -1155,7 +1155,7 @@ export default function HotelPropertySettingsModule() {
           </FormInputRow>
 
           <FormInputRow label="Late Departure Grace Window">
-            <MoliaanSelect
+            <PenchSelect
               data-nav-group="BUSINESS_HOURS"
               data-row={2}
               data-col={1}
@@ -1185,7 +1185,7 @@ export default function HotelPropertySettingsModule() {
         </FormInputRow>
 
         <FormInputRow label="Front Desk Reception Service Hours">
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="BUSINESS_HOURS"
             data-row={2}
             data-col={2}
@@ -1242,7 +1242,7 @@ export default function HotelPropertySettingsModule() {
         />
 
         <FormInputRow label="Half-Day Stay Retention Surcharge Percentage (%)">
-          <MoliaanSelect
+          <PenchSelect
             data-nav-group="BUSINESS_HOURS"
             data-row={4}
             data-col={1}

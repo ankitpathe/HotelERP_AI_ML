@@ -47,7 +47,7 @@ import {
   Percent,
   ArrowRight
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * 1. 11 REALISTIC OPERATING EXPENSES DATASET (REST-READY)
@@ -380,7 +380,7 @@ export default function DailyExpensesModule() {
   // 1. Core State with LocalStorage Persistence
   const [expenses, setExpenses] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_erp_daily_expenses');
+      const saved = localStorage.getItem('pench_erp_daily_expenses');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -392,7 +392,7 @@ export default function DailyExpensesModule() {
   });
 
   useEffect(() => {
-    safeSetItem('moliaan_erp_daily_expenses', expenses);
+    safeSetItem('pench_erp_daily_expenses', expenses);
     try {
       window.dispatchEvent(new Event('storage'));
     } catch (e) {}
@@ -628,7 +628,7 @@ export default function DailyExpensesModule() {
     // If Cash Drawer, sync payout directly to Cash Register module
     if (pMode === 'CASH') {
       try {
-        const existingPayouts = JSON.parse(localStorage.getItem('moliaan_cash_register_payouts') || '[]');
+        const existingPayouts = JSON.parse(localStorage.getItem('pench_cash_register_payouts') || '[]');
         const payoutItem = {
           id: 'py-' + Date.now(),
           voucherNo: vchNo,
@@ -639,7 +639,7 @@ export default function DailyExpensesModule() {
           authorizedBy: hotelMeta.manager + ' (Manager)',
           notes: newExpenseForm.narration.trim()
         };
-        safeSetItem('moliaan_cash_register_payouts', [payoutItem, ...existingPayouts]);
+        safeSetItem('pench_cash_register_payouts', [payoutItem, ...existingPayouts]);
       } catch (err) {
         console.warn('Sync to cash register error', err);
       }

@@ -298,7 +298,7 @@ export const KitchenKOTModule = () => {
   const { notify, searchQuery: contextSearchQuery = '' } = useHotelContext();
   const [centralKotSearch, setCentralKotSearch] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_kot_search') || '';
+      return sessionStorage.getItem('pench_kot_search') || '';
     } catch {
       return '';
     }
@@ -308,15 +308,15 @@ export const KitchenKOTModule = () => {
     const handleKotSearch = (e) => {
       setCentralKotSearch(typeof e.detail === 'string' ? e.detail : '');
     };
-    window.addEventListener('moliaan:kot-search', handleKotSearch);
-    return () => window.removeEventListener('moliaan:kot-search', handleKotSearch);
+    window.addEventListener('pench:kot-search', handleKotSearch);
+    return () => window.removeEventListener('pench:kot-search', handleKotSearch);
   }, []);
 
   const searchQuery = centralKotSearch || contextSearchQuery;
 
   const [tickets, setTickets] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_kitchen_kot_tickets');
+      const saved = localStorage.getItem('pench_kitchen_kot_tickets');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
@@ -329,19 +329,19 @@ export const KitchenKOTModule = () => {
         }
       }
     } catch (e) {
-      console.warn('Failed to parse moliaan_kitchen_kot_tickets', e);
+      console.warn('Failed to parse pench_kitchen_kot_tickets', e);
     }
     return INITIAL_KOT_TICKETS;
   });
 
   useEffect(() => {
-    safeSetItem('moliaan_kitchen_kot_tickets', tickets);
+    safeSetItem('pench_kitchen_kot_tickets', tickets);
   }, [tickets]);
 
   useEffect(() => {
     const handleSync = () => {
       try {
-        const saved = localStorage.getItem('moliaan_kitchen_kot_tickets');
+        const saved = localStorage.getItem('pench_kitchen_kot_tickets');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
@@ -358,10 +358,10 @@ export const KitchenKOTModule = () => {
       }
     };
     window.addEventListener('storage', handleSync);
-    window.addEventListener('moliaan_kot_created', handleSync);
+    window.addEventListener('pench_kot_created', handleSync);
     return () => {
       window.removeEventListener('storage', handleSync);
-      window.removeEventListener('moliaan_kot_created', handleSync);
+      window.removeEventListener('pench_kot_created', handleSync);
     };
   }, []);
 

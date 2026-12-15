@@ -149,7 +149,7 @@ export default function TopHeader({
 
   const [selectedProperty, setSelectedProperty] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_active_property');
+      const saved = localStorage.getItem('pench_active_property');
       if (saved) return saved;
     } catch (e) {
       console.warn(e);
@@ -160,7 +160,7 @@ export default function TopHeader({
   const handleSelectProperty = (propName) => {
     setSelectedProperty(propName);
     try {
-      localStorage.setItem('moliaan_active_property', propName);
+      localStorage.setItem('pench_active_property', propName);
     } catch (e) {
       console.warn(e);
     }
@@ -193,7 +193,7 @@ export default function TopHeader({
   // Contextual Front Desk Search State (/front-desk route)
   const [frontDeskSearchQuery, setFrontDeskSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_frontdesk_search') || '';
+      return sessionStorage.getItem('pench_frontdesk_search') || '';
     } catch (e) {
       return '';
     }
@@ -204,16 +204,16 @@ export default function TopHeader({
     if (!isFrontDesk && frontDeskSearchQuery) {
       setFrontDeskSearchQuery('');
       try {
-        sessionStorage.removeItem('moliaan_frontdesk_search');
+        sessionStorage.removeItem('pench_frontdesk_search');
       } catch (e) {}
-      window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+      window.dispatchEvent(new CustomEvent('pench:frontdesk-search', { detail: '' }));
     }
   }, [isFrontDesk]);
 
   // Contextual Restaurant POS Search State (/restaurant-pos route)
   const [posSearchQuery, setPosSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_pos_search') || '';
+      return sessionStorage.getItem('pench_pos_search') || '';
     } catch (e) {
       return '';
     }
@@ -224,16 +224,16 @@ export default function TopHeader({
     if (!isRestaurantPos && posSearchQuery) {
       setPosSearchQuery('');
       try {
-        sessionStorage.removeItem('moliaan_pos_search');
+        sessionStorage.removeItem('pench_pos_search');
       } catch (e) {}
-      window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+      window.dispatchEvent(new CustomEvent('pench:pos-search', { detail: '' }));
     }
   }, [isRestaurantPos]);
 
   // Contextual Kitchen KOT Search State (/kitchen-kot route)
   const [kotSearchQuery, setKotSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_kot_search') || '';
+      return sessionStorage.getItem('pench_kot_search') || '';
     } catch (e) {
       return '';
     }
@@ -244,16 +244,16 @@ export default function TopHeader({
     if (!isKitchenKot && kotSearchQuery) {
       setKotSearchQuery('');
       try {
-        sessionStorage.removeItem('moliaan_kot_search');
+        sessionStorage.removeItem('pench_kot_search');
       } catch (e) {}
-      window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+      window.dispatchEvent(new CustomEvent('pench:kot-search', { detail: '' }));
     }
   }, [isKitchenKot]);
 
   // Contextual Stock & Inventory Search State (/inventory route)
   const [inventorySearchQuery, setInventorySearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_inventory_search') || '';
+      return sessionStorage.getItem('pench_inventory_search') || '';
     } catch (e) {
       return '';
     }
@@ -266,17 +266,17 @@ export default function TopHeader({
         setInventorySearchQuery(e.detail);
       }
     };
-    window.addEventListener('moliaan:inventory-search', syncInventorySearch);
-    return () => window.removeEventListener('moliaan:inventory-search', syncInventorySearch);
+    window.addEventListener('pench:inventory-search', syncInventorySearch);
+    return () => window.removeEventListener('pench:inventory-search', syncInventorySearch);
   }, [inventorySearchQuery]);
 
   useEffect(() => {
     if (!isInventory && inventorySearchQuery) {
       setInventorySearchQuery('');
       try {
-        sessionStorage.removeItem('moliaan_inventory_search');
+        sessionStorage.removeItem('pench_inventory_search');
       } catch (e) {}
-      window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+      window.dispatchEvent(new CustomEvent('pench:inventory-search', { detail: '' }));
     }
     if (isInventory && isCommandPaletteOpen) {
       setIsCommandPaletteOpen(false);
@@ -286,7 +286,7 @@ export default function TopHeader({
   // Contextual Recipe Management Search State (/recipes route)
   const [recipesSearchQuery, setRecipesSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_recipes_search') || '';
+      return sessionStorage.getItem('pench_recipes_search') || '';
     } catch (e) {
       return '';
     }
@@ -299,17 +299,17 @@ export default function TopHeader({
         setRecipesSearchQuery(e.detail);
       }
     };
-    window.addEventListener('moliaan:recipes-search', syncRecipesSearch);
-    return () => window.removeEventListener('moliaan:recipes-search', syncRecipesSearch);
+    window.addEventListener('pench:recipes-search', syncRecipesSearch);
+    return () => window.removeEventListener('pench:recipes-search', syncRecipesSearch);
   }, [recipesSearchQuery]);
 
   useEffect(() => {
     if (!isRecipes && recipesSearchQuery) {
       setRecipesSearchQuery('');
       try {
-        sessionStorage.removeItem('moliaan_recipes_search');
+        sessionStorage.removeItem('pench_recipes_search');
       } catch (e) {}
-      window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+      window.dispatchEvent(new CustomEvent('pench:recipes-search', { detail: '' }));
     }
     if (isRecipes && isCommandPaletteOpen) {
       setIsCommandPaletteOpen(false);
@@ -320,8 +320,8 @@ export default function TopHeader({
   const [isCashDrawerOpen, setIsCashDrawerOpen] = useState(false);
   const computeShiftCash = useCallback(() => {
     try {
-      const savedTx = localStorage.getItem('moliaan_cash_register_transactions_v2');
-      const savedPayouts = localStorage.getItem('moliaan_cash_register_payouts');
+      const savedTx = localStorage.getItem('pench_cash_register_transactions_v2');
+      const savedPayouts = localStorage.getItem('pench_cash_register_payouts');
       if (savedTx) {
         const txs = JSON.parse(savedTx);
         const pys = savedPayouts ? JSON.parse(savedPayouts) : [];
@@ -345,10 +345,10 @@ export default function TopHeader({
       setShiftCash(computeShiftCash());
     };
     window.addEventListener('storage', handleCashUpdate);
-    window.addEventListener('moliaan_cash_updated', handleCashUpdate);
+    window.addEventListener('pench_cash_updated', handleCashUpdate);
     return () => {
       window.removeEventListener('storage', handleCashUpdate);
-      window.removeEventListener('moliaan_cash_updated', handleCashUpdate);
+      window.removeEventListener('pench_cash_updated', handleCashUpdate);
     };
   }, [computeShiftCash]);
 
@@ -364,16 +364,16 @@ export default function TopHeader({
       setInventoryTick((v) => v + 1);
     };
     window.addEventListener('storage', handleInventoryChange);
-    window.addEventListener('moliaan_inventory_updated', handleInventoryChange);
+    window.addEventListener('pench_inventory_updated', handleInventoryChange);
     return () => {
       window.removeEventListener('storage', handleInventoryChange);
-      window.removeEventListener('moliaan_inventory_updated', handleInventoryChange);
+      window.removeEventListener('pench_inventory_updated', handleInventoryChange);
     };
   }, []);
 
   const [clearedNotificationIds, setClearedNotificationIds] = useState(() => {
     try {
-      const saved = sessionStorage.getItem('moliaan_cleared_notifications');
+      const saved = sessionStorage.getItem('pench_cleared_notifications');
       return saved ? new Set(JSON.parse(saved)) : new Set();
     } catch {
       return new Set();
@@ -384,9 +384,9 @@ export default function TopHeader({
   const rawAlerts = useMemo(() => {
     const items = [];
 
-    // A. Maintenance Alerts from moliaan_erp_maintenance_requests in localStorage
+    // A. Maintenance Alerts from pench_erp_maintenance_requests in localStorage
     try {
-      const savedMaint = localStorage.getItem('moliaan_erp_maintenance_requests');
+      const savedMaint = localStorage.getItem('pench_erp_maintenance_requests');
       if (savedMaint) {
         const reqs = JSON.parse(savedMaint);
         if (Array.isArray(reqs)) {
@@ -426,7 +426,7 @@ export default function TopHeader({
     // B. Low Stock Alerts dynamically generated from live inventory or context
     try {
       let liveItems = null;
-      const savedItems = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      const savedItems = localStorage.getItem('pench_inventory_items') || localStorage.getItem('pench_inventory_stock');
       if (savedItems) {
         try {
           const parsed = JSON.parse(savedItems);
@@ -526,7 +526,7 @@ export default function TopHeader({
     const allIds = new Set(rawAlerts.map(a => a.id));
     setClearedNotificationIds(allIds);
     try {
-      sessionStorage.setItem('moliaan_cleared_notifications', JSON.stringify(Array.from(allIds)));
+      sessionStorage.setItem('pench_cleared_notifications', JSON.stringify(Array.from(allIds)));
     } catch (err) {
       console.warn(err);
     }
@@ -599,7 +599,7 @@ export default function TopHeader({
         setIsCommandPaletteOpen(true);
       }
     };
-    window.addEventListener('moliaan_open_omni_search', handleOpenOmni);
+    window.addEventListener('pench_open_omni_search', handleOpenOmni);
 
     const handleKeyDown = (e) => {
       const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
@@ -665,41 +665,41 @@ export default function TopHeader({
         if (isFrontDesk && frontDeskSearchQuery) {
           setFrontDeskSearchQuery('');
           try {
-            sessionStorage.removeItem('moliaan_frontdesk_search');
+            sessionStorage.removeItem('pench_frontdesk_search');
           } catch (err) {}
-          window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+          window.dispatchEvent(new CustomEvent('pench:frontdesk-search', { detail: '' }));
           return;
         }
         if (isRestaurantPos && posSearchQuery) {
           setPosSearchQuery('');
           try {
-            sessionStorage.removeItem('moliaan_pos_search');
+            sessionStorage.removeItem('pench_pos_search');
           } catch (err) {}
-          window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+          window.dispatchEvent(new CustomEvent('pench:pos-search', { detail: '' }));
           return;
         }
         if (isKitchenKot && kotSearchQuery) {
           setKotSearchQuery('');
           try {
-            sessionStorage.removeItem('moliaan_kot_search');
+            sessionStorage.removeItem('pench_kot_search');
           } catch (err) {}
-          window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+          window.dispatchEvent(new CustomEvent('pench:kot-search', { detail: '' }));
           return;
         }
         if (isInventory && inventorySearchQuery) {
           setInventorySearchQuery('');
           try {
-            sessionStorage.removeItem('moliaan_inventory_search');
+            sessionStorage.removeItem('pench_inventory_search');
           } catch (err) {}
-          window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+          window.dispatchEvent(new CustomEvent('pench:inventory-search', { detail: '' }));
           return;
         }
         if (isRecipes && recipesSearchQuery) {
           setRecipesSearchQuery('');
           try {
-            sessionStorage.removeItem('moliaan_recipes_search');
+            sessionStorage.removeItem('pench_recipes_search');
           } catch (err) {}
-          window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+          window.dispatchEvent(new CustomEvent('pench:recipes-search', { detail: '' }));
           return;
         }
         if (isCommandPaletteOpen) { setIsCommandPaletteOpen(false); return; }
@@ -738,7 +738,7 @@ export default function TopHeader({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('moliaan_open_omni_search', handleOpenOmni);
+      window.removeEventListener('pench_open_omni_search', handleOpenOmni);
     };
   }, [
     isCommandPaletteOpen,
@@ -864,9 +864,9 @@ export default function TopHeader({
                   const val = e.target.value;
                   setFrontDeskSearchQuery(val);
                   try {
-                    sessionStorage.setItem('moliaan_frontdesk_search', val);
+                    sessionStorage.setItem('pench_frontdesk_search', val);
                   } catch (err) {}
-                  window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: val }));
+                  window.dispatchEvent(new CustomEvent('pench:frontdesk-search', { detail: val }));
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowDown' || e.key === 'Enter') {
@@ -874,7 +874,7 @@ export default function TopHeader({
                     e.stopPropagation();
                     e.nativeEvent?.stopPropagation?.();
                     frontDeskInputRef.current?.blur();
-                    window.dispatchEvent(new CustomEvent('moliaan:frontdesk-focus-room'));
+                    window.dispatchEvent(new CustomEvent('pench:frontdesk-focus-room'));
                   } else if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
@@ -882,12 +882,12 @@ export default function TopHeader({
                     if (frontDeskSearchQuery) {
                       setFrontDeskSearchQuery('');
                       try {
-                        sessionStorage.setItem('moliaan_frontdesk_search', '');
+                        sessionStorage.setItem('pench_frontdesk_search', '');
                       } catch (err) {}
-                      window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+                      window.dispatchEvent(new CustomEvent('pench:frontdesk-search', { detail: '' }));
                     } else {
                       frontDeskInputRef.current?.blur();
-                      window.dispatchEvent(new CustomEvent('moliaan:frontdesk-focus-room'));
+                      window.dispatchEvent(new CustomEvent('pench:frontdesk-focus-room'));
                     }
                   }
                 }}
@@ -900,9 +900,9 @@ export default function TopHeader({
                   onClick={() => {
                     setFrontDeskSearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_frontdesk_search');
+                      sessionStorage.removeItem('pench_frontdesk_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:frontdesk-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:frontdesk-search', { detail: '' }));
                     frontDeskInputRef.current?.focus();
                   }}
                   className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
@@ -930,18 +930,18 @@ export default function TopHeader({
                   const val = e.target.value;
                   setPosSearchQuery(val);
                   try {
-                    sessionStorage.setItem('moliaan_pos_search', val);
+                    sessionStorage.setItem('pench_pos_search', val);
                   } catch (err) {}
-                  window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: val }));
+                  window.dispatchEvent(new CustomEvent('pench:pos-search', { detail: val }));
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     e.preventDefault();
                     setPosSearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_pos_search');
+                      sessionStorage.removeItem('pench_pos_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:pos-search', { detail: '' }));
                     posInputRef.current?.blur();
                   }
                 }}
@@ -954,9 +954,9 @@ export default function TopHeader({
                   onClick={() => {
                     setPosSearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_pos_search');
+                      sessionStorage.removeItem('pench_pos_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:pos-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:pos-search', { detail: '' }));
                     posInputRef.current?.focus();
                   }}
                   className="absolute right-12 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
@@ -984,18 +984,18 @@ export default function TopHeader({
                   const val = e.target.value;
                   setKotSearchQuery(val);
                   try {
-                    sessionStorage.setItem('moliaan_kot_search', val);
+                    sessionStorage.setItem('pench_kot_search', val);
                   } catch (err) {}
-                  window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: val }));
+                  window.dispatchEvent(new CustomEvent('pench:kot-search', { detail: val }));
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     e.preventDefault();
                     setKotSearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_kot_search');
+                      sessionStorage.removeItem('pench_kot_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:kot-search', { detail: '' }));
                     kotInputRef.current?.blur();
                   }
                 }}
@@ -1008,9 +1008,9 @@ export default function TopHeader({
                   onClick={() => {
                     setKotSearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_kot_search');
+                      sessionStorage.removeItem('pench_kot_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:kot-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:kot-search', { detail: '' }));
                     kotInputRef.current?.focus();
                   }}
                   className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
@@ -1038,25 +1038,25 @@ export default function TopHeader({
                   const val = e.target.value;
                   setInventorySearchQuery(val);
                   try {
-                    sessionStorage.setItem('moliaan_inventory_search', val);
+                    sessionStorage.setItem('pench_inventory_search', val);
                   } catch (err) {}
-                  window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: val }));
+                  window.dispatchEvent(new CustomEvent('pench:inventory-search', { detail: val }));
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowDown' || e.key === 'Enter') {
                     e.preventDefault();
                     e.stopPropagation();
                     inventoryInputRef.current?.blur();
-                    window.dispatchEvent(new CustomEvent('moliaan:inventory-focus-table'));
+                    window.dispatchEvent(new CustomEvent('pench:inventory-focus-table'));
                   } else if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
                     if (inventorySearchQuery) {
                       setInventorySearchQuery('');
                       try {
-                        sessionStorage.removeItem('moliaan_inventory_search');
+                        sessionStorage.removeItem('pench_inventory_search');
                       } catch (err) {}
-                      window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+                      window.dispatchEvent(new CustomEvent('pench:inventory-search', { detail: '' }));
                     } else {
                       inventoryInputRef.current?.blur();
                     }
@@ -1071,9 +1071,9 @@ export default function TopHeader({
                   onClick={() => {
                     setInventorySearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_inventory_search');
+                      sessionStorage.removeItem('pench_inventory_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:inventory-search', { detail: '' }));
                     inventoryInputRef.current?.focus();
                   }}
                   className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"
@@ -1101,25 +1101,25 @@ export default function TopHeader({
                   const val = e.target.value;
                   setRecipesSearchQuery(val);
                   try {
-                    sessionStorage.setItem('moliaan_recipes_search', val);
+                    sessionStorage.setItem('pench_recipes_search', val);
                   } catch (err) {}
-                  window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: val }));
+                  window.dispatchEvent(new CustomEvent('pench:recipes-search', { detail: val }));
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowDown' || e.key === 'Enter') {
                     e.preventDefault();
                     e.stopPropagation();
                     recipesInputRef.current?.blur();
-                    window.dispatchEvent(new CustomEvent('moliaan:recipes-focus-table'));
+                    window.dispatchEvent(new CustomEvent('pench:recipes-focus-table'));
                   } else if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
                     if (recipesSearchQuery) {
                       setRecipesSearchQuery('');
                       try {
-                        sessionStorage.removeItem('moliaan_recipes_search');
+                        sessionStorage.removeItem('pench_recipes_search');
                       } catch (err) {}
-                      window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+                      window.dispatchEvent(new CustomEvent('pench:recipes-search', { detail: '' }));
                     } else {
                       recipesInputRef.current?.blur();
                     }
@@ -1134,9 +1134,9 @@ export default function TopHeader({
                   onClick={() => {
                     setRecipesSearchQuery('');
                     try {
-                      sessionStorage.removeItem('moliaan_recipes_search');
+                      sessionStorage.removeItem('pench_recipes_search');
                     } catch (err) {}
-                    window.dispatchEvent(new CustomEvent('moliaan:recipes-search', { detail: '' }));
+                    window.dispatchEvent(new CustomEvent('pench:recipes-search', { detail: '' }));
                     recipesInputRef.current?.focus();
                   }}
                   className="absolute right-8 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 rounded cursor-pointer transition-colors"

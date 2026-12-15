@@ -11,7 +11,7 @@ const INITIAL_BROADCASTS = [
   {
     id: 'BRD-401',
     title: 'Scheduled Cloud Maintenance — 04 Nov (02:00 AM - 04:00 AM IST)',
-    message: 'Moliaan Central Database clusters will undergo minor kernel patching. Front desk offline sync mode will remain active with local caching.',
+    message: 'Pench Central Database clusters will undergo minor kernel patching. Front desk offline sync mode will remain active with local caching.',
     type: 'CRITICAL_BANNER',
     scope: 'ALL_PROPERTIES',
     targetDetail: 'All 64 Active Hotels',
@@ -639,7 +639,7 @@ export default function BroadcastManager() {
             </span>
           </div>
           <span className="font-mono text-[11px] text-slate-500">
-            Moliaan Notification Gateway v3.1
+            Pench Notification Gateway v3.1
           </span>
         </div>
 
@@ -908,7 +908,7 @@ export default function BroadcastManager() {
                     {previewBroadcast.message}
                   </p>
                   <div className="pt-2 flex items-center justify-between text-[10px] text-rose-300/80 font-mono">
-                    <span>Moliaan Super Admin Alert #{previewBroadcast.id}</span>
+                    <span>Pench Super Admin Alert #{previewBroadcast.id}</span>
                     <span>Valid until {previewBroadcast.expiresAt}</span>
                   </div>
                 </div>

@@ -1,5 +1,5 @@
 // 84 Rooms Mock Data across 4 Floors (21 Rooms per Floor = 3 Full Rows x 7 Columns)
-// Enriched with Moliaan Enterprise OTA Channel Allotment Schema
+// Enriched with Pench Enterprise OTA Channel Allotment Schema
 export const INITIAL_ROOMS = [
   {
     "id": "101",

@@ -51,7 +51,7 @@ import {
   Building,
   Minus
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * INITIAL 10 ROOMS DATASET (Live Mutable State)
@@ -2393,7 +2393,7 @@ export const HousekeepingModule = () => {
             {/* Filter Bar (Room Status) */}
             <div className="p-2 bg-white rounded-xl border border-slate-200/90 shadow-2xs mb-2 flex items-center gap-2 text-xs flex-shrink-0 flex-wrap sm:flex-nowrap">
               {/* Floor */}
-              <MoliaanSelect
+              <PenchSelect
                 value={floorFilter}
                 onChange={setFloorFilter}
                 options={['All Floors', '1st Floor', '2nd Floor', '3rd Floor']}
@@ -2402,7 +2402,7 @@ export const HousekeepingModule = () => {
               />
 
               {/* Room Type */}
-              <MoliaanSelect
+              <PenchSelect
                 value={roomTypeFilter}
                 onChange={setRoomTypeFilter}
                 options={['All Room Types', 'Deluxe Room', 'Suite', 'Standard Room']}
@@ -2411,7 +2411,7 @@ export const HousekeepingModule = () => {
               />
 
               {/* Clean Status */}
-              <MoliaanSelect
+              <PenchSelect
                 value={cleanStatusFilter}
                 onChange={setCleanStatusFilter}
                 options={['All Status', 'Clean', 'Dirty', 'In Progress', 'Inspection', 'Out of Order']}
@@ -2420,7 +2420,7 @@ export const HousekeepingModule = () => {
               />
 
               {/* Assigned To */}
-              <MoliaanSelect
+              <PenchSelect
                 value={assignedStaffFilter}
                 onChange={setAssignedStaffFilter}
                 options={['All Staff', ...STAFF_LIST]}
@@ -2753,7 +2753,7 @@ export const HousekeepingModule = () => {
                             {/* Assigned To Dropdown */}
                             <td className="py-2.5 px-3" onClick={e => e.stopPropagation()}>
                               <div className="w-32">
-                                <MoliaanSelect
+                                <PenchSelect
                                   value={room.assignedTo}
                                   onChange={val => handleAssignStaff(room.roomNo, val)}
                                   options={STAFF_LIST}
@@ -3015,7 +3015,7 @@ export const HousekeepingModule = () => {
             {/* Filter Bar (Task List) */}
             <div className="p-2 bg-white rounded-xl border border-slate-200/90 shadow-2xs mb-2 flex items-center gap-2 text-xs flex-shrink-0 flex-wrap sm:flex-nowrap">
               {/* Task Status */}
-              <MoliaanSelect
+              <PenchSelect
                 value={taskStatusFilter}
                 onChange={setTaskStatusFilter}
                 options={['All Statuses', 'Pending', 'In Progress', 'Completed']}
@@ -3024,7 +3024,7 @@ export const HousekeepingModule = () => {
               />
 
               {/* Task Priority */}
-              <MoliaanSelect
+              <PenchSelect
                 value={taskPriorityFilter}
                 onChange={setTaskPriorityFilter}
                 options={[
@@ -3038,7 +3038,7 @@ export const HousekeepingModule = () => {
               />
 
               {/* Attendant Staff */}
-              <MoliaanSelect
+              <PenchSelect
                 value={taskStaffFilter}
                 onChange={setTaskStaffFilter}
                 options={['All Attendants', ...STAFF_LIST]}
@@ -3047,7 +3047,7 @@ export const HousekeepingModule = () => {
               />
 
               {/* Task Type */}
-              <MoliaanSelect
+              <PenchSelect
                 value={taskTypeFilter}
                 onChange={setTaskTypeFilter}
                 options={[
@@ -3387,7 +3387,7 @@ export const HousekeepingModule = () => {
                             {/* Attendant Staff Dropdown */}
                             <td className="py-2.5 px-3" onClick={e => e.stopPropagation()}>
                               <div className="w-32">
-                                <MoliaanSelect
+                                <PenchSelect
                                   value={task.staff}
                                   onChange={val => handleReassignTaskStaff(task.id, val)}
                                   options={STAFF_LIST}
@@ -3712,7 +3712,7 @@ export const HousekeepingModule = () => {
         )}
 
         {/* =====================================================================
-         * VIEW 3: HOUSEKEEPING REPORTS WORKSTATION (1:1 Moliaan Luxury Layout)
+         * VIEW 3: HOUSEKEEPING REPORTS WORKSTATION (1:1 Pench Luxury Layout)
          * ===================================================================== */}
         {activeTab === 'reports' && (
           <div className="flex-1 flex flex-col overflow-hidden min-h-0 space-y-2">
@@ -3720,7 +3720,7 @@ export const HousekeepingModule = () => {
             <div className="p-2 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between text-xs flex-shrink-0 flex-wrap sm:flex-nowrap gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 {/* Date Range Selector */}
-                <MoliaanSelect
+                <PenchSelect
                   value={reportDateRange}
                   onChange={setReportDateRange}
                   options={[
@@ -3734,7 +3734,7 @@ export const HousekeepingModule = () => {
                 />
 
                 {/* Floor Filter */}
-                <MoliaanSelect
+                <PenchSelect
                   value={reportFloorFilter}
                   onChange={setReportFloorFilter}
                   options={['All Floors', '1st Floor', '2nd Floor', '3rd Floor']}
@@ -3743,7 +3743,7 @@ export const HousekeepingModule = () => {
                 />
 
                 {/* Attendant Staff Filter */}
-                <MoliaanSelect
+                <PenchSelect
                   value={reportStaffFilter}
                   onChange={setReportStaffFilter}
                   options={['All Attendants', ...STAFF_LIST]}
@@ -4235,12 +4235,12 @@ export const HousekeepingModule = () => {
                     </button>
                   </div>
 
-                  {/* 6-Column Filter Strip using MoliaanSelect */}
+                  {/* 6-Column Filter Strip using PenchSelect */}
                   <div className="grid grid-cols-7 gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs items-end flex-shrink-0">
                     {/* 1. Date Range */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Date Range</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={printDateRange}
                         onChange={setPrintDateRange}
                         options={PRINT_DATE_OPTIONS}
@@ -4252,7 +4252,7 @@ export const HousekeepingModule = () => {
                     {/* 2. Floor */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Floor</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={printFloor}
                         onChange={setPrintFloor}
                         options={['All Floors', '1st Floor', '2nd Floor', '3rd Floor']}
@@ -4263,7 +4263,7 @@ export const HousekeepingModule = () => {
                     {/* 3. Room Type */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Room Type</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={printRoomType}
                         onChange={setPrintRoomType}
                         options={['All Room Types', 'Deluxe Room', 'Suite', 'Standard Room', 'Executive Suite']}
@@ -4274,7 +4274,7 @@ export const HousekeepingModule = () => {
                     {/* 4. Task Type */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Task Type</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={printTaskType}
                         onChange={setPrintTaskType}
                         options={[
@@ -4294,7 +4294,7 @@ export const HousekeepingModule = () => {
                     {/* 5. Status */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Status</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={printStatus}
                         onChange={setPrintStatus}
                         options={['All Status', 'Pending', 'In Progress', 'Completed']}
@@ -4305,7 +4305,7 @@ export const HousekeepingModule = () => {
                     {/* 6. Assigned To */}
                     <div>
                       <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">Assigned To</label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={printAssignedTo}
                         onChange={setPrintAssignedTo}
                         options={['All Staff', ...STAFF_LIST]}
@@ -4811,7 +4811,7 @@ export const HousekeepingModule = () => {
                             <div className="grid grid-cols-12 gap-3 items-end">
                               <div className="col-span-7">
                                 <label className="font-bold text-slate-700 block mb-1">Assign To *</label>
-                                <MoliaanSelect
+                                <PenchSelect
                                   value={bulkAssignForm.assignTo}
                                   onChange={val =>
                                     setBulkAssignForm(prev => ({ ...prev, assignTo: val }))
@@ -4874,7 +4874,7 @@ export const HousekeepingModule = () => {
                                 <label className="font-bold text-slate-700 block mb-1">
                                   Scheduled Time *
                                 </label>
-                                <MoliaanSelect
+                                <PenchSelect
                                   value={bulkAssignForm.scheduledTime}
                                   onChange={val =>
                                     setBulkAssignForm(prev => ({ ...prev, scheduledTime: val }))
@@ -4888,7 +4888,7 @@ export const HousekeepingModule = () => {
                               {/* Priority */}
                               <div>
                                 <label className="font-bold text-slate-700 block mb-1">Priority</label>
-                                <MoliaanSelect
+                                <PenchSelect
                                   value={bulkAssignForm.priority}
                                   onChange={val =>
                                     setBulkAssignForm(prev => ({ ...prev, priority: val }))
@@ -5224,7 +5224,7 @@ export const HousekeepingModule = () => {
                           }`}
                         />
                       </div>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={completionForm.time}
                         onChange={val => setCompletionForm(prev => ({ ...prev, time: val }))}
                         options={COMPLETION_TIME_OPTIONS}
@@ -5238,7 +5238,7 @@ export const HousekeepingModule = () => {
                   {/* Field 2: Status * */}
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">Status *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={completionForm.status}
                       onChange={val => setCompletionForm(prev => ({ ...prev, status: val }))}
                       options={COMPLETION_STATUS_OPTIONS}
@@ -5425,7 +5425,7 @@ export const HousekeepingModule = () => {
                   {/* Field 1: Task * */}
                   <div className="col-span-4">
                     <label className="font-bold text-slate-700 block mb-1">Task *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.taskType}
                       onChange={val => setAssignForm(prev => ({ ...prev, taskType: val }))}
                       options={TASK_TYPE_SELECT_OPTIONS}
@@ -5437,7 +5437,7 @@ export const HousekeepingModule = () => {
                   {/* Field 2: Room No. * */}
                   <div className="col-span-4">
                     <label className="font-bold text-slate-700 block mb-1">Room No. *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.roomNo}
                       onChange={handleAssignRoomChange}
                       options={rooms.map(r => ({
@@ -5471,7 +5471,7 @@ export const HousekeepingModule = () => {
                   {/* Field 1: Priority * */}
                   <div className="col-span-4">
                     <label className="font-bold text-slate-700 block mb-1">Priority *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.priority}
                       onChange={val => setAssignForm(prev => ({ ...prev, priority: val }))}
                       options={PRIORITY_SELECT_OPTIONS}
@@ -5494,7 +5494,7 @@ export const HousekeepingModule = () => {
                           className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-2 py-1.5 font-medium text-slate-800 outline-none focus:ring-2 focus:ring-blue-500 shadow-2xs text-xs"
                         />
                       </div>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={assignForm.time}
                         onChange={val => setAssignForm(prev => ({ ...prev, time: val }))}
                         options={TIME_OPTIONS}
@@ -5507,7 +5507,7 @@ export const HousekeepingModule = () => {
                   {/* Field 3: Expected Duration */}
                   <div className="col-span-3">
                     <label className="font-bold text-slate-700 block mb-1">Expected Duration</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.duration}
                       onChange={val => setAssignForm(prev => ({ ...prev, duration: val }))}
                       options={DURATION_OPTIONS}
@@ -5524,7 +5524,7 @@ export const HousekeepingModule = () => {
                   {/* Field 1: Assign To * */}
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">Assign To *</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.assignedTo}
                       onChange={val => setAssignForm(prev => ({ ...prev, assignedTo: val }))}
                       options={STAFF_SELECT_OPTIONS}
@@ -5538,7 +5538,7 @@ export const HousekeepingModule = () => {
                     <label className="font-bold text-slate-700 block mb-1">
                       Additional Staff (Optional)
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.additionalStaff}
                       onChange={val => setAssignForm(prev => ({ ...prev, additionalStaff: val }))}
                       options={ADDITIONAL_STAFF_OPTIONS}
@@ -5555,7 +5555,7 @@ export const HousekeepingModule = () => {
                   {/* Field 1: Status */}
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">Status</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.status}
                       onChange={val => setAssignForm(prev => ({ ...prev, status: val }))}
                       options={STATUS_SELECT_OPTIONS}
@@ -5566,7 +5566,7 @@ export const HousekeepingModule = () => {
                   {/* Field 2: Repeat Task */}
                   <div>
                     <label className="font-bold text-slate-700 block mb-1">Repeat Task</label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={assignForm.repeat}
                       onChange={val => setAssignForm(prev => ({ ...prev, repeat: val }))}
                       options={REPEAT_OPTIONS}
@@ -5822,7 +5822,7 @@ export const HousekeepingModule = () => {
                 {/* Row 1: Field 3 - Priority */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Priority *</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={taskForm.priority}
                     onChange={val => setTaskForm({ ...taskForm, priority: val })}
                     options={[
@@ -5838,7 +5838,7 @@ export const HousekeepingModule = () => {
                 {/* Row 1: Field 4 - Status */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Status *</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={taskForm.status}
                     onChange={val => setTaskForm({ ...taskForm, status: val })}
                     options={['Pending', 'In Progress', 'Completed']}
@@ -5849,7 +5849,7 @@ export const HousekeepingModule = () => {
                 {/* Row 2: Field 5 - Task Type */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Task Type *</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={taskForm.taskType}
                     onChange={val => setTaskForm({ ...taskForm, taskType: val })}
                     options={[
@@ -5869,7 +5869,7 @@ export const HousekeepingModule = () => {
                 {/* Row 2: Field 6 - Room Type */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Room Type *</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={taskForm.roomType}
                     onChange={val => setTaskForm({ ...taskForm, roomType: val })}
                     options={['Deluxe Room', 'Suite', 'Standard Room', 'Executive Suite']}
@@ -5881,7 +5881,7 @@ export const HousekeepingModule = () => {
                 {/* Row 2: Field 7 - Room No. */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Room No. *</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={taskForm.roomNo}
                     onChange={val => {
                       const targetRoom = rooms.find(r => r.roomNo === val);
@@ -5904,7 +5904,7 @@ export const HousekeepingModule = () => {
                 {/* Row 2: Field 8 - Assigned To */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Assigned To *</label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={taskForm.assignedTo}
                     onChange={val => setTaskForm({ ...taskForm, assignedTo: val })}
                     options={[

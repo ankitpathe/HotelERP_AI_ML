@@ -39,7 +39,7 @@ import {
   Printer,
   ChevronDown
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import { reconcileInventoryCatalog } from '../../../Services/stockTransactionService.js';
 
 const CATEGORY_THUMB_STYLE = {
@@ -665,10 +665,10 @@ export const StockInventoryModule = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { notify } = useHotelContext();
 
-  // Registry Master Items State with localStorage sync (moliaan_inventory_items)
+  // Registry Master Items State with localStorage sync (pench_inventory_items)
   const [items, setItems] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+      const saved = localStorage.getItem('pench_inventory_items') || localStorage.getItem('pench_inventory_stock');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -677,8 +677,8 @@ export const StockInventoryModule = () => {
           const combined = missingInitial.length > 0 ? [...parsed, ...missingInitial] : parsed;
           const { items: reconciled, mutated } = reconcileInventoryCatalog(combined);
           if (mutated || missingInitial.length > 0) {
-            localStorage.setItem('moliaan_inventory_items', JSON.stringify(reconciled));
-            localStorage.setItem('moliaan_inventory_stock', JSON.stringify(reconciled));
+            localStorage.setItem('pench_inventory_items', JSON.stringify(reconciled));
+            localStorage.setItem('pench_inventory_stock', JSON.stringify(reconciled));
           }
           return reconciled;
         }
@@ -688,8 +688,8 @@ export const StockInventoryModule = () => {
     }
     const { items: seeded } = reconcileInventoryCatalog(INITIAL_ITEMS);
     try {
-      localStorage.setItem('moliaan_inventory_items', JSON.stringify(seeded));
-      localStorage.setItem('moliaan_inventory_stock', JSON.stringify(seeded));
+      localStorage.setItem('pench_inventory_items', JSON.stringify(seeded));
+      localStorage.setItem('pench_inventory_stock', JSON.stringify(seeded));
     } catch (e) {}
     return seeded;
   });
@@ -697,7 +697,7 @@ export const StockInventoryModule = () => {
   // Dynamic Categories from Settings
   const [settingsCategories, setSettingsCategories] = useState(() => {
     try {
-      const saved = localStorage.getItem('moliaan_inventory_settings');
+      const saved = localStorage.getItem('pench_inventory_settings');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.stockCategories && Array.isArray(parsed.stockCategories)) {
@@ -712,12 +712,12 @@ export const StockInventoryModule = () => {
   useEffect(() => {
     const handleStorageChange = () => {
       try {
-        const saved = localStorage.getItem('moliaan_inventory_items') || localStorage.getItem('moliaan_inventory_stock');
+        const saved = localStorage.getItem('pench_inventory_items') || localStorage.getItem('pench_inventory_stock');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) setItems(parsed);
         }
-        const sSettings = localStorage.getItem('moliaan_inventory_settings');
+        const sSettings = localStorage.getItem('pench_inventory_settings');
         if (sSettings) {
           const parsed = JSON.parse(sSettings);
           if (parsed.stockCategories && Array.isArray(parsed.stockCategories)) {
@@ -727,14 +727,14 @@ export const StockInventoryModule = () => {
       } catch (e) {}
     };
     window.addEventListener('storage', handleStorageChange);
-    window.addEventListener('moliaan_inventory_update', handleStorageChange);
-    window.addEventListener('moliaan_inventory_updated', handleStorageChange);
-    window.addEventListener('moliaan:recipe-deducted', handleStorageChange);
+    window.addEventListener('pench_inventory_update', handleStorageChange);
+    window.addEventListener('pench_inventory_updated', handleStorageChange);
+    window.addEventListener('pench:recipe-deducted', handleStorageChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('moliaan_inventory_update', handleStorageChange);
-      window.removeEventListener('moliaan_inventory_updated', handleStorageChange);
-      window.removeEventListener('moliaan:recipe-deducted', handleStorageChange);
+      window.removeEventListener('pench_inventory_update', handleStorageChange);
+      window.removeEventListener('pench_inventory_updated', handleStorageChange);
+      window.removeEventListener('pench:recipe-deducted', handleStorageChange);
     };
   }, []);
 
@@ -773,7 +773,7 @@ export const StockInventoryModule = () => {
   const allSuppliers = useMemo(() => {
     const set = new Set(SUPPLIERS_LIST);
     try {
-      const saved = localStorage.getItem('moliaan_erp_suppliers');
+      const saved = localStorage.getItem('pench_erp_suppliers');
       if (saved) {
         const list = JSON.parse(saved);
         if (Array.isArray(list)) {
@@ -789,7 +789,7 @@ export const StockInventoryModule = () => {
   // Track Purchases MTD & Kitchen Consumption with localStorage persistence
   const [purchasesMTD, setPurchasesMTD] = useState(() => {
     try {
-      const val = localStorage.getItem('moliaan_inventory_purchases_mtd');
+      const val = localStorage.getItem('pench_inventory_purchases_mtd');
       if (val) return parseFloat(val);
     } catch (e) {
       console.error(e);
@@ -799,7 +799,7 @@ export const StockInventoryModule = () => {
 
   const [kitchenConsumption, setKitchenConsumption] = useState(() => {
     try {
-      const val = localStorage.getItem('moliaan_inventory_kitchen_consumption');
+      const val = localStorage.getItem('pench_inventory_kitchen_consumption');
       if (val) return parseFloat(val);
     } catch (e) {
       console.error(e);
@@ -812,7 +812,7 @@ export const StockInventoryModule = () => {
   const [selectedCheckboxIds, setSelectedCheckboxIds] = useState([]);
   const [searchQuery, setSearchQuery] = useState(() => {
     try {
-      return sessionStorage.getItem('moliaan_inventory_search') || '';
+      return sessionStorage.getItem('pench_inventory_search') || '';
     } catch (e) {
       return '';
     }
@@ -833,11 +833,11 @@ export const StockInventoryModule = () => {
       setTableRowIdx(0);
       tableRowsRef.current[0]?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     };
-    window.addEventListener('moliaan:inventory-search', handleInventorySearch);
-    window.addEventListener('moliaan:inventory-focus-table', handleFocusTable);
+    window.addEventListener('pench:inventory-search', handleInventorySearch);
+    window.addEventListener('pench:inventory-focus-table', handleFocusTable);
     return () => {
-      window.removeEventListener('moliaan:inventory-search', handleInventorySearch);
-      window.removeEventListener('moliaan:inventory-focus-table', handleFocusTable);
+      window.removeEventListener('pench:inventory-search', handleInventorySearch);
+      window.removeEventListener('pench:inventory-focus-table', handleFocusTable);
     };
   }, []);
 
@@ -845,12 +845,12 @@ export const StockInventoryModule = () => {
     setSearchQuery(val);
     try {
       if (val) {
-        sessionStorage.setItem('moliaan_inventory_search', val);
+        sessionStorage.setItem('pench_inventory_search', val);
       } else {
-        sessionStorage.removeItem('moliaan_inventory_search');
+        sessionStorage.removeItem('pench_inventory_search');
       }
     } catch (e) {}
-    window.dispatchEvent(new CustomEvent('moliaan:inventory-search', { detail: val }));
+    window.dispatchEvent(new CustomEvent('pench:inventory-search', { detail: val }));
   }, []);
 
   // Modals & Bottom Sheets State
@@ -1232,12 +1232,12 @@ export const StockInventoryModule = () => {
   const persistItems = (newItems) => {
     setItems(newItems);
     try {
-      localStorage.setItem('moliaan_inventory_items', JSON.stringify(newItems));
-      localStorage.setItem('moliaan_inventory_stock', JSON.stringify(newItems));
+      localStorage.setItem('pench_inventory_items', JSON.stringify(newItems));
+      localStorage.setItem('pench_inventory_stock', JSON.stringify(newItems));
       try {
         window.dispatchEvent(new Event('storage'));
-        window.dispatchEvent(new CustomEvent('moliaan_inventory_update', { detail: newItems }));
-        window.dispatchEvent(new CustomEvent('moliaan_inventory_updated', { detail: newItems }));
+        window.dispatchEvent(new CustomEvent('pench_inventory_update', { detail: newItems }));
+        window.dispatchEvent(new CustomEvent('pench_inventory_updated', { detail: newItems }));
       } catch (err) {}
     } catch (e) {
       console.error('Error saving inventory to localStorage:', e);
@@ -1248,7 +1248,7 @@ export const StockInventoryModule = () => {
   const persistPurchases = (val) => {
     setPurchasesMTD(val);
     try {
-      localStorage.setItem('moliaan_inventory_purchases_mtd', String(val));
+      localStorage.setItem('pench_inventory_purchases_mtd', String(val));
     } catch (e) {
       console.error(e);
     }
@@ -1258,7 +1258,7 @@ export const StockInventoryModule = () => {
   const persistConsumption = (val) => {
     setKitchenConsumption(val);
     try {
-      localStorage.setItem('moliaan_inventory_kitchen_consumption', String(val));
+      localStorage.setItem('pench_inventory_kitchen_consumption', String(val));
     } catch (e) {
       console.error(e);
     }
@@ -1537,7 +1537,7 @@ export const StockInventoryModule = () => {
 
     // Record in ledger
     try {
-      const ledgerKey = 'moliaan_inventory_ledger';
+      const ledgerKey = 'pench_inventory_ledger';
       const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
       const ledgerEntry = {
         id: `TXN-${Date.now()}`,
@@ -1615,7 +1615,7 @@ export const StockInventoryModule = () => {
 
     // Record in ledger
     try {
-      const ledgerKey = 'moliaan_inventory_ledger';
+      const ledgerKey = 'pench_inventory_ledger';
       const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
       const ledgerEntry = {
         id: `TXN-${Date.now()}`,
@@ -1763,7 +1763,7 @@ export const StockInventoryModule = () => {
 
     // Record in ledger
     try {
-      const ledgerKey = 'moliaan_inventory_ledger';
+      const ledgerKey = 'pench_inventory_ledger';
       const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
       const entry = {
         id: `AUDIT-${Date.now()}`,
@@ -1856,7 +1856,7 @@ export const StockInventoryModule = () => {
     // If opening stock > 0, record initial inward transaction in ledger
     if (currentStock > 0) {
       try {
-        const ledgerKey = 'moliaan_inventory_ledger';
+        const ledgerKey = 'pench_inventory_ledger';
         const existingLedger = JSON.parse(localStorage.getItem(ledgerKey) || '[]');
         const entry = {
           id: `LEDG-${Date.now()}`,
@@ -2203,7 +2203,7 @@ export const StockInventoryModule = () => {
                   })}
                 </div>
 
-                <MoliaanSelect
+                <PenchSelect
                   value={categoryFilter}
                   onChange={(val) => setCategoryFilter(val)}
                   options={categoriesFilterList}
@@ -2211,7 +2211,7 @@ export const StockInventoryModule = () => {
                   className="w-44"
                 />
 
-                <MoliaanSelect
+                <PenchSelect
                   value={sortBy}
                   onChange={(val) => setSortBy(val)}
                   options={['Attention First', 'Default Order', 'Name (A-Z)', 'Stock Value (High-Low)']}
@@ -2796,7 +2796,7 @@ export const StockInventoryModule = () => {
                     <label className="font-bold text-slate-800 block mb-1">
                       Department <span className="text-rose-500">*</span>
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={newItemForm.department}
                       onChange={handleDepartmentChange}
                       options={Object.keys(DEPARTMENT_CATEGORIES)}
@@ -2828,7 +2828,7 @@ export const StockInventoryModule = () => {
                         autoFocus
                       />
                     ) : (
-                      <MoliaanSelect
+                      <PenchSelect
                         value={newItemForm.category}
                         onChange={(val) => setNewItemForm({ ...newItemForm, category: val })}
                         options={allCategories}
@@ -2868,7 +2868,7 @@ export const StockInventoryModule = () => {
                     <label className="font-bold text-slate-800 block mb-1">
                       Unit <span className="text-rose-500">*</span>
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={newItemForm.unit}
                       onChange={(val) => setNewItemForm({ ...newItemForm, unit: val })}
                       options={MEASUREMENT_UNITS}
@@ -2943,7 +2943,7 @@ export const StockInventoryModule = () => {
                     <label className="font-bold text-slate-800 block mb-1">
                       Storage Location <span className="text-rose-500">*</span>
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={newItemForm.location}
                       onChange={(val) => setNewItemForm({ ...newItemForm, location: val })}
                       options={STORAGE_AREAS}
@@ -2956,7 +2956,7 @@ export const StockInventoryModule = () => {
                     <label className="font-bold text-slate-800 block mb-1">
                       Preferred Supplier
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       value={newItemForm.supplier}
                       onChange={(val) => setNewItemForm({ ...newItemForm, supplier: val })}
                       options={allSuppliers}
@@ -2988,7 +2988,7 @@ export const StockInventoryModule = () => {
                         <label className="font-bold text-slate-800 block mb-1">
                           GST Tax Slab
                         </label>
-                        <MoliaanSelect
+                        <PenchSelect
                           value={newItemForm.gstSlab}
                           onChange={(val) => setNewItemForm({ ...newItemForm, gstSlab: val })}
                           options={GST_SLABS}
@@ -3189,7 +3189,7 @@ export const StockInventoryModule = () => {
                 <label className="font-bold text-slate-800 block mb-1">
                   Select Item <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={stockInSku}
                   onChange={(val) => handleSelectStockInItem(val)}
                   placeholder="-- Choose Item to Stock In --"
@@ -3262,7 +3262,7 @@ export const StockInventoryModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Supplier / Vendor
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={stockInSupplier}
                     onChange={(val) => setStockInSupplier(val)}
                     placeholder="-- Select Vendor --"
@@ -3297,7 +3297,7 @@ export const StockInventoryModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Payment Mode
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={stockInPaymentMode}
                     onChange={(val) => setStockInPaymentMode(val)}
                     options={PAYMENT_MODES}
@@ -3466,7 +3466,7 @@ export const StockInventoryModule = () => {
                 <label className="font-bold text-slate-800 block mb-1">
                   Select Item <span className="text-rose-500">*</span>
                 </label>
-                <MoliaanSelect
+                <PenchSelect
                   value={stockOutSku}
                   onChange={(val) => handleSelectStockOutItem(val)}
                   placeholder="-- Choose Item to Issue --"
@@ -3522,7 +3522,7 @@ export const StockInventoryModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Department <span className="text-rose-500">*</span>
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={stockOutDepartment}
                     onChange={(val) => setStockOutDepartment(val)}
                     options={DEPARTMENTS_LIST}
@@ -3733,7 +3733,7 @@ export const StockInventoryModule = () => {
                       <label className="font-bold text-slate-800 block mb-1">
                         Department
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={editForm.department}
                         onChange={(val) => setEditForm({ ...editForm, department: val })}
                         options={Object.keys(DEPARTMENT_CATEGORIES)}
@@ -3764,7 +3764,7 @@ export const StockInventoryModule = () => {
                           className="w-full text-xs font-semibold px-3 py-2 bg-white border border-indigo-400 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900 shadow-2xs"
                         />
                       ) : (
-                        <MoliaanSelect
+                        <PenchSelect
                           value={editForm.category}
                           onChange={(val) => setEditForm({ ...editForm, category: val })}
                           options={allCategories}
@@ -3803,7 +3803,7 @@ export const StockInventoryModule = () => {
                       <label className="font-bold text-slate-800 block mb-1">
                         Unit <span className="text-rose-500">*</span>
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={editForm.unit}
                         onChange={(val) => setEditForm({ ...editForm, unit: val })}
                         options={MEASUREMENT_UNITS}
@@ -3853,7 +3853,7 @@ export const StockInventoryModule = () => {
                       <label className="font-bold text-slate-800 block mb-1">
                         GST Slab
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={editForm.gstSlab}
                         onChange={(val) => setEditForm({ ...editForm, gstSlab: val })}
                         options={GST_SLABS}
@@ -3992,7 +3992,7 @@ export const StockInventoryModule = () => {
                       <label className="font-bold text-slate-800 block mb-1">
                         Storage Area
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={editForm.location}
                         onChange={(val) => setEditForm({ ...editForm, location: val })}
                         options={STORAGE_AREAS}
@@ -4005,7 +4005,7 @@ export const StockInventoryModule = () => {
                       <label className="font-bold text-slate-800 block mb-1">
                         Preferred Supplier
                       </label>
-                      <MoliaanSelect
+                      <PenchSelect
                         value={editForm.supplier}
                         onChange={(val) => setEditForm({ ...editForm, supplier: val })}
                         options={allSuppliers}
@@ -4088,7 +4088,7 @@ export const StockInventoryModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Select Item to Audit <span className="text-rose-500">*</span>
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={auditSku}
                     onChange={(val) => {
                       setAuditSku(val);
@@ -4165,7 +4165,7 @@ export const StockInventoryModule = () => {
                   <label className="font-bold text-slate-800 block mb-1">
                     Adjustment Reason <span className="text-rose-500">*</span>
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={auditReason}
                     onChange={(val) => setAuditReason(val)}
                     options={[

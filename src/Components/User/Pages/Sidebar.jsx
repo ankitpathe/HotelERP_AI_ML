@@ -118,7 +118,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
           } bg-white flex-shrink-0 relative z-10`}
         >
           {isCollapsed ? (
-            <div className="relative w-8 h-8 flex items-center justify-center shrink-0" title="MOLIAAN Hotel ERP">
+            <div className="relative w-8 h-8 flex items-center justify-center shrink-0" title="PENCH Hotel ERP">
               <svg viewBox="0 0 36 36" className="w-8 h-8" fill="none">
                 <path
                   d="M18 2 L33 10.5 V25.5 L18 34 L3 25.5 V10.5 Z"
@@ -156,7 +156,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
               </div>
               <div className="min-w-0">
                 <span className="text-[15px] font-black tracking-widest text-slate-900 leading-none block font-sans">
-                  MOLIAAN
+                  PENCH
                 </span>
                 <span className="text-[10px] text-blue-600 font-bold tracking-wider uppercase block mt-1">
                   Hotel ERP

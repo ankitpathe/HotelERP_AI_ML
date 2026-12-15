@@ -594,7 +594,7 @@ export default function SupportTickets() {
                     }`}
                   >
                     <div className="flex justify-between items-center gap-2 mb-1 text-[10px] opacity-75 font-mono">
-                      <span>{m.sender === 'admin' ? 'Moliaan Central Support' : activeTicket.reportedBy}</span>
+                      <span>{m.sender === 'admin' ? 'Pench Central Support' : activeTicket.reportedBy}</span>
                       <span>{m.time}</span>
                     </div>
                     <p className="font-medium leading-relaxed">{m.text}</p>

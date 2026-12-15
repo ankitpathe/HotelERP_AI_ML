@@ -15,7 +15,7 @@ import {
   Hash,
   Clock
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 import GuestIdDocumentPicker, { CoGuestIdsSection, validateCheckInGuestIds } from '../../Common/GuestIdDocumentPicker';
 
 export const BOOKING_CHANNELS = [
@@ -633,7 +633,7 @@ export default function ExpressCheckInDrawer({
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                     ID Proof Document Type
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={instantForm.idProofType}
                     onChange={(val) => setInstantForm((prev) => ({ ...prev, idProofType: val }))}
                     options={ID_PROOF_OPTIONS}
@@ -677,7 +677,7 @@ export default function ExpressCheckInDrawer({
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                     Adults
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={instantForm.adults}
                     onChange={(val) => setInstantForm((prev) => ({ ...prev, adults: val }))}
                     options={['1 Adult', '2 Adults', '3 Adults', '4 Adults', '5 Adults', '6 Adults']}
@@ -688,7 +688,7 @@ export default function ExpressCheckInDrawer({
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                     Children
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     value={instantForm.children}
                     onChange={(val) => setInstantForm((prev) => ({ ...prev, children: val }))}
                     options={['0 Children', '1 Child', '2 Children']}
@@ -819,7 +819,7 @@ export default function ExpressCheckInDrawer({
                   <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                     Payment Status
                   </label>
-                  <MoliaanSelect
+                  <PenchSelect
                     id="drawer-payment-status-select"
                     value={instantForm.paymentStatus}
                     onChange={(val) => setInstantForm((prev) => ({ ...prev, paymentStatus: val }))}
@@ -837,7 +837,7 @@ export default function ExpressCheckInDrawer({
                     <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
                       Payment Mode
                     </label>
-                    <MoliaanSelect
+                    <PenchSelect
                       id="drawer-payment-mode-select"
                       value={instantForm.paymentMode}
                       onChange={(val) => setInstantForm((prev) => ({ ...prev, paymentMode: val }))}

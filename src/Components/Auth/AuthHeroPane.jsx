@@ -61,7 +61,7 @@ export const AuthHeroPane = () => {
                 <div className="w-full h-full bg-[#050b1a] rounded-[10px] flex items-center justify-center overflow-hidden p-1">
                   <img
                     src="/logo.png"
-                    alt="Moliaan Logo"
+                    alt="Pench Logo"
                     className="w-full h-full object-contain"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
@@ -74,7 +74,7 @@ export const AuthHeroPane = () => {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xl xl:text-2xl font-black tracking-wider text-white font-sans drop-shadow-md">
-                  MOLIAAN
+                  PENCH
                 </span>
                 <span className="text-[9px] font-bold uppercase tracking-wider bg-gradient-to-r from-blue-500/20 to-sky-500/20 text-sky-300 border border-sky-400/30 px-2 py-0.5 rounded-full">
                   HOTEL &amp; RESTAURANT ERP
@@ -152,7 +152,7 @@ export const AuthHeroPane = () => {
         <div className="pt-3 border-t border-white/10 flex items-center justify-between">
           <div className="flex flex-col">
             <span className="text-sm text-amber-200/90 italic font-serif tracking-wide select-none drop-shadow-sm">
-              “Grow Your Hotel Business with Moliaan”
+              “Grow Your Hotel Business with Pench”
             </span>
             <svg
               className="w-44 h-2 text-amber-400/70 mt-0.5"

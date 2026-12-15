@@ -41,7 +41,7 @@ import {
   CalendarPlus,
   LayoutGrid
 } from 'lucide-react';
-import MoliaanSelect from '../../Common/MoliaanSelect';
+import PenchSelect from '../../Common/PenchSelect';
 
 /* =========================================================================
  * STATIC INITIAL DATA FOR FRONT DESK OPERATIONS
@@ -1443,9 +1443,9 @@ export const FrontDeskPage = ({
           })}
         </div>
 
-        {/* Right: Filter Type Custom MoliaanSelect (Without Duplicate Search Bar) */}
+        {/* Right: Filter Type Custom PenchSelect (Without Duplicate Search Bar) */}
         <div className="w-40 shrink-0">
-          <MoliaanSelect
+          <PenchSelect
             value={arrivalsBookingTypeFilter}
             onChange={setArrivalsBookingTypeFilter}
             options={FILTER_TYPE_OPTIONS}
@@ -2201,7 +2201,7 @@ export const FrontDeskPage = ({
 
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 block">Number of Keys to Issue</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={keycardChoice}
                   onChange={(val) => setKeycardChoice(val)}
                   options={['1 Keycard (Primary)', '2 Keycards (Guest + Companion)']}
@@ -2289,7 +2289,7 @@ export const FrontDeskPage = ({
 
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 block">Department / Service</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={postChargeDept}
                   onChange={(val) => setPostChargeDept(val)}
                   options={[
@@ -2406,7 +2406,7 @@ export const FrontDeskPage = ({
 
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 block">Destination Available Room</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={targetSwapRoom}
                   onChange={(val) => setTargetSwapRoom(val)}
                   options={readyAvailableRooms.map((roomId) => ({
@@ -2419,7 +2419,7 @@ export const FrontDeskPage = ({
 
               <div className="space-y-1">
                 <label className="font-bold text-slate-700 block">Reason for Room Shift</label>
-                <MoliaanSelect
+                <PenchSelect
                   value={swapReason}
                   onChange={(val) => setSwapReason(val)}
                   options={[
@@ -2710,7 +2710,7 @@ export const FrontDeskPage = ({
                     <span>View Room Rack (Alt+4)</span>
                   </button>
                 </div>
-                <MoliaanSelect
+                <PenchSelect
                   value={assignedRoomChoice}
                   onChange={(val) => setAssignedRoomChoice(val)}
                   options={readyAvailableRooms.map((roomId) => ({

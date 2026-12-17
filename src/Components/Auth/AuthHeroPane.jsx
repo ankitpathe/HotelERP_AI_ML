@@ -60,7 +60,7 @@ export const AuthHeroPane = () => {
               <div className="relative w-12 h-12 rounded-xl bg-gradient-to-tr from-blue-700 via-sky-500 to-cyan-400 p-[2px] shadow-lg flex items-center justify-center">
                 <div className="w-full h-full bg-white rounded-[10px] flex items-center justify-center overflow-hidden p-1">
                   <img
-                    src="/logo.png"
+                    src="/icon.png"
                     alt="Pench Hotel & Restaurant ERP Logo"
                     className="w-full h-full object-contain"
                     onError={(e) => {

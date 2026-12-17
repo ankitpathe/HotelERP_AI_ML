@@ -121,12 +121,12 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
         >
           {isCollapsed ? (
             <div className="relative w-9 h-9 flex items-center justify-center shrink-0" title="Pench Hotel & Restaurant ERP">
-              <img src="/logo.png" alt="Pench Hotel & Restaurant ERP" className="w-9 h-9 object-contain" />
+              <img src="/icon.png" alt="Pench Hotel & Restaurant ERP" className="w-9 h-9 object-contain" />
             </div>
           ) : (
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
-                <img src="/logo.png" alt="Pench Hotel & Restaurant ERP" className="w-10 h-10 object-contain" />
+                <img src="/icon.png" alt="Pench Hotel & Restaurant ERP" className="w-10 h-10 object-contain" />
               </div>
               <div className="min-w-0">
                 <span className="text-[15px] font-black tracking-widest text-slate-900 leading-none block font-sans">

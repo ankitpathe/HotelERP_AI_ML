@@ -174,7 +174,7 @@ const DEFAULT_HOTEL_DATA = {
   pincode: '480001',
   country: 'India',
   gpsCoordinates: '22.0574° N, 78.9382° E',
-  logoUrl: '/Penchlogo.svg',
+  logoUrl: '/logo.png',
 
   // Tab 2: Currency & Tax Settings
   currencyCode: 'INR',
@@ -743,11 +743,11 @@ export default function HotelPropertySettingsModule() {
         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shadow-2xs">
-              <img src="/Penchlogo.svg" alt="Hotel Logo" className="max-h-full max-w-full object-contain" />
+              <img src="/logo.png" alt="Hotel Logo" className="max-h-full max-w-full object-contain" />
             </div>
             <div>
               <span className="text-xs font-bold text-slate-800 block">Active Property Logo</span>
-              <span className="text-[10px] text-slate-400 block font-mono">Vector SVG • 145x42 px</span>
+              <span className="text-[10px] text-slate-400 block font-mono">High-Res PNG • Brand Asset</span>
             </div>
           </div>
           <button

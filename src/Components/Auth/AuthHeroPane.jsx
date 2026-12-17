@@ -57,11 +57,11 @@ export const AuthHeroPane = () => {
             {/* Logo Emblem with Gold & Royal Blue Bezel */}
             <div className="relative group flex-shrink-0">
               <div className="absolute -inset-0.5 bg-gradient-to-r from-amber-400 via-sky-400 to-blue-600 rounded-xl blur-xs opacity-75" />
-              <div className="relative w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-700 via-sky-500 to-cyan-400 p-[2px] shadow-lg flex items-center justify-center">
-                <div className="w-full h-full bg-[#050b1a] rounded-[10px] flex items-center justify-center overflow-hidden p-1">
+              <div className="relative w-12 h-12 rounded-xl bg-gradient-to-tr from-blue-700 via-sky-500 to-cyan-400 p-[2px] shadow-lg flex items-center justify-center">
+                <div className="w-full h-full bg-white rounded-[10px] flex items-center justify-center overflow-hidden p-1">
                   <img
                     src="/logo.png"
-                    alt="Pench Logo"
+                    alt="Pench Hotel & Restaurant ERP Logo"
                     className="w-full h-full object-contain"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';

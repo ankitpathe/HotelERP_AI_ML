@@ -117,8 +117,12 @@ export default function Login() {
         
         {/* Brand Logo & Executive Monogram */}
         <div className="flex flex-col items-center text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 shadow-md shadow-blue-500/20 flex items-center justify-center text-white font-black text-2xl tracking-wider border border-white/20">
-            M
+          <div className="w-20 h-16 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-center justify-center p-1.5 overflow-hidden">
+            <img
+              src="/logo.png"
+              alt="Pench Hotel & Restaurant ERP"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <h1 className="text-lg font-black text-slate-900 tracking-tight">Pench ERP</h1>

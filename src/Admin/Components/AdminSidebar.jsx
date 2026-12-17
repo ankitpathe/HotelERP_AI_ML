@@ -24,15 +24,17 @@ export default function AdminSidebar({ onClose }) {
       <div>
         {/* Brand Header */}
         <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
-          <img 
-            src="/logo/Penchlogo.svg" 
-            alt="Pench" 
-            className="h-8 w-auto object-contain max-w-[180px]" 
-            onError={(e) => {
-              e.currentTarget.onerror = null;
-              e.currentTarget.src = "/Penchlogo.svg";
-            }}
-          />
+          <div className="bg-white rounded-lg px-2 py-1 flex items-center justify-center">
+            <img 
+              src="/logo.png" 
+              alt="Pench Hotel & Restaurant ERP" 
+              className="h-8 w-auto object-contain max-w-[160px]" 
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = "/logo/logo.png";
+              }}
+            />
+          </div>
           {onClose && (
             <button onClick={onClose} className="lg:hidden text-slate-400 hover:text-white p-1 ml-1 shrink-0">
               <X className="w-5 h-5"/>

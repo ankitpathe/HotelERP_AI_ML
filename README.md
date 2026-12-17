@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/logo.png" alt="Pench Hotel & Restaurant ERP Logo" width="88" />
+<img src="public/logo.png" alt="Pench Hotel & Restaurant ERP Logo" width="240" />
 
 # Pench Hotel & Restaurant ERP
 

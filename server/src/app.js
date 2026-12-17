@@ -15,6 +15,7 @@ import inventoryRoutes from './routes/inventory.routes.js';
 import operationsRoutes from './routes/operations.routes.js';
 import financeRoutes from './routes/finance.routes.js';
 import settingsRoutes from './routes/settings.routes.js';
+import mlRoutes from './routes/ml.routes.js';
 
 export function createApp() {
   const app = express();
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/inventory', inventoryRoutes);
   app.use('/api/operations', operationsRoutes);
   app.use('/api/finance', financeRoutes);
+  app.use('/api/ml', mlRoutes);
   app.use('/api', settingsRoutes);
 
   app.use('/api/*', (req, res) => {

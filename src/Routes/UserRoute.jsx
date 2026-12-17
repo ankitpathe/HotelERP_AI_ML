@@ -29,6 +29,7 @@ import {
   CorporateBookingModule,
   RestaurantPosModule,
   RecipeManagementModule,
+  DemandForecastModule,
   KitchenKOTModule,
   KotKitchenModule,
   InventoryModule,
@@ -639,6 +640,17 @@ export const UserRoute = [
     <Route path="daily-expenses" element={<Navigate to="/expenses" replace />} />
 
     {/* TIER 3: Reports & Analytics (Hotel Owner & Super Admin only) */}
+    <Route
+      path="demand-forecast"
+      element={
+        <ProtectedRoute
+          allowedRoles={[USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN]}
+          fallback="/front-desk"
+        >
+          <RouteWrapper Component={DemandForecastModule} fallbackBack="/dashboard" title={null} />
+        </ProtectedRoute>
+      }
+    />
     <Route
       path="reports"
       element={

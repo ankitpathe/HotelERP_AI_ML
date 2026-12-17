@@ -1,0 +1,68 @@
+{
+  "model_name": "RandomForestRegressor",
+  "data_source": "DEMO_SYNTHETIC",
+  "trained_at": "2026-12-17T18:54:16.795373+00:00",
+  "dataset_rows_raw": 6358,
+  "dataset_rows_clean": 6174,
+  "daily_panel_rows": 2563,
+  "train_rows": 2046,
+  "test_rows": 517,
+  "split_cutoff_date": "2026-11-02",
+  "metrics": {
+    "baseline_rolling_7": {
+      "mae": 4.562,
+      "rmse": 6.018
+    },
+    "random_forest": {
+      "mae": 3.952,
+      "rmse": 5.167
+    },
+    "mae_improvement_vs_baseline_pct": 13.37
+  },
+  "feature_importances": [
+    {
+      "feature": "rolling_mean_7",
+      "importance": 0.4181
+    },
+    {
+      "feature": "selling_price",
+      "importance": 0.2714
+    },
+    {
+      "feature": "day_of_week",
+      "importance": 0.0778
+    },
+    {
+      "feature": "rolling_std_7",
+      "importance": 0.0509
+    },
+    {
+      "feature": "day_of_month",
+      "importance": 0.0499
+    },
+    {
+      "feature": "lag_1",
+      "importance": 0.0387
+    },
+    {
+      "feature": "lag_7",
+      "importance": 0.0322
+    },
+    {
+      "feature": "month",
+      "importance": 0.0194
+    },
+    {
+      "feature": "is_weekend",
+      "importance": 0.0194
+    },
+    {
+      "feature": "item_code_idx",
+      "importance": 0.0155
+    },
+    {
+      "feature": "category_idx",
+      "importance": 0.0067
+    }
+  ]
+}

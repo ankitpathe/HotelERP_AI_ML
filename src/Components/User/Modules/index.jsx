@@ -39,6 +39,7 @@ import MaintenanceSettingsModule from './Settings/MaintenanceSettingsModule';
 import StaffSecuritySettingsModule from './Settings/StaffSecuritySettingsModule';
 import NotificationSettingsModule from './Settings/NotificationSettingsModule';
 import RecipeManagementModule from './RecipeManagementModule';
+import DemandForecastModule from './DemandForecastModule';
 import SystemPreferencesModule from './Settings/SystemPreferencesModule';
 import IntegrationAPIModule from './Settings/IntegrationAPIModule';
 import SuperAdminPlaceholder from './SuperAdminPlaceholder';
@@ -202,7 +203,7 @@ export { LegacySettingsModule, HotelSettingsModule };
 export const SettingsModule = (props) => <HotelSettingsModule {...props} />;
 
 // 17. Recipe Management Module
-export { RecipeManagementModule };
+export { RecipeManagementModule, DemandForecastModule };
 
 // 18. Dashboard Fallback 404
 export const DashNotFound = () => (

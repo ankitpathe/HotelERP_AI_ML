@@ -31,6 +31,7 @@ export const ROUTE_ACCESS_MAP = [
   { path: '/rooms', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/availability-search', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/inventory', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
+  { path: '/demand-forecast', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/purchase', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/suppliers', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },
   { path: '/vendors', roles: [USER_ROLES.MANAGER, USER_ROLES.OWNER, USER_ROLES.SUPER_ADMIN], fallback: '/front-desk' },

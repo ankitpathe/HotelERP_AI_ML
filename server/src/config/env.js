@@ -16,6 +16,8 @@ export const env = {
     .map((s) => s.trim())
     .filter(Boolean),
   defaultPropertyCode: process.env.DEFAULT_PROPERTY_CODE || 'HOTEL-ABC',
+  mlServiceUrl: (process.env.ML_SERVICE_URL || 'http://localhost:8001').replace(/\/+$/, ''),
+  mlServiceApiKey: process.env.ML_SERVICE_API_KEY || 'pench-ml-internal-dev-key-change-in-production',
 };
 
 export default env;

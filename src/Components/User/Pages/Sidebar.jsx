@@ -28,6 +28,7 @@ import {
   LogOut,
   X,
   BookOpen,
+  BrainCircuit,
 } from 'lucide-react';
 
 export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = null, onClose = null, hideHeader = false }) => {
@@ -62,6 +63,7 @@ export const Sidebar = ({ className = '', isCollapsed = false, setIsCollapsed = 
       subItems: [
         { id: 'inventory', path: '/inventory', label: 'Stock & Items', icon: Package, shortcut: 'Alt+7' },
         { id: 'recipes', path: '/recipes', label: 'Recipe & Costing', icon: BookOpen, shortcut: 'Alt+C', badge: 'BOM' },
+        { id: 'demand-forecast', path: '/demand-forecast', label: 'Demand Forecast', icon: BrainCircuit, badge: 'ML' },
         { id: 'suppliers', path: '/suppliers', label: 'Suppliers', icon: Truck, shortcut: 'Alt+P' },
       ]
     },
